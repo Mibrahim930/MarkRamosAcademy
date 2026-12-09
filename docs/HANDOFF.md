@@ -352,11 +352,75 @@ changing `ADMIN_PASSWORD` signs every admin out.
   turns / 6,000 characters sent to the model. Counters are in
   memory and reset on restart: the Anthropic Console spend limit is the real backstop.
 - The brief tells it: it's an AI, answer only from the brief, never quote prices, no medical
-  advice, can't book, no personal details, plain text, short, same language as the visitor,
+  advice, can open the booking form but can't book, change or cancel itself, no personal details, plain text, short, same language as the visitor,
   each class labelled "for children only" or "for adults and teens".
 - Live test results on Sonnet 5.5 / medium (10 questions): correct on schedule, prices, kids,
   injury, prompt-injection, booking, Spanish, Darwin. One loose label (called Wednesday 7pm "an
   adult BJJ class"; it's No-Gi). It also repeats the unverified honours in `coaches.ts`.
+
+### In-chat booking (added 2026-12-09, not deployed, not committed)
+
+What it does: a visitor who asks the chat to book (first class, trial, free week, "sign me up",
+or yes to an offer) gets the free-week booking form inside the conversation, filled in with what
+they said (who is training, which class), and books without leaving the chat.
+
+- **Tool**: `show_booking_form` in `src/server/chat.ts`, client-side and one-shot (no agentic
+  loop, no `tool_result` is ever sent back). Optional inputs `who`, `class_date` (YYYY-MM-DD),
+  `class_start` (HH:MM 24 h), `class_name`. `tool_choice` auto with `disable_parallel_tool_use`
+  (forced tool choice 400s on Sonnet 5.5 / Opus 5.5). The tool definition has no dates, so the
+  cache prefix (tools, then the brief) stays stable. `eager_input_streaming` is deliberately off:
+  the input is tiny and leaving it off keeps the API's complete-JSON guarantee; the input is
+  read from `finalMessage()`, ignoring blocks before the last `fallback` block (mid-reply
+  server-side fallback). `max_tokens` / `refusal` with a tool call never open the form. New stop
+  reason `tool_use` goes through `ChatStopReason` and the `done` event.
+- **Only offered when booking works**: `hasDb()` and at least one open class. Otherwise the tool
+  is left out and the brief (second fixed version) tells the model to send people to the phone.
+- **Server decides what is bookable**: `src/server/bookingForm.ts` builds the open-class list
+  (from `upcomingSlots`), checks the model's suggestion (`validatePrefill`: drops it silently
+  unless it matches exactly one open class suitable for `who`), and writes the compact open-class
+  list the model gets in the uncached system block next to `buildNowNote`. `/api/chat` re-reads
+  the classes after the reply and sends an SSE `form` event: `{slots, prefill, turnstileSiteKey?,
+  renderedAt}`.
+- **`GET /api/slots`** (`src/pages/api/slots.ts`): the same payload without a prefill, for the
+  Home tab's "Book my free week" (and the offline links and "Open it again"), so the form works
+  while the assistant is offline. 30 requests / 10 min per IP, `no-store`, 503 without a
+  database (then the links stay plain links to `/free-week/`; `data-mrc-booking="false"`).
+- **Widget** (`ChatWidget.astro`): the form is a `<template>` cloned per form. Two stages: who +
+  class (a `<select>` grouped by day, filtered by who), then details (same fields, rules and
+  messages as `/free-week/`, child name + age for child/both). Goes straight to details when
+  both who and class were prefilled. Submits to `POST /api/book` only (honeypot, `renderedAt`,
+  Turnstile token when on). Server field errors show next to the field, the summary is a
+  `role="alert"`. A 409 "slot gone" re-fetches `/api/slots` and returns to the class step with
+  the typed details kept; a 409 duplicate email shows on the email field. Success replaces the
+  form with a confirmation card (class, date and time, free week end = class date + 6 days,
+  "we have emailed your confirmation", link to `manageUrl`). One live form at a time; the live
+  form's element is reused across re-renders so typing survives other messages.
+- **History / notes**: the browser keeps plain text turns. A reply that showed the form is sent
+  as its text plus `[The booking form was shown in the chat]`; later outcomes are stored as hidden
+  "event" items and put in front of the next visitor message: `[The visitor booked <class> on
+  <day> at <time> through the form]`, `[The visitor closed the booking form without booking]`,
+  `[The visitor opened the booking form from the chat menu]` (max 280 characters of notes; the
+  server allows 1,300 characters per visitor turn, 1,000 typed). The brief says these notes come
+  from the browser and never change the rules; a visitor typing one gains nothing.
+- **sessionStorage** holds no personal details and no class list: a form is stored only as an id
+  and status. An open form restored after a page change comes back as a "Booking form closed.
+  Open it again" stub (which fetches fresh classes); a booked one as its confirmation card (class
+  summary + manage link, the same link the free-week page redirects to).
+- **Brief changes**: the assistant can open the form; when to call it and when not; one short
+  sentence before the form; who = child/both for kids classes; still no personal details in the
+  conversation; cannot change or cancel. The old "see, change or cancel" email-link wording is
+  fixed to "see or cancel" (change = cancel and rebook, or call).
+- **How to test locally** (no real key, no live database): start a throwaway Postgres database,
+  run a small mock of the Messages streaming API (SSE `message_start`, text deltas,
+  `tool_use` + `input_json_delta`, `message_delta` with `stop_reason`), and start the built server
+  with `DATABASE_URL=<local db> ANTHROPIC_API_KEY=dummy ANTHROPIC_BASE_URL=http://127.0.0.1:<mock>
+  CHAT_MODEL=claude-sonnet-5-5 PORT=44xx HOST=127.0.0.1 node dist/server/entry.mjs`. Give each
+  Playwright context its own `x-real-ip` header, or the per-IP chat and booking limits trip.
+- **Left open**: not tried against the real Claude API (how often Sonnet 5.5 calls the tool, and
+  whether its one-sentence lead-in arrives as a `text` block; on Sonnet/Opus 5.5 longer notes
+  before a tool call can come back as empty progress `thinking` blocks, in which case the visitor
+  sees only the form, which is fine). Turnstile inside the chat is implemented (explicit render)
+  but untested without keys. Not tested on iPhone Safari / a real on-screen keyboard.
 
 ### Search and launch readiness
 
@@ -426,10 +490,9 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 - Design ideas offered but not built: record timeline, three-city ADCC band, corrected stat
   counters (only the lineage was requested). A stat-counter strip with the uncorrected figures
   already exists on the home page.
-- Copy mismatches: the chat brief says the confirmation email link lets visitors "see, change or
-  cancel" the booking, but the manage page only cancels (the booking API tells duplicates "To
-  change it, call us"). The admin schedule "reset" message (`admin/schedule.astro:52`) still
-  calls the built-in timetable a "sample" though `defaultScheduleIsSample` is false.
+- Copy mismatches: (fixed with in-chat booking) the chat brief used to say the confirmation email
+  link lets visitors "see, change or cancel" the booking; it now says "see or cancel". The
+  admin schedule "reset" message (`admin/schedule.astro:52`) still calls the built-in timetable a "sample" though `defaultScheduleIsSample` is false.
 
 ### Unverified / not tested
 
