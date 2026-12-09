@@ -136,8 +136,6 @@ const { enabled = true } = Astro.props;
               const defs = el('defs', {});
               const pat = el('pattern', { id: 'bxi-weave', width: 7, height: 7, patternUnits: 'userSpaceOnUse' }, defs);
               el('path', { d: 'M0 7 L3 4 M3.5 3.5 L7 0', stroke: '#000', 'stroke-opacity': 0.05, 'stroke-width': 1 }, pat);
-              const knotClip = el('clipPath', { id: 'bxi-knot-clip' }, defs);
-              const knotClipPath = el('path', {}, knotClip);
 
               // The jacket: the under panel, then the top lapel (the wearer's left side,
               // which closes over the right) with the shadow it casts.
@@ -190,15 +188,35 @@ const { enabled = true } = Astro.props;
               const pieces = {};
               ['up', 'w1', 'p0', 'q', 'pT'].forEach((k) => (pieces[k] = makePiece()));
 
-              // The knot's face: a compact, rounded body gripping both layers, with the
-              // two straps of the square knot crossing on it, the front one on top.
+              // The knot's face, drawn as the three folds a tied belt shows, back to
+              // front: the puffy fold coming down from the upper left with its small
+              // peak, the strap rising from the lower left into the crease, and the band
+              // wrapped upright round the knot on the right. Each is a filled outline
+              // with a stitched strap clipped to it and its edge line on top.
               const knotG = el('g', {}, beltG);
               const knotShadow = el('path', { fill: '#000', 'fill-opacity': 0.2 }, knotG);
-              const knotBody = el('path', { fill: BELT, stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
-              const knotInner = el('g', { 'clip-path': 'url(#bxi-knot-clip)' }, knotG);
-              const knotBack = makePiece(knotInner, true);
-              const knotFront = makePiece(knotInner, true);
-              const knotRim = el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
+              const knotParts = ['fold', 'rise', 'wrap'].map((name) => {
+                const clip = el('path', {}, el('clipPath', { id: 'bxi-knot-' + name }, defs));
+                const body = el('path', { fill: BELT, stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
+                const inner = el('g', { 'clip-path': 'url(#bxi-knot-' + name + ')' }, knotG);
+                const piece = makePiece(inner, true);
+                // The shade the fold in front casts into the crease.
+                const shade = name === 'wrap' ? null : el('path', { fill: '#000', 'fill-opacity': 0.75 }, inner);
+                const hollow = name === 'fold' ? el('path', { fill: '#000', 'fill-opacity': 0.75 }, inner) : null;
+                const rim = el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
+                return { clip, body, inner, piece, shade, hollow, rim };
+              });
+              let knotT = 0; // the belt width the outlines were last built for
+              // Outlines in units of the belt's width, about the belt's centre, traced
+              // from a photograph of a tied belt. All run clockwise.
+              const KNOT = {
+                fold: 'M-1 -0.52Q-1.01 -0.6 -0.95 -0.635L-0.34 -0.85Q-0.22 -0.905 -0.16 -0.86L-0.075 -0.7L0.25 -0.6L0.25 0L-0.3 0.3L-0.55 0.11C-0.84 -0.14 -0.97 -0.38 -1 -0.52Z',
+                rise: 'M0.3 -0.4L0.35 0L0.35 0.8L0.1 0.87L0.03 0.94Q-0.03 0.965 -0.12 0.885C-0.35 0.74 -0.7 0.64 -0.97 0.535Q-1.045 0.51 -1.02 0.47L-0.825 0.135Q-0.8 0.055 -0.72 0.06Q-0.4 0.09 0.04 -0.225Z',
+                wrap: 'M-0.075 -0.7C0.15 -0.7 0.45 -0.665 0.66 -0.63Q0.72 -0.59 0.8 -0.46C0.93 -0.28 1.02 -0.08 1.035 0.17C1.05 0.32 1.02 0.43 0.93 0.485C0.72 0.6 0.5 0.74 0.31 0.87Q0.2 0.945 0.115 0.885Q0.215 0.8 0.21 0.57C0.19 0.3 0.11 -0.02 0.04 -0.225C0 -0.35 -0.05 -0.55 -0.075 -0.7Z',
+                hollow: 'M0 -0.5L0.12 -0.45L0.12 -0.1L-0.33 0.1Q-0.44 -0.05 -0.36 -0.2C-0.3 -0.36 -0.15 -0.43 0 -0.5Z',
+                // The strap each fold is cut from: [centreline, width].
+                straps: [['M-1.35 0.036L0.39 -0.578', 1], ['M0.69 0L0.366 0.23Q-0.245 0.667 -0.772 0.618L-1.37 0.562', 1.12], ['M0.26 -0.9Q0.68 -0.1 0.6 1', 0.92]],
+              };
 
               // A centreline traced from a start point and heading through straight runs
               // ({ len }) and bends ({ turn, r }). Angles are clockwise on screen.
@@ -387,23 +405,34 @@ const { enabled = true } = Astro.props;
                   set(knotG, 'display', 'none');
                 } else {
                   set(knotG, 'display', 'inline');
-                  const kw = 0.72 * t, top = -0.62 * t, bot = 0.74 * t, kr = 0.3 * t, taper = 0.1 * t;
-                  // Rounded, a little narrower at the bottom.
-                  const body = `M${f(-kw + kr)} ${f(top)}L${f(kw - kr)} ${f(top)}Q${f(kw)} ${f(top)} ${f(kw)} ${f(top + kr)}L${f(kw - taper)} ${f(bot - kr)}Q${f(kw - taper)} ${f(bot)} ${f(kw - taper - kr)} ${f(bot)}L${f(-kw + taper + kr)} ${f(bot)}Q${f(-kw + taper)} ${f(bot)} ${f(-kw + taper)} ${f(bot - kr)}L${f(-kw)} ${f(top + kr)}Q${f(-kw)} ${f(top)} ${f(-kw + kr)} ${f(top)}Z`;
-                  set(knotBody, 'd', body); set(knotRim, 'd', body); set(knotClipPath, 'd', body);
-                  set(knotShadow, 'd', gone > 0 ? '' : body); set(knotShadow, 'transform', 'translate(0 ' + f(t * 0.1) + ')');
-                  // Two straps cross on the face: the back one rising to the right, the
-                  // front one (the end that came over the top) falling to the right.
-                  strokePiece(knotBack, `M${f(-1.1 * t)} ${f(0.95 * t)}L${f(1.1 * t)} ${f(-0.8 * t)}`, t * 0.86);
-                  strokePiece(knotFront, `M${f(-1.0 * t)} ${f(-1.0 * t)}L${f(1.05 * t)} ${f(1.0 * t)}`, t * 0.86);
-                  // The body shrinks into the belt, where black on black hides it;
-                  // only the strap lines and the outline fade.
-                  const ks = 1 + 0.08 * loose - 0.55 * gone;
+                  // The outlines only depend on the belt's width.
+                  if (knotT !== t) {
+                    knotT = t;
+                    const sc = (d) => d.replace(/-?\d*\.?\d+/g, (n) => f(n * t));
+                    const outline = [sc(KNOT.fold), sc(KNOT.rise), sc(KNOT.wrap)];
+                    set(knotShadow, 'd', outline.join(''));
+                    set(knotShadow, 'transform', 'translate(0 ' + f(t * 0.1) + ')');
+                    knotParts.forEach((k, i) => {
+                      set(k.body, 'd', outline[i]); set(k.rim, 'd', outline[i]); set(k.clip, 'd', outline[i]);
+                      strokePiece(k.piece, sc(KNOT.straps[i][0]), t * KNOT.straps[i][1]);
+                      if (k.shade) { set(k.shade, 'd', outline[2]); set(k.shade, 'transform', 'translate(' + f(-t * 0.055) + ' ' + f(t * 0.02) + ')'); }
+                      if (k.hollow) set(k.hollow, 'd', sc(KNOT.hollow));
+                    });
+                  }
+                  // The shadow goes as soon as the knot starts to come apart. Only the
+                  // stitching and the outlines fade; the black fills stay until the knot
+                  // has shrunk into the belt, where black on black hides them.
+                  set(knotShadow, 'display', gone > 0 ? 'none' : 'inline');
+                  knotParts.forEach((k) => {
+                    set(k.inner, 'opacity', f(1 - gone));
+                    set(k.rim, 'opacity', f(1 - gone));
+                    set(k.body, 'stroke-opacity', f(1 - gone));
+                    set(k.body, 'fill-opacity', f(1 - seg(gone, 0.7, 1)));
+                  });
+                  // The knot is taller than the belt is wide, so it has to shrink to
+                  // under half its size to end inside the belt.
+                  const ks = 1 + 0.08 * loose - 0.65 * gone;
                   set(knotG, 'transform', `translate(${f(kx)} ${f(by + 0.05 * t)}) scale(${ks.toFixed(3)})`);
-                  set(knotInner, 'opacity', f(1 - gone));
-                  set(knotRim, 'opacity', f(1 - gone));
-                  set(knotBody, 'stroke-opacity', f(1 - gone));
-                  set(knotBody, 'fill-opacity', f(1 - seg(gone, 0.7, 1)));
                 }
                 return { underX, t, by, kx };
               }
