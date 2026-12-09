@@ -1,0 +1,455 @@
+---
+// Lineage example B: "Tap a link in the chain".
+// One horizontal belt with six knots (five teachers, then the visitor).
+// Selecting a knot opens that person's panel beneath it and fills the belt
+// up to them. Built as an accessible tabs pattern once JavaScript runs;
+// without JavaScript every panel is shown stacked and the knots are plain
+// in-page links to them.
+import { lineage, nextLink, type LineageLink } from '../../data/lineage';
+
+const links: LineageLink[] = [...lineage, nextLink];
+const total = links.length;
+const uid = `lxe-${Math.random().toString(36).slice(2, 8)}`;
+const startIndex = Math.max(
+  0,
+  links.findIndex((l) => l.id === 'mark-ramos'),
+);
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// "Learned from X · Taught Y", derived from the order of the chain.
+function relation(i: number): string {
+  const before = links[i - 1];
+  const after = links[i + 1];
+  const isYou = links[i].id === nextLink.id;
+  const parts: string[] = [];
+  if (before) parts.push(isYou ? `Your teacher would be ${before.name}` : `Learned from ${before.name}`);
+  if (after) parts.push(after.id === nextLink.id ? 'Teaches you' : `Taught ${after.name}`);
+  return parts.join(' · ');
+}
+---
+
+<section
+  class="lxe section"
+  data-lxe-root
+  data-lxe-start={startIndex}
+  aria-labelledby={`${uid}-title`}
+>
+  <div class="wrap">
+    <p class="eyebrow text-muted">Lineage</p>
+    <h2 id={`${uid}-title`} class="mt-3 max-w-3xl text-5xl sm:text-6xl">Tap a link in the chain</h2>
+    <p class="mt-5 max-w-2xl text-muted">
+      Every technique taught in Lodi was handed down, teacher to student, in one direct line. Choose a knot on the belt to
+      meet each person in it.
+    </p>
+
+    <div class="lxe-scroller mt-10" data-lxe-scroller>
+      <div class="lxe-track">
+        <div class="lxe-bar" aria-hidden="true">
+          <div class="lxe-fill" data-lxe-fill style={`--lxe-p: ${startIndex / (total - 1)}`}></div>
+        </div>
+        <ol class="lxe-list" data-lxe-list>
+          {
+            links.map((link, i) => (
+              <li class="lxe-item">
+                <a
+                  class="lxe-tab"
+                  id={`${uid}-tab-${link.id}`}
+                  href={`#${uid}-panel-${link.id}`}
+                  data-lxe-tab
+                  data-lxe-belt={link.belt}
+                >
+                  <span class="lxe-knot" aria-hidden="true" />
+                  <span class="lxe-num font-display" aria-hidden="true">
+                    {pad(i + 1)}
+                  </span>
+                  <span class="lxe-name font-display">{link.name}</span>
+                  {link.years && <span class="lxe-years text-muted">{link.years}</span>}
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+
+    <div class="lxe-panels mt-8">
+      {
+        links.map((link, i) => (
+          <div class="lxe-panel card" id={`${uid}-panel-${link.id}`} data-lxe-panel>
+            <div class="lxe-panel-side">
+              <p class="lxe-count font-display text-muted">
+                {pad(i + 1)} <span class="lxe-of">of {pad(total)}</span>
+              </p>
+              <div class={`lxe-belt lxe-belt-${link.belt}`} aria-hidden="true" />
+              <p class="lxe-beltlabel text-sm text-muted">
+                {link.belt === 'white' ? 'White belt' : 'Black belt'}
+              </p>
+            </div>
+            <div class="lxe-panel-main">
+              <h3 class="text-4xl sm:text-5xl">{link.name}</h3>
+              {link.years && <p class="mt-2 font-semibold text-muted">{link.years}</p>}
+              <p class="lxe-note mt-3 font-semibold">{link.note}</p>
+              <p class="mt-3 max-w-2xl">{link.story}</p>
+              <p class="lxe-rel mt-4 text-sm font-semibold uppercase">{relation(i)}</p>
+              {link.id === nextLink.id && (
+                <a href="/free-week/" class="btn btn-primary mt-6">
+                  Book my free week
+                </a>
+              )}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="lxe-nav mt-6">
+      <button type="button" class="lxe-step btn btn-outline" data-lxe-prev>
+        <span aria-hidden="true">&larr;</span>
+        <span>Previous<span class="lxe-step-name" data-lxe-prev-name></span></span>
+      </button>
+      <button type="button" class="lxe-step btn btn-outline" data-lxe-next>
+        <span>Next<span class="lxe-step-name" data-lxe-next-name></span></span>
+        <span aria-hidden="true">&rarr;</span>
+      </button>
+    </div>
+    <p class="lxe-sr" aria-live="polite" data-lxe-live></p>
+  </div>
+</section>
+
+<style>
+  /* ---- Belt and knots ---- */
+  .lxe-scroller {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    /* room so focus outlines are not clipped by the scroll container */
+    padding: 10px 6px 6px;
+    margin-inline: -6px;
+    scrollbar-width: thin;
+  }
+  .lxe-track {
+    position: relative;
+    min-width: max-content;
+  }
+  .lxe-list {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(7.5rem, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  @media (min-width: 900px) {
+    .lxe-track { min-width: 0; }
+  }
+  .lxe-item {
+    scroll-snap-align: center;
+    display: flex;
+  }
+
+  /* The belt runs from the centre of the first knot to the centre of the last. */
+  .lxe-bar {
+    position: absolute;
+    top: 17px;
+    left: calc(100% / 12);
+    right: calc(100% / 12);
+    height: 12px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .lxe-fill {
+    position: absolute;
+    inset: 0;
+    background: #111;
+    transform: scaleX(var(--lxe-p, 0.8));
+    transform-origin: left center;
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .lxe-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 0.4rem 0.6rem;
+    text-align: center;
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lxe-knot {
+    position: relative;
+    display: block;
+    width: 46px;
+    height: 46px;
+    background: #111;
+    border: 2px solid #111;
+    transition: transform 0.2s;
+  }
+  /* The red bar on a black belt */
+  .lxe-knot::before {
+    content: '';
+    position: absolute;
+    inset-block: -2px;
+    left: 58%;
+    width: 22%;
+    background: #c8102e;
+  }
+  .lxe-tab[data-lxe-belt='white'] .lxe-knot { background: #fff; }
+  .lxe-tab[data-lxe-belt='white'] .lxe-knot::before { background: #111; }
+
+  /* Selection ring: a shape change, not only a colour change */
+  .lxe-knot::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border: 3px solid var(--ink);
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .lxe-num {
+    margin-top: 0.4rem;
+    font-size: 1rem;
+    line-height: 1;
+    color: var(--muted);
+  }
+  .lxe-name {
+    font-size: 1.2rem;
+    line-height: 1;
+    text-transform: uppercase;
+    padding-bottom: 0.3rem;
+    border-bottom: 3px solid transparent;
+  }
+  .lxe-years { font-size: 0.8rem; line-height: 1.2; }
+
+  @media (hover: hover) {
+    .lxe-tab:hover .lxe-knot { transform: scale(1.06); }
+  }
+  .lxe-tab[aria-selected='true'] .lxe-knot { transform: scale(1.1); }
+  .lxe-tab[aria-selected='true'] .lxe-knot::after { opacity: 1; transform: scale(1); }
+  .lxe-tab[aria-selected='true'] .lxe-name { border-bottom-color: var(--brand-text); }
+  .lxe-tab[aria-selected='true'] .lxe-num { color: var(--ink); }
+
+  /* ---- Panels ---- */
+  .lxe-panels {
+    display: grid;
+    gap: 1.25rem;
+  }
+  .lxe-panel {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.5rem;
+    scroll-margin-top: 6rem;
+  }
+  @media (min-width: 768px) {
+    .lxe-panel {
+      grid-template-columns: 11rem 1fr;
+      gap: 2.5rem;
+      padding: 2.25rem;
+    }
+  }
+  .lxe-count { font-size: 2.5rem; line-height: 1; }
+  .lxe-of { font-size: 1rem; }
+  .lxe-belt {
+    position: relative;
+    margin-top: 1rem;
+    height: 16px;
+    max-width: 11rem;
+    border: 1px solid #111;
+  }
+  .lxe-belt::after {
+    content: '';
+    position: absolute;
+    inset-block: -1px;
+    right: 14%;
+    width: 26%;
+  }
+  .lxe-belt-black { background: #111; }
+  .lxe-belt-black::after { background: #c8102e; }
+  .lxe-belt-white { background: #fff; }
+  .lxe-belt-white::after { background: #111; }
+  .lxe-beltlabel { margin-top: 0.5rem; }
+  .lxe-rel { letter-spacing: 0.08em; color: var(--brand-text); }
+
+  /* ---- Previous / next (only once the script runs) ---- */
+  .lxe-nav { display: none; }
+  .lxe[data-lxe-ready] .lxe-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .lxe-step { min-height: 48px; }
+  .lxe-step[disabled] { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .lxe-step-name {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    font-weight: 500;
+  }
+  .lxe-step-name:empty { display: none; }
+
+  .lxe[data-lxe-ready] .lxe-panel:not([hidden]) {
+    animation: lxe-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes lxe-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .lxe-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lxe-fill,
+    .lxe-knot,
+    .lxe-knot::after { transition: none; }
+    .lxe-tab:hover .lxe-knot,
+    .lxe-tab[aria-selected='true'] .lxe-knot { transform: none; }
+    .lxe[data-lxe-ready] .lxe-panel:not([hidden]) { animation: none; }
+    .lxe-scroller { scroll-behavior: auto; }
+  }
+</style>
+
+<script>
+  function initLxe(root: HTMLElement) {
+    if (root.dataset.lxeReady !== undefined) return;
+    const list = root.querySelector<HTMLElement>('[data-lxe-list]');
+    const scroller = root.querySelector<HTMLElement>('[data-lxe-scroller]');
+    const fill = root.querySelector<HTMLElement>('[data-lxe-fill]');
+    const prev = root.querySelector<HTMLButtonElement>('[data-lxe-prev]');
+    const next = root.querySelector<HTMLButtonElement>('[data-lxe-next]');
+    const prevName = root.querySelector<HTMLElement>('[data-lxe-prev-name]');
+    const nextName = root.querySelector<HTMLElement>('[data-lxe-next-name]');
+    const live = root.querySelector<HTMLElement>('[data-lxe-live]');
+    const tabs = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-lxe-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-lxe-panel]'));
+    if (!list || !scroller || !fill || !prev || !next || tabs.length === 0 || tabs.length !== panels.length) return;
+
+    const last = tabs.length - 1;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const nameOf = (i: number) => tabs[i].querySelector('.lxe-name')?.textContent?.trim() ?? '';
+    let current = Math.min(last, Math.max(0, Number(root.dataset.lxeStart) || 0));
+    let frame = 0;
+
+    // Upgrade the plain list of links into a tabs widget.
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-label', 'The lineage, oldest first');
+    list.querySelectorAll('li').forEach((li) => li.setAttribute('role', 'presentation'));
+    tabs.forEach((tab, i) => {
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panels[i].id);
+      tab.setAttribute('aria-setsize', String(tabs.length));
+      tab.setAttribute('aria-posinset', String(i + 1));
+    });
+    panels.forEach((panel, i) => {
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tabs[i].id);
+      panel.tabIndex = 0;
+    });
+
+    // Scroll the chosen knot into view inside the belt's own container only.
+    function revealKnot(i: number, smooth: boolean) {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+        const item = tabs[i].parentElement as HTMLElement;
+        const left = item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2;
+        scroller.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduce.matches ? 'smooth' : 'auto' });
+      });
+    }
+
+    function select(i: number, opts: { focus?: boolean; announce?: boolean; smooth?: boolean } = {}) {
+      current = Math.min(last, Math.max(0, i));
+      tabs.forEach((tab, j) => {
+        const on = j === current;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+      });
+      panels.forEach((panel, j) => {
+        panel.hidden = j !== current;
+      });
+      fill!.style.setProperty('--lxe-p', String(current / last));
+
+      const atStart = current === 0;
+      const atEnd = current === last;
+      const active = document.activeElement;
+      prev!.disabled = atStart;
+      next!.disabled = atEnd;
+      prev!.setAttribute('aria-label', atStart ? 'Previous' : `Previous: ${nameOf(current - 1)}`);
+      next!.setAttribute('aria-label', atEnd ? 'Next' : `Next: ${nameOf(current + 1)}`);
+      if (prevName) prevName.textContent = atStart ? '' : nameOf(current - 1);
+      if (nextName) nextName.textContent = atEnd ? '' : nameOf(current + 1);
+      // Never strand keyboard focus on a button that just became disabled.
+      if (active === prev && atStart) next!.focus();
+      if (active === next && atEnd) prev!.focus();
+
+      if (opts.focus) tabs[current].focus({ preventScroll: true });
+      if (opts.announce && live) live.textContent = `${nameOf(current)}, ${current + 1} of ${tabs.length}`;
+      revealKnot(current, opts.smooth ?? true);
+    }
+
+    list.addEventListener('click', (e) => {
+      const tab = (e.target as Element).closest<HTMLAnchorElement>('[data-lxe-tab]');
+      if (!tab) return;
+      e.preventDefault();
+      select(tabs.indexOf(tab));
+    });
+
+    list.addEventListener('keydown', (e) => {
+      const from = tabs.indexOf(document.activeElement as HTMLAnchorElement);
+      if (from < 0) return;
+      let to = -1;
+      switch (e.key) {
+        case 'ArrowRight':
+        case 'ArrowDown':
+          to = from === last ? 0 : from + 1;
+          break;
+        case 'ArrowLeft':
+        case 'ArrowUp':
+          to = from === 0 ? last : from - 1;
+          break;
+        case 'Home':
+          to = 0;
+          break;
+        case 'End':
+          to = last;
+          break;
+        case ' ':
+          to = from;
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+      select(to, { focus: true });
+    });
+
+    prev.addEventListener('click', () => select(current - 1, { announce: true }));
+    next.addEventListener('click', () => select(current + 1, { announce: true }));
+
+    root.dataset.lxeReady = '';
+    select(current, { smooth: false });
+  }
+
+  function initAllLxe() {
+    document.querySelectorAll<HTMLElement>('[data-lxe-root]').forEach(initLxe);
+  }
+  initAllLxe();
+  document.addEventListener('astro:page-load', initAllLxe);
+</script>

@@ -1,0 +1,46 @@
+---
+// Google Maps loads only when the visitor asks for it. The embed pulls in
+// several hundred kilobytes of script and sets Google cookies, so a plain
+// placeholder with the address and a directions link stands in until then.
+import { site } from '../data/site';
+
+interface Props {
+  class?: string;
+}
+const { class: className = 'aspect-[4/3]' } = Astro.props;
+---
+
+<div class:list={['card relative w-full', className]} data-map>
+  <div class="flex h-full flex-col items-start justify-center gap-4 p-6 sm:p-10" data-map-placeholder>
+    <p class="eyebrow text-muted">Map</p>
+    <p class="text-xl">
+      {site.address.street}<br />
+      {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
+    </p>
+    <div class="flex flex-wrap gap-3">
+      <button type="button" class="btn btn-outline" data-map-load>Show map</button>
+      <a class="btn btn-outline" href={site.mapsUrl} target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>
+    <p class="text-sm text-muted">The map is provided by Google and loads when you choose to show it.</p>
+  </div>
+  <template data-map-frame>
+    <iframe
+      title={`Map showing ${site.name}`}
+      src={site.mapsEmbed}
+      referrerpolicy="no-referrer-when-downgrade"
+      class="absolute inset-0 h-full w-full border-0"></iframe>
+  </template>
+</div>
+
+<script>
+  for (const map of document.querySelectorAll<HTMLElement>('[data-map]')) {
+    map.querySelector('[data-map-load]')?.addEventListener('click', () => {
+      const template = map.querySelector<HTMLTemplateElement>('[data-map-frame]');
+      const frame = template?.content.firstElementChild?.cloneNode(true) as HTMLIFrameElement | undefined;
+      if (!frame) return;
+      map.querySelector('[data-map-placeholder]')?.remove();
+      map.append(frame);
+      frame.focus();
+    });
+  }
+</script>

@@ -1,0 +1,255 @@
+---
+// Preview page for the owner: six interactive options to choose between.
+// Not linked from the navigation, not in the sitemap, and kept out of search.
+// Delete this page (and src/components/examples/) once the choices are made.
+import Base from '../layouts/Base.astro';
+
+const found = import.meta.glob('../components/examples/*.astro', { eager: true }) as Record<
+  string,
+  { default: unknown }
+>;
+const load = (name: string) => found[`../components/examples/${name}.astro`]?.default as any;
+
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+
+const examples = [
+  {
+    id: 'lineage-a',
+    short: 'Lineage A',
+    file: 'LineageScroll',
+    title: 'Lineage A: the belt gets tied as you scroll',
+    how: 'As you scroll, each person in the lineage steps forward in turn and their belt draws across the screen; Back and Next buttons do the same thing for anyone who prefers to click.',
+    where: 'Would live on the home page or the coaches page as a full-width section.',
+  },
+  {
+    id: 'lineage-b',
+    short: 'Lineage B',
+    file: 'LineageExplore',
+    title: 'Lineage B: tap a link in the chain',
+    how: 'One belt with a knot for each person. Tap a knot, or use Previous and Next, to read that person’s story while the belt fills up to them.',
+    where: 'Would live on the coaches page, under Mark’s profile.',
+  },
+  {
+    id: 'lineage-c',
+    short: 'Lineage C',
+    file: 'LineageCards',
+    title: 'Lineage C: cards that turn over',
+    how: 'A row of cards, one per person. Tap a card to turn it over and read the story, or press Play to walk through the whole lineage on its own.',
+    where: 'Would live on the home page, in place of the current lineage section.',
+  },
+  {
+    id: 'video-a',
+    short: 'Video A',
+    file: 'VideoHero',
+    title: 'Video A: montage behind the headline',
+    how: 'A greyed-out training montage plays quietly behind the main headline, with a button to pause it.',
+    where: 'Would replace the top banner of the home page.',
+  },
+  {
+    id: 'video-b',
+    short: 'Video B',
+    file: 'VideoLetters',
+    title: 'Video B: montage inside the letters',
+    how: 'The montage plays only inside the big “Mark Ramos Academy” lettering, while the rest of the band stays a solid colour.',
+    where: 'Would replace the top banner of the home page, or sit just above the footer.',
+  },
+  {
+    id: 'video-c',
+    short: 'Video C',
+    file: 'VideoReveal',
+    title: 'Video C: colour comes back as you look',
+    how: 'The montage starts grey and comes into full colour as it reaches the middle of the screen, or when you point at it.',
+    where: 'Would live part-way down the home page, next to the free week offer.',
+  },
+].map((e) => ({ ...e, Component: load(e.file) }));
+
+const missing = examples.filter((e) => !e.Component);
+---
+
+<Base
+  title="Interactive examples | Mark Ramos Academy"
+  description="Interactive design options for the Mark Ramos Academy website."
+  hideMobileBar
+>
+  <section class="section pb-10 sm:pb-12">
+    <div class="wrap max-w-3xl">
+      <p class="eyebrow text-muted">For review only</p>
+      <h1 class="mt-3 text-5xl sm:text-7xl">Interactive examples</h1>
+      <p class="mt-6 text-lg">
+        These are options to choose between, not finished pages. There are three ways to show the lineage and three ways
+        to use the training montage. Try each one, then tell us which you like. We will build only the ones you pick.
+      </p>
+      <p class="mt-4 text-muted">
+        The colour switcher in the corner still works here, so you can see every option in each colour set. This page is
+        hidden from search engines and is not linked from the menu.
+      </p>
+      {
+        missing.length > 0 && (
+          <p class="mt-4 border-l-4 border-brand pl-4">
+            Not ready yet: {missing.map((e) => e.short).join(', ')}.
+          </p>
+        )
+      }
+    </div>
+  </section>
+
+  <nav aria-label="Examples on this page" class="exp-jump sticky z-20 border-y border-line bg-surface" data-exp-jump>
+    <ul class="wrap exp-jump-list">
+      {
+        examples.map((e, i) => (
+          <li class:list={[i === 3 && 'exp-jump-gap']}>
+            <a href={`#${e.id}`} class="exp-jump-link" data-exp-link={e.id}>
+              {e.short}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+
+  {
+    examples.map((e, i) => (
+      <div id={e.id} class="exp-block" data-exp-block>
+        <header class="exp-strip bg-dark text-dark-ink">
+          <div class="wrap py-8 sm:py-10">
+            <p class="eyebrow opacity-80">
+              Option {i + 1} of {examples.length}
+            </p>
+            <h2 class="mt-2 text-3xl sm:text-5xl">{e.title}</h2>
+            <p class="mt-3 max-w-3xl">{e.how}</p>
+            <p class="mt-2 max-w-3xl opacity-80">{e.where}</p>
+          </div>
+        </header>
+        {e.Component ? (
+          <e.Component />
+        ) : (
+          <div class="wrap section">
+            <p class="text-muted">This example is not ready yet.</p>
+          </div>
+        )}
+      </div>
+    ))
+  }
+
+  <section class="section border-t border-line">
+    <div class="wrap max-w-3xl">
+      <h2 class="text-4xl sm:text-5xl">Which ones do you like?</h2>
+      <p class="mt-4">
+        Pick one lineage option and one video option, or mix parts of them. Every option keeps working with the colour
+        sets, on phones, for keyboard users and for people who turn off motion.
+      </p>
+      <p class="mt-6"><a class="link" href="#main">Back to the top</a></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .exp-jump {
+    top: 4rem; /* below the site header (h-16) */
+  }
+  @media (min-width: 640px) {
+    .exp-jump {
+      top: 5rem; /* sm:h-20 */
+    }
+  }
+  .exp-jump-list {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-block: 0.25rem;
+  }
+  .exp-jump-list::-webkit-scrollbar {
+    display: none;
+  }
+  .exp-jump-gap {
+    margin-left: auto;
+  }
+  @media (max-width: 767px) {
+    .exp-jump-gap {
+      margin-left: 0.75rem;
+    }
+  }
+  .exp-jump-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    text-decoration: none;
+    color: var(--ink);
+    border-bottom: 4px solid transparent;
+  }
+  .exp-jump-link:hover {
+    border-bottom-color: var(--line);
+  }
+  .exp-jump-link[aria-current='location'] {
+    border-bottom-color: var(--brand);
+  }
+  /* The site header and this jump bar are both sticky: keep jump targets and
+     anything focused (including by Shift+Tab) clear of them. */
+  :global(html:has([data-exp-jump])) {
+    scroll-padding-top: 7.5rem;
+  }
+  @media (min-width: 640px) {
+    :global(html:has([data-exp-jump])) {
+      scroll-padding-top: 8.5rem;
+    }
+  }
+  .exp-block {
+    /* Lineage A's sticky stage starts below the header and this jump bar */
+    --lxs-head: 7.5rem;
+    /* ...and stops above the fixed colour switcher on phones */
+    --lxs-foot: 6.5rem;
+  }
+  @media (min-width: 640px) {
+    .exp-block {
+      --lxs-head: 8.5rem;
+    }
+  }
+  @media (min-width: 768px) {
+    .exp-block {
+      --lxs-foot: 0px;
+    }
+  }
+</style>
+
+<script>
+  // Mark the jump link for the example currently on screen.
+  for (const nav of document.querySelectorAll<HTMLElement>('[data-exp-jump]')) {
+    const links = new Map<string, HTMLAnchorElement>();
+    nav.querySelectorAll<HTMLAnchorElement>('[data-exp-link]').forEach((a) => links.set(a.dataset.expLink!, a));
+    const blocks = [...document.querySelectorAll<HTMLElement>('[data-exp-block]')];
+    if (!('IntersectionObserver' in window) || !blocks.length) continue;
+
+    const visible = new Set<string>();
+    const update = () => {
+      const current = blocks.find((b) => visible.has(b.id))?.id;
+      links.forEach((a, id) => {
+        if (id === current) {
+          a.setAttribute('aria-current', 'location');
+          // Keep the current link in view inside the bar only; never move the page.
+          const list = a.closest('ul');
+          const li = a.parentElement;
+          if (list && li && list.scrollWidth > list.clientWidth) {
+            const left = li.offsetLeft - list.offsetLeft;
+            if (left < list.scrollLeft || left + li.offsetWidth > list.scrollLeft + list.clientWidth)
+              list.scrollLeft = left - 16;
+          }
+        } else a.removeAttribute('aria-current');
+      });
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) (en.isIntersecting ? visible.add : visible.delete).call(visible, en.target.id);
+        update();
+      },
+      { rootMargin: '-40% 0px -55% 0px' },
+    );
+    blocks.forEach((b) => io.observe(b));
+  }
+</script>

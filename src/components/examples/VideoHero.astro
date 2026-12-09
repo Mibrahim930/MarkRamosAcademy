@@ -1,0 +1,331 @@
+---
+// Example A: full-screen montage hero. The academy's training reel plays
+// behind the content, greyed out and darkened, only while the section is on
+// screen. Without JavaScript, with reduced motion, or with Save-Data on, the
+// visitor sees a still photo with the same grey treatment instead.
+import { getImage } from 'astro:assets';
+import teamNogi from '../../assets/photos/team-nogi.jpg';
+
+interface Props {
+  /** Use 'h1' when this is the page's main hero. */
+  headingLevel?: 'h1' | 'h2';
+  eyebrow?: string;
+  title?: string;
+  lede?: string;
+}
+const {
+  headingLevel: Heading = 'h2',
+  eyebrow = 'Lodi, New Jersey',
+  title = 'Come train with us',
+  lede = 'Brazilian Jiu-Jitsu for every level, and your first week is on us.',
+} = Astro.props;
+
+const poster = await getImage({ src: teamNogi, widths: [800, 1600], format: 'webp' });
+const posterSrc = poster.src;
+const posterSrcSet = poster.srcSet.attribute;
+// Unique per instance so more than one hero can sit on a page.
+const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class="vxh-root" data-vxh-root aria-labelledby={headingId}>
+  <div class="vxh-media" aria-hidden="true">
+    <img
+      class="vxh-poster"
+      src={posterSrc}
+      srcset={posterSrcSet}
+      sizes="100vw"
+      alt=""
+      loading="eager"
+      decoding="async"
+    />
+    <video
+      class="vxh-video"
+      data-vxh-video
+      data-vxh-src="/video/mra-reel.mp4"
+      poster={posterSrc}
+      muted
+      loop
+      playsinline
+      preload="none"
+      disablepictureinpicture
+      tabindex="-1"
+    ></video>
+    <div class="vxh-scrim"></div>
+  </div>
+
+  <div class="vxh-content wrap">
+    <p class="vxh-eyebrow eyebrow">{eyebrow}</p>
+    <Heading id={headingId} class="vxh-title">{title}</Heading>
+    <p class="vxh-lede">{lede}</p>
+    <div class="vxh-actions">
+      <a class="btn vxh-btn-primary" href="/free-week/">Book my free week</a>
+      <a class="btn vxh-btn-outline" href="/schedule/">See the schedule</a>
+    </div>
+    <slot />
+  </div>
+
+  <button type="button" class="vxh-toggle" data-vxh-toggle data-vxh-paused hidden>
+    <span class="vxh-icon" aria-hidden="true">
+      <span class="vxh-icon-pause"></span>
+      <span class="vxh-icon-play"></span>
+    </span>
+    <span data-vxh-label>Play video</span>
+  </button>
+</section>
+
+<style>
+  .vxh-root {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    min-height: 85vh;
+    min-height: 85svh;
+    overflow: hidden;
+    background: #0b0b0b;
+    color: #fff;
+  }
+
+  .vxh-media,
+  .vxh-poster,
+  .vxh-video,
+  .vxh-scrim {
+    position: absolute;
+    inset: 0;
+  }
+  .vxh-media { z-index: -1; }
+
+  .vxh-poster,
+  .vxh-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Portrait source: keep the mat action (upper middle) in frame when cropped wide. */
+    object-position: 50% 35%;
+    filter: grayscale(1) contrast(1.1) brightness(0.55);
+  }
+
+  .vxh-video {
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .vxh-root[data-vxh-playing] .vxh-video { opacity: 1; }
+
+  .vxh-scrim {
+    /* Keeps white text at AA contrast over the brightest frames. */
+    background:
+      linear-gradient(to top, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.35) 55%, rgb(0 0 0 / 0.2) 100%),
+      rgb(0 0 0 / 0.25);
+  }
+
+  .vxh-content {
+    position: relative;
+    padding-top: 6rem;
+    padding-bottom: 6.5rem;
+  }
+
+  .vxh-eyebrow { color: #fff; margin: 0 0 1rem; }
+
+  .vxh-title {
+    margin: 0;
+    max-width: 12ch;
+    font-size: clamp(3.25rem, 13vw, 11rem);
+    line-height: 0.9;
+    letter-spacing: 0;
+    color: #fff;
+    overflow-wrap: break-word;
+  }
+
+  .vxh-lede {
+    margin: 1.5rem 0 0;
+    max-width: 38rem;
+    font-size: clamp(1.0625rem, 2.2vw, 1.3rem);
+    color: #fff;
+  }
+
+  .vxh-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+
+  .vxh-btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .vxh-btn-outline {
+    border-color: #fff;
+    color: #fff;
+  }
+  .vxh-btn-outline:hover {
+    background: #fff;
+    color: #0b0b0b;
+  }
+
+  .vxh-root :focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+
+  .vxh-toggle {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.9rem;
+    border: 2px solid #fff;
+    background: rgb(0 0 0 / 0.6);
+    color: #fff;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .vxh-toggle[hidden] { display: none; }
+  .vxh-toggle:hover { background: #fff; color: #0b0b0b; }
+  .vxh-toggle[data-vxh-paused] { background: #fff; color: #0b0b0b; }
+
+  .vxh-icon {
+    position: relative;
+    display: inline-block;
+    width: 12px;
+    height: 14px;
+  }
+  /* Pause glyph: two bars. Play glyph: a triangle. The shape, not the colour, shows the state. */
+  .vxh-icon-pause {
+    position: absolute;
+    inset: 0;
+    border-left: 4px solid currentColor;
+    border-right: 4px solid currentColor;
+  }
+  .vxh-icon-play {
+    position: absolute;
+    top: 0;
+    left: 1px;
+    display: none;
+    width: 0;
+    height: 0;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-left: 11px solid currentColor;
+  }
+  .vxh-toggle[data-vxh-paused] .vxh-icon-pause { display: none; }
+  .vxh-toggle[data-vxh-paused] .vxh-icon-play { display: block; }
+
+  @media (max-width: 480px) {
+    .vxh-content { padding-bottom: 5.5rem; }
+    .vxh-actions .btn { width: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vxh-video { transition: none; }
+  }
+</style>
+
+<script>
+  type VxhConnection = { saveData?: boolean };
+
+  function vxhInit(root: HTMLElement) {
+    if (root.dataset.vxhReady) return;
+    root.dataset.vxhReady = '1';
+
+    const video = root.querySelector<HTMLVideoElement>('[data-vxh-video]');
+    const toggle = root.querySelector<HTMLButtonElement>('[data-vxh-toggle]');
+    const label = toggle?.querySelector<HTMLElement>('[data-vxh-label]');
+    if (!video || !toggle || !label) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const conn = (navigator as Navigator & { connection?: VxhConnection }).connection;
+    const saveData = Boolean(conn && conn.saveData);
+
+    // wantsPlay: the visitor's choice (or the default). Starts false when
+    // reduced motion or Save-Data is set, so only a deliberate press plays it.
+    let wantsPlay = !reducedMotion.matches && !saveData;
+    let onScreen = false;
+    let loaded = false;
+
+    // The visible label names the action the button will take; no aria-pressed,
+    // because a changing label and a pressed state should not be combined.
+    const setPressed = (paused: boolean) => {
+      toggle.toggleAttribute('data-vxh-paused', paused);
+      label.textContent = paused ? 'Play video' : 'Pause video';
+    };
+
+    const stop = () => {
+      if (!video.paused) video.pause();
+    };
+
+    const start = () => {
+      if (!loaded) {
+        const src = video.dataset.vxhSrc;
+        if (!src) return;
+        video.src = src;
+        loaded = true;
+      }
+      const attempt = video.play();
+      if (attempt && typeof attempt.catch === 'function') {
+        attempt.catch((err) => {
+          // pause() while the first play() is pending rejects with AbortError;
+          // that is our own stop, not a refusal, so keep the visitor's choice.
+          if (err && err.name === 'AbortError') return;
+          // Autoplay refused by the browser: show the poster and offer Play.
+          wantsPlay = false;
+          setPressed(true);
+          root.removeAttribute('data-vxh-playing');
+        });
+      }
+    };
+
+    const sync = () => {
+      if (wantsPlay && onScreen && !document.hidden) start();
+      else stop();
+      setPressed(!wantsPlay);
+    };
+
+    video.addEventListener('playing', () => root.setAttribute('data-vxh-playing', ''));
+    video.addEventListener('error', () => {
+      root.removeAttribute('data-vxh-playing');
+      wantsPlay = false;
+      setPressed(true);
+      toggle.hidden = true;
+    });
+
+    toggle.addEventListener('click', () => {
+      wantsPlay = !wantsPlay;
+      if (!wantsPlay) root.removeAttribute('data-vxh-playing');
+      sync();
+    });
+
+    reducedMotion.addEventListener('change', (e) => {
+      if (e.matches) {
+        wantsPlay = false;
+        root.removeAttribute('data-vxh-playing');
+        sync();
+      }
+    });
+
+    document.addEventListener('visibilitychange', sync);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) onScreen = entry.isIntersecting;
+        sync();
+      },
+      { threshold: 0.15 }
+    );
+    io.observe(root);
+
+    setPressed(!wantsPlay);
+    toggle.hidden = false;
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-vxh-root]').forEach(vxhInit);
+</script>

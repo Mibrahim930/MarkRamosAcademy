@@ -3,31 +3,56 @@ import '@fontsource/anton/400.css';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
+import antonLatin from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
+import barlowLatin from '@fontsource/barlow/files/barlow-latin-400-normal.woff2?url';
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ThemeSwitcher from '../components/ThemeSwitcher.astro';
+import ChatWidget from '../components/ChatWidget.astro';
 import { site, themes } from '../data/site';
-import { hours, dayNames } from '../data/schedule';
+import { hoursFrom, dayNames } from '../data/schedule';
+import { getSchedule, getAnnouncement } from '../server/content';
+import { config } from '../server/config';
+
+export interface Crumb {
+  name: string;
+  path: string;
+}
 
 interface Props {
   title: string;
   description?: string;
   hideMobileBar?: boolean;
+  /** Trail below Home for the BreadcrumbList, e.g. [{ name: 'Programs', path: '/programs/' }]. */
+  breadcrumbs?: Crumb[];
+  /** Extra schema.org nodes for this page (added to the page's JSON-LD graph). */
+  schema?: Record<string, unknown>[];
 }
 
-const { title, description = site.description, hideMobileBar = false } = Astro.props;
-const canonical = new URL(Astro.url.pathname, site.url).href;
+const { title, description = site.description, hideMobileBar = false, breadcrumbs = [], schema = [] } = Astro.props;
+const abs = (path: string) => new URL(path, site.url).href;
+const canonical = abs(Astro.url.pathname);
+const shareImage = abs('/og.png');
 const themeIds = themes.map((t) => t.id);
+const hours = hoursFrom((await getSchedule()).classes);
+const announcement = await getAnnouncement();
 
-const businessData = {
-  '@context': 'https://schema.org',
+// 79 S Main St, Lodi NJ 07644, from the US Census Bureau geocoder
+// (geocoding.geo.census.gov, Public_AR_Current benchmark), December 2026.
+const geo = { latitude: 40.87082, longitude: -74.08806 };
+
+const business = {
   '@type': 'SportsActivityLocation',
+  '@id': `${site.url}/#academy`,
   name: site.name,
   description: site.description,
-  url: site.url,
-  telephone: site.phone.display,
+  url: abs('/'),
+  telephone: site.phone.href.replace('tel:', ''),
   email: site.email,
+  image: shareImage,
+  logo: abs('/icon-512.png'),
+  foundingDate: String(site.founded),
   address: {
     '@type': 'PostalAddress',
     streetAddress: site.address.street,
@@ -36,6 +61,8 @@ const businessData = {
     postalCode: site.address.zip,
     addressCountry: 'US',
   },
+  geo: { '@type': 'GeoCoordinates', ...geo },
+  hasMap: site.mapsUrl,
   sameAs: [site.social.instagram, site.social.facebook],
   openingHoursSpecification: hours
     .filter((h) => h.opens && h.closes)
@@ -45,6 +72,23 @@ const businessData = {
       opens: h.opens,
       closes: h.closes,
     })),
+};
+
+const breadcrumbList = breadcrumbs.length
+  ? {
+      '@type': 'BreadcrumbList',
+      itemListElement: [{ name: 'Home', path: '/' }, ...breadcrumbs].map((crumb, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: crumb.name,
+        item: abs(crumb.path),
+      })),
+    }
+  : null;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [business, ...(breadcrumbList ? [breadcrumbList] : []), ...schema],
 };
 ---
 
@@ -56,14 +100,29 @@ const businessData = {
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    <link rel="preload" href={antonLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={barlowLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <!-- Preview build: keep search engines out until launch. -->
-    <meta name="robots" content="noindex" />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${site.name}: Brazilian Jiu-Jitsu in Lodi, NJ`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={shareImage} />
+    <meta name="twitter:image:alt" content={`${site.name}: Brazilian Jiu-Jitsu in Lodi, NJ`} />
+    {/* Search engines stay out until ALLOW_INDEXING=true is set at launch. */}
+    {!config.allowIndexing && <meta name="robots" content="noindex" />}
     <script is:inline define:vars={{ themeIds }}>
       // Apply the chosen colour theme before first paint (?theme=sky or last choice).
       (function () {
@@ -75,7 +134,7 @@ const businessData = {
         if (chosen && themeIds.includes(chosen)) document.documentElement.dataset.theme = chosen;
       })();
     </script>
-    <script type="application/ld+json" set:html={JSON.stringify(businessData)} />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
   <body class:list={[!hideMobileBar && 'pb-16 md:pb-0']}>
     <a
@@ -83,24 +142,53 @@ const businessData = {
       class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
       >Skip to content</a
     >
+    {
+      announcement.enabled && announcement.text && (
+        <div
+          role="region"
+          aria-label="Announcement"
+          class="bg-brand px-4 py-2 text-center text-sm font-semibold text-brand-ink"
+        >
+          {announcement.href ? (
+            <a href={announcement.href} class="underline underline-offset-4">
+              {announcement.text}
+            </a>
+          ) : (
+            announcement.text
+          )}
+        </div>
+      )
+    }
     <Header />
-    <main id="main">
+    <main id="main" tabindex="-1" class="outline-none">
       <slot />
     </main>
     <Footer />
 
     {
       !hideMobileBar && (
-        <div class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 border-t-2 border-ink md:hidden">
+        <nav
+          aria-label="Quick actions"
+          class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 border-t-2 border-ink md:hidden"
+        >
           <a href="/free-week/" class="btn btn-primary min-h-16">
             Free week
           </a>
           <a href={site.phone.href} class="btn min-h-16 bg-ink text-bg">
             Call us
           </a>
-        </div>
+        </nav>
       )
     }
-    <ThemeSwitcher liftOnMobile={!hideMobileBar} />
+    {config.showThemeSwitcher && <ThemeSwitcher liftOnMobile={!hideMobileBar} />}
+    {config.chatEnabled && <ChatWidget liftOnMobile={!hideMobileBar} />}
   </body>
 </html>
+
+<style is:global>
+  /* Room under the footer's last row so the fixed chat launcher and theme
+     switcher never sit on the copyright line or the privacy link. */
+  body:has([data-mrc-root], [data-theme-switcher]) footer > .wrap:last-child {
+    padding-bottom: 7rem;
+  }
+</style>

@@ -1,12 +1,35 @@
 ---
 import Base from '../layouts/Base.astro';
 import { site } from '../data/site';
-import { classes, scheduleIsSample } from '../data/schedule';
+import { formatTime } from '../data/schedule';
+import { getSchedule } from '../server/content';
+import { config } from '../server/config';
+import { upcomingSlots } from '../server/slots';
+import { academyParts, addDays, formatDateLong } from '../server/time';
+import { turnstileEnabled } from '../server/turnstile';
+import type { Slot } from '../server/types';
 
-// Only classes open to new students are offered for booking.
-const trialClasses = classes
-  .filter((c) => c.trial)
-  .map(({ day, start, end, name, program, style }) => ({ day, start, end, name, program, style }));
+const { classes, isSample: scheduleIsSample } = await getSchedule();
+const now = new Date();
+const today = academyParts(now).date;
+const tomorrow = addDays(today, 1);
+
+// Every bookable class for every audience; the script shows the ones that
+// suit the visitor's answer to step 1.
+const byDate = new Map<string, Slot[]>();
+for (const slot of upcomingSlots(classes, now)) {
+  byDate.set(slot.date, [...(byDate.get(slot.date) ?? []), slot]);
+}
+const days = [...byDate].map(([date, slots]) => {
+  const label = formatDateLong(date);
+  return {
+    label: date === today ? `Today, ${label}` : date === tomorrow ? `Tomorrow, ${label}` : label,
+    slots,
+  };
+});
+
+const turnstileSiteKey = turnstileEnabled() ? config.turnstileSiteKey : undefined;
+const renderedAt = now.getTime();
 ---
 
 <Base
@@ -27,35 +50,74 @@ const trialClasses = classes
   <section class="section">
     <div class="wrap grid gap-10 lg:grid-cols-[1.3fr_0.7fr]">
       <div>
-        <p class="card mb-6 border-l-8 border-l-brand px-4 py-3 text-sm">
-          <strong>Preview.</strong> This form shows how booking will work. Nothing is sent or saved yet
-          {scheduleIsSample && ', and the class times are samples'}.
-        </p>
+        {
+          scheduleIsSample && (
+            <p class="card mb-6 border-l-8 border-l-brand px-4 py-3 text-sm">
+              <strong>Sample timetable.</strong> These class times are placeholders until the academy confirms its
+              schedule. Please call before your first visit.
+            </p>
+          )
+        }
 
-        <ol class="mb-8 grid grid-cols-3 gap-2 text-sm font-semibold uppercase tracking-widest" data-progress>
-          <li class="border-t-4 border-brand pt-2" data-progress-step="1">1. Who</li>
+        <noscript>
+          <p class="card mb-6 border-l-8 border-l-brand px-4 py-3">
+            Online booking needs JavaScript. To book without it, call us on{" "}
+            <a class="link" href={site.phone.href}>{site.phone.display}</a>.
+          </p>
+        </noscript>
+
+        <ol class="mb-8 grid scroll-mt-28 grid-cols-3 gap-2 text-sm font-semibold uppercase tracking-widest" data-progress>
+          <li class="border-t-4 border-brand pt-2" data-progress-step="1" aria-current="step">1. Who</li>
           <li class="border-t-4 border-line pt-2 text-muted" data-progress-step="2">2. Class</li>
           <li class="border-t-4 border-line pt-2 text-muted" data-progress-step="3">3. Details</li>
         </ol>
 
-        <form novalidate data-trial-form data-classes={JSON.stringify(trialClasses)}>
+        <form novalidate data-trial-form>
           <!-- Step 1 -->
-          <fieldset class="field" data-step="1">
+          <fieldset class="field" data-step="1" aria-describedby="err-who">
             <legend class="font-display! text-4xl! normal-case! tracking-normal! sm:text-5xl!">Who is training?</legend>
             <div class="mt-5 grid gap-3">
               <label class="choice"><input type="radio" name="who" value="adult" required /> Me (adult or teen)</label>
               <label class="choice"><input type="radio" name="who" value="child" /> My child</label>
               <label class="choice"><input type="radio" name="who" value="both" /> Both of us</label>
             </div>
+            <p id="err-who" class="mt-2 font-semibold text-brand-text" data-field-error="who" hidden></p>
           </fieldset>
 
           <!-- Step 2 -->
-          <fieldset class="field" data-step="2" hidden>
-            <legend class="font-display! text-4xl! normal-case! tracking-normal! sm:text-5xl!"
-              >Pick your first class</legend
-            >
+          <fieldset class="field" data-step="2" aria-describedby="err-slot" hidden>
+            <legend class="font-display! text-4xl! normal-case! tracking-normal! sm:text-5xl!">Pick your first class</legend>
             <p class="mt-2 text-muted">Showing the next two weeks. All times are Eastern.</p>
-            <div class="mt-5 space-y-6" data-slots></div>
+            <div class="mt-5 space-y-6">
+              {
+                days.map((day) => (
+                  <div data-day>
+                    <h3 class="text-2xl">{day.label}</h3>
+                    <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                      {day.slots.map((s) => (
+                        <label class="choice" data-program={s.program}>
+                          <input
+                            type="radio"
+                            name="slot"
+                            value={`${s.date}T${s.start}`}
+                            data-class-name={s.name}
+                            required
+                          />
+                          <span>
+                            {formatTime(s.start)} to {formatTime(s.end)} · {s.name} ({s.style})
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              }
+            </div>
+            <p class="mt-5" data-no-slots hidden>
+              There are no open classes for this group in the next two weeks. Call us on{" "}
+              <a class="link" href={site.phone.href}>{site.phone.display}</a> and we will find a time that works.
+            </p>
+            <p id="err-slot" class="mt-4 font-semibold text-brand-text" data-field-error="slot" hidden></p>
           </fieldset>
 
           <!-- Step 3 -->
@@ -63,28 +125,42 @@ const trialClasses = classes
             <legend class="font-display! text-4xl! normal-case! tracking-normal! sm:text-5xl!">Your details</legend>
             <div class="mt-5 grid gap-4 sm:grid-cols-2">
               <div>
-                <label for="first">First name</label>
-                <input id="first" name="first" autocomplete="given-name" required />
+                <label for="firstName">First name</label>
+                <input id="firstName" name="firstName" autocomplete="given-name" maxlength="60" required aria-describedby="err-firstName" />
+                <p id="err-firstName" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="firstName" hidden></p>
               </div>
               <div>
-                <label for="last">Last name</label>
-                <input id="last" name="last" autocomplete="family-name" required />
+                <label for="lastName">Last name</label>
+                <input id="lastName" name="lastName" autocomplete="family-name" maxlength="60" required aria-describedby="err-lastName" />
+                <p id="err-lastName" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="lastName" hidden></p>
               </div>
               <div>
                 <label for="email">Email</label>
-                <input id="email" name="email" type="email" autocomplete="email" required />
+                <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required aria-describedby="err-email" />
+                <p id="err-email" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="email" hidden></p>
               </div>
               <div>
                 <label for="phone">Mobile phone</label>
-                <input id="phone" name="phone" type="tel" autocomplete="tel" required />
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  autocomplete="tel"
+                  maxlength="30"
+                  required
+                  aria-describedby="err-phone"
+                />
+                <p id="err-phone" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="phone" hidden></p>
               </div>
               <div data-child-fields hidden>
-                <label for="child">Child's first name</label>
-                <input id="child" name="child" />
+                <label for="childName">Child's first name</label>
+                <input id="childName" name="childName" maxlength="60" aria-describedby="err-childName" />
+                <p id="err-childName" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="childName" hidden></p>
               </div>
               <div data-child-fields hidden>
                 <label for="childAge">Child's age</label>
-                <input id="childAge" name="childAge" type="number" min="3" max="17" inputmode="numeric" />
+                <input id="childAge" name="childAge" type="number" min="3" max="17" step="1" inputmode="numeric" aria-describedby="err-childAge" />
+                <p id="err-childAge" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="childAge" hidden></p>
               </div>
               <div class="sm:col-span-2">
                 <label for="experience">Experience</label>
@@ -95,51 +171,32 @@ const trialClasses = classes
                 </select>
               </div>
             </div>
-            <p class="mt-4 text-sm text-muted">
-              We use your details only to confirm and remind you about your class. A parent or guardian must book for
-              anyone under 18.
+
+            {/* Left empty by people; bots that fill every field give themselves away. */}
+            <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+              <label for="website">Website</label>
+              <input id="website" name="website" tabindex="-1" autocomplete="off" />
+            </div>
+            <input type="hidden" name="renderedAt" value={renderedAt} />
+
+            {turnstileSiteKey && <div class="cf-turnstile mt-6" data-sitekey={turnstileSiteKey} data-theme="light" />}
+
+            <p class="mt-6 text-sm text-muted">
+              We use your details only to confirm and remind you about your class. See our{" "}
+              <a class="link" href="/privacy/">privacy policy</a>. A parent or guardian must book for anyone under 18.
             </p>
           </fieldset>
 
-          <p class="mt-4 font-semibold text-brand" role="alert" data-error hidden></p>
+          <p class="mt-6 font-semibold text-brand-text" role="alert" aria-live="assertive" data-error hidden></p>
 
           <div class="mt-8 flex flex-wrap gap-3">
             <button type="button" class="btn btn-outline" data-back hidden>Back</button>
             <button type="button" class="btn btn-primary" data-next>Continue</button>
-            <button type="submit" class="btn btn-primary" data-submit hidden>Book my free week</button>
+            <button type="submit" class="btn btn-primary disabled:cursor-wait disabled:opacity-70" data-submit hidden
+              >Book my free week</button
+            >
           </div>
         </form>
-
-        <!-- Confirmation -->
-        <div data-confirmation hidden tabindex="-1">
-          <p class="eyebrow text-muted">You're booked (preview)</p>
-          <h2 class="mt-3 text-5xl sm:text-6xl">See you on the mats, <span data-c-name></span></h2>
-          <dl class="card mt-8 grid gap-4 p-6 sm:grid-cols-2">
-            <div>
-              <dt class="eyebrow text-muted">First class</dt>
-              <dd class="mt-1 text-xl font-semibold" data-c-class></dd>
-            </div>
-            <div>
-              <dt class="eyebrow text-muted">Where</dt>
-              <dd class="mt-1 text-xl font-semibold">
-                {site.address.street}, {site.address.city}, {site.address.state}
-              </dd>
-            </div>
-          </dl>
-          <ul class="mt-6 space-y-2.5">
-            <li>Arrive 15 minutes early so a coach can show you around.</li>
-            <li>Wear a T-shirt and shorts without zips or pockets, and bring water.</li>
-            <li>Your free week runs for seven days from this class.</li>
-          </ul>
-          <p class="mt-6 text-sm text-muted">
-            When booking goes live you will also get a confirmation email with a calendar invite, and a reminder the
-            day before.
-          </p>
-          <div class="mt-8 flex flex-wrap gap-3">
-            <a class="btn btn-primary" href={site.mapsUrl} target="_blank" rel="noopener">Get directions</a>
-            <a class="btn btn-outline" href="/first-class/">What to expect</a>
-          </div>
-        </div>
       </div>
 
       <aside class="space-y-4">
@@ -163,150 +220,225 @@ const trialClasses = classes
         <div class="card p-6">
           <h2 class="text-3xl">Rather talk first?</h2>
           <p class="mt-3">
-            Call <a class="link" href={site.phone.href}>{site.phone.display}</a> or email
+            Call <a class="link" href={site.phone.href}>{site.phone.display}</a> or email{" "}
             <a class="link break-all" href={`mailto:${site.email}`}>{site.email}</a>.
           </p>
         </div>
       </aside>
     </div>
   </section>
+  {turnstileSiteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </Base>
 
 <script>
-  interface Slot {
-    day: string;
-    start: string;
-    end: string;
-    name: string;
-    program: string;
-    style: string;
-  }
-
   const form = document.querySelector<HTMLFormElement>('[data-trial-form]');
   if (form) {
-    const slots: Slot[] = JSON.parse(form.dataset.classes ?? '[]');
     const steps = [...form.querySelectorAll<HTMLFieldSetElement>('[data-step]')];
-    const slotBox = form.querySelector<HTMLElement>('[data-slots]')!;
+    const days = [...form.querySelectorAll<HTMLElement>('[data-day]')];
+    const noSlots = form.querySelector<HTMLElement>('[data-no-slots]')!;
     const back = form.querySelector<HTMLButtonElement>('[data-back]')!;
     const next = form.querySelector<HTMLButtonElement>('[data-next]')!;
     const submit = form.querySelector<HTMLButtonElement>('[data-submit]')!;
     const error = form.querySelector<HTMLElement>('[data-error]')!;
     const progress = [...document.querySelectorAll<HTMLElement>('[data-progress-step]')];
-    const confirmation = document.querySelector<HTMLElement>('[data-confirmation]')!;
-    const dayIndex = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    // Which step each server field error belongs to.
+    const stepOf: Record<string, number> = { who: 1, slot: 2 };
     let current = 1;
+    let busy = false;
 
-    const fmtTime = (hhmm: string) => {
-      const [h, m] = hhmm.split(':').map(Number);
-      const hour = h % 12 === 0 ? 12 : h % 12;
-      return `${hour}${m ? ':' + String(m).padStart(2, '0') : ''}${h >= 12 ? 'pm' : 'am'}`;
-    };
-    const who = () => (new FormData(form).get('who') as string | null) ?? '';
+    const value = (name: string) => String(new FormData(form).get(name) ?? '').trim();
 
-    function renderSlots() {
-      const audience = who();
-      const wanted = slots.filter((s) =>
-        audience === 'child' ? s.program === 'kids' : audience === 'adult' ? s.program !== 'kids' : true,
-      );
-      slotBox.replaceChildren();
-      const now = new Date();
-      for (let offset = 0; offset < 14; offset++) {
-        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-        const todays = wanted
-          .filter((s) => s.day === dayIndex[date.getDay()])
-          .filter((s) => {
-            if (offset > 0) return true;
-            const [h, m] = s.start.split(':').map(Number);
-            return h * 60 + m > now.getHours() * 60 + now.getMinutes() + 60; // at least an hour away
-          })
-          .sort((a, b) => a.start.localeCompare(b.start));
-        if (!todays.length) continue;
-
-        const label = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-        const group = document.createElement('div');
-        const heading = document.createElement('h3');
-        heading.className = 'text-2xl';
-        heading.textContent = offset === 0 ? `Today, ${label}` : label;
-        const list = document.createElement('div');
-        list.className = 'mt-2 grid gap-2 sm:grid-cols-2';
-        for (const s of todays) {
-          const option = document.createElement('label');
-          option.className = 'choice';
-          const input = document.createElement('input');
-          input.type = 'radio';
-          input.name = 'slot';
-          input.required = true;
-          input.value = `${label} at ${fmtTime(s.start)} · ${s.name}`;
-          const text = document.createElement('span');
-          text.textContent = `${fmtTime(s.start)} – ${fmtTime(s.end)} · ${s.name} (${s.style})`;
-          option.append(input, text);
-          list.append(option);
+    function filterSlots() {
+      const who = value('who');
+      let shown = 0;
+      for (const day of days) {
+        let visible = 0;
+        for (const option of day.querySelectorAll<HTMLElement>('[data-program]')) {
+          const kids = option.dataset.program === 'kids';
+          const fits = who === 'child' ? kids : who === 'adult' ? !kids : true;
+          option.hidden = !fits;
+          const input = option.querySelector('input')!;
+          input.disabled = !fits;
+          if (!fits) input.checked = false;
+          if (fits) visible++;
         }
-        group.append(heading, list);
-        slotBox.append(group);
+        day.hidden = visible === 0;
+        shown += visible;
       }
+      noSlots.hidden = shown > 0;
+    }
+
+    function clearErrors() {
+      error.hidden = true;
+      error.textContent = '';
+      for (const el of form.querySelectorAll<HTMLElement>('[data-field-error]')) {
+        el.hidden = true;
+        el.textContent = '';
+      }
+      for (const el of form.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
+    }
+
+    function showFieldError(name: string, message: string) {
+      const slot = form.querySelector<HTMLElement>(`[data-field-error="${name}"]`);
+      if (slot) {
+        slot.textContent = message;
+        slot.hidden = false;
+      }
+      const el = form.querySelector<HTMLElement>(`[name="${name}"]`);
+      if (el && el.getAttribute('type') !== 'radio') el.setAttribute('aria-invalid', 'true');
+    }
+
+    function focusField(name: string) {
+      const target =
+        form.querySelector<HTMLElement>(`[name="${name}"]:checked`) ??
+        form.querySelector<HTMLElement>(`[name="${name}"]:not(:disabled)`);
+      target?.focus();
     }
 
     function show(step: number) {
       current = step;
       for (const fs of steps) fs.hidden = Number(fs.dataset.step) !== step;
       for (const p of progress) {
-        const reached = Number(p.dataset.progressStep) <= step;
-        p.style.borderColor = reached ? 'var(--brand)' : 'var(--line)';
-        p.classList.toggle('text-muted', !reached);
-        if (Number(p.dataset.progressStep) === step) p.setAttribute('aria-current', 'step');
+        const n = Number(p.dataset.progressStep);
+        p.classList.toggle('border-brand', n <= step);
+        p.classList.toggle('border-line', n > step);
+        p.classList.toggle('text-muted', n > step);
+        if (n === step) p.setAttribute('aria-current', 'step');
         else p.removeAttribute('aria-current');
       }
       back.hidden = step === 1;
       next.hidden = step === 3;
       submit.hidden = step !== 3;
-      error.hidden = true;
+      if (step === 2) filterSlots();
       if (step === 3) {
-        const child = who() !== 'adult';
+        const child = value('who') !== 'adult';
         for (const el of form.querySelectorAll<HTMLElement>('[data-child-fields]')) {
           el.hidden = !child;
           el.querySelector('input')!.required = child;
         }
       }
-      steps[step - 1].querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true });
+      const fs = steps[step - 1];
+      (fs.querySelector<HTMLElement>('input:checked') ?? fs.querySelector<HTMLElement>('input:not(:disabled), select'))?.focus({
+        preventScroll: true,
+      });
+      document.querySelector('[data-progress]')!.scrollIntoView({ block: 'start' });
     }
 
+    const stepMessages: Record<number, string> = {
+      1: 'Choose who is training to continue.',
+      2: 'Choose a class to continue.',
+      3: 'Please fix the highlighted fields.',
+    };
+    const fieldMessages: Record<string, string> = {
+      firstName: 'Enter your first name.',
+      lastName: 'Enter your last name.',
+      email: 'Enter a valid email address, like name@example.com.',
+      phone: 'Enter a phone number with area code, like (201) 555-0123.',
+      childName: "Enter your child's first name.",
+      childAge: 'Enter an age from 3 to 17.',
+    };
+
     function stepIsValid(): boolean {
-      const fields = [...steps[current - 1].querySelectorAll<HTMLInputElement>('input, select')].filter(
-        (f) => !f.closest('[hidden]'),
+      clearErrors();
+      const fs = steps[current - 1];
+      const bad = [...fs.querySelectorAll<HTMLInputElement>('input, select')].filter(
+        (f) => !f.disabled && !f.closest('[hidden]') && !f.closest('[aria-hidden="true"]') && !f.checkValidity(),
       );
-      const bad = fields.find((f) => !f.checkValidity());
-      if (!bad) return true;
-      error.textContent =
-        current === 1
-          ? 'Choose who is training to continue.'
-          : current === 2
-            ? 'Choose a class to continue.'
-            : 'Please fill in the highlighted field.';
+      if (current === 3) {
+        const phone = form.querySelector<HTMLInputElement>('#phone')!;
+        const digits = phone.value.replace(/\D/g, '').length;
+        const wellFormed = /^[\d\s().+-]+$/.test(phone.value.trim()) && digits >= 10 && digits <= 15;
+        if (phone.value.trim() && !wellFormed && !bad.includes(phone)) bad.push(phone);
+      }
+      if (!bad.length) return true;
+      const names = [...new Set(bad.map((f) => f.name))];
+      if (current === 1) showFieldError('who', stepMessages[1]);
+      else if (current === 2) showFieldError('slot', stepMessages[2]);
+      else for (const name of names) showFieldError(name, fieldMessages[name] ?? 'Please check this field.');
+      error.textContent = stepMessages[current];
       error.hidden = false;
-      bad.focus();
+      focusField(names[0]);
       return false;
     }
 
     next.addEventListener('click', () => {
-      if (!stepIsValid()) return;
-      if (current === 1) renderSlots();
-      show(current + 1);
+      if (stepIsValid()) show(current + 1);
     });
-    back.addEventListener('click', () => show(current - 1));
+    back.addEventListener('click', () => {
+      clearErrors();
+      show(current - 1);
+    });
 
-    form.addEventListener('submit', (e) => {
+    function setBusy(on: boolean) {
+      busy = on;
+      submit.disabled = on;
+      back.disabled = on;
+      submit.textContent = on ? 'Booking…' : 'Book my free week';
+      form.setAttribute('aria-busy', String(on));
+    }
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!stepIsValid()) return;
-      const data = new FormData(form);
-      // Preview only: nothing leaves the browser. Phase 2 posts this to the booking endpoint.
-      confirmation.querySelector('[data-c-name]')!.textContent = String(data.get('first') ?? '');
-      confirmation.querySelector('[data-c-class]')!.textContent = String(data.get('slot') ?? '');
-      form.hidden = true;
-      document.querySelector<HTMLElement>('[data-progress]')!.hidden = true;
-      confirmation.hidden = false;
-      confirmation.focus();
-      confirmation.scrollIntoView({ block: 'start' });
+      if (busy || !stepIsValid()) return;
+      // Enter pressed on an earlier step moves on rather than submitting.
+      if (current < 3) {
+        show(current + 1);
+        return;
+      }
+
+      // Two classes can start at the same time, so the name says which one.
+      const chosen = form.querySelector<HTMLInputElement>('input[name="slot"]:checked');
+      const [classDate, classStart] = (chosen?.value ?? '').split('T');
+      const payload = {
+        who: value('who'),
+        classDate,
+        classStart,
+        className: chosen?.dataset.className ?? '',
+        firstName: value('firstName'),
+        lastName: value('lastName'),
+        email: value('email'),
+        phone: value('phone'),
+        childName: value('childName'),
+        childAge: value('childAge'),
+        experience: value('experience'),
+        website: value('website'),
+        renderedAt: Number(value('renderedAt')),
+        turnstileToken: value('cf-turnstile-response'),
+      };
+
+      setBusy(true);
+      try {
+        const res = await fetch('/api/book', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          manageUrl?: string;
+          error?: string;
+          fields?: Record<string, string>;
+        };
+        if (res.ok && data.ok && data.manageUrl) {
+          location.assign(`${data.manageUrl}?new=1`);
+          return;
+        }
+
+        const fields = data.fields ?? {};
+        const names = Object.keys(fields);
+        const earliest = Math.min(3, ...names.map((n) => stepOf[n] ?? 3));
+        if (names.length && earliest !== current) show(earliest);
+        clearErrors();
+        for (const name of names) showFieldError(name, fields[name]);
+        error.textContent = data.error ?? 'We could not complete your booking. Please try again.';
+        error.hidden = false;
+        if (names.length) focusField(names.find((n) => (stepOf[n] ?? 3) === earliest)!);
+      } catch {
+        error.textContent = 'We could not reach the academy. Check your connection and try again.';
+        error.hidden = false;
+      }
+      (window as Window & { turnstile?: { reset: () => void } }).turnstile?.reset();
+      setBusy(false);
     });
   }
 </script>

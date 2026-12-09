@@ -1,5 +1,6 @@
 ---
 import { site, nav } from '../data/site';
+import Logo from './Logo.astro';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(href);
@@ -7,18 +8,17 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
 
 <header class="sticky top-0 z-30 border-b border-line bg-bg">
   <div class="wrap flex h-16 items-center justify-between gap-4 sm:h-20">
-    <a href="/" class="flex items-baseline gap-2 no-underline" aria-label={`${site.name} home`}>
-      <span class="font-display text-2xl uppercase leading-none sm:text-3xl">Mark Ramos</span>
-      <span class="eyebrow hidden text-muted sm:inline">Academy</span>
+    <a href="/" class="flex min-h-11 shrink-0 items-center text-ink no-underline" aria-label={`${site.name} home`}>
+      <Logo class="h-11 sm:h-[52px]" label="" />
     </a>
 
-    <nav aria-label="Main" class="hidden items-center gap-7 md:flex">
+    <nav aria-label="Main" class="hidden items-center gap-3 md:flex lg:gap-7">
       {
         nav.map((item) => (
           <a
             href={item.href}
             aria-current={isCurrent(item.href) ? 'page' : undefined}
-            class="py-2 text-sm font-semibold uppercase tracking-widest no-underline decoration-brand decoration-4 underline-offset-8 hover:underline aria-[current=page]:underline"
+            class="whitespace-nowrap py-2 text-sm font-semibold uppercase tracking-wide no-underline lg:tracking-widest decoration-brand-text decoration-4 underline-offset-8 hover:underline aria-[current=page]:underline"
           >
             {item.label}
           </a>

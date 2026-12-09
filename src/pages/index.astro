@@ -3,13 +3,19 @@ import Base from '../layouts/Base.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
 import ScheduleTable from '../components/ScheduleTable.astro';
 import Reviews from '../components/Reviews.astro';
+import Lineage from '../components/Lineage.astro';
+import LineageScroll from '../components/examples/LineageScroll.astro';
+import VideoHero from '../components/examples/VideoHero.astro';
+import { config } from '../server/config';
 import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
+import MapEmbed from '../components/MapEmbed.astro';
 import { site } from '../data/site';
 import { programs } from '../data/programs';
 import { coaches } from '../data/coaches';
 import { faqs } from '../data/faqs';
 
+const interactive = config.siteVariant === 'interactive';
 const head = coaches[0];
 const values = ['Respect', 'Discipline', 'Family', 'Hard work', 'Humility', 'Heart'];
 const credentials = [
@@ -27,7 +33,25 @@ const steps = [
 
 <Base title={`Brazilian Jiu-Jitsu in Lodi, NJ | ${site.name}`}>
   <!-- Hero -->
+  {
+    interactive && (
+      <VideoHero
+        headingLevel="h1"
+        eyebrow="Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ"
+        title="Train with a World Champion"
+        lede="Classes for adults and kids at every level, taught by black belt Mark Ramos. No experience needed, and your first week is free."
+      >
+        <p class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold uppercase tracking-widest">
+          <span aria-hidden="true">★★★★★</span>
+          <span>
+            Rated {site.rating.value} on {site.rating.source}
+          </span>
+        </p>
+      </VideoHero>
+    )
+  }
   <section class="on-hero bg-hero text-hero-ink">
+    {!interactive && (
     <div class="wrap grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:py-24">
       <div>
         <p class="eyebrow hero-muted">Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ</p>
@@ -47,12 +71,21 @@ const steps = [
           <span>Rated {site.rating.value} on {site.rating.source}</span>
         </p>
       </div>
-      <PhotoSlot label="Mark Ramos teaching class" class="aspect-[4/5] w-full max-lg:aspect-[16/10]" />
+      <PhotoSlot eager label="Mark Ramos teaching class" class="aspect-[4/5] w-full max-lg:aspect-[16/10]" />
     </div>
-    <div class="marquee border-t border-current/20 py-3 font-display text-2xl uppercase" aria-hidden="true">
-      <div>
+    )}
+    <div class="marquee border-t border-current/20 py-3 font-display text-2xl uppercase" data-marquee>
+      <div aria-hidden="true">
         {[...values, ...values, ...values, ...values].map((v) => <span>{v} ·</span>)}
       </div>
+      <button
+        type="button"
+        class="absolute inset-y-0 right-0 grid min-w-11 place-items-center bg-hero px-3 font-sans text-xs font-semibold tracking-widest text-hero-ink"
+        aria-pressed="false"
+        data-marquee-toggle
+      >
+        Pause
+      </button>
     </div>
   </section>
 
@@ -118,7 +151,7 @@ const steps = [
         {
           steps.map((s, i) => (
             <li class="border border-line bg-bg p-6">
-              <span class="font-display text-7xl leading-none text-brand" aria-hidden="true">
+              <span class="font-display text-7xl leading-none text-brand-text" aria-hidden="true">
                 {i + 1}
               </span>
               <h3 class="mt-4 text-3xl">{s.title}</h3>
@@ -156,7 +189,7 @@ const steps = [
         <p class="eyebrow text-muted">{head.role}</p>
         <h2 class="mt-3 text-5xl sm:text-7xl">{head.title} {head.name}</h2>
         <div class="belt mt-5 max-w-sm" aria-hidden="true"></div>
-        <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">Black belt, Jiu-Jitsu and Judo</p>
+        <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">4-stripe black belt in Jiu-Jitsu · Black belt in Judo</p>
         <p class="mt-5">{head.bio[0]}</p>
         <ul class="mt-6 grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {
@@ -172,6 +205,16 @@ const steps = [
       </div>
     </div>
   </section>
+
+  {
+    interactive ? (
+      <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
+        <LineageScroll />
+      </div>
+    ) : (
+      <Lineage />
+    )
+  }
 
   <Reviews />
 
@@ -198,8 +241,7 @@ const steps = [
         <h2 class="mt-3 text-5xl sm:text-7xl">{site.address.city}, New Jersey</h2>
         <address class="mt-6 text-xl not-italic">
           {site.address.street}<br />
-          {site.address.city}, {site.address.state}
-          {site.address.zip}
+          {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
         </address>
         <p class="mt-4 text-xl">
           <a class="link" href={site.phone.href}>{site.phone.display}</a>
@@ -209,14 +251,38 @@ const steps = [
           <a class="btn btn-outline" href="/contact/">Contact</a>
         </div>
       </div>
-      <iframe
-        title={`Map showing ${site.name}`}
-        src={site.mapsEmbed}
-        loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade"
-        class="aspect-[4/3] w-full border border-line"></iframe>
+      <MapEmbed class="aspect-[4/3]" />
     </div>
   </section>
 
   <CtaBand />
 </Base>
+
+<script>
+  // Moving text must be pausable (WCAG 2.2.2). Reduced-motion users never see it move.
+  for (const marquee of document.querySelectorAll<HTMLElement>('[data-marquee]')) {
+    const toggle = marquee.querySelector<HTMLButtonElement>('[data-marquee-toggle]');
+    toggle?.addEventListener('click', () => {
+      const paused = marquee.toggleAttribute('data-paused');
+      toggle.setAttribute('aria-pressed', String(paused));
+      toggle.textContent = paused ? 'Play' : 'Pause';
+    });
+  }
+</script>
+
+<style>
+  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
+     phones: the fixed "Free week / Call us" bar, and the colour switcher and
+     chat launcher that sit above it. */
+  @media (max-width: 767px) {
+    .lineage-pin {
+      --lxs-foot: 4.5rem;
+    }
+    .lineage-pin[data-switcher='on'] {
+      --lxs-foot: 10.5rem;
+    }
+    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
+      --lxs-foot: 9rem;
+    }
+  }
+</style>

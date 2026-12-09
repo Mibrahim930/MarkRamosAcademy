@@ -1,0 +1,141 @@
+---
+import { formatTime } from '../../data/schedule';
+import type { Booking, BookingStatus } from '../../server/types';
+
+interface Props {
+  booking: Booking;
+  /** Show a "Saved" marker after this booking was just updated. */
+  justSaved?: boolean;
+  /** Include the class date in the heading (used in the "Recent" list). */
+  showDate?: string;
+}
+
+const { booking: b, justSaved = false, showDate } = Astro.props;
+
+const statusLabel: Record<BookingStatus, string> = {
+  booked: 'Booked',
+  attended: 'Attended',
+  no_show: 'No-show',
+  cancelled: 'Cancelled',
+};
+const actions: { status: BookingStatus; label: string }[] = [
+  { status: 'attended', label: 'Attended' },
+  { status: 'no_show', label: 'No-show' },
+  { status: 'booked', label: 'Booked (undo)' },
+  { status: 'cancelled', label: 'Cancelled' },
+];
+const experience = { none: 'No experience', some: 'Some experience', belt: 'Has a belt' }[b.experience];
+const who = { adult: 'Adult', child: 'Child', both: 'Adult and child' }[b.who];
+const adultName = `${b.firstName} ${b.lastName}`.trim();
+const child = b.childName ? `${b.childName}${b.childAge != null ? `, age ${b.childAge}` : ''}` : null;
+const tel = b.phone.replace(/[^\d+]/g, '');
+const notesId = `notes-${b.id}`;
+---
+
+<article
+  id={`booking-${b.id}`}
+  class="booking card scroll-mt-4 p-4"
+  data-status={b.status}
+  aria-labelledby={`booking-${b.id}-title`}
+>
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <p class="text-sm font-semibold text-muted">
+        {showDate && <>{showDate} · </>}
+        {formatTime(b.classStart)}–{formatTime(b.classEnd)} · {b.className}
+      </p>
+      <h3 id={`booking-${b.id}-title`} class="mt-1">
+        {
+          b.who === 'child' && child ? (
+            <>
+              {child} <span class="font-normal text-muted">(parent: {adultName})</span>
+            </>
+          ) : (
+            adultName
+          )
+        }
+      </h3>
+      {b.who === 'both' && child && <p class="text-sm">With child: {child}</p>}
+    </div>
+    <p class="status-chip" data-status={b.status}>
+      <span class="sr-only">Status: </span>{statusLabel[b.status]}
+    </p>
+  </div>
+
+  <p class="mt-2 text-sm text-muted">{who} · {experience}</p>
+  <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+    <a class="contact-link link" href={`tel:${tel}`}>Call {b.phone}</a>
+    <a class="contact-link link break-all" href={`mailto:${b.email}`}>{b.email}</a>
+  </p>
+
+  <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Change status for ${adultName}`}>
+    {
+      actions
+        .filter((a) => a.status !== b.status)
+        .map((a) => (
+          <form method="post" action="/api/admin/bookings" data-enhance>
+            <input type="hidden" name="intent" value="status" />
+            <input type="hidden" name="id" value={b.id} />
+            <input type="hidden" name="status" value={a.status} />
+            <button type="submit" class:list={['btn', a.status === 'attended' ? 'btn-primary' : 'btn-outline']}>
+              {a.label}
+            </button>
+          </form>
+        ))
+    }
+  </div>
+
+  <form method="post" action="/api/admin/bookings" class="field mt-3" data-enhance>
+    <input type="hidden" name="intent" value="notes" />
+    <input type="hidden" name="id" value={b.id} />
+    <label for={notesId}>Notes</label>
+    <textarea id={notesId} name="notes" maxlength="2000" rows="2">{b.notes ?? ''}</textarea>
+    <div class="mt-2 flex items-center gap-3">
+      <button type="submit" class="btn btn-outline">Save notes</button>
+      <span class="saved-msg text-sm font-semibold" aria-live="polite">{justSaved ? 'Saved' : ''}</span>
+    </div>
+  </form>
+
+  <details class="delete-record mt-3 border-t border-line pt-2">
+    <summary class="disclose flex items-center text-sm font-semibold text-muted">Delete record</summary>
+    <form method="post" action="/api/admin/bookings" class="mt-2" data-enhance data-delete>
+      <input type="hidden" name="intent" value="delete" />
+      <input type="hidden" name="id" value={b.id} />
+      <p class="text-sm">
+        Use this only when someone asks for their details to be removed. It permanently deletes this booking,
+        including their name, email and phone number, and cannot be undone. If they are simply not coming, mark the
+        booking cancelled instead.
+      </p>
+      <label class="admin-check mt-2 text-sm">
+        <input type="checkbox" name="confirm" value="yes" required />
+        <span>I understand that {adultName}'s booking will be permanently deleted</span>
+      </label>
+      <div class="mt-2 flex flex-wrap items-center gap-3">
+        <button type="submit" class="btn btn-outline delete-btn">Delete permanently</button>
+        <span class="saved-msg text-sm font-semibold" aria-live="polite"></span>
+      </div>
+    </form>
+  </details>
+</article>
+
+<style>
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border: 2px solid var(--ink);
+    white-space: nowrap;
+  }
+  .status-chip[data-status='attended'] { background: var(--ink); color: var(--bg); }
+  .status-chip[data-status='no_show'] { border-color: var(--brand); }
+  .status-chip[data-status='cancelled'] { border-style: dashed; color: var(--muted); border-color: var(--muted); }
+  .booking[data-status='cancelled'] h3 { text-decoration: line-through; }
+  .delete-btn { border-color: var(--brand); }
+  .contact-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

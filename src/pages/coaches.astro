@@ -3,13 +3,32 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
 import CtaBand from '../components/CtaBand.astro';
+import Lineage from '../components/Lineage.astro';
+import LineageScroll from '../components/examples/LineageScroll.astro';
+import { config } from '../server/config';
 import { site } from '../data/site';
 import { coaches } from '../data/coaches';
+
+// Structured data for the head coach, limited to what this page states.
+const head = coaches[0];
+const headCoach = {
+  '@type': 'Person',
+  '@id': `${site.url}/coaches/#${head.name.toLowerCase().replace(/\s+/g, '-')}`,
+  name: head.name,
+  honorificPrefix: head.title,
+  jobTitle: head.role,
+  url: `${site.url}/coaches/`,
+  knowsAbout: ['Brazilian Jiu-Jitsu', 'Judo', 'No-Gi grappling'],
+  award: head.honours,
+  worksFor: { '@id': `${site.url}/#academy` },
+};
 ---
 
 <Base
   title={`Coaches | ${site.name}`}
   description="Meet Professor Mark Ramos, Jiu-Jitsu and Judo black belt and 2x No-Gi World Champion, and the coaching team at Mark Ramos Academy in Lodi, NJ."
+  breadcrumbs={[{ name: 'Coaches', path: '/coaches/' }]}
+  schema={[headCoach]}
 >
   <PageHero
     eyebrow="Coaches"
@@ -32,20 +51,31 @@ import { coaches } from '../data/coaches';
                 <>
                   <div class="belt mt-5 max-w-sm" aria-hidden="true" />
                   <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">
-                    Black belt, Jiu-Jitsu and Judo
+                    4-stripe black belt in Jiu-Jitsu · Black belt in Judo
                   </p>
+                </>
+              )}
+              {coach.belt === 'brown' && (
+                <>
+                  {/* A brown belt with its black rank bar; fixed colours, like the black belt. */}
+                  <div class="relative mt-5 h-3.5 max-w-sm bg-[#6b4226]" aria-hidden="true">
+                    <span class="absolute inset-y-0 right-[8%] w-[120px] bg-[#111]" />
+                  </div>
+                  <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">Brown belt</p>
+                </>
+              )}
+              {coach.belt === 'purple' && (
+                <>
+                  {/* A purple belt with its black rank bar; fixed colours, like the black belt. */}
+                  <div class="relative mt-5 h-3.5 max-w-sm bg-[#6b2fa0]" aria-hidden="true">
+                    <span class="absolute inset-y-0 right-[8%] w-[120px] bg-[#111]" />
+                  </div>
+                  <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">Purple belt</p>
                 </>
               )}
               {coach.bio.map((para) => (
                 <p class="mt-5">{para}</p>
               ))}
-
-              {coach.lineage && (
-                <div class="card mt-8 p-5">
-                  <h3 class="font-sans text-sm font-semibold tracking-widest text-muted">Lineage</h3>
-                  <p class="mt-2 text-lg font-semibold">{coach.lineage}</p>
-                </div>
-              )}
 
               {coach.honours.length > 0 && (
                 <>
@@ -67,5 +97,32 @@ import { coaches } from '../data/coaches';
     </div>
   </section>
 
+  {
+    config.siteVariant === 'interactive' ? (
+      <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
+        <LineageScroll />
+      </div>
+    ) : (
+      <Lineage />
+    )
+  }
+
   <CtaBand title="Come meet the coaches" />
 </Base>
+
+<style>
+  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
+     phones: the fixed "Free week / Call us" bar, and the colour switcher and
+     chat launcher that sit above it. */
+  @media (max-width: 767px) {
+    .lineage-pin {
+      --lxs-foot: 4.5rem;
+    }
+    .lineage-pin[data-switcher='on'] {
+      --lxs-foot: 10.5rem;
+    }
+    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
+      --lxs-foot: 9rem;
+    }
+  }
+</style>

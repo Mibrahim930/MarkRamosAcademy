@@ -2,8 +2,8 @@
 import { site } from '../data/site';
 
 // What members mention most in public reviews. These are summaries, not
-// quotations. TODO: replace with real quotes (with permission) from the
-// academy's Google reviews before launch.
+// quotations. Swap in real quotes (with permission) from the academy's
+// Google reviews when available; see docs/LAUNCH.md.
 const themes = [
   {
     title: 'Coaching that knows its craft',
@@ -29,7 +29,10 @@ const themes = [
       </div>
       <a class="btn btn-outline" href={site.mapsUrl} target="_blank" rel="noopener">Read the reviews</a>
     </div>
-    <p class="mt-4 text-2xl tracking-widest" aria-label={`${site.rating.value} out of 5 stars`}>★★★★★</p>
+    <p class="mt-4 text-2xl tracking-widest">
+      <span aria-hidden="true">★★★★★</span>
+      <span class="sr-only">{site.rating.value} out of 5 stars</span>
+    </p>
     <ul class="mt-8 grid gap-4 md:grid-cols-3">
       {
         themes.map((t) => (

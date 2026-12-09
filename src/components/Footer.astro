@@ -1,14 +1,18 @@
 ---
 import { site, nav } from '../data/site';
-import { hours, dayNames, formatTime } from '../data/schedule';
+import { hoursFrom, dayNames, formatTime } from '../data/schedule';
+import { getSchedule } from '../server/content';
+import Logo from './Logo.astro';
 
 const year = new Date().getFullYear();
+const hours = hoursFrom((await getSchedule()).classes);
 ---
 
 <footer class="on-dark bg-dark text-dark-ink">
   <div class="belt" aria-hidden="true"></div>
   <div class="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
     <div>
+      <Logo class="mb-5 h-20 text-dark-ink" label="" />
       <p class="font-display text-3xl uppercase leading-none">Mark Ramos Academy</p>
       <p class="dark-muted mt-3 max-w-xs">
         Brazilian Jiu-Jitsu, No-Gi and Judo in Lodi, New Jersey since {site.founded}.
@@ -20,8 +24,7 @@ const year = new Date().getFullYear();
       <h2 class="eyebrow dark-muted font-sans">Visit</h2>
       <address class="mt-3 not-italic">
         {site.address.street}<br />
-        {site.address.city}, {site.address.state}
-        {site.address.zip}
+        {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
       </address>
       <p class="mt-3">
         <a class="link" href={site.mapsUrl} target="_blank" rel="noopener">Get directions</a>
@@ -54,20 +57,20 @@ const year = new Date().getFullYear();
         {
           nav.map((item) => (
             <li>
-              <a class="link" href={item.href}>
+              <a class="link inline-block py-0.5" href={item.href}>
                 {item.label}
               </a>
             </li>
           ))
         }
-        <li><a class="link" href="/drop-in/">Drop-in visitors</a></li>
-        <li><a class="link" href={site.social.instagram} target="_blank" rel="noopener">Instagram</a></li>
-        <li><a class="link" href={site.social.facebook} target="_blank" rel="noopener">Facebook</a></li>
+        <li><a class="link inline-block py-0.5" href="/drop-in/">Drop-in visitors</a></li>
+        <li><a class="link inline-block py-0.5" href={site.social.instagram} target="_blank" rel="noopener">Instagram</a></li>
+        <li><a class="link inline-block py-0.5" href={site.social.facebook} target="_blank" rel="noopener">Facebook</a></li>
       </ul>
     </div>
   </div>
-  <div class="wrap dark-muted border-t border-white/15 py-5 text-sm">
-    © {year}
-    {site.name}. All rights reserved.
+  <div class="wrap dark-muted flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-white/15 py-5 text-sm">
+    <p>© {year} {site.name}. All rights reserved.</p>
+    <p><a class="link inline-block py-0.5" href="/privacy/">Privacy policy</a></p>
   </div>
 </footer>

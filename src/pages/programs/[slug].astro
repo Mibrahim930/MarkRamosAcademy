@@ -4,22 +4,26 @@ import PageHero from '../../components/PageHero.astro';
 import PhotoSlot from '../../components/PhotoSlot.astro';
 import CtaBand from '../../components/CtaBand.astro';
 import { site } from '../../data/site';
-import { programs, type Program } from '../../data/programs';
-import { classes, dayNames, formatTime, scheduleIsSample } from '../../data/schedule';
+import { programs, getProgram } from '../../data/programs';
+import { dayNames, formatTime } from '../../data/schedule';
+import { getSchedule } from '../../server/content';
 
-export function getStaticPaths() {
-  return programs.map((program) => ({ params: { slug: program.slug }, props: { program } }));
-}
+const program = getProgram(Astro.params.slug ?? '');
+if (!program) return Astro.rewrite('/404');
 
-interface Props {
-  program: Program;
-}
-const { program } = Astro.props;
+const { classes, isSample: scheduleIsSample } = await getSchedule();
 const times = classes.filter((c) => c.program === program.slug);
 const others = programs.filter((p) => p.slug !== program.slug);
 ---
 
-<Base title={`${program.name} in Lodi, NJ | ${site.name}`} description={program.intro}>
+<Base
+  title={`${program.name} in Lodi, NJ | ${site.name}`}
+  description={program.intro}
+  breadcrumbs={[
+    { name: 'Programs', path: '/programs/' },
+    { name: program.name, path: `/programs/${program.slug}/` },
+  ]}
+>
   <PageHero eyebrow={program.audience} title={program.name} intro={program.short}>
     <div class="mt-8 flex flex-wrap gap-3">
       <a href="/free-week/" class="btn btn-primary">Book my free week</a>
@@ -53,6 +57,14 @@ const others = programs.filter((p) => p.slug !== program.slug);
         <div class="card p-6">
           <h2 class="text-3xl">Class times</h2>
           {scheduleIsSample && <p class="mt-1 text-sm text-muted">Sample times, to be confirmed.</p>}
+          {
+            times.length === 0 && (
+              <p class="mt-3 text-muted">
+                This program has no set class times on the current timetable. Call or message the academy and a coach
+                will tell you how it runs.
+              </p>
+            )
+          }
           <ul class="mt-4 space-y-2">
             {
               times.map((c) => (

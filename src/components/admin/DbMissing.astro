@@ -1,0 +1,17 @@
+---
+import Notice from './Notice.astro';
+
+interface Props {
+  /** What the owner cannot do until the database is connected. */
+  what: string;
+}
+
+const { what } = Astro.props;
+---
+
+<Notice kind="error" title="Database not connected">
+  <p>
+    {what} The website needs its database to do this. Ask whoever manages the hosting to set
+    <code>DATABASE_URL</code> on the server, then reload this page.
+  </p>
+</Notice>

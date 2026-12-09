@@ -1,0 +1,111 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { config } from '../../server/config';
+import { ensureSchema, hasDb, sql } from '../../server/db';
+import { ACADEMY_TZ } from '../../server/time';
+
+interface EmailRow {
+  id: string;
+  created_at: Date;
+  kind: string;
+  to_email: string;
+  subject: string;
+  status: string;
+  error: string | null;
+}
+
+const db = hasDb();
+const dryRun = !config.resendApiKey;
+let rows: EmailRow[] = [];
+let loadFailed = false;
+
+if (db) {
+  try {
+    await ensureSchema();
+    rows = await sql()<EmailRow[]>`
+      select id::text, created_at, kind, to_email, subject, status, error
+      from email_log
+      order by created_at desc, id desc
+      limit 100
+    `;
+  } catch (err) {
+    console.error('[admin] could not load email log:', err);
+    loadFailed = true;
+  }
+}
+
+const when = new Intl.DateTimeFormat('en-US', {
+  timeZone: ACADEMY_TZ,
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const kindLabel: Record<string, string> = {
+  confirmation: 'Booking confirmation',
+  owner: 'New booking alert',
+  reminder: 'Reminder',
+  followup: 'Follow-up',
+  cancellation: 'Cancellation',
+  digest: 'Morning digest',
+  alert: 'Website alert',
+};
+const statusLabel: Record<string, string> = { sent: 'Sent', dry_run: 'Not sent (dry run)', failed: 'Failed' };
+---
+
+<Admin title="Emails" section="emails">
+  <h1>Emails</h1>
+  <p class="mt-1 text-muted">The last 100 emails the website tried to send, newest first.</p>
+
+  {
+    dryRun && (
+      <Notice kind="info" title="Emails are in dry-run mode">
+        <p>
+          No email service is connected, so emails are recorded here but not actually sent. Set
+          <code>RESEND_API_KEY</code> on the server to start sending them.
+        </p>
+      </Notice>
+    )
+  }
+
+  {
+    !db ? (
+      <DbMissing what="The email history cannot be shown." />
+    ) : loadFailed ? (
+      <Notice kind="error" title="Email history could not be loaded">
+        <p>Reload the page in a minute. If it keeps happening, check the hosting logs.</p>
+      </Notice>
+    ) : rows.length === 0 ? (
+      <p class="mt-6 text-muted">
+        No emails yet. Booking confirmations, reminders, follow-ups and your morning digest will be listed here as they go out.
+      </p>
+    ) : (
+      <ul class="mt-6 space-y-2">
+        {rows.map((r) => (
+          <li class="card p-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <p class="font-semibold">{kindLabel[r.kind] ?? r.kind}</p>
+              <p class:list={['email-status text-sm font-semibold', `email-${r.status}`]}>
+                {statusLabel[r.status] ?? r.status}
+              </p>
+            </div>
+            <p class="text-sm text-muted">
+              <time datetime={new Date(r.created_at).toISOString()}>{when.format(new Date(r.created_at))}</time> · to{' '}
+              <span class="break-all">{r.to_email}</span>
+            </p>
+            <p class="mt-1 text-sm">{r.subject}</p>
+            {r.error && <p class="mt-1 text-sm break-words">Error: {r.error}</p>}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Admin>
+
+<style>
+  .email-status { padding: 0 0.5rem; border: 2px solid var(--line); }
+  .email-sent { border-color: var(--ink); }
+  .email-failed { border-color: var(--brand); }
+</style>

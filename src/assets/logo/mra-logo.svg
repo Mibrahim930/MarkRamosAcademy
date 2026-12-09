@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 815 445" fill="none">
+  <title>Mark Ramos Academy</title>
+  <defs>
+    <path id="mra-logo-letters" d="M14 220V14L133 166L252 14V220M300 220V14H458A48 48 0 0 1 458 110H300M392 110L518.5 220M548.1 220L686 23L823.9 220"/>
+    <clipPath id="mra-logo-cap"><rect width="815" height="190"/></clipPath>
+    <clipPath id="mra-logo-inner"><rect y="8" width="815" height="174"/></clipPath>
+    <mask id="mra-logo-outline" maskUnits="userSpaceOnUse" x="0" y="0" width="815" height="190">
+      <use href="#mra-logo-letters" clip-path="url(#mra-logo-cap)" stroke="#fff" stroke-width="30"/>
+      <use href="#mra-logo-letters" clip-path="url(#mra-logo-inner)" stroke="#000" stroke-width="14"/>
+    </mask>
+  </defs>
+  <rect width="815" height="190" fill="currentColor" mask="url(#mra-logo-outline)"/>
+  <g transform="translate(0 206)" stroke="#c8102e" stroke-width="3.6" stroke-linejoin="miter" stroke-miterlimit="10"><path transform="translate(1.8 0)" d="M0 25V0L22.3 19.5L44.6 0V25"/><path transform="translate(56.5 0)" d="M0 25L20.1 0L40.2 25"/><path transform="translate(106.7 0)" d="M0 25V0H30.299999999999997A6.5 6.5 0 0 1 30.299999999999997 13H0M15.455999999999998 13L36.8 25"/><path transform="translate(153.6 0)" d="M0 0V25M34.6 0L0 14.000000000000002M12.456 9L34.6 25"/><path transform="translate(217.2 0)" d="M0 25V0H30.299999999999997A6.5 6.5 0 0 1 30.299999999999997 13H0M15.455999999999998 13L36.8 25"/><path transform="translate(264.1 0)" d="M0 25L20.1 0L40.2 25"/><path transform="translate(314.3 0)" d="M0 25V0L22.3 19.5L44.6 0V25"/><path transform="translate(369 0)" d="M5 0H34.1Q39.1 0 39.1 5V20Q39.1 25 34.1 25H5Q0 25 0 20V5Q0 0 5 0Z"/><path transform="translate(418.1 0)" d="M36.8 0H5Q0 0 0 5V7.5Q0 12.5 5 12.5H31.799999999999997Q36.8 12.5 36.8 17.5V20Q36.8 25 31.799999999999997 25H0"/><path transform="translate(484 0)" d="M0 25L20.1 0L40.2 25"/><path transform="translate(534.2 0)" d="M34.6 0H5Q0 0 0 5V20Q0 25 5 25H34.6"/><path transform="translate(578.8 0)" d="M0 25L20.1 0L40.2 25"/><path transform="translate(629 0)" d="M0 0H32.9Q37.9 0 37.9 5V20Q37.9 25 32.9 25H0Z"/><path transform="translate(677 0)" d="M33.5 0H0V25H33.5M0 12.5H26.8"/><path transform="translate(720.6 0)" d="M0 25V0L22.3 19.5L44.6 0V25"/><path transform="translate(775.3 0)" d="M0 0L18.95 12.5L37.9 0M18.95 12.5V25"/></g>
+  <g transform="translate(0 445) scale(1 -1)">
+    <use href="#mra-logo-letters" clip-path="url(#mra-logo-cap)" stroke="currentColor" stroke-width="30"/>
+  </g>
+</svg>

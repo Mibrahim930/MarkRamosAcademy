@@ -1,0 +1,27 @@
+---
+// A message box. The kind is stated in words ("Saved", "Problem") so it
+// does not rely on colour alone.
+interface Props {
+  kind?: 'success' | 'error' | 'info';
+  title?: string;
+}
+
+const { kind = 'info', title } = Astro.props;
+const label = { success: 'Done', error: 'Problem', info: 'Note' }[kind];
+---
+
+<div
+  class:list={['notice my-4 border-l-4 bg-surface px-4 py-3', `notice-${kind}`]}
+  role={kind === 'error' ? 'alert' : 'status'}
+>
+  <p class="font-semibold">
+    <span class="sr-only">{label}: </span>{title ?? label}
+  </p>
+  <div class="text-muted [&_a]:underline"><slot /></div>
+</div>
+
+<style>
+  .notice-info { border-color: var(--line); }
+  .notice-success { border-color: var(--ink); }
+  .notice-error { border-color: var(--brand); }
+</style>

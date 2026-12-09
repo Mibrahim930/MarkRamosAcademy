@@ -2,13 +2,18 @@
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import CtaBand from '../components/CtaBand.astro';
+import MapEmbed from '../components/MapEmbed.astro';
 import { site } from '../data/site';
-import { hours, dayNames, formatTime } from '../data/schedule';
+import { hoursFrom, dayNames, formatTime } from '../data/schedule';
+import { getSchedule } from '../server/content';
+
+const hours = hoursFrom((await getSchedule()).classes);
 ---
 
 <Base
   title={`Contact and Location | ${site.name}`}
   description={`Find Mark Ramos Academy at ${site.address.street}, ${site.address.city}, ${site.address.state}. Call ${site.phone.display} or get directions.`}
+  breadcrumbs={[{ name: 'Contact', path: '/contact/' }]}
 >
   <PageHero eyebrow="Contact" title="Come find us" intro={`${site.address.street}, ${site.address.city}, New Jersey.`} />
 
@@ -19,8 +24,7 @@ import { hours, dayNames, formatTime } from '../data/schedule';
           <h2 class="text-3xl">Address</h2>
           <address class="mt-3 text-xl not-italic">
             {site.address.street}<br />
-            {site.address.city}, {site.address.state}
-            {site.address.zip}
+            {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
           </address>
           <a class="btn btn-primary mt-5" href={site.mapsUrl} target="_blank" rel="noopener">Get directions</a>
         </div>
@@ -59,12 +63,7 @@ import { hours, dayNames, formatTime } from '../data/schedule';
           </p>
         </div>
       </div>
-      <iframe
-        title={`Map showing ${site.name}`}
-        src={site.mapsEmbed}
-        loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade"
-        class="h-full min-h-[28rem] w-full border border-line"></iframe>
+      <MapEmbed class="h-full min-h-[28rem]" />
     </div>
   </section>
 

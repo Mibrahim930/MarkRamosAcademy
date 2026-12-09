@@ -1,0 +1,509 @@
+---
+// Lineage example C: "Pass it down". Six tall belt-coloured cards, Maeda to
+// the visitor. Each card is a button that flips to show that person's years
+// and story; opening one card turns the previous one back. "Play the lineage"
+// hands the open card down the line, about 2.5 seconds per card.
+// Without JavaScript every card shows its front and back content stacked.
+// All facts come from src/data/lineage.ts.
+import { lineage, nextLink, type LineageLink } from '../../data/lineage';
+
+const uid = `lxc-${Math.random().toString(36).slice(2, 8)}`;
+const links: LineageLink[] = [...lineage, nextLink];
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<section class="lxc section border-t border-line" data-lxc-root aria-labelledby={`${uid}-title`}>
+  <div class="wrap">
+    <p class="eyebrow text-muted">Lineage</p>
+    <h2 id={`${uid}-title`} class="mt-3 max-w-3xl text-5xl sm:text-7xl">Pass it down</h2>
+    <p class="mt-5 max-w-2xl text-muted">
+      Every technique taught in Lodi has been handed down from black belt to black belt, in a direct line. Here is
+      that line, and the next person in it.
+    </p>
+
+    <div class="lxc-controls mt-8" data-lxc-controls hidden>
+      <button type="button" class="btn btn-primary" data-lxc-play>
+        <span class="lxc-play-icon" aria-hidden="true" data-lxc-icon></span>
+        <span data-lxc-play-label>Play the lineage</span>
+      </button>
+      <p class="text-sm text-muted">Or choose any card to turn it over.</p>
+    </div>
+    <p class="lxc-sr" role="status" aria-live="polite" data-lxc-status></p>
+
+    <ol class="lxc-grid mt-10" role="list">
+      {
+        links.map((link, i) => {
+          const isYou = link.belt === 'white';
+          const backId = `${uid}-back-${i}`;
+          return (
+            <li
+              class:list={['lxc-item', isYou ? 'lxc-item-white' : 'lxc-item-black']}
+              data-lxc-item
+              data-lxc-name={link.name}
+            >
+              <button
+                type="button"
+                class="lxc-toggle"
+                aria-expanded="false"
+                aria-controls={backId}
+                data-lxc-toggle
+                hidden
+              >
+                <span class="lxc-sr">{`${pad(i + 1)}. ${link.name}. ${link.note}.`}</span>
+              </button>
+              <div class="lxc-flip" data-lxc-flip>
+                <div class="lxc-inner">
+                  <div class="lxc-front" data-lxc-front>
+                    <p class="lxc-num font-display">{pad(i + 1)}</p>
+                    <h3 class="lxc-name">{link.name}</h3>
+                    <p class="lxc-note">{link.note}</p>
+                    <div class="lxc-bar" aria-hidden="true">
+                      {link.id === 'mark-ramos' && (
+                        <span class="lxc-stripes">
+                          <span />
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      )}
+                    </div>
+                    <p class="lxc-hint" aria-hidden="true">
+                      Turn over
+                    </p>
+                  </div>
+                  <div class="lxc-back" id={backId} data-lxc-back>
+                    <p class="lxc-back-name font-display">
+                      <span class="lxc-back-num">{pad(i + 1)}</span> {link.name}
+                    </p>
+                    {link.years && <p class="lxc-years font-display">{link.years}</p>}
+                    <p class="lxc-story">{link.story}</p>
+                    {isYou && (
+                      <a href="/free-week/" class="btn btn-primary lxc-cta">
+                        Book my free week
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .lxc {
+    --lxc-black: #111;
+    --lxc-red: #c8102e;
+    --lxc-white: #fff;
+    --lxc-turn: 0.6s;
+  }
+
+  .lxc-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .lxc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+  }
+  .lxc-controls[hidden] {
+    display: none;
+  }
+
+  /* Play and pause glyphs, drawn with borders so no icon font is needed */
+  .lxc-play-icon {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    border-block: 0.4em solid transparent;
+    border-inline-start: 0.65em solid currentColor;
+  }
+  .lxc-play-icon[data-lxc-paused='false'] {
+    width: 0.6em;
+    height: 0.8em;
+    border: 0;
+    border-inline: 0.2em solid currentColor;
+  }
+
+  .lxc-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  @media (min-width: 480px) {
+    .lxc-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 768px) {
+    .lxc-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .lxc-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+  }
+
+  .lxc-item {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .lxc-flip {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+  .lxc-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Front: the belt panel */
+  .lxc-front {
+    display: flex;
+    flex-direction: column;
+    min-height: 20rem;
+    padding: 1.25rem 1rem 1rem;
+    background: var(--lxc-black);
+    color: var(--lxc-white);
+    border: 2px solid var(--lxc-black);
+  }
+  .lxc-item-white .lxc-front {
+    background: var(--lxc-white);
+    color: var(--lxc-black);
+  }
+  .lxc-num {
+    font-size: 3.5rem;
+    line-height: 0.9;
+  }
+  .lxc-name {
+    margin-top: 0.75rem;
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+  }
+  .lxc-note {
+    margin-top: 0.6rem;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: color-mix(in srgb, var(--lxc-white) 80%, var(--lxc-black));
+  }
+  .lxc-item-white .lxc-note {
+    color: color-mix(in srgb, var(--lxc-black) 80%, var(--lxc-white));
+  }
+
+  /* The coloured bar near the end of a belt: red on black, black on white */
+  .lxc-bar {
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
+    height: 1.5rem;
+    margin-top: auto;
+    margin-inline: -1rem;
+    background: var(--lxc-red);
+  }
+  .lxc-item-white .lxc-bar {
+    background: var(--lxc-black);
+  }
+  .lxc-stripes {
+    display: flex;
+    gap: 0.35rem;
+    padding-inline-end: 0.6rem;
+  }
+  .lxc-stripes > span {
+    width: 0.35rem;
+    background: var(--lxc-white);
+  }
+  .lxc-hint {
+    display: none;
+    margin-top: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* Back: the story, in the theme's colours */
+  .lxc-back {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1.25rem 1rem 1rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-top: 0.5rem solid var(--lxc-black);
+  }
+  .lxc-item-white .lxc-back {
+    border-top-color: var(--ink);
+  }
+  .lxc-back-name {
+    display: none;
+    font-size: 1.35rem;
+    line-height: 1;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .lxc-back-num {
+    color: var(--muted);
+  }
+  .lxc-years {
+    font-size: 1.35rem;
+    line-height: 1;
+    color: var(--brand-text);
+  }
+  .lxc-story {
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .lxc-cta {
+    margin-top: auto;
+    width: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.85rem;
+    text-align: center;
+    white-space: normal;
+  }
+
+  /* ---------- Enhanced: JavaScript has run ---------- */
+  [data-lxc-ready] .lxc-toggle {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+  /* Keep the focus ring visible when the open card sits above its button */
+  [data-lxc-ready] .lxc-item[data-lxc-open]:has(.lxc-toggle:focus-visible) {
+    outline: 3px solid var(--brand-text);
+    outline-offset: 3px;
+  }
+  [data-lxc-ready] .lxc-item[data-lxc-open] .lxc-flip {
+    z-index: 2;
+    cursor: pointer;
+  }
+  [data-lxc-ready] .lxc-hint,
+  [data-lxc-ready] .lxc-back-name {
+    display: block;
+  }
+  [data-lxc-ready] .lxc-flip {
+    perspective: 1400px;
+  }
+  [data-lxc-ready] .lxc-inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform var(--lxc-turn) cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  [data-lxc-ready] .lxc-front,
+  [data-lxc-ready] .lxc-back {
+    grid-area: 1 / 1;
+    min-height: 22rem;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+  [data-lxc-ready] .lxc-back {
+    transform: rotateY(180deg);
+  }
+  [data-lxc-ready] .lxc-item[data-lxc-open] .lxc-inner {
+    transform: rotateY(180deg);
+  }
+  @media (hover: hover) {
+    [data-lxc-ready] .lxc-item:not([data-lxc-open]):hover .lxc-inner {
+      transform: rotateY(-8deg);
+    }
+  }
+
+  /* Reduced motion: no turning, a quiet cross-fade between the two faces */
+  @media (prefers-reduced-motion: reduce) {
+    [data-lxc-ready] .lxc-inner,
+    [data-lxc-ready] .lxc-item[data-lxc-open] .lxc-inner,
+    [data-lxc-ready] .lxc-item:not([data-lxc-open]):hover .lxc-inner {
+      transform: none;
+      transition: none;
+    }
+    [data-lxc-ready] .lxc-front,
+    [data-lxc-ready] .lxc-back {
+      transition: opacity 0.2s linear;
+    }
+    [data-lxc-ready] .lxc-back {
+      transform: none;
+      opacity: 0;
+    }
+    [data-lxc-ready] .lxc-item[data-lxc-open] .lxc-front {
+      opacity: 0;
+    }
+    [data-lxc-ready] .lxc-item[data-lxc-open] .lxc-back {
+      opacity: 1;
+    }
+  }
+</style>
+
+<script>
+  const LXC_STEP_MS = 2500;
+  const LXC_PLAY = 'Play the lineage';
+  const LXC_PAUSE = 'Pause';
+
+  function lxcInit(root: HTMLElement) {
+    if (root.hasAttribute('data-lxc-ready')) return;
+
+    const items = Array.from(root.querySelectorAll<HTMLElement>('[data-lxc-item]'));
+    const toggles = items.map((item) => item.querySelector<HTMLButtonElement>('[data-lxc-toggle]'));
+    const fronts = items.map((item) => item.querySelector<HTMLElement>('[data-lxc-front]'));
+    const backs = items.map((item) => item.querySelector<HTMLElement>('[data-lxc-back]'));
+    const flips = items.map((item) => item.querySelector<HTMLElement>('[data-lxc-flip]'));
+    const controls = root.querySelector<HTMLElement>('[data-lxc-controls]');
+    const playBtn = root.querySelector<HTMLButtonElement>('[data-lxc-play]');
+    const playLabel = root.querySelector<HTMLElement>('[data-lxc-play-label]');
+    const playIcon = root.querySelector<HTMLElement>('[data-lxc-icon]');
+    const status = root.querySelector<HTMLElement>('[data-lxc-status]');
+    if (!items.length || !playBtn || !playLabel || !controls) return;
+
+    const last = items.length - 1;
+    let open = -1;
+    let step = -1;
+    let playing = false;
+    let timer = 0;
+    let onScreen = true;
+
+    function setOpen(index: number) {
+      open = index;
+      items.forEach((item, i) => {
+        const on = i === index;
+        item.toggleAttribute('data-lxc-open', on);
+        toggles[i]?.setAttribute('aria-expanded', String(on));
+        const back = backs[i];
+        if (back) {
+          back.toggleAttribute('inert', !on);
+          back.setAttribute('aria-hidden', String(!on));
+        }
+      });
+    }
+
+    function say(text: string) {
+      if (status) status.textContent = text;
+    }
+
+    function showPlaying(on: boolean) {
+      playLabel!.textContent = on ? LXC_PAUSE : LXC_PLAY;
+      playIcon?.setAttribute('data-lxc-paused', String(!on));
+    }
+
+    function stop() {
+      if (!playing) return;
+      playing = false;
+      window.clearTimeout(timer);
+      showPlaying(false);
+    }
+
+    function tick() {
+      if (!playing) return;
+      step += 1;
+      setOpen(step);
+      // Keep the card being read in view on one- and two-column layouts.
+      items[step].scrollIntoView({
+        block: 'nearest',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+      const name = items[step].dataset.lxcName ?? '';
+      say(`${step + 1} of ${items.length}: ${name}`);
+      if (step >= last) {
+        stop();
+        return;
+      }
+      timer = window.setTimeout(tick, LXC_STEP_MS);
+    }
+
+    function play() {
+      if (!onScreen) return;
+      // Carry on from the open card, or start again from Maeda.
+      step = open === -1 || open === last ? -1 : open;
+      playing = true;
+      showPlaying(true);
+      tick();
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (playing) {
+        stop();
+        say('Paused');
+      } else {
+        play();
+      }
+    });
+
+    toggles.forEach((toggle, i) => {
+      toggle?.addEventListener('click', () => {
+        stop();
+        setOpen(open === i ? -1 : i);
+      });
+    });
+
+    // When a card is open it sits above its button: a click on the story turns it back.
+    flips.forEach((flip, i) => {
+      flip?.addEventListener('click', (event) => {
+        if (open !== i) return;
+        if ((event.target as HTMLElement).closest('a')) return;
+        stop();
+        setOpen(-1);
+      });
+    });
+
+    root.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || open === -1) return;
+      const index = open;
+      stop();
+      setOpen(-1);
+      toggles[index]?.focus();
+    });
+
+    // Never run while out of sight.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((entries) => {
+        onScreen = entries.some((entry) => entry.isIntersecting);
+        if (!onScreen) stop();
+      }).observe(root);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+    });
+
+    // Switch on the enhanced view.
+    fronts.forEach((front) => front?.setAttribute('aria-hidden', 'true'));
+    toggles.forEach((toggle) => toggle?.removeAttribute('hidden'));
+    controls.removeAttribute('hidden');
+    showPlaying(false);
+    setOpen(-1);
+    root.setAttribute('data-lxc-ready', '');
+  }
+
+  function lxcInitAll() {
+    document.querySelectorAll<HTMLElement>('[data-lxc-root]').forEach(lxcInit);
+  }
+
+  lxcInitAll();
+  document.addEventListener('astro:page-load', lxcInitAll);
+</script>

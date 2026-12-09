@@ -37,7 +37,7 @@ export const programs: Program[] = [
     slug: 'kids',
     name: 'Kids Jiu-Jitsu',
     short: 'Confidence, discipline and real self-defense, taught through play.',
-    audience: 'Youth program led by Professor Katherina Conti.',
+    audience: 'Kids classes are taught by Katherina Conti.',
     intro:
       'Kids learn to move, to listen, and to stay calm under pressure. They also learn jiu-jitsu that works, in a room where effort earns respect.',
     body: [

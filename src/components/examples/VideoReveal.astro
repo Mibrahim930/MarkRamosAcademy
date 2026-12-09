@@ -1,0 +1,355 @@
+---
+// Video example C: "Grey until you look".
+// A portrait frame holds the training montage, greyed out. As the frame
+// scrolls toward the middle of the screen the grey lifts to full colour; it
+// also lifts on hover or keyboard focus. Without JavaScript only the poster
+// photo shows. With reduced motion or Save-Data the montage never starts on
+// its own: the poster shows in full colour with a Play button.
+//
+// The grey is a neutral layer blended with mix-blend-mode: saturation over the
+// picture, so the effect animates opacity only (no per-frame filter repaints).
+import { getImage } from 'astro:assets';
+import kidsClass from '../../assets/photos/kids-class.jpg';
+
+const poster = await getImage({ src: kidsClass, width: 720, format: 'webp' });
+const posterAlt = 'A coach helping a young student during kids class';
+---
+
+<section class="vxr section bg-bg text-ink" data-vxr-root>
+  <div class="wrap vxr-grid">
+    <figure class="vxr-frame" data-vxr-frame>
+      <img
+        class="vxr-media"
+        src={poster.src}
+        alt={posterAlt}
+        width={poster.attributes.width}
+        height={poster.attributes.height}
+        loading="lazy"
+        decoding="async"
+      />
+      <video
+        class="vxr-media vxr-video"
+        data-vxr-video
+        data-vxr-src="/video/mra-reel.mp4"
+        poster={poster.src}
+        muted
+        loop
+        playsinline
+        preload="none"
+        aria-label="A short montage of training at the academy"
+        hidden
+      ></video>
+      <span class="vxr-tint" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="vxr-btn"
+        data-vxr-toggle
+        aria-label="Pause montage"
+        aria-pressed="false"
+        hidden
+      >
+        <svg class="vxr-icon vxr-icon-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <rect x="5" y="4" width="5" height="16" fill="currentColor"></rect>
+          <rect x="14" y="4" width="5" height="16" fill="currentColor"></rect>
+        </svg>
+        <svg class="vxr-icon vxr-icon-play" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+          <path d="M6 4l14 8-14 8z" fill="currentColor"></path>
+        </svg>
+      </button>
+    </figure>
+
+    <div class="vxr-copy">
+      <p class="eyebrow text-brand-text">On the mats</p>
+      <h2 class="vxr-title font-display">This is a normal Tuesday</h2>
+      <p class="vxr-lede text-muted">
+        No show, no audition. Just people of every age and level learning, drilling and helping each other
+        get better. Come and watch a class, or better yet, step on the mats and try one with us.
+      </p>
+      <ul class="vxr-facts">
+        <li>No experience needed</li>
+        <li>Your first week is free</li>
+        <li>Classes seven days a week</li>
+      </ul>
+      <div class="vxr-actions">
+        <a class="btn btn-primary" href="/free-week/">Book my free week</a>
+        <a class="btn btn-outline" href="/first-class/">What to expect</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .vxr {
+    --vxr-grey: 1;
+    overflow: hidden;
+  }
+
+  .vxr-grid {
+    display: grid;
+    gap: 2.5rem;
+    align-items: center;
+  }
+  @media (min-width: 768px) {
+    .vxr-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 3.5rem;
+    }
+  }
+
+  /* Portrait frame: 9/16, never taller than about 80% of the screen */
+  .vxr-frame {
+    position: relative;
+    margin: 0 auto;
+    width: min(100%, calc(80vh * 9 / 16), 26rem);
+    width: min(100%, calc(80svh * 9 / 16), 26rem);
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    background: var(--dark);
+    border: 2px solid var(--ink);
+  }
+
+  .vxr-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 65%;
+    display: block;
+  }
+  .vxr-video[hidden] {
+    display: none;
+  }
+
+  /* Neutral grey blended as "saturation" removes colour; fading its opacity
+     brings the colour back. Neutral grey is not a theme colour. */
+  .vxr-tint {
+    position: absolute;
+    inset: 0;
+    background: #808080;
+    mix-blend-mode: saturation;
+    opacity: var(--vxr-grey);
+    pointer-events: none;
+    transition: opacity 0.35s ease-out;
+    will-change: opacity;
+  }
+  .vxr-frame:hover .vxr-tint,
+  .vxr:focus-within .vxr-tint,
+  .vxr[data-vxr-static] .vxr-tint {
+    opacity: 0;
+  }
+
+  .vxr-btn {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 1;
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 2px solid var(--dark-ink);
+    background: var(--dark);
+    color: var(--dark-ink);
+    cursor: pointer;
+  }
+  .vxr-btn[hidden] {
+    display: none;
+  }
+  .vxr-btn:hover {
+    background: var(--dark-ink);
+    color: var(--dark);
+  }
+  .vxr-btn:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .vxr-icon-play {
+    display: none;
+  }
+  .vxr-btn[aria-pressed='true'] .vxr-icon-play {
+    display: block;
+  }
+  .vxr-btn[aria-pressed='true'] .vxr-icon-pause {
+    display: none;
+  }
+
+  .vxr-copy {
+    max-width: 34rem;
+  }
+  .vxr-title {
+    margin-top: 0.75rem;
+    font-size: clamp(2.5rem, 7vw, 4.75rem);
+    line-height: 0.95;
+  }
+  .vxr-lede {
+    margin-top: 1.25rem;
+    font-size: 1.125rem;
+  }
+
+  .vxr-facts {
+    margin-top: 1.75rem;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+  .vxr-facts li {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-height: 3.25rem;
+    padding: 0.6rem 0;
+    border-bottom: 2px solid var(--ink);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .vxr-facts li::before {
+    content: '';
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    background: var(--brand);
+  }
+
+  .vxr-actions {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  /* Reduced motion: no scroll-linked change; the picture stays in full colour. */
+  @media (prefers-reduced-motion: reduce) {
+    .vxr-tint {
+      opacity: 0;
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  type Conn = { saveData?: boolean };
+
+  function initVideoReveal(root: HTMLElement) {
+    if (root.dataset.vxrReady) return;
+    root.dataset.vxrReady = '1';
+
+    const frame = root.querySelector<HTMLElement>('[data-vxr-frame]');
+    const video = root.querySelector<HTMLVideoElement>('[data-vxr-video]');
+    const toggle = root.querySelector<HTMLButtonElement>('[data-vxr-toggle]');
+    if (!frame || !video || !toggle) return;
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const saveData = Boolean((navigator as Navigator & { connection?: Conn }).connection?.saveData);
+    const autoAllowed = () => !motionQuery.matches && !saveData;
+
+    let onScreen = false;
+    let userPaused = !autoAllowed(); // reduced motion / Save-Data: start paused
+    let loaded = false;
+
+    const setStatic = () => {
+      if (autoAllowed()) delete root.dataset.vxrStatic;
+      else root.dataset.vxrStatic = '';
+    };
+    setStatic();
+
+    video.hidden = false;
+    toggle.hidden = false;
+
+    const syncButton = () => {
+      toggle.setAttribute('aria-pressed', video.paused ? 'true' : 'false');
+    };
+
+    const ensureSource = () => {
+      if (loaded) return;
+      const src = video.dataset.vxrSrc;
+      if (!src) return;
+      video.src = src;
+      loaded = true;
+    };
+
+    const play = () => {
+      ensureSource();
+      const p = video.play();
+      if (p) p.catch(syncButton);
+    };
+
+    const update = () => {
+      if (onScreen && !userPaused) play();
+      else if (!video.paused) video.pause();
+    };
+
+    video.addEventListener('play', syncButton);
+    video.addEventListener('pause', syncButton);
+    syncButton();
+
+    toggle.addEventListener('click', () => {
+      if (video.paused) {
+        userPaused = false;
+        play();
+      } else {
+        userPaused = true;
+        video.pause();
+      }
+    });
+
+    // Scroll-linked colour: read one rect, write one custom property, per frame.
+    let ticking = false;
+    const measure = () => {
+      ticking = false;
+      if (!autoAllowed()) return;
+      const rect = frame.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const distance = Math.abs(rect.top + rect.height / 2 - vh / 2);
+      const reach = vh * 0.45;
+      const colour = Math.min(1, Math.max(0, 1 - distance / reach));
+      const eased = colour * colour * (3 - 2 * colour);
+      root.style.setProperty('--vxr-grey', (1 - eased).toFixed(3));
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(measure);
+    };
+
+    let listening = false;
+    const listen = (on: boolean) => {
+      if (on === listening) return;
+      listening = on;
+      if (on) {
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll, { passive: true });
+        onScroll();
+      } else {
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', onScroll);
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          onScreen = entry.isIntersecting;
+          listen(onScreen && autoAllowed());
+          update();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(frame);
+
+    motionQuery.addEventListener('change', () => {
+      setStatic();
+      if (!autoAllowed()) {
+        userPaused = true;
+        root.style.removeProperty('--vxr-grey');
+      }
+      listen(onScreen && autoAllowed());
+      update();
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-vxr-root]').forEach(initVideoReveal);
+</script>

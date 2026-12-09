@@ -1,0 +1,93 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import Notice from '../../components/admin/Notice.astro';
+import {
+  adminEnabled,
+  clearLoginFailures,
+  isAdminSession,
+  isHttps,
+  isSameOrigin,
+  loginLockedMinutes,
+  passwordMatches,
+  recordLoginFailure,
+  startSession,
+} from '../../server/auth';
+import { clientIp } from '../../server/ratelimit';
+
+const enabled = adminEnabled();
+if (enabled && Astro.request.method === 'GET' && isAdminSession(Astro.cookies)) {
+  return Astro.redirect('/admin/');
+}
+
+let error: string | null = null;
+const signedOut = Astro.url.searchParams.has('signed-out');
+
+if (Astro.request.method === 'POST') {
+  if (!enabled) {
+    Astro.response.status = 503;
+  } else if (!isSameOrigin(Astro.request, Astro.url)) {
+    Astro.response.status = 403;
+    error = 'This form must be sent from the staff sign-in page. Reload the page and try again.';
+  } else {
+    const ip = clientIp(Astro.request, () => Astro.clientAddress);
+    const locked = loginLockedMinutes(ip);
+    if (locked) {
+      Astro.response.status = 429;
+      Astro.response.headers.set('Retry-After', String(locked * 60));
+      error = `Too many attempts. Try again in ${locked} minute${locked === 1 ? '' : 's'}.`;
+    } else {
+      const form = await Astro.request.formData().catch(() => null);
+      const password = form?.get('password');
+      if (typeof password === 'string' && password.length <= 500 && passwordMatches(password)) {
+        clearLoginFailures(ip);
+        startSession(Astro.cookies, isHttps(Astro.request, Astro.url));
+        return Astro.redirect('/admin/', 303);
+      }
+      recordLoginFailure(ip);
+      Astro.response.status = 401;
+      error = 'That password is not right. Check it and try again.';
+    }
+  }
+}
+---
+
+<Admin title="Sign in">
+  <div class="mx-auto max-w-sm">
+    <h1>Staff sign in</h1>
+    {
+      enabled ? (
+        <>
+          {signedOut && <Notice kind="success" title="Signed out">You have been signed out.</Notice>}
+          {error && <Notice kind="error">{error}</Notice>}
+          <form method="post" class="mt-6 space-y-5">
+            <div class="field">
+              <label for="password">Staff password</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                maxlength="500"
+                autofocus
+              />
+            </div>
+            <button type="submit" class="btn btn-primary w-full">
+              Sign in
+            </button>
+          </form>
+          <p class="mt-6 text-sm text-muted">You stay signed in on this device for 14 days, or until you sign out.</p>
+        </>
+      ) : (
+        <Notice kind="info" title="Staff access has not been set up">
+          <p>
+            The staff area is switched off because no staff password has been set. Whoever manages the hosting needs to
+            set <code>ADMIN_PASSWORD</code> and <code>SESSION_SECRET</code> on the server. After that, this page will
+            ask for the password.
+          </p>
+        </Notice>
+      )
+    }
+    <p class="mt-8"><a class="link" href="/">Back to the website</a></p>
+  </div>
+</Admin>

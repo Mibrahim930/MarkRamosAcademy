@@ -1,0 +1,72 @@
+---
+// The academy's teaching lineage drawn as one continuous belt, ending with
+// the visitor as the next link. Belt colours are fixed (a black belt is
+// black in every theme); everything else follows the theme.
+const links = [
+  { name: 'Mitsuyo Maeda', note: 'Carried the art from Japan to Brazil' },
+  { name: 'Carlos Gracie', note: 'Founder of Gracie Jiu-Jitsu' },
+  { name: 'Carlson Gracie', note: 'Champion and teacher of champions' },
+  { name: 'Edson Carvalho', note: "Mark's professor" },
+  { name: 'Mark Ramos', note: 'Head instructor, 4-stripe black belt' },
+];
+---
+
+<section class="section border-t border-line" aria-labelledby="lineage-title">
+  <div class="wrap">
+    <p class="eyebrow text-muted">Lineage</p>
+    <h2 id="lineage-title" class="mt-3 max-w-3xl text-5xl sm:text-7xl">Five generations. You are next.</h2>
+    <p class="mt-5 max-w-2xl text-muted">
+      In jiu-jitsu, who taught your teacher matters. Every technique taught in Lodi has been handed down, black belt to
+      black belt, in a direct line.
+    </p>
+
+    <ol class="mt-10 grid grid-cols-2 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+      {
+        links.map((link, i) => (
+          <li>
+            <div class="lineage-belt" aria-hidden="true" />
+            <div class="pr-4 pt-4">
+              <p class="font-display text-2xl leading-none text-muted">{String(i + 1).padStart(2, '0')}</p>
+              <h3 class="mt-2 text-2xl sm:text-3xl">{link.name}</h3>
+              <p class="mt-2 text-sm text-muted">{link.note}</p>
+            </div>
+          </li>
+        ))
+      }
+      <li>
+        <div class="lineage-belt lineage-belt-white" aria-hidden="true"></div>
+        <div class="pt-4">
+          <p class="font-display text-2xl leading-none text-brand-text">06</p>
+          <h3 class="mt-2 text-2xl sm:text-3xl">You</h3>
+          <p class="mt-2 text-sm text-muted">Your white belt is waiting.</p>
+          <a href="/free-week/" class="btn btn-primary mt-4 min-h-11 px-4 py-2 text-sm">Start free</a>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .lineage-belt {
+    height: 18px;
+    background: #111;
+    border-block: 1px solid #111;
+    position: relative;
+  }
+  /* The red bar near the end of each black belt */
+  .lineage-belt::after {
+    content: '';
+    position: absolute;
+    inset-block: -1px;
+    right: 14%;
+    width: 26%;
+    background: #c8102e;
+  }
+  .lineage-belt-white {
+    background: #fff;
+    border: 1px solid #111;
+  }
+  .lineage-belt-white::after {
+    background: #111;
+  }
+</style>

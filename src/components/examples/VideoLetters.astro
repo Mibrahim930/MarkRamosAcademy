@@ -1,0 +1,372 @@
+---
+// Video example B: "The montage plays inside the words".
+// A hero-coloured band where huge display letters act as a window onto the
+// greyed-out montage. The knockout is built from two blend layers inside an
+// isolated stage:
+//   dark hero  (light ink): h2 = white text on black, multiply  -> black outside, video in letters
+//                           cover = hero bg, lighten            -> hero bg outside, video in letters
+//   light hero (dark ink):  h2 = black text on white, screen    -> white outside, video in letters
+//                           cover = hero bg, darken             -> hero bg outside, video in letters
+// The black/white values below are a blend matte, never seen as colours.
+// The stage is filled with --hero-ink and the footage sits on it at low
+// opacity, so every letter pixel stays at least 3:1 from --hero-bg in all six
+// themes even on black frames (the reel opens and loops through black).
+// Paused, the heading goes back to solid text.
+// Without JS, with reduced motion or Save-Data, or if the theme colours cannot
+// be read, the heading stays plain solid text and the video never loads.
+interface Props {
+  lines?: string[];
+  src?: string;
+}
+const { lines = ['Mark Ramos', 'Academy'], src = '/video/mra-reel.mp4' } = Astro.props;
+const uid = `vxl-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<vxl-letters class="vxl-root on-hero block bg-hero text-hero-ink" data-vxl-root>
+  <section class="section" aria-labelledby={`${uid}-title`}>
+    <div class="wrap">
+      <p class="eyebrow hero-muted">Lodi, New Jersey</p>
+
+      <div class="vxl-stage mt-6" data-vxl-stage>
+        <video
+          class="vxl-video"
+          data-vxl-video
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-hidden="true"
+          tabindex="-1"
+          disablepictureinpicture
+        >
+          <source src={src} type="video/mp4" />
+        </video>
+        <h2 id={`${uid}-title`} class="vxl-title" data-vxl-title>
+          {lines.map((line) => <span class="vxl-line">{line}</span>)}
+        </h2>
+        <div class="vxl-cover" aria-hidden="true"></div>
+      </div>
+
+      <div class="vxl-foot mt-8">
+        <p class="vxl-copy hero-muted">
+          Jiu-jitsu for adults and kids, taught by people who want you to come back tomorrow. Your first week on the
+          mats is free.
+        </p>
+        <div class="vxl-actions">
+          <a href="/free-week/" class="btn btn-primary">Book my free week</a>
+          <button type="button" class="vxl-toggle" data-vxl-toggle hidden>
+            <span class="vxl-icon" aria-hidden="true"></span>
+            <span data-vxl-label>Pause video</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</vxl-letters>
+
+<style>
+  .vxl-root {
+    display: block;
+    overflow: hidden;
+  }
+
+  .vxl-stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .vxl-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.1);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .vxl-title {
+    position: relative;
+    margin: 0;
+    padding: 0.06em 0 0.02em;
+    font-size: clamp(3.25rem, 17.5vw, 12rem);
+    line-height: 0.88;
+    letter-spacing: 0.005em;
+    color: inherit;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  .vxl-line {
+    display: block;
+  }
+
+  .vxl-cover {
+    position: absolute;
+    inset: 0;
+    background: var(--hero-bg);
+    pointer-events: none;
+    display: none;
+  }
+
+  /* Knockout is only switched on while the video is playing. The ink matte
+     under the faint footage is the contrast floor: letters can never fall to
+     the hero colour, whatever the frame. */
+  .vxl-root[data-vxl-mode] .vxl-stage {
+    background: var(--hero-ink);
+  }
+  .vxl-root[data-vxl-mode] .vxl-video {
+    opacity: 0.35;
+  }
+  .vxl-root[data-vxl-mode] .vxl-cover {
+    display: block;
+  }
+  .vxl-root[data-vxl-mode='dark'] .vxl-title {
+    background: #000;
+    color: #fff;
+    mix-blend-mode: multiply;
+  }
+  .vxl-root[data-vxl-mode='dark'] .vxl-cover {
+    mix-blend-mode: lighten;
+  }
+  .vxl-root[data-vxl-mode='light'] .vxl-title {
+    background: #fff;
+    color: #000;
+    mix-blend-mode: screen;
+  }
+  .vxl-root[data-vxl-mode='light'] .vxl-cover {
+    mix-blend-mode: darken;
+  }
+  /* On a light hero the letters read as dark ink, so darken the footage. */
+  .vxl-root[data-vxl-mode='light'] .vxl-video {
+    filter: grayscale(1) contrast(1.15) brightness(0.55);
+  }
+  .vxl-root[data-vxl-mode] .vxl-title::selection,
+  .vxl-root[data-vxl-mode] .vxl-line::selection {
+    background: transparent;
+    color: inherit;
+  }
+
+  .vxl-foot {
+    display: grid;
+    gap: 1.5rem;
+  }
+  @media (min-width: 768px) {
+    .vxl-foot {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+  }
+  .vxl-copy {
+    max-width: 36rem;
+    font-size: 1.125rem;
+  }
+  .vxl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .vxl-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 48px;
+    min-width: 44px;
+    padding: 0.5rem 1rem;
+    border: 2px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+  .vxl-toggle[hidden] {
+    display: none;
+  }
+  .vxl-toggle[data-vxl-paused] {
+    background: var(--hero-ink);
+    color: var(--hero-bg);
+  }
+  /* Pause bars while playing, a play triangle once paused: the state is
+     shown by shape as well as by fill. */
+  .vxl-icon {
+    width: 12px;
+    height: 14px;
+    flex: none;
+    border-inline: 4px solid currentColor;
+  }
+  .vxl-toggle[data-vxl-paused] .vxl-icon {
+    width: 0;
+    height: 0;
+    border-inline: 0;
+    border-block: 7px solid transparent;
+    border-left: 12px solid currentColor;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vxl-video {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  type Mode = 'dark' | 'light';
+
+  function parseRgb(value: string): [number, number, number] | null {
+    const m = value.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+    if (!m) return null;
+    return [Number(m[1]), Number(m[2]), Number(m[3])];
+  }
+
+  function luminance([r, g, b]: [number, number, number]): number {
+    const lin = (c: number) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+
+  class VxlLetters extends HTMLElement {
+    private video: HTMLVideoElement | null = null;
+    private toggle: HTMLButtonElement | null = null;
+    private label: HTMLElement | null = null;
+    private io: IntersectionObserver | null = null;
+    private themeObserver: MutationObserver | null = null;
+    private motionQuery: MediaQueryList | null = null;
+    private onScreen = false;
+    private userPaused = false;
+    private ready = false;
+    private enabled = false;
+
+    connectedCallback() {
+      this.video = this.querySelector<HTMLVideoElement>('[data-vxl-video]');
+      this.toggle = this.querySelector<HTMLButtonElement>('[data-vxl-toggle]');
+      this.label = this.querySelector<HTMLElement>('[data-vxl-label]');
+      if (!this.video || !this.toggle || !this.label) return;
+
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      if (conn?.saveData) return;
+
+      this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.motionQuery.addEventListener('change', this.onMotionChange);
+
+      this.toggle.addEventListener('click', this.onToggle);
+      this.video.addEventListener('loadeddata', this.onReady);
+      // Re-apply the knockout whenever playback actually starts (after a
+      // resume, or after reduced motion is switched off again).
+      this.video.addEventListener('playing', this.onPlaying);
+      document.addEventListener('visibilitychange', this.sync);
+
+      // The theme switcher changes data-theme on <html>; re-read the hero colours.
+      this.themeObserver = new MutationObserver(() => this.applyMode());
+      this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+      if (!this.motionQuery.matches) this.enable();
+    }
+
+    disconnectedCallback() {
+      this.io?.disconnect();
+      this.themeObserver?.disconnect();
+      this.motionQuery?.removeEventListener('change', this.onMotionChange);
+      document.removeEventListener('visibilitychange', this.sync);
+      this.video?.pause();
+    }
+
+    private enable() {
+      if (this.enabled || !this.video || !this.toggle) return;
+      this.enabled = true;
+      this.toggle.hidden = false;
+      if (!this.io) {
+        this.io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) this.onScreen = entry.isIntersecting;
+            this.sync();
+          },
+          { rootMargin: '100px 0px' },
+        );
+      }
+      this.io.observe(this);
+    }
+
+    private disable() {
+      this.enabled = false;
+      this.io?.disconnect();
+      this.video?.pause();
+      if (this.toggle) this.toggle.hidden = true;
+      delete this.dataset.vxlMode;
+    }
+
+    private onMotionChange = () => {
+      if (this.motionQuery?.matches) this.disable();
+      else this.enable();
+    };
+
+    private onReady = () => {
+      this.ready = true;
+      this.applyMode();
+    };
+
+    private onPlaying = () => {
+      this.ready = true;
+      this.applyMode();
+    };
+
+    // The visible label names the action; no aria-pressed alongside it.
+    private setPaused(paused: boolean) {
+      this.userPaused = paused;
+      this.toggle?.toggleAttribute('data-vxl-paused', paused);
+      if (this.label) this.label.textContent = paused ? 'Play video' : 'Pause video';
+      // Paused, the heading is solid text rather than a frozen frame.
+      if (paused) delete this.dataset.vxlMode;
+    }
+
+    private onToggle = () => {
+      this.setPaused(!this.userPaused);
+      this.sync();
+    };
+
+    // Chooses the blend pair from the computed hero colours. If they cannot be
+    // read, stays on solid text.
+    private applyMode() {
+      if (!this.enabled || !this.ready || this.userPaused) {
+        delete this.dataset.vxlMode;
+        return;
+      }
+      const style = getComputedStyle(this);
+      const bg = parseRgb(style.backgroundColor);
+      const ink = parseRgb(style.color);
+      if (!bg || !ink) {
+        delete this.dataset.vxlMode;
+        return;
+      }
+      const mode: Mode = luminance(ink) >= luminance(bg) ? 'dark' : 'light';
+      this.dataset.vxlMode = mode;
+    }
+
+    private sync = () => {
+      const v = this.video;
+      if (!v) return;
+      const shouldPlay = this.enabled && this.onScreen && !this.userPaused && document.visibilityState === 'visible';
+      if (shouldPlay) {
+        if (v.paused) {
+          const p = v.play();
+          if (p) p.catch((err) => {
+            // pause() during a pending play() rejects with AbortError: our own stop.
+            if (err && err.name === 'AbortError') return;
+            // Autoplay refused: leave the solid text in place and offer Play.
+            this.setPaused(true);
+          });
+        }
+      } else if (!v.paused) {
+        v.pause();
+      }
+    };
+  }
+
+  if (!customElements.get('vxl-letters')) customElements.define('vxl-letters', VxlLetters);
+</script>

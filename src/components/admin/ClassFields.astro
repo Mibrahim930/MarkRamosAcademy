@@ -1,0 +1,56 @@
+---
+// The inputs for one class in the schedule editor, shared by the add and
+// edit forms. `prefix` keeps element ids unique when several forms are on
+// the page.
+import { dayNames, days, type ClassSlot } from '../../data/schedule';
+import { programs } from '../../data/programs';
+
+interface Props {
+  prefix: string;
+  values?: Partial<Record<keyof ClassSlot, string | boolean>>;
+}
+
+const { prefix, values = {} } = Astro.props;
+const styles = ['Gi', 'No-Gi', 'Judo'] as const;
+const id = (name: string) => `${prefix}-${name}`;
+const trial = values.trial === undefined ? true : values.trial === true || values.trial === 'on';
+---
+
+<div class="grid gap-4 sm:grid-cols-3">
+  <div class="field">
+    <label for={id('day')}>Day</label>
+    <select id={id('day')} name="day" required>
+      {days.map((d) => <option value={d} selected={values.day === d}>{dayNames[d]}</option>)}
+    </select>
+  </div>
+  <div class="field">
+    <label for={id('start')}>Starts</label>
+    <input id={id('start')} name="start" type="time" required value={values.start as string | undefined} />
+  </div>
+  <div class="field">
+    <label for={id('end')}>Ends</label>
+    <input id={id('end')} name="end" type="time" required value={values.end as string | undefined} />
+  </div>
+</div>
+<div class="field mt-4">
+  <label for={id('name')}>Class name</label>
+  <input id={id('name')} name="name" type="text" required maxlength="60" value={values.name as string | undefined} />
+</div>
+<div class="mt-4 grid gap-4 sm:grid-cols-2">
+  <div class="field">
+    <label for={id('program')}>Program</label>
+    <select id={id('program')} name="program" required>
+      {programs.map((p) => <option value={p.slug} selected={values.program === p.slug}>{p.name}</option>)}
+    </select>
+  </div>
+  <div class="field">
+    <label for={id('style')}>Style</label>
+    <select id={id('style')} name="style" required>
+      {styles.map((s) => <option value={s} selected={values.style === s}>{s}</option>)}
+    </select>
+  </div>
+</div>
+<label class="admin-check mt-3">
+  <input type="checkbox" name="trial" checked={trial} />
+  New students can book this class
+</label>

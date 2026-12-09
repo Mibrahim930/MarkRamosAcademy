@@ -1,13 +1,36 @@
 ---
-// Stand-in for a real photograph. Swap for an <Image> once photos arrive;
-// `label` says which shot belongs here.
+// A photograph, looked up by label in src/data/photos.ts. When no photo is
+// registered for the label, a striped placeholder names the shot that belongs here.
+import { Image } from 'astro:assets';
+import { photos } from '../data/photos';
+
 interface Props {
   label: string;
   class?: string;
+  /** Set on the one image that is visible when the page first loads. */
+  eager?: boolean;
 }
-const { label, class: className = 'aspect-[4/3]' } = Astro.props;
+const { label, class: className = 'aspect-[4/3]', eager = false } = Astro.props;
+const photo = photos[label];
 ---
 
-<div class:list={['photo-slot', className]} role="img" aria-label={`Photo placeholder: ${label}`}>
-  <span>Photo: {label}</span>
-</div>
+{
+  photo ? (
+    <div class:list={['overflow-hidden border border-line bg-surface', className]}>
+      <Image
+        src={photo.src}
+        alt={photo.alt}
+        widths={[480, 800, 1200]}
+        sizes="(min-width: 1024px) 560px, 100vw"
+        loading={eager ? 'eager' : 'lazy'}
+        fetchpriority={eager ? 'high' : undefined}
+        class="h-full w-full object-cover"
+        style={photo.position ? `object-position:${photo.position}` : undefined}
+      />
+    </div>
+  ) : (
+    <div class:list={['photo-slot', className]} role="img" aria-label={`Photo placeholder: ${label}`}>
+      <span>Photo: {label}</span>
+    </div>
+  )
+}

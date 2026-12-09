@@ -1,0 +1,1527 @@
+---
+// Floating chat assistant: a round launcher in the corner of every public page
+// that opens a small messenger (Home, Messages, Help). Talks to /api/chat.
+import { config } from '../server/config';
+import { site } from '../data/site';
+import { faqs } from '../data/faqs';
+import { programs } from '../data/programs';
+
+interface Props {
+  /** True when the page shows the fixed mobile action bar, so the launcher sits above it. */
+  liftOnMobile?: boolean;
+}
+
+const { liftOnMobile = false } = Astro.props;
+const enabled = config.chatEnabled;
+const online = Boolean(config.anthropicApiKey);
+const phoneDigits = site.phone.href.replace(/\D/g, '').slice(-10);
+const host = new URL(site.url).host.replace(/^www\./, '');
+const address = `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
+
+const quickLinks = [
+  { href: '/free-week/', label: 'Book my free week' },
+  { href: '/schedule/', label: 'See the class schedule' },
+  { href: '/first-class/', label: 'What to expect at your first class' },
+  { href: '/coaches/', label: 'Meet the coaches' },
+  { href: site.phone.href, label: 'Call the academy', detail: site.phone.display },
+  { href: site.mapsUrl, label: 'Get directions', detail: address, external: true },
+];
+
+const suggestions = [
+  'What time are adult classes?',
+  'Is it okay if I have never trained?',
+  'How does the free week work?',
+];
+---
+
+{
+  enabled && (
+    <div
+      class:list={['mrc-root', liftOnMobile && 'mrc-lift']}
+      data-mrc-root
+      data-chat-online={online ? 'true' : 'false'}
+      data-mrc-phone={phoneDigits}
+      data-mrc-phone-display={site.phone.display}
+      data-mrc-host={host}
+      data-mrc-slugs={programs.map((p) => p.slug).join(' ')}
+    >
+      <a href="/contact/" class="mrc-launcher" data-mrc-launcher>
+        <svg class="mrc-icon-chat" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M3.5 4.5h17v12h-11l-6 4.5z" />
+          <path d="M8.5 10.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" />
+        </svg>
+        <svg class="mrc-icon-open" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+        <span class="mrc-sr" data-mrc-launcher-label>Contact us</span>
+      </a>
+
+      <div id="mrc-panel" class="mrc-panel" role="dialog" aria-label="Chat with Mark Ramos Academy" hidden data-mrc-panel>
+        <section id="mrc-view-home" class="mrc-view" role="tabpanel" aria-labelledby="mrc-tab-home" data-mrc-view="home">
+          <header class="mrc-band mrc-band-home">
+            <div class="mrc-band-row">
+              <p class="mrc-wordmark">Mark Ramos Academy</p>
+              <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+            <h2 class="mrc-greeting" tabindex="-1" data-mrc-heading>
+              <span>Hi <span aria-hidden="true">👋</span></span>
+              <span>How can we help?</span>
+            </h2>
+          </header>
+          <div class="mrc-scroll">
+            <button type="button" class="mrc-ask" data-mrc-ask>
+              <span class="mrc-ask-text">
+                <span class="mrc-ask-title">Ask a question</span>
+                <span class="mrc-ask-sub">Our AI assistant can help</span>
+              </span>
+              <span class="mrc-ask-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" focusable="false"><path d="M5 12h13M12 6l6 6-6 6" /></svg>
+              </span>
+            </button>
+            <ul class="mrc-links">
+              {quickLinks.map((link) => (
+                <li>
+                  <a href={link.href} class="mrc-link-row" {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                    <span class="mrc-link-text">
+                      <span class="mrc-link-label">{link.label}</span>
+                      {link.detail && <span class="mrc-link-detail">{link.detail}</span>}
+                      {link.external && <span class="mrc-sr"> (opens in a new tab)</span>}
+                    </span>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="square" aria-hidden="true" focusable="false">
+                      {link.external ? <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" /> : <path d="M9 6l6 6-6 6" />}
+                    </svg>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section id="mrc-view-messages" class="mrc-view" role="tabpanel" aria-labelledby="mrc-tab-messages" data-mrc-view="messages" hidden>
+          <header class="mrc-band mrc-band-bar">
+            <h2 class="mrc-bar-title" tabindex="-1" data-mrc-heading>Messages</h2>
+            <button type="button" class="mrc-text-btn" data-mrc-reset hidden>Start over</button>
+            <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </header>
+          <div class="mrc-thread" data-mrc-thread>
+            <div class="mrc-msg mrc-msg-assistant" data-mrc-intro>
+              <span class="mrc-sr">Assistant: </span>
+              <span class="mrc-msg-body">Hi, I'm the academy's AI assistant. Ask me about classes, the schedule, kids classes or your first visit.</span>
+            </div>
+            <div class="mrc-chips" data-mrc-chips>
+              {suggestions.map((s) => (
+                <button type="button" class="mrc-chip" data-mrc-chip>{s}</button>
+              ))}
+            </div>
+            <div class="mrc-items" data-mrc-items></div>
+            <div class="mrc-offline" data-mrc-offline hidden>
+              <h3 class="mrc-offline-title" tabindex="-1" data-mrc-offline-heading>The assistant is offline right now.</h3>
+              <p class="mrc-offline-text">You can still reach the academy directly, or use the links below.</p>
+              <div class="mrc-offline-actions">
+                <a href={site.phone.href} class="btn btn-primary">Call {site.phone.display}</a>
+                <a href={`mailto:${site.email}`} class="btn btn-outline">Email us</a>
+              </div>
+              <ul class="mrc-links mrc-links-flush">
+                {quickLinks.slice(0, 4).map((link) => (
+                  <li>
+                    <a href={link.href} class="mrc-link-row">
+                      <span class="mrc-link-text"><span class="mrc-link-label">{link.label}</span></span>
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6" /></svg>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <form class="mrc-composer" data-mrc-form>
+            <label for="mrc-input" class="mrc-sr">Your question</label>
+            <div class="mrc-compose-row">
+              <textarea id="mrc-input" class="mrc-input" rows="1" maxlength="1000" placeholder="Ask a question" autocomplete="off" data-mrc-input></textarea>
+              <button type="button" class="mrc-icon-btn mrc-stop" aria-label="Stop the reply" data-mrc-stop hidden>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" fill="currentColor" /></svg>
+              </button>
+              <button type="submit" class="mrc-icon-btn mrc-send" aria-label="Send" disabled data-mrc-send>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+              </button>
+            </div>
+            <p class="mrc-fine">
+              AI assistant. Answers can be wrong, so call us to confirm anything important. Do not share private details.
+              <a href="/privacy/" class="mrc-a">Privacy</a>
+            </p>
+          </form>
+        </section>
+
+        <section id="mrc-view-help" class="mrc-view" role="tabpanel" aria-labelledby="mrc-tab-help" data-mrc-view="help" hidden>
+          <header class="mrc-band mrc-band-bar">
+            <h2 class="mrc-bar-title" tabindex="-1" data-mrc-heading>Help</h2>
+            <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </header>
+          <div class="mrc-scroll mrc-help">
+            <h3 class="mrc-help-title">Common questions</h3>
+            <div class="mrc-faqs">
+              {faqs.map((faq) => (
+                <details class="mrc-faq">
+                  <summary>{faq.q}</summary>
+                  <p>{faq.a}</p>
+                </details>
+              ))}
+            </div>
+            <h3 class="mrc-help-title">Contact the academy</h3>
+            <dl class="mrc-contact">
+              <div>
+                <dt>Phone</dt>
+                <dd><a href={site.phone.href} class="mrc-a">{site.phone.display}</a></dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd><a href={`mailto:${site.email}`} class="mrc-a">{site.email}</a></dd>
+              </div>
+              <div>
+                <dt>Address</dt>
+                <dd>
+                  <a href={site.mapsUrl} class="mrc-a" target="_blank" rel="noopener noreferrer">
+                    {address}<span class="mrc-sr"> (opens in a new tab)</span>
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <div class="mrc-tabs" role="tablist" aria-label="Chat sections" data-mrc-tablist>
+          <button type="button" id="mrc-tab-home" class="mrc-tab" role="tab" aria-selected="true" aria-controls="mrc-view-home" tabindex="0" data-mrc-tab="home">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M3.5 11L12 4l8.5 7v9h-6v-6h-5v6h-6z" /></svg>
+            <span>Home</span>
+          </button>
+          <button type="button" id="mrc-tab-messages" class="mrc-tab" role="tab" aria-selected="false" aria-controls="mrc-view-messages" tabindex="-1" data-mrc-tab="messages">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M3.5 4.5h17v12h-11l-6 4.5z" /></svg>
+            <span>Messages</span>
+          </button>
+          <button type="button" id="mrc-tab-help" class="mrc-tab" role="tab" aria-selected="false" aria-controls="mrc-view-help" tabindex="-1" data-mrc-tab="help">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.8" /><path d="M12 16.9v.1" /></svg>
+            <span>Help</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mrc-sr" aria-live="polite" data-mrc-live></div>
+    </div>
+  )
+}
+
+<style>
+  .mrc-root {
+    --mrc-b: calc(1rem + env(safe-area-inset-bottom, 0px));
+    --mrc-size: 56px;
+  }
+  @media (max-width: 767.98px) {
+    .mrc-lift {
+      --mrc-b: calc(64px + 0.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
+  .mrc-root :global([hidden]) {
+    display: none !important;
+  }
+  .mrc-sr,
+  .mrc-root :global(.mrc-sr) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .mrc-launcher {
+    position: fixed;
+    right: 1rem;
+    bottom: var(--mrc-b);
+    z-index: 55;
+    display: grid;
+    place-items: center;
+    width: var(--mrc-size);
+    height: var(--mrc-size);
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--brand);
+    color: var(--brand-ink);
+    box-shadow: 0 0 0 2px var(--bg);
+    cursor: pointer;
+  }
+  /* The launcher floats over hero and dark bands, so it carries its own
+     two-tone ring instead of the page ring tuned for --bg. */
+  .mrc-launcher:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+  .mrc-launcher:hover {
+    background: color-mix(in oklab, var(--brand) 88%, var(--ink));
+  }
+  .mrc-icon-open {
+    display: none;
+  }
+  .mrc-root[data-mrc-open] .mrc-icon-chat {
+    display: none;
+  }
+  .mrc-root[data-mrc-open] .mrc-icon-open {
+    display: block;
+  }
+
+  .mrc-panel {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(var(--mrc-b) + var(--mrc-size) + 0.75rem);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 2rem));
+    height: min(640px, calc(100vh - var(--mrc-b) - var(--mrc-size) - 1.75rem));
+    height: min(640px, calc(100dvh - var(--mrc-b) - var(--mrc-size) - 1.75rem));
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  @media (max-width: 767.98px) {
+    .mrc-panel {
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      border: 0;
+      box-shadow: none;
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+    .mrc-band {
+      padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
+    }
+    .mrc-tabs {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mrc-panel {
+      animation: mrc-in 160ms ease-out;
+    }
+    .mrc-thread :global(.mrc-typing span) {
+      animation: mrc-dot 1.2s ease-in-out infinite;
+    }
+    .mrc-thread :global(.mrc-typing span:nth-child(3)) {
+      animation-delay: 0.15s;
+    }
+    .mrc-thread :global(.mrc-typing span:nth-child(4)) {
+      animation-delay: 0.3s;
+    }
+  }
+  @keyframes mrc-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes mrc-dot {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .mrc-view {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .mrc-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mrc-band {
+    background: var(--hero-bg);
+    color: var(--hero-ink);
+  }
+  .mrc-band :focus-visible {
+    outline-color: var(--hero-focus);
+  }
+  .mrc-band-home {
+    padding: 0.75rem 0.75rem 1.5rem 1.25rem;
+  }
+  .mrc-band-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .mrc-wordmark {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .mrc-greeting {
+    margin: 0.75rem 0 0;
+    font-size: 2.5rem;
+    line-height: 1;
+  }
+  .mrc-greeting > span {
+    display: block;
+  }
+  .mrc-greeting:focus {
+    outline: none;
+  }
+  .mrc-greeting:focus-visible {
+    outline: 3px solid var(--hero-focus);
+    outline-offset: 3px;
+  }
+  .mrc-band-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+  }
+  .mrc-bar-title {
+    flex: 1;
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .mrc-bar-title:focus {
+    outline: none;
+  }
+  .mrc-bar-title:focus-visible {
+    outline: 3px solid var(--hero-focus);
+    outline-offset: 3px;
+  }
+
+  .mrc-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 2px solid transparent;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .mrc-close:hover {
+    border-color: currentColor;
+  }
+  .mrc-text-btn {
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 2px solid transparent;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .mrc-text-btn:hover {
+    border-color: currentColor;
+  }
+
+  .mrc-ask {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: calc(100% - 2rem);
+    margin: 1rem;
+    padding: 1rem;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mrc-ask:hover {
+    background: color-mix(in oklab, var(--surface) 85%, var(--ink));
+  }
+  .mrc-ask-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .mrc-ask-title {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  .mrc-ask-sub {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .mrc-ask-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: var(--brand);
+    color: var(--brand-ink);
+  }
+
+  .mrc-links {
+    margin: 0 1rem 1rem;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line);
+  }
+  .mrc-links-flush {
+    margin: 1rem 0 0;
+  }
+  .mrc-link-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 48px;
+    padding: 0.625rem 0.25rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .mrc-link-row:hover {
+    background: var(--surface);
+  }
+  .mrc-link-row:hover .mrc-link-label {
+    text-decoration: underline;
+    text-decoration-color: var(--brand-text);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .mrc-link-row:focus-visible {
+    outline-offset: -3px;
+  }
+  .mrc-link-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .mrc-link-label {
+    font-weight: 600;
+  }
+  .mrc-link-detail {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .mrc-link-row svg {
+    flex: none;
+  }
+
+  .mrc-thread {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .mrc-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .mrc-msg,
+  .mrc-thread :global(.mrc-msg) {
+    max-width: 85%;
+    padding: 0.625rem 0.875rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .mrc-msg-assistant,
+  .mrc-thread :global(.mrc-msg-assistant) {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .mrc-thread :global(.mrc-msg-user) {
+    align-self: flex-end;
+    background: var(--dark);
+    border: 1px solid var(--dark);
+    color: var(--dark-ink);
+  }
+  .mrc-thread :global(.mrc-msg-tag) {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+  .mrc-thread :global(.mrc-note) {
+    align-self: stretch;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid var(--brand);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.9375rem;
+  }
+  .mrc-a,
+  .mrc-root :global(.mrc-a) {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--brand-text);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .mrc-a:hover,
+  .mrc-root :global(.mrc-a:hover) {
+    text-decoration-thickness: 3px;
+  }
+  .mrc-thread :global(.mrc-typing) {
+    display: flex;
+    align-self: flex-start;
+    gap: 0.3rem;
+    padding: 0.875rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .mrc-thread :global(.mrc-typing span:not(.mrc-sr)) {
+    width: 7px;
+    height: 7px;
+    background: var(--muted);
+  }
+
+  .mrc-chips {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .mrc-chip {
+    min-height: 44px;
+    padding: 0.5rem 0.875rem;
+    border: 2px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mrc-chip:hover {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .mrc-offline {
+    padding-top: 0.25rem;
+  }
+  .mrc-offline-title {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .mrc-offline-title:focus {
+    outline: none;
+  }
+  .mrc-offline-title:focus-visible {
+    outline: 3px solid var(--brand-text);
+    outline-offset: 3px;
+  }
+  .mrc-offline-text {
+    margin: 0.5rem 0 1rem;
+    color: var(--muted);
+  }
+  .mrc-offline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .mrc-offline-actions .btn {
+    flex: 1 1 auto;
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+  }
+
+  .mrc-composer {
+    flex: none;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .mrc-compose-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+  .mrc-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    max-height: 112px;
+    padding: 0.5625rem 0.75rem;
+    border: 2px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
+    resize: none;
+    overflow-y: hidden;
+  }
+  .mrc-input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .mrc-icon-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 2px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .mrc-send {
+    background: var(--brand);
+    color: var(--brand-ink);
+  }
+  .mrc-send:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .mrc-fine {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .mrc-help {
+    padding: 1rem;
+  }
+  .mrc-help-title {
+    margin: 0 0 0.5rem;
+    font-size: 1.375rem;
+  }
+  .mrc-faqs {
+    margin-bottom: 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .mrc-faq {
+    border-bottom: 1px solid var(--line);
+  }
+  .mrc-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 48px;
+    padding: 0.625rem 0.25rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  .mrc-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .mrc-faq summary::after {
+    content: '+';
+    flex: none;
+    font-size: 1.375rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .mrc-faq[open] summary::after {
+    content: '\2212';
+  }
+  .mrc-faq summary:focus-visible {
+    outline-offset: -3px;
+  }
+  .mrc-faq p {
+    margin: 0 0 0.875rem;
+    padding: 0 0.25rem;
+    color: var(--muted);
+  }
+  .mrc-contact {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+  }
+  .mrc-contact dt {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .mrc-contact dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .mrc-contact a {
+    display: inline-block;
+    min-height: 44px;
+    padding: 0.5rem 0;
+  }
+
+  .mrc-tabs {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 2px solid var(--ink);
+    background: var(--bg);
+  }
+  .mrc-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 56px;
+    padding: 0.375rem 0.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .mrc-tab:hover {
+    color: var(--ink);
+  }
+  .mrc-tab[aria-selected='true'] {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .mrc-tab[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    right: 25%;
+    bottom: 4px;
+    left: 25%;
+    height: 3px;
+    background: var(--brand-text);
+  }
+  .mrc-tab:focus-visible {
+    outline-offset: -3px;
+  }
+
+  :global(html.mrc-lock),
+  :global(html.mrc-lock body) {
+    overflow: hidden;
+  }
+</style>
+
+<script>
+  type View = 'home' | 'messages' | 'help';
+  type Kind = 'user' | 'assistant' | 'note';
+  interface Item {
+    kind: Kind;
+    text: string;
+    /** Left out of what is sent to the server (no reply was received for it). */
+    skip?: boolean;
+    notSent?: boolean;
+    call?: boolean;
+  }
+  interface Saved {
+    items: Item[];
+    open: boolean;
+    view: View;
+  }
+  interface Wire {
+    role: 'user' | 'assistant';
+    content: string;
+  }
+  interface Linker {
+    re: RegExp;
+    slugs: Set<string>;
+    phoneHref: string;
+  }
+
+  const STORE_KEY = 'mrc-chat-v1';
+  const MAX_ITEMS = 24;
+  const MAX_CHARS = 1000;
+  const INPUT_MAX_HEIGHT = 112;
+  const VIEWS: View[] = ['home', 'messages', 'help'];
+
+  const TEXT = {
+    generic: 'Sorry, something went wrong on our side. Please try again, or call us.',
+    quick: 'You are sending messages quickly. Please try again in a moment.',
+    network: 'We could not reach the assistant. Check your connection and try again, or call us.',
+    interrupted: 'The reply was interrupted. Please try again, or call us.',
+    refusal: 'I cannot help with that one, but the team at the academy can.',
+    cutShort: 'That answer was cut short. Ask me to carry on, or call us.',
+  };
+
+  const mobile = window.matchMedia('(max-width: 767.98px)');
+
+  function isItem(value: unknown): value is Item {
+    const item = value as Item;
+    return (
+      !!item &&
+      typeof item === 'object' &&
+      (item.kind === 'user' || item.kind === 'assistant' || item.kind === 'note') &&
+      typeof item.text === 'string'
+    );
+  }
+
+  function load(): Saved {
+    const fresh: Saved = { items: [], open: false, view: 'home' };
+    try {
+      const raw = sessionStorage.getItem(STORE_KEY);
+      if (!raw) return fresh;
+      const data = JSON.parse(raw);
+      return {
+        items: Array.isArray(data?.items) ? data.items.filter(isItem).slice(-MAX_ITEMS) : [],
+        open: data?.open === true,
+        view: VIEWS.includes(data?.view) ? data.view : 'home',
+      };
+    } catch {
+      return fresh;
+    }
+  }
+
+  function save(state: Saved) {
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch {
+      // Storage can be unavailable (private mode, quota); the chat still works for this page.
+    }
+  }
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  // ---- Server-sent events ------------------------------------------------
+
+  type SseHandler = (event: string, data: string) => boolean;
+
+  /** Returns true when the handler asked to stop. */
+  function dispatchBlock(block: string, onEvent: SseHandler): boolean {
+    let event = 'message';
+    const data: string[] = [];
+    for (const line of block.split('\n')) {
+      if (line === '' || line.startsWith(':')) continue;
+      const colon = line.indexOf(':');
+      const field = colon === -1 ? line : line.slice(0, colon);
+      let value = colon === -1 ? '' : line.slice(colon + 1);
+      if (value.startsWith(' ')) value = value.slice(1);
+      if (field === 'event') event = value;
+      else if (field === 'data') data.push(value);
+    }
+    return data.length > 0 && onEvent(event, data.join('\n'));
+  }
+
+  async function readEvents(body: ReadableStream<Uint8Array>, onEvent: SseHandler): Promise<void> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let heldCr = false;
+
+    const take = (chunk: string, final: boolean): boolean => {
+      let text = heldCr ? '\r' + chunk : chunk;
+      heldCr = false;
+      // A CR at the very end may be the first half of a CRLF split across chunks.
+      if (!final && text.endsWith('\r')) {
+        heldCr = true;
+        text = text.slice(0, -1);
+      }
+      buffer += text.replace(/\r\n?/g, '\n');
+      let end: number;
+      while ((end = buffer.indexOf('\n\n')) !== -1) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (dispatchBlock(block, onEvent)) return true;
+      }
+      if (final && buffer.trim() !== '') {
+        const block = buffer;
+        buffer = '';
+        return dispatchBlock(block, onEvent);
+      }
+      return false;
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (take(decoder.decode(value, { stream: true }), false)) {
+        reader.cancel().catch(() => {});
+        return;
+      }
+    }
+    take(decoder.decode(), true);
+  }
+
+  // ---- Safe rendering of assistant text ----------------------------------
+
+  function makeLinker(digits: string, host: string, slugs: string[]): Linker {
+    const [a, b, c] = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6)];
+    const h = host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pages = 'schedule|free-week|first-class|coaches|contact|drop-in|privacy';
+    const re = new RegExp(
+      `(https://www\\.google\\.com/maps[^\\s<>"'\\]]*)` +
+        `|((?:https?://(?:www\\.)?${h})?/(?:(?:${pages})/?|programs/(?:[a-z0-9-]+/?)?)(?![\\w/-]))` +
+        (digits.length === 10 ? `|((?:tel:)?(?:\\+?1[\\s.-]?)?\\(?${a}\\)?[\\s.-]?${b}[\\s.-]?${c}(?!\\d))` : ''),
+      'gi',
+    );
+    return { re, slugs: new Set(slugs), phoneHref: `tel:+1${digits}` };
+  }
+
+  /** Appends text as text nodes, turning only allow-listed links into anchors. Never parses HTML. */
+  function appendRich(parent: HTMLElement, raw: string, linker: Linker) {
+    const text = raw.replace(/\*\*(.+?)\*\*/gs, '$1');
+    let last = 0;
+    for (const m of text.matchAll(linker.re)) {
+      const start = m.index ?? 0;
+      const prev = text[start - 1];
+      if (prev && /[\w./:@-]/.test(prev)) continue;
+      let match = m[0];
+      const a = el('a', 'mrc-a');
+      if (m[1]) {
+        match = match.replace(/[.,;:!?)]+$/, '');
+        a.href = match;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'Open in Google Maps';
+        a.append(el('span', 'mrc-sr', ' (opens in a new tab)'));
+      } else if (m[2]) {
+        let path = match.replace(/^https?:\/\/[^/]+/i, '').toLowerCase();
+        if (!path.endsWith('/')) path += '/';
+        const slug = /^\/programs\/([a-z0-9-]+)\/$/.exec(path)?.[1];
+        if (slug && !linker.slugs.has(slug)) continue;
+        a.href = path;
+        a.textContent = match;
+      } else {
+        a.href = linker.phoneHref;
+        a.textContent = match.replace(/^tel:/i, '');
+      }
+      if (start > last) parent.append(text.slice(last, start));
+      parent.append(a);
+      last = start + match.length;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+
+  // ---- The chat ----------------------------------------------------------
+
+  interface Chat {
+    open(focus: 'heading' | 'input' | 'none'): void;
+    close(returnFocus: boolean): void;
+    isOpen(): boolean;
+  }
+
+  function createChat(root: HTMLElement, launcher: HTMLButtonElement, state: Saved): Chat {
+    const q = <T extends Element>(sel: string) => root.querySelector<T>(sel)!;
+    const panel = q<HTMLElement>('[data-mrc-panel]');
+    const live = q<HTMLElement>('[data-mrc-live]');
+    const tablist = q<HTMLElement>('[data-mrc-tablist]');
+    const tabs = VIEWS.map((v) => q<HTMLButtonElement>(`[data-mrc-tab="${v}"]`));
+    const views = VIEWS.map((v) => q<HTMLElement>(`[data-mrc-view="${v}"]`));
+    const thread = q<HTMLElement>('[data-mrc-thread]');
+    const intro = q<HTMLElement>('[data-mrc-intro]');
+    const chips = q<HTMLElement>('[data-mrc-chips]');
+    const itemsEl = q<HTMLElement>('[data-mrc-items]');
+    const offlineBox = q<HTMLElement>('[data-mrc-offline]');
+    const offlineHeading = q<HTMLElement>('[data-mrc-offline-heading]');
+    const form = q<HTMLFormElement>('[data-mrc-form]');
+    const input = q<HTMLTextAreaElement>('[data-mrc-input]');
+    const sendBtn = q<HTMLButtonElement>('[data-mrc-send]');
+    const stopBtn = q<HTMLButtonElement>('[data-mrc-stop]');
+    const resetBtn = q<HTMLButtonElement>('[data-mrc-reset]');
+    const label = launcher.querySelector<HTMLElement>('[data-mrc-launcher-label]');
+
+    const phoneDisplay = root.dataset.mrcPhoneDisplay ?? '';
+    const linker = makeLinker(
+      root.dataset.mrcPhone ?? '',
+      root.dataset.mrcHost ?? '',
+      (root.dataset.mrcSlugs ?? '').split(' ').filter(Boolean),
+    );
+
+    let online = root.dataset.chatOnline === 'true';
+    let open = false;
+    let controller: AbortController | null = null;
+    // Bumped by "Start over" so a reply still in flight cannot write into the new conversation.
+    let epoch = 0;
+
+    const persist = () => save(state);
+
+    const announce = (message: string) => {
+      live.textContent = '';
+      window.setTimeout(() => {
+        live.textContent = message;
+      }, 60);
+    };
+
+    const nearBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
+    const scrollDown = () => {
+      thread.scrollTop = thread.scrollHeight;
+    };
+    // Offline, the thread settles with the offline message (and the note saying
+    // why, when there is one) at the top rather than pinned to the bottom, which
+    // can cut the heading off on a small screen.
+    const settleThread = () => {
+      if (online) return scrollDown();
+      const last = itemsEl.lastElementChild;
+      const top = last?.classList.contains('mrc-note') ? last : offlineBox;
+      const gap = top.getBoundingClientRect().top - thread.getBoundingClientRect().top;
+      thread.scrollTop = Math.max(0, thread.scrollTop + gap - 16);
+    };
+
+    function renderItem(item: Item): HTMLElement {
+      if (item.kind === 'note') {
+        const note = el('p', 'mrc-note', item.text);
+        if (item.call && linker.phoneHref.length > 6) {
+          note.append(' ');
+          const call = el('a', 'mrc-a', `Call ${phoneDisplay}`);
+          call.href = linker.phoneHref;
+          note.append(call);
+        }
+        return note;
+      }
+      const bubble = el('div', `mrc-msg mrc-msg-${item.kind}`);
+      bubble.append(el('span', 'mrc-sr', item.kind === 'user' ? 'You: ' : 'Assistant: '));
+      const body = el('span', 'mrc-msg-body');
+      if (item.kind === 'user') body.textContent = item.text;
+      else appendRich(body, item.text, linker);
+      bubble.append(body);
+      if (item.notSent) bubble.append(el('span', 'mrc-msg-tag', 'Not answered'));
+      return bubble;
+    }
+
+    function commit() {
+      if (state.items.length > MAX_ITEMS) state.items = state.items.slice(-MAX_ITEMS);
+      itemsEl.replaceChildren(...state.items.map(renderItem));
+      persist();
+    }
+
+    function syncChrome() {
+      const has = state.items.length > 0;
+      intro.hidden = !online;
+      chips.hidden = !online || has;
+      form.hidden = !online;
+      offlineBox.hidden = online;
+      resetBtn.hidden = !has;
+      syncButtons();
+    }
+
+    function syncButtons() {
+      sendBtn.disabled = !online || controller !== null || input.value.trim() === '';
+      stopBtn.hidden = controller === null;
+    }
+
+    function resize() {
+      if (input.getClientRects().length === 0) {
+        input.style.height = '';
+        return;
+      }
+      input.style.height = 'auto';
+      const full = input.scrollHeight + 4;
+      input.style.height = `${Math.min(full, INPUT_MAX_HEIGHT)}px`;
+      input.style.overflowY = full > INPUT_MAX_HEIGHT ? 'auto' : 'hidden';
+    }
+
+    function wire(): Wire[] {
+      const out: Wire[] = [];
+      for (const item of state.items) {
+        if (item.kind === 'note' || item.skip || item.text.trim() === '') continue;
+        const role = item.kind;
+        if (out.length === 0 && role !== 'user') continue;
+        if (out.length > 0 && out[out.length - 1].role === role) continue;
+        out.push({ role, content: item.text });
+      }
+      if (out.length > 0 && out[out.length - 1].role === 'user') out.pop();
+      // Alternating and user-first, so an even-length slice still opens with the visitor.
+      return out.slice(-22);
+    }
+
+    function focusInView(view: View) {
+      const i = VIEWS.indexOf(view);
+      const target = view === 'messages' && !online ? offlineHeading : views[i].querySelector<HTMLElement>('[data-mrc-heading]');
+      target?.focus();
+    }
+
+    function showView(view: View) {
+      state.view = view;
+      VIEWS.forEach((v, i) => {
+        const on = v === view;
+        tabs[i].setAttribute('aria-selected', String(on));
+        tabs[i].tabIndex = on ? 0 : -1;
+        views[i].hidden = !on;
+      });
+      if (view === 'messages') {
+        resize();
+        settleThread();
+      }
+      persist();
+    }
+
+    function applyModal() {
+      const modal = open && mobile.matches;
+      if (modal) panel.setAttribute('aria-modal', 'true');
+      else panel.removeAttribute('aria-modal');
+      document.documentElement.classList.toggle('mrc-lock', modal);
+    }
+
+    function focusables(): HTMLElement[] {
+      return [
+        ...panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), textarea:not([disabled]), summary'),
+      ].filter((node) => node.tabIndex >= 0 && node.getClientRects().length > 0);
+    }
+
+    function doOpen(focus: 'heading' | 'input' | 'none') {
+      panel.hidden = false;
+      open = true;
+      root.dataset.mrcOpen = '';
+      launcher.setAttribute('aria-expanded', 'true');
+      if (label) label.textContent = 'Close chat';
+      applyModal();
+      state.open = true;
+      persist();
+      if (state.view === 'messages') settleThread();
+      if (focus === 'heading') focusInView(state.view);
+      if (focus === 'input') {
+        if (online) input.focus();
+        else offlineHeading.focus();
+      }
+    }
+
+    function doClose(returnFocus: boolean) {
+      panel.hidden = true;
+      open = false;
+      delete root.dataset.mrcOpen;
+      launcher.setAttribute('aria-expanded', 'false');
+      if (label) label.textContent = 'Chat with us';
+      applyModal();
+      state.open = false;
+      persist();
+      if (returnFocus) launcher.focus();
+    }
+
+    async function send(raw: string) {
+      const text = raw.trim().slice(0, MAX_CHARS);
+      if (!text || controller || !online) return;
+
+      const history = wire();
+      const user: Item = { kind: 'user', text, skip: true };
+      state.items.push(user);
+      input.value = '';
+      resize();
+      commit();
+      syncChrome();
+
+      const typing = el('div', 'mrc-typing');
+      typing.append(el('span', 'mrc-sr', 'The assistant is typing'));
+      for (let i = 0; i < 3; i++) {
+        const dot = el('span');
+        dot.setAttribute('aria-hidden', 'true');
+        typing.append(dot);
+      }
+      itemsEl.append(typing);
+      scrollDown();
+
+      const ctrl = new AbortController();
+      const myEpoch = epoch;
+      controller = ctrl;
+      syncButtons();
+
+      const result = { finished: false, failed: false, aborted: false, offline: false, stopReason: '', message: '' };
+      let reply = '';
+      let lastDelta = '';
+      let body: HTMLElement | null = null;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+          body: JSON.stringify({ messages: [...history, { role: 'user', content: text }] }),
+          credentials: 'same-origin',
+          signal: ctrl.signal,
+        });
+        const type = res.headers.get('content-type') ?? '';
+        if (!res.ok || !res.body || !type.includes('text/event-stream')) {
+          const data = (await res.json().catch(() => null)) as { error?: unknown; offline?: unknown } | null;
+          result.failed = true;
+          result.offline = res.status === 503 && data?.offline === true;
+          const serverMessage = typeof data?.error === 'string' ? data.error.trim() : '';
+          result.message = res.status === 429 ? TEXT.quick : serverMessage || TEXT.generic;
+        } else {
+          await readEvents(res.body, (event, data) => {
+            let payload: Record<string, unknown> | null;
+            try {
+              payload = JSON.parse(data);
+            } catch {
+              return false;
+            }
+            if (event === 'delta' && typeof payload?.text === 'string') {
+              const stick = nearBottom();
+              if (!body) {
+                typing.remove();
+                const bubble = el('div', 'mrc-msg mrc-msg-assistant');
+                bubble.append(el('span', 'mrc-sr', 'Assistant: '));
+                body = bubble.appendChild(el('span', 'mrc-msg-body'));
+                itemsEl.append(bubble);
+              }
+              reply += payload.text;
+              lastDelta = payload.text;
+              body.textContent = reply;
+              if (stick) scrollDown();
+              return false;
+            }
+            if (event === 'done') {
+              result.finished = true;
+              result.stopReason = typeof payload?.stopReason === 'string' ? payload.stopReason : '';
+              // On a refusal the server sends its polite line as the last delta; whatever
+              // streamed before it was a partial answer the model withdrew, so drop it.
+              if (result.stopReason === 'refusal' && lastDelta.trim() !== '') reply = lastDelta.trim();
+              return true;
+            }
+            if (event === 'error') {
+              result.failed = true;
+              const message = typeof payload?.message === 'string' ? payload.message.trim() : '';
+              result.message = message || TEXT.generic;
+              return true;
+            }
+            return false;
+          });
+          if (!result.finished && !result.failed) {
+            result.failed = true;
+            result.message = TEXT.interrupted;
+          }
+        }
+      } catch {
+        if (ctrl.signal.aborted) result.aborted = true;
+        else {
+          result.failed = true;
+          result.message = TEXT.network;
+        }
+      }
+
+      if (myEpoch !== epoch) return;
+      controller = null;
+      const kept = reply.trim() !== '';
+      let note = '';
+
+      if (kept) {
+        user.skip = false;
+        state.items.push({ kind: 'assistant', text: reply });
+      } else if (!result.finished) {
+        user.notSent = true;
+        if (!result.offline && input.value === '') input.value = text;
+      }
+
+      if (result.aborted) {
+        // Stopping is the visitor's own action; no note in the thread.
+      } else if (result.failed) {
+        note = result.message;
+      } else if (!kept) {
+        note = result.stopReason === 'refusal' ? TEXT.refusal : TEXT.generic;
+      } else if (result.stopReason === 'max_tokens') {
+        note = TEXT.cutShort;
+      }
+      if (note) state.items.push({ kind: 'note', text: note, call: true });
+      if (result.offline) online = false;
+
+      // The composer is about to be hidden if the assistant went offline, taking focus with it.
+      const hadFocus =
+        document.activeElement === stopBtn || document.activeElement === sendBtn || (!online && form.contains(document.activeElement));
+      commit();
+      syncChrome();
+      resize();
+      settleThread();
+
+      if (result.aborted) announce('Reply stopped.');
+      else if (kept && result.finished) announce(note ? `${reply}\n${note}` : reply);
+      else if (note) announce(note);
+
+      if (open && (hadFocus || document.activeElement === document.body)) {
+        if (online) input.focus();
+        else offlineHeading.focus();
+      }
+    }
+
+    function reset() {
+      epoch += 1;
+      controller?.abort();
+      controller = null;
+      state.items = [];
+      commit();
+      syncChrome();
+      announce('Conversation cleared.');
+      if (online) input.focus();
+      else offlineHeading.focus();
+    }
+
+    // Events
+
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-mrc-close]')) {
+      button.addEventListener('click', () => doClose(true));
+    }
+
+    q<HTMLButtonElement>('[data-mrc-ask]').addEventListener('click', () => {
+      showView('messages');
+      if (online) input.focus();
+      else offlineHeading.focus();
+    });
+
+    for (const chip of root.querySelectorAll<HTMLButtonElement>('[data-mrc-chip]')) {
+      chip.addEventListener('click', () => {
+        void send(chip.textContent ?? '');
+        input.focus();
+      });
+    }
+
+    tabs.forEach((tab, i) => tab.addEventListener('click', () => showView(VIEWS[i])));
+    tablist.addEventListener('keydown', (event) => {
+      const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+      if (i === -1) return;
+      const n = tabs.length;
+      const next =
+        event.key === 'ArrowRight' ? (i + 1) % n
+        : event.key === 'ArrowLeft' ? (i - 1 + n) % n
+        : event.key === 'Home' ? 0
+        : event.key === 'End' ? n - 1
+        : -1;
+      if (next === -1) return;
+      event.preventDefault();
+      showView(VIEWS[next]);
+      tabs[next].focus();
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void send(input.value);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        void send(input.value);
+      }
+    });
+    input.addEventListener('input', () => {
+      resize();
+      syncButtons();
+    });
+    stopBtn.addEventListener('click', () => controller?.abort());
+    resetBtn.addEventListener('click', reset);
+
+    panel.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        doClose(true);
+        return;
+      }
+      if (event.key !== 'Tab' || !mobile.matches) return;
+      const list = focusables();
+      if (list.length === 0) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      const i = list.indexOf(document.activeElement as HTMLElement);
+      if (event.shiftKey && i <= 0) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && i === list.length - 1) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    document.addEventListener('focusin', (event) => {
+      if (!open || !mobile.matches) return;
+      if (!panel.contains(event.target as Node)) focusables()[0]?.focus();
+    });
+
+    // On phones the sheet covers the page, so following a link should not reopen it on arrival.
+    panel.addEventListener('click', (event) => {
+      const link = (event.target as Element).closest('a');
+      if (link && mobile.matches && link.target !== '_blank' && /^https?:$/.test(link.protocol)) {
+        state.open = false;
+        persist();
+      }
+    });
+
+    mobile.addEventListener('change', applyModal);
+
+    showView(state.view);
+    commit();
+    syncChrome();
+
+    return {
+      open: doOpen,
+      close: doClose,
+      isOpen: () => open,
+    };
+  }
+
+  function setup(root: HTMLElement) {
+    const link = root.querySelector<HTMLAnchorElement>('[data-mrc-launcher]');
+    if (!link) return;
+
+    // Without JavaScript the launcher is a link to the contact page; upgrade it to a button.
+    const launcher = document.createElement('button');
+    for (const attr of Array.from(link.attributes)) {
+      if (attr.name !== 'href') launcher.setAttribute(attr.name, attr.value);
+    }
+    launcher.type = 'button';
+    launcher.append(...Array.from(link.childNodes));
+    launcher.setAttribute('aria-controls', 'mrc-panel');
+    launcher.setAttribute('aria-expanded', 'false');
+    const label = launcher.querySelector<HTMLElement>('[data-mrc-launcher-label]');
+    if (label) label.textContent = 'Chat with us';
+    link.replaceWith(launcher);
+
+    const state = load();
+    let chat: Chat | null = null;
+    const ensure = (): Chat => (chat ??= createChat(root, launcher, state));
+
+    launcher.addEventListener('click', () => {
+      const c = ensure();
+      if (c.isOpen()) c.close(true);
+      else c.open('heading');
+    });
+    launcher.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && chat?.isOpen()) {
+        event.preventDefault();
+        chat.close(true);
+      }
+    });
+
+    if (state.open && !mobile.matches) ensure().open('none');
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-mrc-root]');
+  if (root) setup(root);
+</script>

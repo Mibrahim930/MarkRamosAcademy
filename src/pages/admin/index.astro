@@ -1,0 +1,223 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import BookingCard from '../../components/admin/BookingCard.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { listBookings } from '../../server/bookings';
+import { hasDb } from '../../server/db';
+import { academyParts, academyToUtc, addDays, formatDateLong } from '../../server/time';
+import type { Booking } from '../../server/types';
+
+const errors: Record<string, string> = {
+  db: 'The database is not connected, so the change was not saved.',
+  invalid: 'That change could not be read. Reload the page and try again.',
+  missing: 'That booking no longer exists. It may have been removed.',
+  failed: 'The change was not saved. Try again in a moment.',
+  unconfirmed: 'The record was not deleted. Tick the box to confirm, then press delete again.',
+  'delete-failed': 'The record was not deleted. Try again in a moment.',
+};
+const errorCode = Astro.url.searchParams.get('error');
+const errorMessage = errorCode ? (errors[errorCode] ?? null) : null;
+const updatedId = Astro.url.searchParams.get('updated');
+const justDeleted = Astro.url.searchParams.get('deleted') === '1';
+
+const now = new Date();
+const today = academyParts(now).date;
+const db = hasDb();
+
+let bookings: Booking[] = [];
+let loadFailed = false;
+if (db) {
+  try {
+    bookings = await listBookings({
+      from: academyToUtc(addDays(today, -30), '00:00'),
+      to: academyToUtc(addDays(today, 15), '00:00'),
+    });
+  } catch (err) {
+    console.error('[admin] could not load bookings:', err);
+    loadFailed = true;
+  }
+}
+
+const live = bookings.filter((b) => b.status !== 'cancelled');
+const inRange = (b: Booking, first: string, last: string) => b.classDate >= first && b.classDate <= last;
+
+const todayCount = live.filter((b) => b.classDate === today).length;
+const weekCount = live.filter((b) => inRange(b, today, addDays(today, 6))).length;
+const marked = bookings.filter(
+  (b) => inRange(b, addDays(today, -30), today) && b.startsAt < now && (b.status === 'attended' || b.status === 'no_show'),
+);
+const attended = marked.filter((b) => b.status === 'attended').length;
+const attendedRate = marked.length ? Math.round((attended / marked.length) * 100) : null;
+
+const byDay = (list: Booking[]) => {
+  const groups = new Map<string, Booking[]>();
+  for (const b of list) groups.set(b.classDate, [...(groups.get(b.classDate) ?? []), b]);
+  return [...groups.entries()];
+};
+const byStart = (a: Booking, b: Booking) => a.startsAt.getTime() - b.startsAt.getTime();
+
+const todays = bookings.filter((b) => b.classDate === today).sort(byStart);
+const upcoming = byDay(bookings.filter((b) => inRange(b, addDays(today, 1), addDays(today, 14))).sort(byStart));
+const recent = byDay(
+  bookings.filter((b) => inRange(b, addDays(today, -14), addDays(today, -1))).sort((a, b) => byStart(b, a)),
+);
+---
+
+<Admin title="Trials" section="trials">
+  <h1>Free-week trials</h1>
+  <p class="mt-1 text-muted">{formatDateLong(today)}</p>
+
+  {errorMessage && <Notice kind="error">{errorMessage}</Notice>}
+  {justDeleted && <Notice kind="success" title="Record deleted">The booking and the person's details have been permanently removed.</Notice>}
+
+  {
+    !db ? (
+      <DbMissing what="Trial bookings cannot be shown." />
+    ) : loadFailed ? (
+      <Notice kind="error" title="Bookings could not be loaded">
+        <p>Something went wrong reading the bookings. Reload the page in a minute. If it keeps happening, check the hosting logs.</p>
+      </Notice>
+    ) : (
+      <>
+        <dl id="stats" class="mt-5 grid grid-cols-3 gap-2 text-center">
+          <div class="card p-3">
+            <dt class="text-sm text-muted">Today</dt>
+            <dd class="text-2xl font-semibold">{todayCount}</dd>
+          </div>
+          <div class="card p-3">
+            <dt class="text-sm text-muted">Next 7 days</dt>
+            <dd class="text-2xl font-semibold">{weekCount}</dd>
+          </div>
+          <div class="card p-3">
+            <dt class="text-sm text-muted">Attended, last 30 days</dt>
+            <dd class="text-2xl font-semibold">{attendedRate === null ? '–' : `${attendedRate}%`}</dd>
+            <dd class="text-xs text-muted">
+              {marked.length ? `${attended} of ${marked.length} marked` : 'None marked yet'}
+            </dd>
+          </div>
+        </dl>
+
+        <section class="mt-8" aria-labelledby="today-heading">
+          <h2 id="today-heading">Today</h2>
+          {todays.length ? (
+            <div class="mt-3 space-y-3">
+              {todays.map((b) => (
+                <BookingCard booking={b} justSaved={b.id === updatedId} />
+              ))}
+            </div>
+          ) : (
+            <p class="mt-2 text-muted">No trial classes booked for today. Bookings made on the website appear here on the day.</p>
+          )}
+        </section>
+
+        <section class="mt-10" aria-labelledby="upcoming-heading">
+          <h2 id="upcoming-heading">Coming up</h2>
+          <p class="text-sm text-muted">The next 14 days</p>
+          {upcoming.length ? (
+            upcoming.map(([date, list]) => (
+              <div class="mt-5">
+                <h3 class="border-b border-line pb-1">{formatDateLong(date)}</h3>
+                <div class="mt-3 space-y-3">
+                  {list.map((b) => (
+                    <BookingCard booking={b} justSaved={b.id === updatedId} />
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <p class="mt-2 text-muted">Nothing booked yet. When someone books a free week on the website, it appears here.</p>
+          )}
+        </section>
+
+        <section class="mt-10" aria-labelledby="recent-heading">
+          <h2 id="recent-heading">Recent</h2>
+          <p class="text-sm text-muted">The past 14 days. Mark who came so the follow-up emails and numbers stay accurate.</p>
+          {recent.length ? (
+            recent.map(([date, list]) => (
+              <div class="mt-5">
+                <h3 class="border-b border-line pb-1">{formatDateLong(date)}</h3>
+                <div class="mt-3 space-y-3">
+                  {list.map((b) => (
+                    <BookingCard booking={b} justSaved={b.id === updatedId} />
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <p class="mt-2 text-muted">No trial classes in the past two weeks. Past bookings show here so you can mark who came.</p>
+          )}
+        </section>
+      </>
+    )
+  }
+  <p id="admin-live" class="sr-only" aria-live="polite"></p>
+</Admin>
+
+<script>
+  // Progressive enhancement: send booking changes in the background and
+  // refresh just the affected card and the counts, keeping the scroll place.
+  const live = document.getElementById('admin-live');
+
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-enhance')) return;
+    const card = form.closest<HTMLElement>('article.booking');
+    if (!card) return;
+    event.preventDefault();
+
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (button) button.disabled = true;
+    try {
+      const res = await fetch(form.getAttribute('action') ?? location.pathname, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { accept: 'application/json' },
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'The change was not saved. Try again.');
+
+      const page = await fetch(location.pathname, { credentials: 'same-origin' });
+      const doc = new DOMParser().parseFromString(await page.text(), 'text/html');
+      const freshStats = doc.getElementById('stats');
+      const stats = document.getElementById('stats');
+      if (freshStats && stats) stats.replaceWith(freshStats);
+
+      if (form.hasAttribute('data-delete')) {
+        // The card is gone: refresh its whole section so empty days and the
+        // "nothing here" messages come out right, then focus that section's heading.
+        const section = card.closest<HTMLElement>('section[aria-labelledby]');
+        const headingId = section?.getAttribute('aria-labelledby');
+        const freshSection = headingId
+          ? doc.querySelector<HTMLElement>(`section[aria-labelledby="${CSS.escape(headingId)}"]`)
+          : null;
+        if (section && freshSection) section.replaceWith(freshSection);
+        else card.remove();
+        const heading = headingId ? document.getElementById(headingId) : null;
+        if (heading) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        }
+        if (live) live.textContent = 'Record deleted';
+        return;
+      }
+
+      const freshCard = doc.getElementById(card.id);
+      if (freshCard) {
+        card.replaceWith(freshCard);
+        const msg = freshCard.querySelector('.saved-msg');
+        if (msg) msg.textContent = 'Saved';
+        freshCard.setAttribute('tabindex', '-1');
+        freshCard.focus({ preventScroll: true });
+      }
+      if (live) live.textContent = 'Saved';
+    } catch (err) {
+      if (button) button.disabled = false;
+      const message = err instanceof Error ? err.message : 'The change was not saved. Try again.';
+      if (live) live.textContent = message;
+      const msg = form.querySelector('.saved-msg') ?? card.querySelector('.saved-msg');
+      if (msg) msg.textContent = message;
+    }
+  });
+</script>

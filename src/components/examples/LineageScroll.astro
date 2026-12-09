@@ -1,0 +1,503 @@
+---
+// Lineage example A: "The belt gets tied as you scroll".
+// A tall section with a sticky stage. Scrolling through it draws one long belt
+// link by link while each person in the lineage steps forward in turn. Without
+// JavaScript, with reduced motion, or when the pinned stage would not fit the
+// screen it is a plain vertical list with every belt fully drawn.
+// Belt colours are fixed (a black belt is black in every theme); everything
+// else uses the theme tokens. Every class, id and data attribute is prefixed
+// "lxs" so several examples can share one page.
+import { lineage, nextLink, type LineageLink } from '../../data/lineage';
+
+const links: LineageLink[] = [...lineage, nextLink];
+const n = links.length;
+const uid = `lxs-${Math.random().toString(36).slice(2, 8)}`;
+const titleId = `${uid}-title`;
+const endId = `${uid}-end`;
+const pad = (i: number) => String(i + 1).padStart(2, '0');
+---
+
+<section class="lxs section border-t border-line" aria-labelledby={titleId} data-lxs-root style={`--lxs-n:${n}`}>
+  <div class="wrap">
+    <p class="eyebrow text-muted">Lineage</p>
+    <h2 id={titleId} class="mt-3 max-w-3xl text-5xl sm:text-7xl">Five generations. You are next.</h2>
+    <p class="mt-5 max-w-2xl text-muted">
+      In jiu-jitsu, who taught your teacher matters. Every technique taught in Lodi has been handed down, black belt to
+      black belt, in a direct line.
+    </p>
+    <p class="lxs-hint mt-3 max-w-2xl text-muted">Scroll to tie the belt, one link at a time.</p>
+    <p class="mt-4">
+      <a class="link lxs-skip font-semibold" href={`#${endId}`}>Skip the lineage</a>
+    </p>
+  </div>
+
+  <div class="lxs-track" data-lxs-track>
+    <div class="lxs-stage">
+      <div class="wrap lxs-stage-inner">
+        <div class="lxs-bar">
+          <p class="lxs-status font-display" aria-live="polite" aria-atomic="true">
+            <span data-lxs-status>1 of {n}</span>
+          </p>
+          <div class="lxs-nav">
+            <button type="button" class="lxs-step" data-lxs-prev>Back</button>
+            <button type="button" class="lxs-step" data-lxs-next>Next</button>
+          </div>
+        </div>
+
+        <div class="lxs-belt" aria-hidden="true">
+          {
+            links.map((link, i) => (
+              <div class="lxs-seg" data-lxs-seg style={`--lxs-i:${i}`}>
+                <div class="lxs-seg-bed" />
+                <div class={link.belt === 'white' ? 'lxs-seg-fill lxs-seg-fill-white' : 'lxs-seg-fill'}>
+                  <span class="lxs-seg-bar" />
+                </div>
+                <span class="lxs-seg-label font-display">{pad(i)}</span>
+              </div>
+            ))
+          }
+        </div>
+
+        <ol class="lxs-list">
+          {
+            links.map((link, i) => (
+              <li class="lxs-item" data-lxs-item>
+                <div
+                  class={link.belt === 'white' ? 'lxs-item-belt lxs-item-belt-white' : 'lxs-item-belt'}
+                  aria-hidden="true"
+                />
+                <div class="lxs-item-body">
+                  <div>
+                    <p class="lxs-num font-display text-muted">
+                      {pad(i)}
+                      <span class="sr-only"> of {n}</span>
+                    </p>
+                    <h3 class="lxs-name">{link.name}</h3>
+                    {link.years && <p class="lxs-years font-semibold">{link.years}</p>}
+                    <p class="lxs-note text-muted">{link.note}</p>
+                  </div>
+                  <div>
+                    <p class="lxs-story">{link.story}</p>
+                    {link.belt === 'white' && (
+                      <a href="/free-week/" class="btn btn-primary mt-6">
+                        Book my free week
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <span id={endId} class="lxs-end" tabindex="-1"></span>
+</section>
+
+<style>
+  .lxs {
+    overflow-x: clip;
+    /* Belt progress, 0 to 1. Defaults to fully drawn. */
+    --lxs-p: 1;
+  }
+  .lxs-end {
+    display: block;
+    height: 1px;
+    outline: none;
+  }
+  .lxs-skip {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* ---------- Static list (no JS, reduced motion, stage does not fit) ---------- */
+  .lxs-hint,
+  .lxs-bar,
+  .lxs-belt {
+    display: none;
+  }
+  .lxs-stage {
+    padding-top: 2.5rem;
+  }
+  .lxs-list {
+    display: grid;
+    gap: 3rem;
+  }
+  .lxs-item-belt {
+    position: relative;
+    height: 18px;
+    background: #111;
+    border-block: 1px solid #111;
+  }
+  /* The red bar near the end of each black belt */
+  .lxs-item-belt::after {
+    content: '';
+    position: absolute;
+    inset-block: -1px;
+    right: 12%;
+    width: 22%;
+    background: #c8102e;
+  }
+  .lxs-item-belt-white {
+    background: #fff;
+    border: 1px solid #111;
+  }
+  .lxs-item-belt-white::after {
+    background: #111;
+  }
+  .lxs-item-body {
+    display: grid;
+    gap: 1rem;
+    padding-top: 1.25rem;
+  }
+  @media (min-width: 1024px) {
+    .lxs-item-body {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 3rem;
+      align-items: end;
+    }
+  }
+  .lxs-num {
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+  .lxs-name {
+    margin-top: 0.5rem;
+    font-size: clamp(2.25rem, 7vw, 4.5rem);
+    overflow-wrap: anywhere;
+  }
+  .lxs-years {
+    margin-top: 0.5rem;
+    letter-spacing: 0.08em;
+  }
+  .lxs-note {
+    margin-top: 0.25rem;
+  }
+  .lxs-story {
+    max-width: 38rem;
+  }
+
+  /* ---------- Enhanced: sticky stage, scroll-linked belt ---------- */
+  .lxs[data-lxs-on] .lxs-hint {
+    display: block;
+  }
+  .lxs[data-lxs-on] .lxs-track {
+    position: relative;
+    height: calc(var(--lxs-n) * 85vh + 100vh);
+    height: calc(var(--lxs-n) * 85svh + 100svh);
+  }
+  .lxs[data-lxs-on] .lxs-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    /* Keep the stage clear of the site's sticky header (h-16 / sm:h-20).
+       A page with more sticky chrome can raise --lxs-head. */
+    padding-top: var(--lxs-head, 4rem);
+    /* Room for anything fixed to the bottom of the screen (a quick-action
+       bar, the colour switcher). A page with such a bar sets --lxs-foot. */
+    padding-bottom: var(--lxs-foot, 0px);
+    display: flex;
+    align-items: center;
+    overflow: clip;
+  }
+  @media (min-width: 640px) {
+    .lxs[data-lxs-on] .lxs-stage {
+      padding-top: var(--lxs-head, 5rem);
+    }
+  }
+  .lxs[data-lxs-on] .lxs-stage-inner {
+    display: grid;
+    gap: clamp(1rem, 3vh, 2rem);
+  }
+
+  .lxs[data-lxs-on] .lxs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .lxs-status {
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .lxs-nav {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .lxs-step {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+  .lxs-step:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .lxs-step:disabled {
+    cursor: default;
+    border-style: dashed;
+    color: var(--muted);
+    border-color: var(--muted);
+  }
+
+  /* One long belt, one segment per link */
+  .lxs[data-lxs-on] .lxs-belt {
+    display: grid;
+    grid-template-columns: repeat(var(--lxs-n), minmax(0, 1fr));
+    gap: 6px;
+  }
+  .lxs-seg {
+    position: relative;
+    height: 22px;
+  }
+  .lxs-seg-bed {
+    position: absolute;
+    inset: 0;
+    border: 2px dashed color-mix(in oklab, var(--ink) 35%, transparent);
+  }
+  .lxs-seg-fill {
+    position: absolute;
+    inset: 0;
+    background: #111;
+    transform-origin: left center;
+    /* Each link draws during the first 70% of its own step */
+    transform: scaleX(clamp(0, calc((var(--lxs-p) * var(--lxs-n) - var(--lxs-i)) * 1.4), 1));
+    will-change: transform;
+  }
+  .lxs-seg-fill-white {
+    background: #fff;
+    border: 2px solid #111;
+  }
+  .lxs-seg-bar {
+    position: absolute;
+    inset-block: 0;
+    right: 12%;
+    width: 22%;
+    background: #c8102e;
+  }
+  .lxs-seg-fill-white .lxs-seg-bar {
+    background: #111;
+  }
+  .lxs-seg-label {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    padding-top: 2px;
+    font-size: 0.9rem;
+    line-height: 1;
+    color: var(--muted);
+    border-top: 3px solid transparent;
+  }
+  /* Current link: darker text and a solid marker, not colour alone */
+  .lxs-seg[data-lxs-current] .lxs-seg-label {
+    color: var(--ink);
+    border-top-color: var(--ink);
+  }
+  .lxs[data-lxs-on] .lxs-belt {
+    margin-bottom: 1.5rem;
+  }
+
+  /* People share one grid cell and step forward in turn */
+  .lxs[data-lxs-on] .lxs-list {
+    display: grid;
+    gap: 0;
+  }
+  .lxs[data-lxs-on] .lxs-item {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translateY(1.5rem);
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s ease;
+    pointer-events: none;
+  }
+  .lxs[data-lxs-on] .lxs-item[data-lxs-active] {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  .lxs[data-lxs-on] .lxs-item-belt {
+    display: none;
+  }
+  .lxs[data-lxs-on] .lxs-item-body {
+    padding-top: 0;
+  }
+  .lxs[data-lxs-on] .lxs-name {
+    font-size: clamp(2.5rem, min(10vw, 12vh), 8rem);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lxs-item {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+  function initLineageScroll(root: HTMLElement) {
+    if (root.dataset.lxsReady) return;
+    root.dataset.lxsReady = '1';
+
+    const track = root.querySelector<HTMLElement>('[data-lxs-track]');
+    const items = Array.from(root.querySelectorAll<HTMLElement>('[data-lxs-item]'));
+    const segs = Array.from(root.querySelectorAll<HTMLElement>('[data-lxs-seg]'));
+    const status = root.querySelector<HTMLElement>('[data-lxs-status]');
+    const prev = root.querySelector<HTMLButtonElement>('[data-lxs-prev]');
+    const next = root.querySelector<HTMLButtonElement>('[data-lxs-next]');
+    if (!track || !items.length) return;
+
+    const n = items.length;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    let enabled = false;
+    let listening = false;
+    let ticking = false;
+    let active = -1;
+
+    const setActive = (i: number) => {
+      if (i === active) return;
+      active = i;
+      items.forEach((el, k) => el.toggleAttribute('data-lxs-active', k === i));
+      segs.forEach((el, k) => el.toggleAttribute('data-lxs-current', k === i));
+      if (status) status.textContent = `${i + 1} of ${n}`;
+      // A focused button that becomes disabled loses focus to <body>, so hand
+      // focus to the other button first.
+      const focused = document.activeElement;
+      if (focused === next && i >= n - 1) prev?.focus({ preventScroll: true });
+      if (focused === prev && i <= 0) next?.focus({ preventScroll: true });
+      if (prev) prev.disabled = i <= 0;
+      if (next) next.disabled = i >= n - 1;
+    };
+
+    const update = () => {
+      ticking = false;
+      if (!enabled) return;
+      // Read once, then write: no layout thrash.
+      const r = track.getBoundingClientRect();
+      const total = Math.max(1, r.height - window.innerHeight);
+      const p = clamp(-r.top / total, 0, 1);
+      root.style.setProperty('--lxs-p', p.toFixed(4));
+      setActive(Math.min(n - 1, Math.floor(p * n)));
+    };
+
+    const schedule = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    };
+
+    const listen = (on: boolean) => {
+      if (on === listening) return;
+      listening = on;
+      if (on) {
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule, { passive: true });
+        schedule();
+      } else {
+        window.removeEventListener('scroll', schedule);
+        window.removeEventListener('resize', schedule);
+      }
+    };
+
+    // Only follow the scroll while the section is on screen.
+    const io = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      listen(enabled && entry.isIntersecting);
+    });
+
+    const scrollToStep = (i: number, smooth: boolean) => {
+      const r = track.getBoundingClientRect();
+      const total = Math.max(1, r.height - window.innerHeight);
+      const top = window.scrollY + r.top + ((i + 0.5) / n) * total;
+      window.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
+    };
+
+    const enable = () => {
+      enabled = true;
+      root.setAttribute('data-lxs-on', '');
+      setActive(0);
+      io.observe(track);
+    };
+
+    const disable = () => {
+      enabled = false;
+      io.disconnect();
+      listen(false);
+      root.removeAttribute('data-lxs-on');
+      root.style.removeProperty('--lxs-p');
+      items.forEach((el) => el.removeAttribute('data-lxs-active'));
+      segs.forEach((el) => el.removeAttribute('data-lxs-current'));
+      active = -1;
+    };
+
+    // The pinned stage is only used when the tallest person fits between the
+    // sticky header and the bottom of the screen; otherwise content would be
+    // clipped with no way to scroll to it.
+    const stage = root.querySelector<HTMLElement>('.lxs-stage');
+    const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
+    const fits = () => {
+      if (!stage || !inner) return false;
+      const cs = getComputedStyle(stage);
+      const room = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      return inner.offsetHeight <= room;
+    };
+
+    const evaluate = () => {
+      if (reduce.matches) {
+        if (enabled) disable();
+        return;
+      }
+      if (!enabled) enable();
+      if (!fits()) disable();
+    };
+
+    let resizeQueued = false;
+    const onResize = () => {
+      if (resizeQueued) return;
+      resizeQueued = true;
+      requestAnimationFrame(() => {
+        resizeQueued = false;
+        evaluate();
+      });
+    };
+
+    prev?.addEventListener('click', () => {
+      if (active > 0) scrollToStep(active - 1, true);
+    });
+    next?.addEventListener('click', () => {
+      if (active < n - 1) scrollToStep(active + 1, true);
+    });
+
+    // Keyboard users who tab into a person (the free week button) are
+    // scrolled to that person so the focused element is the visible one.
+    items.forEach((el, i) => {
+      el.addEventListener('focusin', () => {
+        if (enabled && i !== active) scrollToStep(i, false);
+      });
+    });
+
+    reduce.addEventListener('change', evaluate);
+    window.addEventListener('resize', onResize, { passive: true });
+    evaluate();
+    // Display fonts change the heights; check again once they are in.
+    document.fonts?.ready.then(evaluate);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-lxs-root]').forEach(initLineageScroll);
+</script>

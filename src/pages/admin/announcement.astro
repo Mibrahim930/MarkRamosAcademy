@@ -1,0 +1,191 @@
+---
+import { z } from 'zod';
+import Admin from '../../layouts/Admin.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { isSameOrigin } from '../../server/auth';
+import { getAnnouncement, saveContent } from '../../server/content';
+import { hasDb } from '../../server/db';
+import type { Announcement } from '../../server/types';
+
+const MAX = 140;
+
+const isAllowedLink = (value: string) => {
+  if (value.startsWith('/')) return !value.startsWith('//') && !value.includes('\\') && !/\s/.test(value);
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+};
+
+const AnnouncementInput = z
+  .object({
+    enabled: z.boolean(),
+    text: z.string().trim().max(MAX, `Keep the message to ${MAX} characters or fewer.`),
+    href: z
+      .string()
+      .trim()
+      .max(500, 'That link is too long.')
+      .refine((v) => v === '' || isAllowedLink(v), {
+        message: 'The link must start with / (a page on this website) or https://.',
+      }),
+  })
+  .refine((a) => !a.enabled || a.text.length > 0, {
+    message: 'Write a message before switching the bar on.',
+    path: ['text'],
+  });
+
+const db = hasDb();
+let errors: string[] = [];
+let values: Announcement = await getAnnouncement();
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  const form = await Astro.request.formData();
+  const raw = {
+    enabled: form.get('enabled') === 'on',
+    text: String(form.get('text') ?? ''),
+    href: String(form.get('href') ?? ''),
+  };
+  values = { enabled: raw.enabled, text: raw.text, href: raw.href || null };
+  if (!db) {
+    errors = ['The database is not connected, so nothing was saved.'];
+  } else {
+    const parsed = AnnouncementInput.safeParse(raw);
+    if (!parsed.success) {
+      errors = [...new Set(parsed.error.issues.map((i) => i.message))];
+    } else {
+      try {
+        await saveContent('announcement', {
+          enabled: parsed.data.enabled,
+          text: parsed.data.text,
+          href: parsed.data.href || null,
+        });
+        return Astro.redirect('/admin/announcement/?saved', 303);
+      } catch (err) {
+        console.error('[admin] announcement save failed:', err);
+        errors = ['The announcement could not be saved. Try again in a moment.'];
+      }
+    }
+  }
+  Astro.response.status = db ? 400 : 503;
+}
+
+const saved = Astro.url.searchParams.has('saved');
+---
+
+<Admin title="Announcement" section="announcement">
+  <h1>Announcement bar</h1>
+  <p class="mt-1 text-muted">
+    A short message across the top of every page of the website, for things like holiday closures or an upcoming seminar.
+  </p>
+
+  {
+    saved && (
+      <Notice kind="success" title="Saved">
+        {values.enabled ? 'The announcement is showing on the website now.' : 'The announcement bar is switched off.'}
+      </Notice>
+    )
+  }
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+  {!db && <DbMissing what="The announcement cannot be changed right now." />}
+
+  <form method="post" class="mt-6 space-y-5" id="announcement-form">
+    <label class="admin-check">
+      <input type="checkbox" name="enabled" checked={values.enabled} disabled={!db} />
+      Show the announcement bar on the website
+    </label>
+    <div class="field">
+      <label for="text">Message</label>
+      <textarea id="text" name="text" maxlength={MAX} rows="2" aria-describedby="text-help" disabled={!db}
+        >{values.text}</textarea
+      >
+      <p id="text-help" class="mt-1 text-sm text-muted">
+        Up to {MAX} characters. <span id="text-count"></span>
+      </p>
+    </div>
+    <div class="field">
+      <label for="href">Link (optional)</label>
+      <input
+        id="href"
+        name="href"
+        type="text"
+        inputmode="url"
+        autocomplete="off"
+        maxlength="500"
+        value={values.href ?? ''}
+        aria-describedby="href-help"
+        disabled={!db}
+      />
+      <p id="href-help" class="mt-1 text-sm text-muted">
+        Makes the whole bar a link. Use a page on this site such as <code>/schedule/</code>, or a full address starting
+        with <code>https://</code>.
+      </p>
+    </div>
+    <button type="submit" class="btn btn-primary" disabled={!db}>Save announcement</button>
+  </form>
+
+  <section class="mt-10" aria-labelledby="preview-heading">
+    <h2 id="preview-heading">Preview</h2>
+    <p class="text-sm text-muted" id="preview-state">
+      {values.enabled && values.text ? 'This is how the bar looks on the website.' : 'The bar is switched off, so visitors do not see it.'}
+    </p>
+    <div class="mt-3 border border-line">
+      <div
+        id="preview-bar"
+        class:list={[
+          'bg-brand px-4 py-2 text-center text-sm font-semibold text-brand-ink',
+          !(values.enabled && values.text) && 'opacity-50',
+        ]}
+      >
+        <span id="preview-text" class:list={[values.href && 'underline underline-offset-4']}>
+          {values.text || 'Your message will appear here'}
+        </span>
+      </div>
+    </div>
+  </section>
+</Admin>
+
+<script>
+  const form = document.getElementById('announcement-form') as HTMLFormElement | null;
+  const text = document.getElementById('text') as HTMLTextAreaElement | null;
+  const href = document.getElementById('href') as HTMLInputElement | null;
+  const enabled = form?.querySelector<HTMLInputElement>('input[name="enabled"]');
+  const count = document.getElementById('text-count');
+  const bar = document.getElementById('preview-bar');
+  const previewText = document.getElementById('preview-text');
+  const state = document.getElementById('preview-state');
+
+  function update() {
+    if (!text || !bar || !previewText) return;
+    const value = text.value.trim();
+    const on = Boolean(enabled?.checked && value);
+    previewText.textContent = value || 'Your message will appear here';
+    previewText.classList.toggle('underline', Boolean(href?.value.trim()));
+    previewText.classList.toggle('underline-offset-4', Boolean(href?.value.trim()));
+    bar.classList.toggle('opacity-50', !on);
+    if (state) {
+      state.textContent = on
+        ? 'This is how the bar will look on the website once saved.'
+        : 'The bar is switched off, so visitors will not see it.';
+    }
+    if (count) count.textContent = `${text.value.length} used.`;
+  }
+
+  form?.addEventListener('input', update);
+  update();
+</script>

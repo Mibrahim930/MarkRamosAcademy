@@ -1,0 +1,293 @@
+---
+import { z } from 'zod';
+import Admin from '../../layouts/Admin.astro';
+import ClassFields from '../../components/admin/ClassFields.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { classesOn, dayNames, days, formatTime, type ClassSlot } from '../../data/schedule';
+import { programs } from '../../data/programs';
+import { isSameOrigin } from '../../server/auth';
+import { getSchedule, resetContent, saveContent } from '../../server/content';
+import { hasDb } from '../../server/db';
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const programSlugs = programs.map((p) => p.slug) as [ClassSlot['program'], ...ClassSlot['program'][]];
+
+const ClassInput = z
+  .object({
+    day: z.enum(days, { error: 'Choose a day.' }),
+    start: z.string().regex(HHMM, 'Enter a start time.'),
+    end: z.string().regex(HHMM, 'Enter an end time.'),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Enter a class name.')
+      .max(60, 'Keep the class name to 60 characters or fewer.'),
+    program: z.enum(programSlugs, { error: 'Choose a program.' }),
+    style: z.enum(['Gi', 'No-Gi', 'Judo'], { error: 'Choose a style.' }),
+    trial: z.boolean(),
+  })
+  .refine((c) => c.end > c.start, {
+    message: 'The end time must be after the start time.',
+    path: ['end'],
+    // Check the times even when another field (say, the name) is invalid,
+    // so every problem is reported at once.
+    when: ({ value }) => {
+      const v = value as { start?: unknown; end?: unknown };
+      return typeof v.start === 'string' && typeof v.end === 'string' && HHMM.test(v.start) && HHMM.test(v.end);
+    },
+  });
+
+const classKey = (c: ClassSlot) => [c.day, c.start, c.end, c.name].join('|');
+const dayOrder = (c: ClassSlot) => days.indexOf(c.day);
+const sortClasses = (list: ClassSlot[]) =>
+  [...list].sort((a, b) => dayOrder(a) - dayOrder(b) || a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+
+const doneMessages: Record<string, string> = {
+  added: 'Class added. The public schedule shows it now.',
+  updated: 'Class updated. The public schedule shows the change now.',
+  deleted: 'Class deleted. It no longer shows on the public schedule.',
+  real: 'Saved. The public schedule no longer says it is a sample.',
+  sample: 'Saved. The public schedule now says it is a sample timetable.',
+  reset: 'The built-in sample timetable has been restored.',
+};
+
+const db = hasDb();
+let errors: string[] = [];
+let openForm: string | null = null; // 'add' or a class key, kept open to show errors
+let formValues: Record<string, string | boolean> = {};
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!db) {
+    Astro.response.status = 503;
+    errors = ['The database is not connected, so nothing was saved.'];
+  } else {
+    const form = await Astro.request.formData();
+    const intent = String(form.get('intent') ?? '');
+    const current = await getSchedule();
+    const text = (name: string) => {
+      const v = form.get(name);
+      return typeof v === 'string' ? v : '';
+    };
+    const save = async (classes: ClassSlot[], isSample = current.isSample) => {
+      await saveContent('schedule', { classes: sortClasses(classes), isSample });
+    };
+
+    try {
+      if (intent === 'add' || intent === 'update') {
+        const key = text('key');
+        formValues = {
+          day: text('day'),
+          start: text('start'),
+          end: text('end'),
+          name: text('name'),
+          program: text('program'),
+          style: text('style'),
+          trial: form.get('trial') === 'on',
+        };
+        openForm = intent === 'add' ? 'add' : key;
+        const parsed = ClassInput.safeParse(formValues);
+        const index = intent === 'update' ? current.classes.findIndex((c) => classKey(c) === key) : -1;
+        if (!parsed.success) {
+          errors = [...new Set(parsed.error.issues.map((i) => i.message))];
+        } else if (intent === 'update' && index === -1) {
+          errors = ['This class was changed or removed since the page loaded. Reload the page and try again.'];
+        } else {
+          const next = parsed.data;
+          // Classes at the same time are told apart by name (bookings record
+          // which one was chosen), so two at one time need clearly different names.
+          const clash = current.classes.some(
+            (c, i) =>
+              i !== index &&
+              c.day === next.day &&
+              c.start === next.start &&
+              c.name.trim().toLowerCase() === next.name.toLowerCase(),
+          );
+          if (clash) {
+            errors = [`There is already a ${next.name} class at ${formatTime(next.start)} on ${dayNames[next.day]}.`];
+          } else {
+            const classes = [...current.classes];
+            if (index === -1) classes.push(next);
+            else classes[index] = next;
+            await save(classes);
+            return Astro.redirect(`/admin/schedule/?done=${intent === 'add' ? 'added' : 'updated'}`, 303);
+          }
+        }
+      } else if (intent === 'delete') {
+        const key = text('key');
+        const classes = current.classes.filter((c) => classKey(c) !== key);
+        if (classes.length === current.classes.length) {
+          errors = ['That class was already removed. Reload the page to see the latest schedule.'];
+        } else {
+          await save(classes);
+          return Astro.redirect('/admin/schedule/?done=deleted', 303);
+        }
+      } else if (intent === 'real') {
+        const isReal = form.get('isReal') === 'on';
+        await save(current.classes, !isReal);
+        return Astro.redirect(`/admin/schedule/?done=${isReal ? 'real' : 'sample'}`, 303);
+      } else if (intent === 'reset' && form.get('confirm') === 'yes') {
+        await resetContent('schedule');
+        return Astro.redirect('/admin/schedule/?done=reset', 303);
+      } else {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      }
+    } catch (err) {
+      console.error('[admin] schedule save failed:', err);
+      errors = ['The schedule could not be saved. Try again in a moment.'];
+    }
+    if (errors.length) Astro.response.status = 400;
+  }
+}
+
+const schedule = await getSchedule();
+const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
+const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
+---
+
+<Admin title="Schedule" section="schedule">
+  <h1>Class schedule</h1>
+  <p class="mt-1 text-muted">Changes show on the public schedule as soon as you save.</p>
+
+  {done && <Notice kind="success" title="Saved">{done}</Notice>}
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+
+  {!db && <DbMissing what="The schedule cannot be edited right now. The website is showing the built-in schedule below." />}
+
+  {
+    db && (
+      <>
+        <form method="post" class="card mt-6 p-4">
+          <input type="hidden" name="intent" value="real" />
+          <label class="admin-check">
+            <input type="checkbox" name="isReal" checked={!schedule.isSample} />
+            This is the real timetable
+          </label>
+          <p class="mt-1 text-sm text-muted">
+            {schedule.isSample
+              ? 'Right now the public schedule shows a note saying it is a sample. Tick this once the classes below match the real timetable.'
+              : 'The public schedule is shown as the real timetable.'}
+          </p>
+          <button type="submit" class="btn btn-outline mt-3">
+            Save
+          </button>
+        </form>
+
+        <details class="card mt-6 p-4" open={openForm === 'add'}>
+          <summary class="disclose flex items-center font-semibold">Add a class</summary>
+          <form method="post" class="mt-4">
+            <input type="hidden" name="intent" value="add" />
+            <ClassFields prefix="add" values={openForm === 'add' ? formValues : undefined} />
+            <button type="submit" class="btn btn-primary mt-4">
+              Add class
+            </button>
+          </form>
+        </details>
+      </>
+    )
+  }
+
+  {
+    days.map((day) => {
+      const list = classesOn(schedule.classes, day);
+      return (
+        <section class="mt-8" aria-labelledby={`day-${day}`}>
+          <h2 id={`day-${day}`} class="border-b border-line pb-1">
+            {dayNames[day]}
+          </h2>
+          {list.length === 0 && <p class="mt-2 text-muted">No classes.</p>}
+          <ul class="mt-3 space-y-2">
+            {list.map((c) => {
+              const key = classKey(c);
+              const prefix = `c-${day}-${c.start.replace(':', '')}-${c.end.replace(':', '')}-${schedule.classes.indexOf(c)}`;
+              const summary = (
+                <span class="flex flex-1 flex-wrap items-baseline gap-x-3">
+                  <span class="font-semibold">
+                    {formatTime(c.start)}–{formatTime(c.end)}
+                  </span>
+                  <span>{c.name}</span>
+                  <span class="text-sm text-muted">
+                    {programName[c.program]} · {c.style} · {c.trial ? 'Open to new students' : 'Not for trial bookings'}
+                  </span>
+                </span>
+              );
+              return (
+                <li class="card">
+                  {db ? (
+                    <details open={openForm === key}>
+                      <summary class="flex items-center gap-3 p-3">
+                        {summary}
+                        <span class="text-sm font-semibold underline">Edit</span>
+                      </summary>
+                      <div class="border-t border-line p-4">
+                        <form method="post">
+                          <input type="hidden" name="intent" value="update" />
+                          <input type="hidden" name="key" value={key} />
+                          <ClassFields prefix={prefix} values={openForm === key ? formValues : c} />
+                          <button type="submit" class="btn btn-primary mt-4">
+                            Save changes
+                          </button>
+                        </form>
+                        <details class="mt-5">
+                          <summary class="disclose flex items-center text-sm font-semibold underline">Delete this class</summary>
+                          <form method="post" class="mt-2">
+                            <input type="hidden" name="intent" value="delete" />
+                            <input type="hidden" name="key" value={key} />
+                            <p class="text-sm">
+                              Remove {c.name} on {dayNames[c.day]} at {formatTime(c.start)} from the schedule? Existing bookings
+                              for this class are kept.
+                            </p>
+                            <button type="submit" class="btn btn-outline mt-2">
+                              Yes, delete this class
+                            </button>
+                          </form>
+                        </details>
+                      </div>
+                    </details>
+                  ) : (
+                    <div class="p-3">{summary}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      );
+    })
+  }
+
+  {
+    db && (
+      <details class="card mt-10 p-4">
+        <summary class="disclose flex items-center font-semibold">Restore the built-in sample timetable</summary>
+        <form method="post" class="mt-3">
+          <input type="hidden" name="intent" value="reset" />
+          <p class="text-sm">
+            This replaces every class above with the sample timetable the website started with, and marks it as a sample.
+            Your changes cannot be brought back afterwards.
+          </p>
+          <label class="admin-check mt-2">
+            <input type="checkbox" name="confirm" value="yes" required />
+            Yes, I want to replace the schedule with the sample
+          </label>
+          <button type="submit" class="btn btn-outline mt-3">
+            Restore sample
+          </button>
+        </form>
+      </details>
+    )
+  }
+</Admin>

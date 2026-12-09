@@ -9,6 +9,7 @@ import { site } from '../data/site';
 <Base
   title={`Class Schedule | ${site.name}`}
   description="Weekly class times for adult and kids Jiu-Jitsu, No-Gi, Judo and competition training at Mark Ramos Academy in Lodi, NJ."
+  breadcrumbs={[{ name: 'Schedule', path: '/schedule/' }]}
 >
   <PageHero
     eyebrow="Schedule"
@@ -18,6 +19,7 @@ import { site } from '../data/site';
 
   <section class="section">
     <div class="wrap">
+      <h2 class="sr-only">Classes by day</h2>
       <ScheduleTable />
       <p class="mt-8 text-muted">
         Holiday hours and schedule changes are posted on

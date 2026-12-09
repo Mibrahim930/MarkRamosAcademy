@@ -4,7 +4,18 @@
    Colour themes. Each theme sets the same tokens; pages only ever
    use the tokens, so switching data-theme on <html> recolours the
    whole site. Text/background pairs are chosen to meet WCAG AA.
+
+   The three owner-chosen colours of each theme are used exactly as
+   given. Everything else is derived so that it passes WCAG 2.2 AA:
+   --brand-text is the brand colour, darkened only where needed, for
+   brand-coloured text (4.5:1), focus rings and link underlines (3:1)
+   on --bg and --surface. --hero-focus is the focus ring colour on
+   hero bands (3:1 against --hero-bg).
 ---------------------------------------------------------------- */
+:root {
+  --brand-text: var(--brand);
+  --hero-focus: var(--accent);
+}
 :root,
 [data-theme="classic"] {
   /* 1. Black, red and white (the academy's current colours) */
@@ -21,6 +32,7 @@
   --hero-ink: #ffffff;
   --dark: #0b0b0b;
   --dark-ink: #ffffff;
+  --brand-text: #dd0000;
 }
 [data-theme="sky"] {
   /* 2. Sky blue, cloudy white, #E0F354 */
@@ -37,6 +49,8 @@
   --hero-ink: #03131d;
   --dark: #03131d;
   --dark-ink: #fdfdfe;
+  --brand-text: #006ccf;
+  --hero-focus: var(--hero-ink);
 }
 [data-theme="citrus"] {
   /* 3. Mandarin orange, forest green, crest yellow */
@@ -53,6 +67,7 @@
   --hero-ink: #fffdf5;
   --dark: #01382b;
   --dark-ink: #fffdf5;
+  --brand-text: #d12500;
 }
 [data-theme="harbor"] {
   /* 4. Seal blue, navy blue, crimson pink */
@@ -69,6 +84,7 @@
   --hero-ink: #dbf2fc;
   --dark: #072d59;
   --dark-ink: #dbf2fc;
+  --brand-text: #c13657;
 }
 [data-theme="burgundy"] {
   /* 5. Deep burgundy, champagne cream, copper orange */
@@ -78,13 +94,14 @@
   --muted: #6a4a4c;
   --line: #d9c1a3;
   --brand: #ce593b;
-  --brand-ink: #290a17;
+  --brand-ink: #1a050d;
   --accent: #ce593b;
-  --accent-ink: #290a17;
+  --accent-ink: #1a050d;
   --hero-bg: #290a17;
   --hero-ink: #f0ddc3;
   --dark: #290a17;
   --dark-ink: #f0ddc3;
+  --brand-text: #ad3b1c;
 }
 [data-theme="electric"] {
   /* 6. Linen cream, deep black, psychedelic blue */
@@ -101,6 +118,9 @@
   --hero-ink: #fbf1e7;
   --dark: #040203;
   --dark-ink: #fbf1e7;
+  /* Stated explicitly: the classic block also matches :root, so without this
+     line the blue theme would inherit classic's red for brand-coloured text. */
+  --brand-text: #002cfe;
 }
 
 @theme inline {
@@ -111,6 +131,7 @@
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
+  --color-brand-text: var(--brand-text);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-hero: var(--hero-bg);
@@ -144,10 +165,10 @@
   }
   p { text-wrap: pretty; }
   :focus-visible {
-    outline: 3px solid var(--brand);
+    outline: 3px solid var(--brand-text);
     outline-offset: 3px;
   }
-  .on-hero :focus-visible,
+  .on-hero :focus-visible { outline-color: var(--hero-focus); }
   .on-dark :focus-visible { outline-color: var(--accent); }
   ::selection { background: var(--accent); color: var(--accent-ink); }
 }
@@ -193,11 +214,13 @@
 
   .link {
     text-decoration: underline;
-    text-decoration-color: var(--brand);
+    text-decoration-color: var(--brand-text);
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
   }
   .link:hover { text-decoration-thickness: 4px; }
+  .on-dark .link { text-decoration-color: var(--accent); }
+  .on-hero .link { text-decoration-color: currentColor; }
 
   .hero-muted { color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg)); }
   .dark-muted { color: color-mix(in oklab, var(--dark-ink) 72%, var(--dark)); }
@@ -232,7 +255,7 @@
     text-transform: uppercase;
   }
 
-  /* Belt motif: a black belt with its red bar and white stripes */
+  /* Belt motif: Mark Ramos's belt, a black belt with its red bar and four white stripes */
   .belt {
     display: flex;
     height: 14px;
@@ -244,11 +267,11 @@
     margin-right: 8%;
     width: 120px;
     background:
-      linear-gradient(90deg, transparent 0 22px, #fff 22px 28px, transparent 28px 40px, #fff 40px 46px, transparent 46px),
+      linear-gradient(90deg, transparent 0 20px, #fff 20px 26px, transparent 26px 40px, #fff 40px 46px, transparent 46px 60px, #fff 60px 66px, transparent 66px 80px, #fff 80px 86px, transparent 86px),
       #c8102e;
   }
 
-  .marquee { overflow: hidden; white-space: nowrap; }
+  .marquee { position: relative; overflow: hidden; white-space: nowrap; }
   .marquee > div {
     display: inline-flex;
     gap: 2.5rem;
@@ -256,6 +279,9 @@
     animation: marquee 32s linear infinite;
   }
   @keyframes marquee { to { transform: translateX(-50%); } }
+  .marquee:hover > div,
+  .marquee:focus-within > div,
+  .marquee[data-paused] > div { animation-play-state: paused; }
 
   .chip {
     @apply inline-flex min-h-11 items-center px-4 text-sm font-semibold uppercase;
@@ -282,11 +308,26 @@
   }
   .choice:has(input:checked) { background: var(--ink); color: var(--bg); }
   .choice input { accent-color: var(--brand); width: 1.1rem; height: 1.1rem; }
+  /* A .choice inside a .field keeps its card look: undo the .field label and
+     .field input rules, which are more specific than plain .choice. */
+  .field .choice {
+    @apply mb-0 flex text-base normal-case;
+    letter-spacing: normal;
+  }
+  .field .choice input {
+    @apply min-h-0 p-0;
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 0;
+    background: transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .marquee > div { animation: none; }
+  .marquee [data-marquee-toggle] { display: none; }
   .btn:hover { transform: none; }
   * { transition-duration: 0.01ms !important; }
 }
