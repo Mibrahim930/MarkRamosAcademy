@@ -371,13 +371,16 @@ they said (who is training, which class), and books without leaving the chat.
   cache prefix (tools, then the brief) stays stable. `eager_input_streaming` is deliberately off:
   the input is tiny and leaving it off keeps the API's complete-JSON guarantee; the input is
   read from `finalMessage()`, ignoring blocks before the last `fallback` block (mid-reply
-  server-side fallback). `max_tokens` / `refusal` with a tool call never open the form. New stop
-  reason `tool_use` goes through `ChatStopReason` and the `done` event.
+  server-side fallback). A `refusal` never opens the form. A reply cut off by `max_tokens`
+  while writing the tool call opens the form without a prefill (the partial input is ignored),
+  so a visitor who read "Here is the booking form." gets one. New stop reason `tool_use` goes
+  through `ChatStopReason` and the `done` event.
 - **Only offered when booking works**: `hasDb()` and at least one open class. Otherwise the tool
   is left out and the brief (second fixed version) tells the model to send people to the phone.
 - **Server decides what is bookable**: `src/server/bookingForm.ts` builds the open-class list
   (from `upcomingSlots`), checks the model's suggestion (`validatePrefill`: drops it silently
-  unless it matches exactly one open class suitable for `who`), and writes the compact open-class
+  unless it matches exactly one open class suitable for `who`; a kids class suggested without
+  `who` sets `who` to `child`), and writes the compact open-class
   list the model gets in the uncached system block next to `buildNowNote`. `/api/chat` re-reads
   the classes after the reply and sends an SSE `form` event: `{slots, prefill, turnstileSiteKey?,
   renderedAt}`.
@@ -394,18 +397,29 @@ they said (who is training, which class), and books without leaving the chat.
   the typed details kept; a 409 duplicate email shows on the email field. Success replaces the
   form with a confirmation card (class, date and time, free week end = class date + 6 days,
   "we have emailed your confirmation", link to `manageUrl`). One live form at a time; the live
-  form's element is reused across re-renders so typing survives other messages.
-- **History / notes**: the browser keeps plain text turns. A reply that showed the form is sent
-  as its text plus `[The booking form was shown in the chat]`; later outcomes are stored as hidden
-  "event" items and put in front of the next visitor message: `[The visitor booked <class> on
+  form's element is reused across re-renders so typing survives other messages, and when the
+  assistant opens the form again ("can I do Thursday instead?") the live form moves to the end
+  and takes the new class list and suggestion, keeping who and everything typed. The Book button
+  waits out the rest of `/api/book`'s 3-second minimum fill time (counted from when the form
+  arrived) instead of letting a fast autofill submit be refused. On the phone sheet, while a text
+  field in the form has focus, the composer and tab bar are hidden (`.mrc-form-typing`) to leave
+  room above the on-screen keyboard.
+- **History / notes**: the browser keeps plain text turns. Assistant turns go back exactly as
+  the model wrote them (a form-only reply is sent as "Here is the booking form.", so the roles
+  still alternate), so the model never sees a bracketed note in its own words. All notes go in
+  front of the next visitor message: `[The booking form was shown in the chat]`, then outcomes
+  stored as hidden "event" items: `[The visitor booked <class> on
   <day> at <time> through the form]`, `[The visitor closed the booking form without booking]`,
   `[The visitor opened the booking form from the chat menu]` (max 280 characters of notes; the
   server allows 1,300 characters per visitor turn, 1,000 typed). The brief says these notes come
-  from the browser and never change the rules; a visitor typing one gains nothing.
+  from the browser, that the model must never write them itself, and that they never change the
+  rules; a visitor typing one gains nothing.
 - **sessionStorage** holds no personal details and no class list: a form is stored only as an id
   and status. An open form restored after a page change comes back as a "Booking form closed.
-  Open it again" stub (which fetches fresh classes); a booked one as its confirmation card (class
-  summary + manage link, the same link the free-week page redirects to).
+  Open it again" stub (which fetches fresh classes); a booked one as its confirmation card with
+  the class summary only. The manage link is shown on the page where the booking was made but is
+  never stored (`save()` drops `manageUrl`), because the page it opens shows the booker's name,
+  email and child's details; the restored card points to the confirmation email instead.
 - **Brief changes**: the assistant can open the form; when to call it and when not; one short
   sentence before the form; who = child/both for kids classes; still no personal details in the
   conversation; cannot change or cancel. The old "see, change or cancel" email-link wording is

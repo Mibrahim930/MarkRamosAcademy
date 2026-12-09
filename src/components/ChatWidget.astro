@@ -419,6 +419,11 @@ const suggestions = [
     .mrc-tabs {
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
+    /* See the focusin handler: room for the booking form above the keyboard. */
+    .mrc-panel.mrc-form-typing .mrc-composer,
+    .mrc-panel.mrc-form-typing .mrc-tabs {
+      display: none;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .mrc-panel {
@@ -1126,8 +1131,11 @@ const suggestions = [
     when: string;
     /** "Wednesday, December 16" */
     weekEnds: string;
-    /** "/booking/<token>/" */
-    manageUrl: string;
+    /**
+     * "/booking/<token>/". Kept in memory for this page only and never saved:
+     * the page it opens shows the booker's name, email and child's details.
+     */
+    manageUrl?: string;
   }
   interface Item {
     kind: Kind;
@@ -1184,6 +1192,7 @@ const suggestions = [
   const INPUT_MAX_HEIGHT = 112;
   const VIEWS: View[] = ['home', 'messages', 'help'];
   const FORM_SHOWN_NOTE = '[The booking form was shown in the chat]';
+  const FORM_LEAD_IN = 'Here is the booking form.';
 
   const TEXT = {
     generic: 'Sorry, something went wrong on our side. Please try again, or call us.',
@@ -1221,21 +1230,15 @@ const suggestions = [
     }
     if (kind === 'form' && isStr(raw.id, 40)) {
       const b = raw.booked as Record<string, unknown> | undefined;
-      if (
-        raw.status === 'booked' &&
-        b &&
-        isStr(b.name) &&
-        isStr(b.when) &&
-        isStr(b.weekEnds) &&
-        isStr(b.manageUrl) &&
-        /^\/booking\/[\w-]{16,64}\/$/.test(b.manageUrl)
-      ) {
+      // The manage link is never stored (see save), so a restored card points
+      // to the confirmation email instead.
+      if (raw.status === 'booked' && b && isStr(b.name) && isStr(b.when) && isStr(b.weekEnds)) {
         return {
           kind,
           text: '',
           id: raw.id,
           status: 'booked',
-          booked: { name: b.name, when: b.when, weekEnds: b.weekEnds, manageUrl: b.manageUrl },
+          booked: { name: b.name, when: b.when, weekEnds: b.weekEnds },
         };
       }
       return { kind, text: '', id: raw.id, status: 'closed' };
@@ -1300,7 +1303,9 @@ const suggestions = [
 
   function save(state: Saved) {
     try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify(state));
+      // The manage link opens a page with the booker's personal details, so it
+      // stays in memory and is left out of what is stored.
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(state, (key, v) => (key === 'manageUrl' ? undefined : v)));
     } catch {
       // Storage can be unavailable (private mode, quota); the chat still works for this page.
     }
@@ -1487,7 +1492,15 @@ const suggestions = [
     id: string;
     el: HTMLElement;
     focus(): void;
+    /** Take a newer class list and suggestion from the assistant, keeping what was typed. */
+    update(next: FormPayload): void;
   }
+
+  // POST /api/book turns away a form sent sooner than this after it was issued
+  // (MIN_FILL_MS there). With the class prefilled and phone autofill, a person
+  // can be quicker than that in the chat, so the button waits out the rest.
+  const MIN_FILL_MS = 3000;
+  const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
   let formCount = 0;
 
@@ -1520,6 +1533,9 @@ const suggestions = [
     const title = f<HTMLElement>('.mrc-book-title');
 
     let payload = initial;
+    // When the form arrived, by this browser's clock (renderedAt is the
+    // server's), to wait out the minimum fill time.
+    const issuedAt = Date.now();
     let stage: 1 | 2 = 1;
     let busy = false;
     let turnstileId: string | null = null;
@@ -1662,6 +1678,8 @@ const suggestions = [
       };
 
       setBusy(true);
+      const wait = issuedAt + MIN_FILL_MS + 250 - Date.now();
+      if (wait > 0) await sleep(wait);
       try {
         const res = await fetch('/api/book', {
           method: 'POST',
@@ -1743,7 +1761,24 @@ const suggestions = [
       if (!busy) hooks.onClose();
     });
 
-    return { id: uid, el, focus: () => title.focus() };
+    /**
+     * The assistant opened the form again while this one is live (say, "can I
+     * do Thursday instead?"): take the fresh class list and its suggestion,
+     * and keep everything typed. The older renderedAt is kept, as the visitor
+     * has been filling this form in since then.
+     */
+    function update(next: FormPayload) {
+      if (busy) return;
+      payload = { ...next, renderedAt: Math.min(payload.renderedAt, next.renderedAt) };
+      if (next.prefill.who) {
+        form.querySelector<HTMLInputElement>(`[name="who"][value="${next.prefill.who}"]`)!.checked = true;
+      }
+      fillSlots(next.prefill.slot ? slotKey(next.prefill.slot) : slotSelect.value);
+      clearErrors();
+      showStage(who() && chosen() ? 2 : 1, false);
+    }
+
+    return { id: uid, el, focus: () => title.focus(), update };
   }
 
   // ---- The chat ----------------------------------------------------------
@@ -1855,15 +1890,18 @@ const suggestions = [
         heading.dataset.mrcDone = item.id;
         const what = el('p');
         what.append(el('strong', '', b.name), el('br'), b.when);
-        const link = el('a', 'btn btn-outline', 'See or cancel your booking');
-        link.href = b.manageUrl;
         card.append(
           heading,
           what,
           el('p', '', `Your free week runs until ${b.weekEnds}. Come to any class for your program in that time.`),
-          el('p', '', 'We have emailed your confirmation. It has the same link if you need to cancel.'),
-          link,
         );
+        if (b.manageUrl) {
+          const link = el('a', 'btn btn-outline', 'See or cancel your booking');
+          link.href = b.manageUrl;
+          card.append(el('p', '', 'We have emailed your confirmation. It has the same link if you need to cancel.'), link);
+        } else {
+          card.append(el('p', '', 'We have emailed your confirmation. Use the link in that email to see or cancel your booking.'));
+        }
         return card;
       }
       const stub = el('div', 'mrc-note mrc-book-stub');
@@ -1891,8 +1929,24 @@ const suggestions = [
       thread.scrollTop = Math.max(0, thread.scrollTop + gap - 12);
     }
 
-    /** Close any live form (only one at a time) and add a new one at the end. */
+    /**
+     * Show the booking form at the end of the conversation. Only one is live at
+     * a time: when one already is, it moves down and takes the new class list
+     * and suggestion, keeping whatever the visitor has typed into it.
+     */
     function showForm(payload: FormPayload, focus: boolean) {
+      const current = liveForm;
+      const existing = current && state.items.find((i) => i.kind === 'form' && i.id === current.id && i.status === 'open');
+      if (current && existing) {
+        current.form.update(payload);
+        state.items.splice(state.items.indexOf(existing), 1);
+        state.items.push(existing);
+        commit();
+        syncChrome();
+        scrollToTop(current.form.el);
+        if (focus) current.form.focus();
+        return;
+      }
       for (const item of state.items) if (item.kind === 'form' && item.status === 'open') item.status = 'closed';
       const item: Item = { kind: 'form', text: '', id: '', status: 'open' };
       const form = buildBookingForm(formTemplate, payload, {
@@ -1998,9 +2052,9 @@ const suggestions = [
      * The conversation as the server takes it: alternating plain-text turns,
      * opening with the visitor and ending with the new question. What happened
      * in a booking form travels as short bracketed notes (never anything typed
-     * into it): a reply that showed the form ends with FORM_SHOWN_NOTE, and the
-     * form's later outcome ("booked ...", "closed ...") goes in front of the
-     * next visitor message. A visitor could type the same words themselves, so
+     * into it), all in front of the next visitor message: FORM_SHOWN_NOTE for a
+     * reply that showed the form, then the form's outcome ("booked ...",
+     * "closed ..."). A visitor could type the same words themselves, so
      * the notes carry no more weight than anything else they say.
      */
     function wire(next: string): Wire[] {
@@ -2014,9 +2068,14 @@ const suggestions = [
         }
         if (item.kind === 'note' || item.kind === 'form' || item.skip) continue;
         if (item.kind === 'assistant') {
-          const content = [item.text.trim(), item.form ? FORM_SHOWN_NOTE : ''].filter(Boolean).join('\n\n');
+          // The reply goes back exactly as the model wrote it, so it never sees a
+          // bracketed note in its own words and learns to type one instead of
+          // calling the tool. A reply that was only the form keeps the lead-in the
+          // brief asks for, so the turns still alternate.
+          const content = item.text.trim() || (item.form ? FORM_LEAD_IN : '');
           if (!content || out.length === 0 || out[out.length - 1].role === 'assistant') continue;
           out.push({ role: 'assistant', content });
+          if (item.form) pending.push(FORM_SHOWN_NOTE);
           continue;
         }
         if (item.text.trim() === '' || out[out.length - 1]?.role === 'user') continue;
@@ -2272,6 +2331,16 @@ const suggestions = [
     }
 
     // Events
+
+    // On the phone sheet the on-screen keyboard can leave little room above it.
+    // While a text field in the booking form has focus, the composer and the
+    // tab bar step aside (CSS, phone only) so the form gets that room.
+    const typingInForm = (node: EventTarget | null) =>
+      node instanceof HTMLElement && node.matches('.mrc-book input:not([type="radio"]):not([type="checkbox"]), .mrc-book textarea');
+    panel.addEventListener('focusin', (event) => panel.classList.toggle('mrc-form-typing', typingInForm(event.target)));
+    panel.addEventListener('focusout', (event) => {
+      if (!typingInForm(event.relatedTarget)) panel.classList.remove('mrc-form-typing');
+    });
 
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-mrc-close]')) {
       button.addEventListener('click', () => doClose(true));
