@@ -4,13 +4,14 @@
 // the hero underneath (the slot). The hero stays pinned under the header for
 // the length of the intro, so nothing below it moves until the belt is off.
 //
-// It is an enhancement only. Without JavaScript, with reduced motion, on a
-// link to a section (#...) or when arriving from another page of the site,
-// the wrapper does nothing and the hero shows straight away. ?intro=1 forces
-// it, ?intro=0 turns it off.
+// It is an enhancement only. Without JavaScript, with reduced motion or on a
+// link to a section (#...), the wrapper does nothing and the hero shows
+// straight away. ?intro=0 turns it off, ?intro=1 forces it.
 //
-// It plays once. When the belt is off, the extra scroll length is taken out
-// again and the page is the ordinary home page from then on.
+// It runs both ways: scrolling back up closes the jacket and ties the belt
+// again, every time. Only keyboard navigation (Tab), Escape, or following a
+// link to a section takes it away for the rest of the page view, because
+// nothing behind the curtain may hold keyboard focus.
 import Logo from './Logo.astro';
 
 interface Props {
@@ -31,23 +32,19 @@ const { enabled = true } = Astro.props;
             var q = new URLSearchParams(location.search).get('intro');
             var nav = (performance.getEntriesByType('navigation')[0] || {}).type;
             if (matchMedia('(prefers-reduced-motion: reduce)').matches) on = false;
-            // Back and forward keep whatever this history entry had, so the
-            // browser restores the scroll position against the same layout.
-            else if (nav === 'back_forward' && history.state && history.state.bxi !== undefined)
-              on = history.state.bxi === 1;
+            // An entry where the intro was put away (see below) comes back
+            // without it, so the browser restores the scroll position
+            // against the same layout.
+            else if ((nav === 'back_forward' || nav === 'reload') && history.state && history.state.bxiOff) on = false;
             else if (q === '1') on = true;
             else if (q === '0') on = false;
             else if (location.hash) on = false;
-            // So does a reload, and an entry whose intro has finished stays finished.
-            else if (nav === 'back_forward' || nav === 'reload') on = !!(history.state && history.state.bxi === 1);
-            else if (document.referrer && new URL(document.referrer).origin === location.origin) on = false;
-            if (on) history.replaceState(Object.assign({}, history.state, { bxi: 1 }), '');
           } catch (e) {
             on = false;
           }
           if (on) {
             document.documentElement.classList.add('bxi-on');
-            // The hero waits to load its video until the visitor starts scrolling.
+            // The hero's video waits while the closed jacket covers it.
             document.documentElement.setAttribute('data-bxi-covered', '');
           }
         })();
@@ -84,6 +81,11 @@ const { enabled = true } = Astro.props;
             if (!root.hasAttribute('data-bxi-covered')) return;
             root.removeAttribute('data-bxi-covered');
             document.dispatchEvent(new Event('bxi:uncover'));
+          }
+          function cover() {
+            if (root.hasAttribute('data-bxi-covered')) return;
+            root.setAttribute('data-bxi-covered', '');
+            document.dispatchEvent(new Event('bxi:cover'));
           }
           // Anything going wrong must leave the ordinary page, never a blank curtain.
           function abort() {
@@ -419,10 +421,8 @@ const { enabled = true } = Astro.props;
           var shown = -1; // progress on screen, eased toward the scroll position
           var last = 0;
           var frame = 0;
-          var finished = false;
-          var collapsed = false;
-          var skipped = false;
-          var restTimer = 0;
+          var open = false; // the jacket is fully open and the curtain is hidden
+          var ended = false; // put away for the rest of this page view
           // A reload or a return through history restores the scroll position
           // just after load; that jump is shown as it is, not played through.
           var navType = (performance.getEntriesByType('navigation')[0] || {}).type;
@@ -443,7 +443,7 @@ const { enabled = true } = Astro.props;
             W = Math.round(box.width);
             H = Math.round(box.height);
             distance = parseFloat(getComputedStyle(track, '::after').height) || window.innerHeight * 1.5;
-            // The hero lets go at start + distance: the belt is off exactly then.
+            // The hero lets go at start + distance.
             start = track.getBoundingClientRect().top + window.scrollY - top;
           }
 
@@ -452,6 +452,19 @@ const { enabled = true } = Astro.props;
           function target() {
             var end = Math.max(1, (start + distance) * 0.88);
             return window.scrollY >= end - 1 ? 1 : clamp01(window.scrollY / end);
+          }
+
+          function setOpen(value) {
+            if (value === open) return;
+            open = value;
+            stage.toggleAttribute('data-bxi-done', value);
+            if (!value) return;
+            uncover();
+            // The Skip button has just gone: do not leave focus on it.
+            if (stage.contains(document.activeElement)) {
+              var main = document.getElementById('main');
+              if (main) main.focus({ preventScroll: true });
+            }
           }
 
           function paint(p) {
@@ -471,24 +484,34 @@ const { enabled = true } = Astro.props;
               skip.style.opacity = String(fade);
               skip.style.visibility = fade ? 'visible' : 'hidden';
             }
+            // An announcement bar above the header shows over the top of the
+            // curtain until it scrolls away; the Skip button sits below it.
+            var bar = Math.max(0, Math.round(start - window.scrollY));
+            if (bar !== paint.bar) {
+              paint.bar = bar;
+              stage.style.setProperty('--bxi-bar', bar + 'px');
+            }
             // Once the jacket is opening, clicks in the gap go to the page
             // underneath; the cloth itself still takes them (.bxi-cloth).
             stage.style.pointerEvents = p > 0.66 ? 'none' : '';
+            // The video plays only while some of the hero can be seen.
             if (p > 0.2) uncover();
+            else if (p < 0.08) cover();
             stage.setAttribute('data-bxi-drawn', '');
           }
 
-          // The scroll position is followed with a short ease, so a mouse
-          // wheel's steps and a hard flick still play as one motion.
+          // The scroll position is followed with a short ease, in both
+          // directions, so a mouse wheel's steps and a hard flick still play
+          // as one motion.
           function tick(now) {
             frame = 0;
-            if (finished) return;
+            if (ended) return;
             try {
               var goal = target();
               var past = window.scrollY - (start + distance);
               if (shown < 0 || snap || past > window.innerHeight) {
-                // First frame, a restored scroll position, or a jump far
-                // down the page: no catching up to play.
+                // First frame, a restored scroll position, or far down the
+                // page: no catching up to play.
                 shown = goal;
                 snap = false;
               } else {
@@ -500,41 +523,33 @@ const { enabled = true } = Astro.props;
                 if (Math.abs(goal - shown) < (past > 0 ? 0.02 : 0.0006)) shown = goal;
               }
               last = now;
-              if (shown >= 1) return finish();
+              if (shown >= 1) return setOpen(true);
               paint(shown);
+              setOpen(false);
               if (shown !== goal) schedule();
             } catch (e) {
-              bail();
+              endNow();
             }
           }
 
           function schedule() {
-            if (!frame && !finished) {
-              frame = requestAnimationFrame(tick);
-            }
+            if (!frame && !ended) frame = requestAnimationFrame(tick);
           }
 
-          // The belt is off: take the curtain away for good.
-          function finish() {
-            if (finished) return;
-            finished = true;
+          // Put the intro away for the rest of this page view: hide the
+          // curtain and take out the scroll length it added, without moving
+          // what is on screen.
+          function endNow() {
+            if (ended) return;
+            ended = true;
             if (frame) cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', onScroll);
+            window.removeEventListener('resize', onResize);
+            window.removeEventListener('load', onResize);
+            window.removeEventListener('hashchange', endNow);
+            document.removeEventListener('keydown', onKey);
             stage.setAttribute('data-bxi-done', '');
             uncover();
-            if (skipped || stage.contains(document.activeElement)) {
-              var main = document.getElementById('main');
-              if (main) main.focus({ preventScroll: true });
-            }
-            rest();
-          }
-
-          // Then, once the page is still, take out the scroll length the
-          // intro added. What is on screen does not move.
-          function collapse() {
-            if (collapsed) return;
-            collapsed = true;
-            clearTimeout(restTimer);
-            unlisten();
             try {
               measure();
             } catch (e) {}
@@ -542,93 +557,39 @@ const { enabled = true } = Astro.props;
             var cut = Math.min(distance, Math.max(0, y - start));
             root.classList.remove('bxi-on');
             try {
-              history.replaceState(Object.assign({}, history.state, { bxi: 0 }), '');
+              history.replaceState(Object.assign({}, history.state, { bxiOff: 1 }), '');
             } catch (e) {}
             if (cut > 0) window.scrollTo({ top: y - cut, behavior: 'instant' });
-            // An announcement bar above the header was behind the curtain all
-            // along: bring it into view if the page stops on the hero.
-            if (start > 0 && y - cut <= start + 2) window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-
-          function unlisten() {
-            window.removeEventListener('scroll', onScroll);
-            window.removeEventListener('scrollend', onScrollEnd);
-            window.removeEventListener('resize', onResize);
-            window.removeEventListener('load', onResize);
-            window.removeEventListener('hashchange', endNow);
-            window.removeEventListener('pagehide', onHide);
-            document.removeEventListener('focusin', onFocus);
-            document.removeEventListener('keydown', onKey);
-          }
-
-          // Something broke after the first frame: leave the ordinary page.
-          function bail() {
-            finished = true;
-            if (frame) cancelAnimationFrame(frame);
-            stage.setAttribute('data-bxi-done', '');
-            uncover();
-            collapse();
-          }
-
-          function rest() {
-            clearTimeout(restTimer);
-            restTimer = setTimeout(collapse, 220);
           }
 
           function onScroll() {
-            if (finished) return rest();
+            if (open && shown >= 1 && target() >= 1) return;
             if (restoring && performance.now() < 1500 && shown >= 0) snap = true;
             schedule();
           }
 
-          // Leaving the page: record a finished intro on this history entry.
-          function onHide() {
-            if (finished) collapse();
-          }
-
-          function onScrollEnd() {
-            if (finished) collapse();
-          }
-
           function onResize() {
-            if (finished) return;
             measure();
-            if (shown >= 0) paint(shown);
+            if (shown >= 0 && !open) paint(shown);
             schedule();
           }
 
-          // End now, wherever the page is (Escape, or focus moving behind the curtain).
-          function endNow() {
-            if (collapsed) return;
-            finish();
-            collapse();
-          }
-
-          function onFocus(event) {
-            // The curtain hides the page, so nothing behind it may hold focus:
-            // moving focus there (Tab, the skip link) ends the intro at once.
-            // (A click on the curtain focuses <main>, which contains the
-            // curtain: that is not focus moving behind it.)
-            if (finished || stage.contains(event.target) || event.target.contains(stage)) return;
-            endNow();
-          }
-
           function onKey(event) {
-            if (event.key === 'Escape' && !finished) endNow();
+            // Nothing behind the curtain may hold keyboard focus, and the
+            // curtain would come back over a focused element on the way up:
+            // keyboard navigation puts the intro away. So does Escape while
+            // the curtain is showing.
+            if (event.key === 'Tab' || (event.key === 'Escape' && !open)) endNow();
           }
 
           window.addEventListener('scroll', onScroll, { passive: true });
-          window.addEventListener('scrollend', onScrollEnd);
           window.addEventListener('resize', onResize);
           window.addEventListener('load', onResize);
           // A link to a section of the page, such as "Skip to content".
           window.addEventListener('hashchange', endNow);
-          window.addEventListener('pagehide', onHide);
-          document.addEventListener('focusin', onFocus);
           document.addEventListener('keydown', onKey);
           if (skip) {
             skip.addEventListener('click', function () {
-              skipped = true;
               measure();
               window.scrollTo({ top: Math.ceil((start + distance) * 0.88) + 1, behavior: 'smooth' });
             });
@@ -684,6 +645,8 @@ const { enabled = true } = Astro.props;
     touch-action: pan-y pinch-zoom;
   }
   html.bxi-on .bxi-stage[data-bxi-drawn] { background: none; }
+  /* An announcement bar stays readable above the closed jacket. */
+  html.bxi-on body > [role='region'][aria-label='Announcement'] { position: relative; z-index: 71; }
   html.bxi-on .bxi-stage[data-bxi-done] { display: none; }
 
   /* The drawing is laid out in the smallest screen height, so nothing in it
@@ -747,7 +710,7 @@ const { enabled = true } = Astro.props;
 
   .bxi-skip {
     position: absolute;
-    top: max(1rem, env(safe-area-inset-top));
+    top: calc(max(1rem, env(safe-area-inset-top)) + var(--bxi-bar, 0px));
     right: 1rem;
     min-width: 44px;
     min-height: 44px;

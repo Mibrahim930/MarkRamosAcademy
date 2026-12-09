@@ -284,8 +284,8 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       }
     };
 
-    // The home page's belt intro covers the hero at first; the video waits
-    // for it rather than loading and playing where nobody can see it.
+    // The home page's belt intro covers the hero while the jacket is closed;
+    // the video waits for it rather than playing where nobody can see it.
     const covered = () => document.documentElement.hasAttribute('data-bxi-covered');
 
     const sync = () => {
@@ -318,6 +318,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
 
     document.addEventListener('visibilitychange', sync);
     document.addEventListener('bxi:uncover', sync);
+    document.addEventListener('bxi:cover', sync);
 
     const io = new IntersectionObserver(
       (entries) => {

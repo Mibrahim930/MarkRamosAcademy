@@ -332,14 +332,17 @@ belt, and scrolling unties it and opens the jacket onto the hero.
   right) opens. Rank bar: red with white borders and four stripes, on the wearer's left. Tails
   hang level. The four stripes match Mark's rank in `coaches.ts`; change `drawPiece` if that is
   corrected.
-- It plays once per visit. It is skipped for reduced motion, links to a section (`#...`),
-  arriving from another page of the site, and history entries where it already finished
-  (`history.state.bxi`: 1 = playing, 0 = finished). "Skip intro" button, Escape, or moving
-  keyboard focus behind the curtain ends it at once. When it ends, the curtain is removed and,
-  as soon as scrolling rests, the extra scroll length is taken out and the scroll position
-  corrected, so the page is the ordinary home page from then on.
-- The hero video does not load until the visitor starts scrolling (`data-bxi-covered` on
-  `<html>`, `bxi:uncover` event; `VideoHero.astro` listens).
+- **It runs both ways and on every load of the home page** (the user asked for this on
+  2026-12-09 after first seeing a one-shot version: "I don't like that it's only a one-time
+  use"). Scrolling down unties the belt; scrolling back up closes the jacket and ties it again.
+  The extra scroll length stays in the page. It is off only for reduced motion, links to a
+  section (`#...`) and `?intro=0`. "Skip intro" scrolls to the end of it. Keyboard navigation
+  (Tab), Escape while the curtain shows, or following an in-page `#` link puts it away for the
+  rest of that page view (nothing behind the curtain may hold focus): the curtain is hidden,
+  the extra scroll length is removed with the scroll position corrected, and
+  `history.state.bxiOff` is set so Back/reload of that entry restores the same layout.
+- The hero video plays only while some of the hero can be seen (`data-bxi-covered` on `<html>`,
+  `bxi:cover` / `bxi:uncover` events; `VideoHero.astro` listens).
 - Reviewed twice by independent agents (accuracy, code, visuals) and fixed. Not tested on real
   phones (iOS Safari address bar, momentum scrolling) or in Firefox.
 - **Open decision before launch:** a full-screen overlay in front of the page for visitors from
