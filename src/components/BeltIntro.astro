@@ -8,6 +8,9 @@
 // link to a section (#...) or when arriving from another page of the site,
 // the wrapper does nothing and the hero shows straight away. ?intro=1 forces
 // it, ?intro=0 turns it off.
+//
+// It plays once. When the belt is off, the extra scroll length is taken out
+// again and the page is the ordinary home page from then on.
 import Logo from './Logo.astro';
 
 interface Props {
@@ -31,16 +34,20 @@ const { enabled = true } = Astro.props;
             else if (q === '1') on = true;
             else if (q === '0') on = false;
             else if (location.hash) on = false;
-            // Back and forward keep whatever this history entry had, so the
-            // browser restores the scroll position against the same layout.
-            else if (nav === 'back_forward') on = !!(history.state && history.state.bxi);
-            else if (nav !== 'reload' && document.referrer && new URL(document.referrer).origin === location.origin)
-              on = false;
+            // Back, forward and reload keep whatever this history entry had,
+            // so the browser restores the scroll position against the same
+            // layout. An entry whose intro has finished stays finished.
+            else if (nav === 'back_forward' || nav === 'reload') on = !!(history.state && history.state.bxi === 1);
+            else if (document.referrer && new URL(document.referrer).origin === location.origin) on = false;
             if (on) history.replaceState(Object.assign({}, history.state, { bxi: 1 }), '');
           } catch (e) {
             on = false;
           }
-          if (on) document.documentElement.classList.add('bxi-on');
+          if (on) {
+            document.documentElement.classList.add('bxi-on');
+            // The hero waits to load its video until the visitor starts scrolling.
+            document.documentElement.setAttribute('data-bxi-covered', '');
+          }
         })();
       </script>
 
@@ -55,7 +62,7 @@ const { enabled = true } = Astro.props;
         <div class="bxi-patch" data-bxi-patch aria-hidden="true">
           <Logo label="" />
         </div>
-        <p class="bxi-hint" data-bxi-hint>
+        <p class="bxi-hint" data-bxi-hint aria-hidden="true">
           <span>Scroll to untie the belt</span>
           <svg class="bxi-arrow" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
             <path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.5" />
@@ -70,16 +77,28 @@ const { enabled = true } = Astro.props;
         (function () {
           var root = document.documentElement;
           if (!root.classList.contains('bxi-on')) return;
+
+          function uncover() {
+            if (!root.hasAttribute('data-bxi-covered')) return;
+            root.removeAttribute('data-bxi-covered');
+            document.dispatchEvent(new Event('bxi:uncover'));
+          }
+          // Anything going wrong must leave the ordinary page, never a blank curtain.
+          function abort() {
+            root.classList.remove('bxi-on');
+            uncover();
+          }
+
           var stage = document.querySelector('[data-bxi-stage]');
           var track = document.querySelector('[data-bxi-track]');
           var svg = stage && stage.querySelector('[data-bxi-svg]');
-          if (!stage || !track || !svg) return root.classList.remove('bxi-on');
+          if (!stage || !track || !svg) return abort();
           var patch = stage.querySelector('[data-bxi-patch]');
           var hint = stage.querySelector('[data-bxi-hint]');
           var skip = stage.querySelector('[data-bxi-skip]');
 
+          try {
           var render = (function () {
-
               const NS = 'http://www.w3.org/2000/svg';
               const el = (name, attrs, parent) => {
                 const n = document.createElementNS(NS, name);
@@ -87,10 +106,21 @@ const { enabled = true } = Astro.props;
                 (parent || svg).appendChild(n);
                 return n;
               };
+              // Most attributes hold the same value from one frame to the next (the
+              // jacket only changes on resize), so writes are skipped when nothing changed.
+              const set = (node, name, value) => {
+                const cache = node.__bxi || (node.__bxi = {});
+                if (cache[name] === value) return;
+                cache[name] = value;
+                node.setAttribute(name, value);
+              };
               const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
               const seg = (p, a, b) => clamp((p - a) / (b - a), 0, 1);
               const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
               const easeIn = (x) => x * x;
+              // Starts moving at once, so the first pixels of scroll tug the knot.
+              const easeOutIn = (x) => 0.35 * x + 0.65 * easeInOut(x);
+              const easeSine = (x) => (1 - Math.cos(Math.PI * x)) / 2;
               const rad = (d) => (d * Math.PI) / 180;
               const f = (n) => Math.round(n * 10) / 10;
 
@@ -100,13 +130,18 @@ const { enabled = true } = Astro.props;
               const defs = el('defs', {});
               const pat = el('pattern', { id: 'bxi-weave', width: 7, height: 7, patternUnits: 'userSpaceOnUse' }, defs);
               el('path', { d: 'M0 7 L3 4 M3.5 3.5 L7 0', stroke: '#000', 'stroke-opacity': 0.05, 'stroke-width': 1 }, pat);
+              const knotClip = el('clipPath', { id: 'bxi-knot-clip' }, defs);
+              const knotClipPath = el('path', {}, knotClip);
 
+              // The jacket: the under panel, then the top lapel (the wearer's left side,
+              // which closes over the right) with the shadow it casts.
               const under = el('g', {});
               const underFill = el('path', { fill: GI }, under);
               const underCollar = el('path', { fill: GI_COLLAR }, under);
               const underWeave = el('path', { fill: 'url(#bxi-weave)' }, under);
               const underStitch = [0, 1, 2, 3].map(() => el('path', { fill: 'none', stroke: GI_STITCH, 'stroke-width': 1.5 }, under));
-              const seamShadow = [0.05, 0.05, 0.06].map(() => el('path', { fill: 'none', stroke: '#1a1408', 'stroke-linejoin': 'round' }, under));
+              const seamG = el('g', {}, under);
+              const seamShadow = [0, 1, 2].map(() => el('path', { fill: 'none', stroke: '#1a1408', 'stroke-linejoin': 'round' }, seamG));
 
               const over = el('g', {});
               const overFill = el('path', { fill: GI }, over);
@@ -114,13 +149,13 @@ const { enabled = true } = Astro.props;
               const overWeave = el('path', { fill: 'url(#bxi-weave)' }, over);
               const collarStitch = [0, 1, 2, 3].map(() => el('path', { fill: 'none', stroke: GI_STITCH, 'stroke-width': 1.5 }, over));
 
-              // The belt. It is drawn as four pieces, back to front, following how a
-              // belt is really tied: the middle goes across the stomach (w1), both ends
-              // come round the back and lie on top of it (the start of q and p0), one end
-              // is tucked up under both layers (pU is that end where it shows again above
-              // and in front), and a flat square knot finishes it, so each end leaves the
-              // knot on the side it came from and the two hang level. The rank bar is on
-              // the wearer's left, which is the viewer's right (q).
+              // The belt, following how a belt is really tied. The middle goes across
+              // the stomach (w1). Both ends come round the back and lie on top of it (the
+              // start of q and p0). The plain end is tucked up under both layers (up is
+              // that end standing above the belt once the knot is undone) and a flat
+              // square knot finishes it (knot), so each end leaves the knot on the side
+              // it came from and the two hang level (pT and q). The rank bar is on the
+              // wearer's left, the viewer's right (q).
               const beltG = el('g', {});
               const layers = [
                 // [width factor, px adjust, colour, dash]
@@ -133,9 +168,9 @@ const { enabled = true } = Astro.props;
                 [0.24, 0, BELT_STITCH, '5 4'],
                 [0.24, -2.4, BELT, null],
               ];
-              function makePiece() {
-                const g = el('g', {}, beltG);
-                const shadow = el('path', { fill: 'none', stroke: '#000', 'stroke-opacity': 0.2 }, g);
+              function makePiece(parent, noShadow) {
+                const g = el('g', {}, parent || beltG);
+                const shadow = noShadow ? null : el('path', { fill: 'none', stroke: '#000', 'stroke-opacity': 0.2 }, g);
                 const strokes = layers.map((l) => {
                   const a = { fill: 'none', stroke: l[2], 'stroke-linejoin': 'round' };
                   if (l[3]) a['stroke-dasharray'] = l[3];
@@ -145,10 +180,19 @@ const { enabled = true } = Astro.props;
                 const marks = el('path', { fill: 'none', stroke: '#fff', 'stroke-linejoin': 'round' }, g);
                 return { g, shadow, strokes, bar, marks };
               }
+              // Back to front. "up" is behind the belt, which hides its base.
               const pieces = {};
-              // Back to front. The left end's knot is cut into parts (u0 to u4) so the
-              // right end can pass through its loop: over the back of it, under the front.
-              ['w1', 'u3', 'u4', 'q', 'p0', 'u0', 'u1', 'u2'].forEach((k) => (pieces[k] = makePiece()));
+              ['up', 'w1', 'p0', 'q', 'pT'].forEach((k) => (pieces[k] = makePiece()));
+
+              // The knot's face: a compact, rounded body gripping both layers, with the
+              // two straps of the square knot crossing on it, the front one on top.
+              const knotG = el('g', {}, beltG);
+              const knotShadow = el('path', { fill: '#000', 'fill-opacity': 0.2 }, knotG);
+              const knotBody = el('path', { fill: BELT, stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
+              const knotInner = el('g', { 'clip-path': 'url(#bxi-knot-clip)' }, knotG);
+              const knotBack = makePiece(knotInner, true);
+              const knotFront = makePiece(knotInner, true);
+              const knotRim = el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
 
               // A centreline traced from a start point and heading through straight runs
               // ({ len }) and bends ({ turn, r }). Angles are clockwise on screen.
@@ -172,7 +216,7 @@ const { enabled = true } = Astro.props;
                 }
                 const len = [0];
                 for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-                return { pts, len, total: len[len.length - 1], end: [x, y], heading: h };
+                return { pts, len, total: len[len.length - 1] };
               }
 
               // The part of a centreline between two distances along it, as path data.
@@ -193,36 +237,60 @@ const { enabled = true } = Astro.props;
                 return d + 'L' + f(b[0]) + ' ' + f(b[1]);
               }
 
-              // Draw a piece along its centreline up to sEnd. withBar puts the rank bar
-              // just short of that end.
-              function drawPiece(piece, line, sEnd, t, withBar, sStart, plain) {
-                const d = slice(line, sStart || 0, sEnd);
-                piece.shadow.setAttribute('d', d);
-                piece.shadow.setAttribute('stroke-width', f(t));
-                piece.shadow.setAttribute('transform', 'translate(0 ' + f(t * 0.1) + ')');
+              function strokePiece(piece, d, t) {
+                if (piece.shadow) {
+                  set(piece.shadow, 'd', d);
+                  set(piece.shadow, 'stroke-width', f(t));
+                  set(piece.shadow, 'transform', 'translate(0 ' + f(t * 0.1) + ')');
+                }
                 piece.strokes.forEach((s, i) => {
-                  s.setAttribute('d', plain && i > 1 ? '' : d);
-                  s.setAttribute('stroke-width', f(Math.max(0.5, t * layers[i][0] + layers[i][1])));
+                  set(s, 'd', d);
+                  set(s, 'stroke-width', f(Math.max(0.5, t * layers[i][0] + layers[i][1])));
                 });
+              }
+
+              // Draw a piece along its centreline up to sEnd. withBar puts the rank bar
+              // just short of that end: red, a white border at each end, and four white
+              // degree stripes between them.
+              function drawPiece(piece, line, sEnd, t, withBar) {
+                const d = slice(line, 0, sEnd);
+                strokePiece(piece, d, t);
                 let bd = '', md = '';
                 if (withBar && d) {
-                  bd = slice(line, sEnd - 2.3 * t, sEnd - 0.42 * t);
-                  // A white border at each end of the bar and four degree stripes between.
-                  [0.42, 0.98, 1.2, 1.42, 1.64, 2.215].forEach((m) => { md += slice(line, sEnd - (m + 0.085) * t, sEnd - m * t); });
+                  bd = slice(line, sEnd - 2.8 * t, sEnd - 0.5 * t);
+                  md = slice(line, sEnd - 0.62 * t, sEnd - 0.5 * t) + slice(line, sEnd - 2.8 * t, sEnd - 2.68 * t);
+                  [1.2, 1.5, 1.8, 2.1].forEach((m) => { md += slice(line, sEnd - (m + 0.075) * t, sEnd - (m - 0.075) * t); });
                 }
-                piece.bar.setAttribute('d', bd); piece.bar.setAttribute('stroke-width', f(t));
-                piece.marks.setAttribute('d', md); piece.marks.setAttribute('stroke-width', f(t));
+                set(piece.bar, 'd', bd); set(piece.bar, 'stroke-width', f(t));
+                set(piece.marks, 'd', md); set(piece.marks, 'stroke-width', f(t));
               }
 
               function render(W, H, p) {
-                svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-                const t = Math.round(clamp(Math.min(W, H) * 0.1, 46, 92));
-                const kx = W / 2, by = H * 0.54;
-                const g = { W, H, t, kx, by };
+                set(svg, 'viewBox', '0 0 ' + W + ' ' + H);
+                const t = Math.round(clamp(Math.min(W, H) * 0.085, 44, 86));
+                const kx = W / 2;
+                // Room is kept under the tails for the scroll hint; on a short screen the
+                // belt sits higher so they still hang a proper length.
+                const HINT = 84, SIN = Math.sin(rad(58));
+                const by = Math.max(H * 0.3, Math.min(H * 0.48, H - HINT - 0.75 * t - 3.0 * t * SIN));
+                const TAIL = clamp((H - HINT - by - 0.75 * t) / SIN, 2.9 * t, 4.6 * t);
 
-                const open = easeInOut(seg(p, 0.66, 1));
+                // Scrolling undoes the belt in the reverse of the order it is tied:
+                //   A  the square knot comes undone: the plain end is drawn back up
+                //      through it and stands above the belt, the bar end swings across;
+                //   B  that end, tucked under both layers, slides back down behind the
+                //      belt and then out below it;
+                //   C  each end is lifted flat along the belt and drawn back round the
+                //      waist the way it came, the bar end first;
+                //   D  the belt drops and the jacket opens.
+                const loose = seg(p, 0, 0.05);
+                const A = easeOutIn(seg(p, 0.01, 0.3));
+                const B = seg(p, 0.28, 0.44);
+                const C = seg(p, 0.42, 0.63);
+                const D = easeIn(seg(p, 0.6, 0.84));
+                const open = easeSine(seg(p, 0.64, 0.97));
 
-                // Gi panels
+                // Jacket
                 const pad = Math.round(Math.max(W, H) * 0.25);
                 const xt = kx + Math.min(by * Math.tan(rad(22)), W * 0.27);
                 const xb = kx - Math.min((H - by) * Math.tan(rad(9)), W * 0.1);
@@ -231,181 +299,282 @@ const { enabled = true } = Astro.props;
                 const U0 = [xt + W * 0.05, -pad], U1 = [kx + W * 0.2 + t, by], U2 = [kx + W * 0.26 + t, H + pad];
                 const xu = U2[0];
                 const underD = `M${-pad} ${-pad}L${f(U0[0])} ${U0[1]}L${f(U1[0])} ${f(U1[1])}L${f(U2[0])} ${U2[1]}L${-pad} ${H + pad}Z`;
-                underFill.setAttribute('d', underD); underWeave.setAttribute('d', underD);
-                const ucw = t * 0.95;
-                underCollar.setAttribute('d', `M${f(U0[0])} ${U0[1]}L${f(U1[0])} ${f(U1[1])}L${f(U2[0])} ${U2[1]}L${f(U2[0] - ucw)} ${U2[1]}L${f(U1[0] - ucw)} ${f(U1[1])}L${f(U0[0] - ucw)} ${U0[1]}Z`);
+                set(underFill, 'd', underD); set(underWeave, 'd', underD);
+                const cw = t * 0.95;
+                set(underCollar, 'd', `M${f(U0[0])} ${U0[1]}L${f(U1[0])} ${f(U1[1])}L${f(U2[0])} ${U2[1]}L${f(U2[0] - cw)} ${U2[1]}L${f(U1[0] - cw)} ${f(U1[1])}L${f(U0[0] - cw)} ${U0[1]}Z`);
                 underStitch.forEach((st, i) => {
-                  const o = ucw * (0.14 + i * 0.25);
-                  st.setAttribute('d', `M${f(U0[0] - o)} ${U0[1]}L${f(U1[0] - o)} ${f(U1[1])}L${f(U2[0] - o)} ${U2[1]}`);
+                  const o = cw * (0.14 + i * 0.25);
+                  set(st, 'd', `M${f(U0[0] - o)} ${U0[1]}L${f(U1[0] - o)} ${f(U1[1])}L${f(U2[0] - o)} ${U2[1]}`);
                 });
                 const overD = `M${f(S0[0])} ${S0[1]}L${W + pad} ${-pad}L${W + pad} ${H + pad}L${f(S2[0])} ${S2[1]}L${f(S1[0])} ${f(S1[1])}Z`;
-                overFill.setAttribute('d', overD); overWeave.setAttribute('d', overD);
-                const cw = t * 0.95;
-                collar.setAttribute('d', `M${f(S0[0])} ${S0[1]}L${f(S0[0] + cw)} ${S0[1]}L${f(S1[0] + cw)} ${f(S1[1])}L${f(S2[0] + cw)} ${S2[1]}L${f(S2[0])} ${S2[1]}L${f(S1[0])} ${f(S1[1])}Z`);
+                set(overFill, 'd', overD); set(overWeave, 'd', overD);
+                set(collar, 'd', `M${f(S0[0])} ${S0[1]}L${f(S0[0] + cw)} ${S0[1]}L${f(S1[0] + cw)} ${f(S1[1])}L${f(S2[0] + cw)} ${S2[1]}L${f(S2[0])} ${S2[1]}L${f(S1[0])} ${f(S1[1])}Z`);
                 collarStitch.forEach((s, i) => {
                   const o = cw * (0.14 + i * 0.25);
-                  s.setAttribute('d', `M${f(S0[0] + o)} ${S0[1]}L${f(S1[0] + o)} ${f(S1[1])}L${f(S2[0] + o)} ${S2[1]}`);
+                  set(s, 'd', `M${f(S0[0] + o)} ${S0[1]}L${f(S1[0] + o)} ${f(S1[1])}L${f(S2[0] + o)} ${S2[1]}`);
                 });
                 const seamD = `M${f(S0[0])} ${S0[1]}L${f(S1[0])} ${f(S1[1])}L${f(S2[0])} ${S2[1]}`;
                 seamShadow.forEach((s, i) => {
-                  s.setAttribute('d', seamD);
-                  s.setAttribute('stroke-width', [26, 14, 6][i]);
-                  s.setAttribute('stroke-opacity', [0.05, 0.06, 0.08][i]);
-                  s.setAttribute('transform', 'translate(' + (-[10, 5, 2][i]) + ' 0)');
+                  set(s, 'd', seamD);
+                  set(s, 'stroke-width', [26, 14, 6][i]);
+                  set(s, 'stroke-opacity', [0.05, 0.06, 0.08][i]);
+                  set(s, 'transform', 'translate(' + (-[10, 5, 2][i]) + ' 0)');
                 });
-                over.setAttribute('transform', `translate(${f(open * (W - xb + 24))} 0)`);
+                // The lapel's shadow goes as soon as the lapel lifts away.
+                set(seamG, 'opacity', f(1 - clamp(open * 5, 0, 1)));
+                set(over, 'transform', `translate(${f(open * (W - xb + 24))} 0)`);
                 const underX = -open * (xu + 24);
-                under.setAttribute('transform', `translate(${f(underX)} 0)`);
+                set(under, 'transform', `translate(${f(underX)} 0)`);
 
-                // Belt. Scrolling undoes the knot in the reverse of the order it is tied:
-                //   A  the square knot's second half comes undone: the front end lifts
-                //      back up over the top of the belt, the other end swings across;
-                //   B  the end that was tucked under both layers is drawn back down;
-                //   C  both ends unwrap, back round the waist the way they came;
-                //   D  the belt drops and the jacket opens.
-                const A = easeInOut(seg(p, 0.05, 0.3));
-                const B = easeInOut(seg(p, 0.29, 0.47));
-                const C = seg(p, 0.45, 0.7);
-                const D = easeIn(seg(p, 0.62, 0.9));
                 const y2 = by - 0.07 * t; // the outer layer sits a touch higher, so both show
                 const r = 0.5 * t;
-                const TAIL = 3.8 * t;
-                const xs = kx - 0.3 * t; // where the left end crosses the front
-                const loose = easeInOut(seg(p, 0.02, 0.1));
+                const xs = kx - 0.3 * t; // where the plain end crosses the front
 
                 // w1: the middle of the belt, straight across. It is all that is left
                 // once the ends are unwrapped, and then it falls.
                 const sag = D * t * 1.4;
-                const w1 = pieces.w1;
-                const w1d = `M${-2 * t} ${f(by)}Q${f(kx)} ${f(by + sag * 2)} ${W + 2 * t} ${f(by)}`;
-                w1.shadow.setAttribute('d', w1d); w1.shadow.setAttribute('stroke-width', f(t));
-                w1.shadow.setAttribute('transform', 'translate(0 ' + f(t * 0.1) + ')');
-                w1.strokes.forEach((st, i) => { st.setAttribute('d', w1d); st.setAttribute('stroke-width', f(Math.max(0.5, t * layers[i][0] + layers[i][1]))); });
-                w1.g.setAttribute('transform', `translate(0 ${f(D * (H - by + 2 * t))}) rotate(${f(D * -4)} ${f(kx)} ${f(by)})`);
+                strokePiece(pieces.w1, `M${-2 * t} ${f(by)}Q${f(kx)} ${f(by + sag * 2)} ${W + 2 * t} ${f(by)}`, t);
+                set(pieces.w1.g, 'transform', `translate(0 ${f(D * (H - by + 2 * t))}) rotate(${f(D * -4)} ${f(kx)} ${f(by)})`);
 
-                // p0: the end from the left. It lies on the belt as far as the middle,
-                // turns down across the front and goes under. Drawn back out in B, it
-                // hangs from that turn.
-                const hang = 0.21 * t + B * 3.3 * t;
-                const p0 = trace(-2 * t, y2, 0, [{ len: xs - r + 2 * t }, { turn: rad(90 - 10 * B), r }, { len: hang }]);
-                drawPiece(pieces.p0, p0, p0.total * (1 - C), t, false);
+                // p0: the plain end, from the left. It lies on the belt as far as the
+                // middle, turns down across the front and goes under. Once it has been
+                // drawn back out (second half of B) it hangs from that turn.
+                const out = easeInOut(seg(B, 0.5, 1));
+                const pLift = easeInOut(seg(C, 0.3, 0.56));
+                const pHang = 0.21 * t + out * 3.3 * t;
+                const p0 = trace(-2 * t, y2, 0, [{ len: xs - r + 2 * t }, { turn: rad(90 - 10 * out) * (1 - pLift), r: r * (1 + 2 * pLift) }, { len: pHang }]);
+                drawPiece(pieces.p0, p0, p0.total * (1 - easeIn(seg(C, 0.56, 1))), t, false);
 
-                // The same end where it comes back up behind the belt, over the top and
-                // down the front. There it goes round the other end and up through its
-                // own loop (the second half of the square knot) and out as the left tail.
-                // In A the loop opens out and the whole end lifts round to point up.
-                const LOOP = rad(328);
-                const knot = (a) => {
-                  const turn = -LOOP * (1 - a);
-                  const arc = t * (0.44 + 0.12 * loose) * LOOP * (1 - 0.75 * a);
-                  const segs = [{ len: 1.0 * t }];
-                  if (Math.abs(turn) < 0.02) segs.push({ len: arc });
-                  else segs.push({ turn, r: arc / Math.abs(turn) });
-                  segs.push({ len: TAIL * (1 - 0.25 * a) - 0.5 * t * loose * (1 - a) });
-                  return trace(xs, by - 0.64 * t, rad(90 - 165 * a), segs);
-                };
-                const pU = knot(A);
-                const uEnd = pU.total * (1 - B);
-                const b0 = 1.0 * t, b3 = pU.total - pU.len[pU.len.length - 1] + pU.len[pU.len.length - 2];
-                const third = (b3 - b0) / 3;
-                const cuts = [0, b0, b0 + third, b0 + 2 * third, b3, pU.total];
-                ['u0', 'u1', 'u2', 'u3', 'u4'].forEach((k, i) => {
-                  drawPiece(pieces[k], pU, Math.min(cuts[i + 1], uEnd), t, false, Math.max(0, cuts[i] - (i ? 1.5 : 0)), i > 0 && i < 4 && A < 0.35);
-                });
+                // up: the same end where it comes up behind the belt. Tied, it goes over
+                // the top and into the knot, so nothing stands above the belt. As the
+                // knot is undone it is drawn up and out (A), then slides back down behind
+                // the belt (first half of B). The belt in front hides its base.
+                const upMax = Math.min(3.6 * t, (by - 0.5 * t - 14) / Math.cos(rad(15)));
+                const upLen = upMax * easeInOut(seg(A, 0.25, 1)) * (1 - easeInOut(seg(B, 0, 0.5)));
+                const up = trace(xs + 0.05 * t, by + 0.3 * t, rad(285), [{ len: 0.8 * t + upLen }]);
+                drawPiece(pieces.up, up, upLen > 1 ? up.total : 0, t, false);
+
+                // pT: the plain end's tail, hanging to the left of the knot. Undoing the
+                // knot draws it back up through.
+                const tailP = trace(kx - 0.35 * t, by + 0.45 * t, rad(122), [{ len: 0.35 * t + TAIL }]);
+                drawPiece(pieces.pT, tailP, tailP.total * (1 - easeInOut(seg(A, 0, 0.65))), t, false);
 
                 // q: the end from the right, with the rank bar. Tied, it doubles back
-                // through the left end's loop and hangs to the right; undone, it swings
-                // across under the other end.
-                const psi = rad(58 + 57 * A);
-                const qx = kx + t * (0.95 - 0.5 * A);
-                const qSegs = (tail) => [{ len: W + 2 * t - qx }, { turn: psi - Math.PI, r: r * (1 + 0.9 * A) }, { len: tail }];
-                // Both tails hang to the same level when tied.
-                const tipP = knot(0).end[1];
-                const rootQ = trace(W + 2 * t, y2, Math.PI, [{ len: 1 }, { turn: rad(58) - Math.PI, r }]).end[1];
-                const tailQ = (tipP - rootQ) / Math.sin(rad(58));
-                const q = trace(W + 2 * t, y2, Math.PI, qSegs(tailQ));
-                drawPiece(pieces.q, q, q.total * (1 - C), t, true);
+                // inside the knot and hangs to the right; undone, it swings across under
+                // the plain end.
+                const qLift = easeInOut(seg(C, 0, 0.27));
+                const psi = rad(58 + 57 * A + 65 * qLift);
+                const qx = kx + t * (0.7 - 0.45 * A);
+                const q = trace(W + 2 * t, y2, Math.PI, [{ len: W + 2 * t - qx }, { turn: psi - Math.PI, r: t * (0.42 + 0.48 * A + qLift) }, { len: TAIL + 0.1 * t }]);
+                drawPiece(pieces.q, q, q.total * (1 - easeIn(seg(C, 0.27, 0.85))), t, true);
+
+                // The knot's face. It loosens, then comes apart as the plain end is drawn
+                // through it.
+                const gone = seg(A, 0.35, 0.8);
+                if (gone >= 1) {
+                  set(knotG, 'display', 'none');
+                } else {
+                  set(knotG, 'display', 'inline');
+                  const kw = 0.72 * t, top = -0.62 * t, bot = 0.74 * t, kr = 0.3 * t, taper = 0.1 * t;
+                  // Rounded, a little narrower at the bottom.
+                  const body = `M${f(-kw + kr)} ${f(top)}L${f(kw - kr)} ${f(top)}Q${f(kw)} ${f(top)} ${f(kw)} ${f(top + kr)}L${f(kw - taper)} ${f(bot - kr)}Q${f(kw - taper)} ${f(bot)} ${f(kw - taper - kr)} ${f(bot)}L${f(-kw + taper + kr)} ${f(bot)}Q${f(-kw + taper)} ${f(bot)} ${f(-kw + taper)} ${f(bot - kr)}L${f(-kw)} ${f(top + kr)}Q${f(-kw)} ${f(top)} ${f(-kw + kr)} ${f(top)}Z`;
+                  set(knotBody, 'd', body); set(knotRim, 'd', body); set(knotClipPath, 'd', body);
+                  set(knotShadow, 'd', body); set(knotShadow, 'transform', 'translate(0 ' + f(t * 0.1) + ')');
+                  // Two straps cross on the face: the back one rising to the right, the
+                  // front one (the end that came over the top) falling to the right.
+                  strokePiece(knotBack, `M${f(-1.1 * t)} ${f(0.95 * t)}L${f(1.1 * t)} ${f(-0.8 * t)}`, t * 0.86);
+                  strokePiece(knotFront, `M${f(-1.0 * t)} ${f(-1.0 * t)}L${f(1.05 * t)} ${f(1.0 * t)}`, t * 0.86);
+                  const ks = 1 + 0.08 * loose - 0.3 * gone;
+                  set(knotG, 'transform', `translate(${f(kx)} ${f(by + 0.05 * t)}) scale(${ks.toFixed(3)})`);
+                  set(knotG, 'opacity', f(1 - gone));
+                }
                 return { underX, t, by, kx };
               }
+
             return render;
           })();
 
           var clamp01 = function (v) {
             return Math.min(1, Math.max(0, v));
           };
-          var end = 1;
+          var W = 0;
+          var H = 0;
+          var start = 0; // scroll position where the hero pins
+          var distance = 1; // scroll length of the intro
+          var shown = -1; // progress on screen, eased toward the scroll position
+          var last = 0;
           var frame = 0;
-          var hidden = false;
+          var finished = false;
+          var collapsed = false;
+          var skipped = false;
+          var restTimer = 0;
 
           function measure() {
+            // The header's bar, not the whole header: the open phone menu
+            // must not push the hero down.
             var header = document.querySelector('body > header');
-            var top = header ? header.offsetHeight : 0;
+            var top = 0;
+            if (header) {
+              var bar = header.firstElementChild || header;
+              top = Math.round(bar.getBoundingClientRect().height + header.offsetHeight - header.clientHeight);
+            }
             root.style.setProperty('--bxi-top', top + 'px');
-            var distance = parseFloat(getComputedStyle(track, '::after').height) || window.innerHeight * 1.5;
-            // Where the pinned hero lets go: the belt is off exactly then.
-            end = Math.max(1, track.getBoundingClientRect().top + window.scrollY - top + distance);
+            var box = svg.getBoundingClientRect();
+            W = Math.round(box.width);
+            H = Math.round(box.height);
+            distance = parseFloat(getComputedStyle(track, '::after').height) || window.innerHeight * 1.5;
+            // The hero lets go at start + distance: the belt is off exactly then.
+            start = track.getBoundingClientRect().top + window.scrollY - top;
           }
 
-          function draw() {
-            frame = 0;
-            var p = clamp01(window.scrollY / end);
-            var done = p >= 1;
-            if (done !== hidden) {
-              hidden = done;
-              stage.toggleAttribute('data-bxi-done', done);
-            }
-            if (done) return;
-            var W = stage.clientWidth;
-            var H = stage.clientHeight;
+          function target() {
+            var end = Math.max(1, start + distance);
+            return window.scrollY >= end - 1 ? 1 : clamp01(window.scrollY / end);
+          }
+
+          function paint(p) {
             if (!W || !H) return;
             var s = render(W, H, p);
             if (patch) {
               var size = Math.round(Math.min(Math.max(Math.min(W, H) * 0.2, 104), 190));
-              var px = W * (W > H ? 0.24 : 0.29) - size / 2 + s.underX;
-              var py = s.by * 0.48 - size * 0.3;
+              var px = W * (W > H ? 0.24 : 0.27) - size / 2 + s.underX;
+              var py = s.by * 0.46 - size * 0.3;
               patch.style.width = size + 'px';
               patch.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
             }
-            if (hint) hint.style.opacity = String(1 - clamp01((p - 0.015) / 0.07));
+            if (hint) hint.style.opacity = String(1 - clamp01((p - 0.04) / 0.08));
             if (skip) {
               // Gone before the jacket opens, so it never sits on the header.
-              var fade = 1 - clamp01((p - 0.58) / 0.08);
+              var fade = 1 - clamp01((p - 0.5) / 0.08);
               skip.style.opacity = String(fade);
               skip.style.visibility = fade ? 'visible' : 'hidden';
             }
+            // Once the jacket is opening, clicks go to the page underneath.
+            stage.style.pointerEvents = p > 0.66 ? 'none' : '';
+            if (p > 0.2) uncover();
             stage.setAttribute('data-bxi-drawn', '');
           }
 
-          function schedule() {
-            if (!frame) frame = requestAnimationFrame(draw);
+          // The scroll position is followed with a short ease, so a mouse
+          // wheel's steps and a hard flick still play as one motion.
+          function tick(now) {
+            frame = 0;
+            if (finished) return;
+            var goal = target();
+            if (shown < 0) {
+              shown = goal;
+            } else {
+              var dt = Math.min(64, Math.max(1, now - last));
+              var step = (goal - shown) * (1 - Math.pow(0.84, dt / 16.7));
+              var cap = (dt / 1000) * 1.6;
+              shown += Math.max(-cap, Math.min(cap, step));
+              if (Math.abs(goal - shown) < 0.0006) shown = goal;
+            }
+            last = now;
+            if (shown >= 1) return finish();
+            paint(shown);
+            if (shown !== goal) schedule();
           }
 
-          function finish(smooth) {
+          function schedule() {
+            if (!frame && !finished) {
+              frame = requestAnimationFrame(tick);
+            }
+          }
+
+          // The belt is off: take the curtain away for good.
+          function finish() {
+            if (finished) return;
+            finished = true;
+            if (frame) cancelAnimationFrame(frame);
+            stage.setAttribute('data-bxi-done', '');
+            uncover();
+            if (skipped || stage.contains(document.activeElement)) {
+              var main = document.getElementById('main');
+              if (main) main.focus({ preventScroll: true });
+            }
+            rest();
+          }
+
+          // Then, once the page is still, take out the scroll length the
+          // intro added. What is on screen does not move.
+          function collapse() {
+            if (collapsed) return;
+            collapsed = true;
+            clearTimeout(restTimer);
             measure();
-            if (window.scrollY < end) window.scrollTo({ top: end, behavior: smooth ? 'smooth' : 'instant' });
+            var y = window.scrollY;
+            var cut = Math.min(distance, Math.max(0, y - start));
+            root.classList.remove('bxi-on');
+            try {
+              history.replaceState(Object.assign({}, history.state, { bxi: 0 }), '');
+            } catch (e) {}
+            if (cut > 0) window.scrollTo({ top: y - cut, behavior: 'instant' });
+            window.removeEventListener('scroll', onScroll);
+            window.removeEventListener('scrollend', onScrollEnd);
+            window.removeEventListener('resize', onResize);
+            window.removeEventListener('load', onResize);
+            document.removeEventListener('focusin', onFocus);
+            document.removeEventListener('keydown', onKey);
+          }
+
+          function rest() {
+            clearTimeout(restTimer);
+            restTimer = setTimeout(collapse, 220);
+          }
+
+          function onScroll() {
+            if (finished) rest();
+            else schedule();
+          }
+
+          function onScrollEnd() {
+            if (finished) collapse();
+          }
+
+          function onResize() {
+            if (finished) return;
+            measure();
+            if (shown >= 0) paint(shown);
+            schedule();
+          }
+
+          // End now, wherever the page is (Escape, or focus moving behind the curtain).
+          function endNow() {
+            if (collapsed) return;
+            finish();
+            collapse();
+          }
+
+          function onFocus(event) {
+            // The curtain hides the page, so nothing behind it may hold focus:
+            // moving focus there (Tab, the skip link) ends the intro at once.
+            if (!finished && !stage.contains(event.target)) endNow();
+          }
+
+          function onKey(event) {
+            if (event.key === 'Escape' && !finished) endNow();
+          }
+
+          window.addEventListener('scroll', onScroll, { passive: true });
+          window.addEventListener('scrollend', onScrollEnd);
+          window.addEventListener('resize', onResize);
+          window.addEventListener('load', onResize);
+          document.addEventListener('focusin', onFocus);
+          document.addEventListener('keydown', onKey);
+          if (skip) {
+            skip.addEventListener('click', function () {
+              skipped = true;
+              measure();
+              window.scrollTo({ top: Math.ceil(start + distance) + 1, behavior: 'smooth' });
+            });
           }
 
           measure();
-          draw();
-          window.addEventListener('scroll', schedule, { passive: true });
-          window.addEventListener('resize', function () {
-            measure();
-            schedule();
-          });
-          window.addEventListener('load', function () {
-            measure();
-            schedule();
-          });
-          if (skip) skip.addEventListener('click', function () { finish(true); });
-          // The curtain hides the page, so nothing behind it may hold focus:
-          // moving focus there (Tab, the skip link) ends the intro at once.
-          document.addEventListener('focusin', function (event) {
-            if (hidden || stage.contains(event.target)) return;
-            finish(false);
-          });
-          document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && !hidden) finish(false);
-          });
+          tick(performance.now());
+          } catch (e) {
+            abort();
+          }
         })();
       </script>
     </Fragment>
@@ -417,15 +586,19 @@ const { enabled = true } = Astro.props;
 <style is:global>
   .bxi-stage { display: none; }
 
+  /* The scroll distance the intro takes. A block, not padding: a sticky
+     element cannot travel into its parent's padding. lvh keeps the length
+     steady while a phone's address bar slides away. */
   html.bxi-on .bxi-track::after {
-    /* The scroll distance the intro takes. A block, not padding: a sticky
-       element cannot travel into its parent's padding. lvh keeps the length
-       steady while a phone's address bar slides away. */
     content: '';
     display: block;
     height: 150vh;
-    height: 150lvh;
   }
+  @supports (height: 1lvh) {
+    html.bxi-on .bxi-track::after { height: 150lvh; }
+  }
+  /* Where the hero is shorter than the screen, the gap under it matches it. */
+  html.bxi-on .bxi-track { background: #0b0b0b; }
   html.bxi-on .bxi-pin {
     position: sticky;
     top: var(--bxi-top, 4rem);
@@ -434,24 +607,38 @@ const { enabled = true } = Astro.props;
   html.bxi-on .bxi-stage {
     display: block;
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100vh;
     /* Above the header, the phone action bar and the chat button. */
     z-index: 70;
     overflow: hidden;
     /* Plain gi white until the first frame is drawn, so the page never flashes through. */
     background: #f4f2ec;
     color: #111;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
   html.bxi-on .bxi-stage[data-bxi-drawn] { background: none; }
-  html.bxi-on .bxi-stage[data-bxi-done] { visibility: hidden; pointer-events: none; }
+  html.bxi-on .bxi-stage[data-bxi-done] { display: none; }
 
+  /* The drawing is laid out in the smallest screen height, so nothing in it
+     moves when a phone's address bar slides away; the stage is the largest,
+     so the curtain still reaches the bottom when it has. */
   .bxi-svg {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
     display: block;
     width: 100%;
-    height: 100%;
+    height: 100vh;
+    overflow: visible;
+  }
+  .bxi-hint { bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+  @supports (height: 1lvh) {
+    html.bxi-on .bxi-stage { height: 100lvh; }
+    .bxi-svg { height: 100svh; }
+    .bxi-hint { bottom: calc(100lvh - 100svh + max(1.5rem, env(safe-area-inset-bottom))); }
   }
 
   .bxi-patch {
@@ -471,7 +658,6 @@ const { enabled = true } = Astro.props;
   .bxi-hint {
     position: absolute;
     left: 50%;
-    bottom: max(1.5rem, env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -508,11 +694,23 @@ const { enabled = true } = Astro.props;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     cursor: pointer;
+    pointer-events: auto;
   }
   .bxi-skip:hover { background: #111; color: #f4f2ec; }
   .bxi-skip:focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+  @media (max-width: 479px) {
+    /* Quieter on a phone, where it sits close to the logo patch. */
+    .bxi-skip { padding: 0 0.75rem; border-width: 1px; border-color: rgb(17 17 17 / 0.55); background: none; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .bxi-arrow { animation: none; }
+  }
+
+  @media print {
+    html.bxi-on .bxi-stage { display: none; }
+    html.bxi-on .bxi-track::after { display: none; }
+    html.bxi-on .bxi-track { background: none; }
+    html.bxi-on .bxi-pin { position: static; }
   }
 </style>

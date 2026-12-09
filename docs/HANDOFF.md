@@ -301,6 +301,40 @@ letters (`VideoLetters`), Video C grey-until-you-look portrait frame (`VideoReve
 `public/video/mra-reel.mp4` = the "Come train with us" reel (DXptVG4oP_i), 720×1280, 28 s,
 5.5 MB, no audio. All have pause buttons and honour reduced motion and Save-Data.
 
+### Belt intro on the home page (added 2026-12-09)
+
+The user's idea: before the video hero, the visitor lands on a closed white gi with a tied black
+belt, and scrolling unties it and opens the jacket onto the hero.
+
+- `src/components/BeltIntro.astro` wraps the interactive `VideoHero` in `index.astro`. Only the
+  interactive variant has it. `BELT_INTRO=false` turns it off (`config.beltIntro`); `/?intro=1`
+  always plays it (linked from `/examples/`), `/?intro=0` never does.
+- It is a full-screen fixed "curtain" (z-index 70) drawn as SVG by an inline script. The hero is
+  pinned (`position: sticky`) inside a track that is 150lvh longer than normal; scroll progress
+  through that length drives the drawing, eased so wheel steps and flicks play smoothly.
+- The belt is drawn the way a BJJ belt is really tied (the user asked for this; sources:
+  Hayabusa, Evolve, Revgear, Easton, BJJ Fanatics, IBJJF uniform rules), and it comes undone in
+  reverse: the flat square knot loosens and the plain end is drawn back up through it; that end,
+  which was tucked up under both layers, slides down behind the belt and out below; both ends
+  are lifted flat and drawn away round the waist; the belt drops; the jacket (left lapel over
+  right) opens. Rank bar: red with white borders and four stripes, on the wearer's left. Tails
+  hang level. The four stripes match Mark's rank in `coaches.ts`; change `drawPiece` if that is
+  corrected.
+- It plays once per visit. It is skipped for reduced motion, links to a section (`#...`),
+  arriving from another page of the site, and history entries where it already finished
+  (`history.state.bxi`: 1 = playing, 0 = finished). "Skip intro" button, Escape, or moving
+  keyboard focus behind the curtain ends it at once. When it ends, the curtain is removed and,
+  as soon as scrolling rests, the extra scroll length is taken out and the scroll position
+  corrected, so the page is the ordinary home page from then on.
+- The hero video does not load until the visitor starts scrolling (`data-bxi-covered` on
+  `<html>`, `bxi:uncover` event; `VideoHero.astro` listens).
+- Reviewed twice by independent agents (accuracy, code, visuals) and fixed. Not tested on real
+  phones (iOS Safari address bar, momentum scrolling) or in Firefox.
+- **Open decision before launch:** a full-screen overlay in front of the page for visitors from
+  search can hurt (Google's intrusive-interstitial guidance, slower largest paint). Options:
+  keep as is, skip it for search-engine referrers, or drop it at launch with `BELT_INTRO=false`.
+  The page content is in the HTML either way and the site is noindex until launch.
+
 ### Booking (free week)
 
 - `/free-week/`: 3 steps (who: adult / child / both → pick a class from the next 14 days,
