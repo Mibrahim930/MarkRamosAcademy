@@ -19,7 +19,7 @@ export interface ChatTurn {
 export type ChatStopReason = 'end_turn' | 'max_tokens' | 'refusal' | 'other';
 
 // Covers thinking as well as the visible answer. Replies are meant to be two
-// to four sentences at low effort, so this mostly bounds the cost of a request.
+// to four sentences, so this mostly bounds the cost of a request.
 const MAX_TOKENS = 1200;
 
 // Models the server-side refusal fallback is documented for. Others (Claude
@@ -227,7 +227,9 @@ export async function streamChatReply(
   const params = {
     model,
     max_tokens: MAX_TOKENS,
-    output_config: { effort: 'low' as const },
+    // Medium, not low: at low effort the model sometimes began naming a class
+    // and corrected itself mid-sentence, which a visitor sees in a streamed reply.
+    output_config: { effort: 'medium' as const },
     system: [
       { type: 'text' as const, text: brief, cache_control: { type: 'ephemeral' as const } },
       { type: 'text' as const, text: buildNowNote() },
