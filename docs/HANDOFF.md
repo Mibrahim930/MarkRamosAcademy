@@ -138,7 +138,19 @@ Not set anywhere yet: `OWNER_EMAIL` (so owner alerts and the digest are skipped)
 `RESEND_API_KEY` and `EMAIL_FROM` (so every email is a dry run: logged in `email_log`, not sent),
 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (spam check skipped).
 
-Deploy commands (from the repo root):
+**Since 2026-12-09 evening `web` is connected to GitHub** (`Mibrahim930/MarkRamosAcademy`,
+branch `claude/happy-hypatia-ws2d77`, pinned to one commit), because cloud sessions have no
+Railway CLI. Pushes do not deploy by themselves while it is pinned. To deploy from a cloud
+session: push, then call the Railway MCP tool `connect-service-source` on service `web`
+(id `47cc2c31-f33f-443b-9fbf-c863fdb20600`) with the repo, the branch and the new `commitSha`,
+and poll `list-deployments` until SUCCESS. Live at this note: deployment
+`351e4f8f-8f88-457e-b1c8-822477c83b8a`, commit `e2ff021` (belt intro, in-chat booking, new
+phone number, plus the booking-email change merged from `feat/phase-1-site`, which another
+session had deployed from that branch 20 minutes earlier). Checked live: `/api/health` ok, the
+intro plays on a phone-sized screen, and the chat on Sonnet 5.5 opens the booking form when asked
+to book (no live booking was submitted).
+
+Deploy commands with the CLI (from the repo root, on a machine that has it):
 
 ```
 npm run build                                   # check it compiles first
@@ -395,7 +407,7 @@ changing `ADMIN_PASSWORD` signs every admin out.
   injury, prompt-injection, booking, Spanish, Darwin. One loose label (called Wednesday 7pm "an
   adult BJJ class"; it's No-Gi). It also repeats the unverified honours in `coaches.ts`.
 
-### In-chat booking (added 2026-12-09, not deployed, not committed)
+### In-chat booking (added 2026-12-09, deployed to `web`)
 
 What it does: a visitor who asks the chat to book (first class, trial, free week, "sign me up",
 or yes to an offer) gets the free-week booking form inside the conversation, filled in with what
