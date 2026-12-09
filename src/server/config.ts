@@ -87,6 +87,13 @@ export const config = {
   get siteVariant() {
     return env('SITE_VARIANT') === 'interactive' ? 'interactive' : 'standard';
   },
+  /**
+   * The belt-untying intro in front of the video hero on the home page
+   * (interactive variant only). Set to "false" to turn it off.
+   */
+  get beltIntro() {
+    return env('BELT_INTRO') !== 'false';
+  },
   /** Set to "true" to show the colour-theme switcher (preview only). */
   get showThemeSwitcher() {
     return env('SHOW_THEME_SWITCHER') !== 'false';

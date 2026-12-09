@@ -6,6 +6,7 @@ import Reviews from '../components/Reviews.astro';
 import Lineage from '../components/Lineage.astro';
 import LineageScroll from '../components/examples/LineageScroll.astro';
 import VideoHero from '../components/examples/VideoHero.astro';
+import BeltIntro from '../components/BeltIntro.astro';
 import { config } from '../server/config';
 import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
@@ -35,6 +36,7 @@ const steps = [
   <!-- Hero -->
   {
     interactive && (
+      <BeltIntro enabled={config.beltIntro}>
       <VideoHero
         headingLevel="h1"
         eyebrow="Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ"
@@ -48,6 +50,7 @@ const steps = [
           </span>
         </p>
       </VideoHero>
+      </BeltIntro>
     )
   }
   <section class="on-hero bg-hero text-hero-ink">
