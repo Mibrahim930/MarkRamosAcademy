@@ -2335,11 +2335,27 @@ const suggestions = [
     // On the phone sheet the on-screen keyboard can leave little room above it.
     // While a text field in the booking form has focus, the composer and the
     // tab bar step aside (CSS, phone only) so the form gets that room.
+    // The class stays on while focus moves to the form's own buttons: dropping
+    // it on mousedown of "Book my free week" would shift the layout under the
+    // finger and the tap would miss.
     const typingInForm = (node: EventTarget | null) =>
       node instanceof HTMLElement && node.matches('.mrc-book input:not([type="radio"]):not([type="checkbox"]), .mrc-book textarea');
-    panel.addEventListener('focusin', (event) => panel.classList.toggle('mrc-form-typing', typingInForm(event.target)));
+    const inLiveForm = (node: EventTarget | null) =>
+      node instanceof HTMLElement && node.closest('.mrc-book:not(.mrc-book-done)') !== null;
+    const typingClass = 'mrc-form-typing';
+    panel.addEventListener('focusin', (event) => {
+      const keep = panel.classList.contains(typingClass) && inLiveForm(event.target);
+      panel.classList.toggle(typingClass, typingInForm(event.target) || keep);
+    });
     panel.addEventListener('focusout', (event) => {
-      if (!typingInForm(event.relatedTarget)) panel.classList.remove('mrc-form-typing');
+      if (event.relatedTarget !== null) return; // focusin above decides
+      // Focus went nowhere: a tap on empty space, or a button that does not
+      // take focus (Safari). Give that tap time to land, then let the
+      // composer back unless the visitor is still in the form.
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (!typingInForm(active) && !inLiveForm(active)) panel.classList.remove(typingClass);
+      }, 400);
     });
 
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-mrc-close]')) {
