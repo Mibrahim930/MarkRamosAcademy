@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import { site } from '../data/site';
+---
+
+<Base title={`Page not found | ${site.name}`}>
+  <PageHero eyebrow="Page not found" title="That page tapped out" intro="The link may be old, or the page may have moved.">
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href="/" class="btn btn-primary">Back to home</a>
+      <a href="/schedule/" class="btn btn-outline">See the schedule</a>
+    </div>
+  </PageHero>
+</Base>

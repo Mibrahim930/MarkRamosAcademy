@@ -1,0 +1,46 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import PhotoSlot from '../../components/PhotoSlot.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { site } from '../../data/site';
+import { programs } from '../../data/programs';
+---
+
+<Base
+  title={`Jiu-Jitsu, No-Gi and Judo Programs | ${site.name}`}
+  description="Adult and kids Brazilian Jiu-Jitsu, No-Gi grappling, Judo and competition training in Lodi, NJ. Every program starts with a free week."
+>
+  <PageHero
+    eyebrow="Programs"
+    title="Training for every age and goal"
+    intro="Five programs, one standard of coaching. Every one of them starts with a free week."
+  />
+
+  <section class="section">
+    <div class="wrap space-y-6">
+      {
+        programs.map((p, i) => (
+          <article class="card grid md:grid-cols-2">
+            <PhotoSlot label={p.photo} class:list={['aspect-[16/10] md:aspect-auto md:min-h-80', i % 2 === 1 && 'md:order-2']} />
+            <div class="p-6 sm:p-10">
+              <p class="eyebrow text-muted">{p.audience}</p>
+              <h2 class="mt-3 text-4xl sm:text-5xl">{p.name}</h2>
+              <p class="mt-4">{p.intro}</p>
+              <div class="mt-6 flex flex-wrap gap-3">
+                <a href={`/programs/${p.slug}/`} class="btn btn-primary">
+                  About {p.name}
+                </a>
+                <a href={`/schedule/?program=${p.slug}`} class="btn btn-outline">
+                  Class times
+                </a>
+              </div>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>

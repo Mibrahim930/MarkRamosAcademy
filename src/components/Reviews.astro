@@ -1,0 +1,44 @@
+---
+import { site } from '../data/site';
+
+// What members mention most in public reviews. These are summaries, not
+// quotations. TODO: replace with real quotes (with permission) from the
+// academy's Google reviews before launch.
+const themes = [
+  {
+    title: 'Coaching that knows its craft',
+    text: 'Members point first to how much the instructors know, and how clearly they pass it on.',
+  },
+  {
+    title: 'A family on the mats',
+    text: 'Reviews describe a supportive room where new students are looked after from day one.',
+  },
+  {
+    title: 'Promotions that are earned',
+    text: 'Belts here come from hard work and discipline, and students are proud of that.',
+  },
+];
+---
+
+<section class="section bg-surface">
+  <div class="wrap">
+    <div class="flex flex-wrap items-end justify-between gap-6">
+      <div>
+        <p class="eyebrow text-muted">What members say</p>
+        <h2 class="mt-3 text-5xl sm:text-6xl">Rated {site.rating.value} on {site.rating.source}</h2>
+      </div>
+      <a class="btn btn-outline" href={site.mapsUrl} target="_blank" rel="noopener">Read the reviews</a>
+    </div>
+    <p class="mt-4 text-2xl tracking-widest" aria-label={`${site.rating.value} out of 5 stars`}>★★★★★</p>
+    <ul class="mt-8 grid gap-4 md:grid-cols-3">
+      {
+        themes.map((t) => (
+          <li class="border border-line bg-bg p-6">
+            <h3 class="text-2xl">{t.title}</h3>
+            <p class="mt-3 text-muted">{t.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,64 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import PhotoSlot from '../components/PhotoSlot.astro';
+import { site } from '../data/site';
+
+// TODO: owner to confirm drop-in policy (which classes, gi colour rules, how to arrange a visit).
+const points = [
+  {
+    title: 'Get in touch first',
+    text: 'Call or message before you come so we can tell you which class fits your level and make sure a coach is expecting you.',
+  },
+  {
+    title: 'All affiliations welcome',
+    text: 'Wear your own team’s patches. We are glad to have visitors from any academy on the mats.',
+  },
+  {
+    title: 'Bring your gear',
+    text: 'A clean gi for gi classes, or a rash guard and shorts for no-gi. Bring your belt.',
+  },
+  {
+    title: 'Train like a guest',
+    text: 'Introduce yourself to the coach, match your partner’s pace, and look after the people you roll with.',
+  },
+];
+---
+
+<Base
+  title={`Drop-In Training for Visitors | ${site.name}`}
+  description="Visiting northern New Jersey? Drop in for a Jiu-Jitsu or No-Gi class at Mark Ramos Academy in Lodi. Visitors from all affiliations are welcome."
+>
+  <PageHero
+    eyebrow="Visitors"
+    title="In town? Come train."
+    intro="Travelling grapplers from every team are welcome at the academy. Lodi is about 12 miles from Manhattan and close to Routes 17, 46 and 80."
+  >
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href={site.phone.href} class="btn btn-primary">Call {site.phone.display}</a>
+      <a href="/schedule/" class="btn btn-outline">See the schedule</a>
+    </div>
+  </PageHero>
+
+  <section class="section">
+    <div class="wrap grid gap-10 lg:grid-cols-2">
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        {
+          points.map((p) => (
+            <li class="card p-6">
+              <h2 class="text-3xl">{p.title}</h2>
+              <p class="mt-3 text-muted">{p.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="space-y-4">
+        <PhotoSlot label="Open mat with visitors" class="aspect-[4/3]" />
+        <p>
+          New to jiu-jitsu and local to the area? You want the
+          <a class="link" href="/free-week/">free week</a> instead.
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>

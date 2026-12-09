@@ -1,0 +1,25 @@
+---
+import { site } from '../data/site';
+
+interface Props {
+  title?: string;
+  text?: string;
+}
+const {
+  title = 'Your first week is free',
+  text = 'Pick a class, show up, and train for seven days on us. No experience and no commitment needed.',
+} = Astro.props;
+---
+
+<section class="on-hero bg-hero text-hero-ink">
+  <div class="wrap flex flex-col items-start gap-6 py-16 sm:py-20 lg:flex-row lg:items-center lg:justify-between">
+    <div>
+      <h2 class="text-5xl sm:text-6xl">{title}</h2>
+      <p class="hero-muted mt-4 max-w-xl text-lg">{text}</p>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a href="/free-week/" class="btn btn-primary">Book my free week</a>
+      <a href={site.phone.href} class="btn btn-outline">{site.phone.display}</a>
+    </div>
+  </div>
+</section>

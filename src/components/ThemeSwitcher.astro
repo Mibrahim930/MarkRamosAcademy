@@ -1,0 +1,68 @@
+---
+// Preview-only control for comparing the five colour sets.
+// Remove this component (and its use in Base.astro) once a theme is chosen.
+import { themes } from '../data/site';
+
+interface Props {
+  liftOnMobile?: boolean;
+}
+const { liftOnMobile = false } = Astro.props;
+---
+
+<div
+  class:list={[
+    'fixed right-3 z-50 border-2 border-black bg-white p-2 text-black shadow-[4px_4px_0_#000] md:bottom-3',
+    liftOnMobile ? 'bottom-20' : 'bottom-3',
+  ]}
+  role="group"
+  aria-label="Preview colour theme"
+  data-theme-switcher
+>
+  <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-widest">
+    Colours: <span data-theme-name>Black, Red & White</span>
+  </p>
+  <div class="flex gap-1.5">
+    {
+      themes.map((theme, i) => (
+        <button
+          type="button"
+          data-theme-id={theme.id}
+          data-theme-label={theme.name}
+          aria-pressed="false"
+          aria-label={`Colour set ${i + 1}: ${theme.name}`}
+          title={`${i + 1}. ${theme.name}`}
+          class="flex h-11 w-11 cursor-pointer overflow-hidden border-2 border-black p-0 aria-pressed:outline-3 aria-pressed:outline-offset-2 aria-pressed:outline-black"
+        >
+          {theme.swatches.map((colour) => <span class="h-full flex-1" style={`background:${colour}`} />)}
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-theme-switcher]');
+  if (root) {
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-theme-id]')];
+    const label = root.querySelector('[data-theme-name]');
+    const sync = () => {
+      const current = document.documentElement.dataset.theme ?? 'classic';
+      for (const b of buttons) {
+        const on = b.dataset.themeId === current;
+        b.setAttribute('aria-pressed', String(on));
+        if (on && label) label.textContent = b.dataset.themeLabel ?? '';
+      }
+    };
+    for (const b of buttons) {
+      b.addEventListener('click', () => {
+        const id = b.dataset.themeId!;
+        document.documentElement.dataset.theme = id;
+        try {
+          localStorage.setItem('mra-theme', id);
+        } catch {}
+        sync();
+      });
+    }
+    sync();
+  }
+</script>

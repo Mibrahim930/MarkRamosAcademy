@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import PhotoSlot from '../components/PhotoSlot.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { site } from '../data/site';
+import { coaches } from '../data/coaches';
+---
+
+<Base
+  title={`Coaches | ${site.name}`}
+  description="Meet Professor Mark Ramos, Jiu-Jitsu and Judo black belt and 2x No-Gi World Champion, and the coaching team at Mark Ramos Academy in Lodi, NJ."
+>
+  <PageHero
+    eyebrow="Coaches"
+    title="Learn from people who have done it"
+    intro="A direct line from the Gracie family to the mats in Lodi."
+  />
+
+  <section class="section">
+    <div class="wrap space-y-16">
+      {
+        coaches.map((coach, i) => (
+          <article class="grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
+            <PhotoSlot label={coach.photo} class:list={['aspect-[4/5] max-lg:aspect-[4/3]', i % 2 === 1 && 'lg:order-2']} />
+            <div>
+              <p class="eyebrow text-muted">{coach.role}</p>
+              <h2 class="mt-3 text-5xl sm:text-6xl">
+                {coach.title} {coach.name}
+              </h2>
+              {coach.belt === 'black' && (
+                <>
+                  <div class="belt mt-5 max-w-sm" aria-hidden="true" />
+                  <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">
+                    Black belt, Jiu-Jitsu and Judo
+                  </p>
+                </>
+              )}
+              {coach.bio.map((para) => (
+                <p class="mt-5">{para}</p>
+              ))}
+
+              {coach.lineage && (
+                <div class="card mt-8 p-5">
+                  <h3 class="font-sans text-sm font-semibold tracking-widest text-muted">Lineage</h3>
+                  <p class="mt-2 text-lg font-semibold">{coach.lineage}</p>
+                </div>
+              )}
+
+              {coach.honours.length > 0 && (
+                <>
+                  <h3 class="mt-8 text-3xl">Competition honours</h3>
+                  <ul class="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                    {coach.honours.map((h) => (
+                      <li class="flex gap-2.5">
+                        <span class="mt-2.5 h-2 w-2 shrink-0 bg-brand" aria-hidden="true" />
+                        {h}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <CtaBand title="Come meet the coaches" />
+</Base>

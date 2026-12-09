@@ -1,0 +1,292 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+   Colour themes. Each theme sets the same tokens; pages only ever
+   use the tokens, so switching data-theme on <html> recolours the
+   whole site. Text/background pairs are chosen to meet WCAG AA.
+---------------------------------------------------------------- */
+:root,
+[data-theme="classic"] {
+  /* 1. Black, red and white (the academy's current colours) */
+  --bg: #ffffff;
+  --surface: #f2f2f2;
+  --ink: #0b0b0b;
+  --muted: #555555;
+  --line: #dcdcdc;
+  --brand: #e10600;
+  --brand-ink: #ffffff;
+  --accent: #e10600;
+  --accent-ink: #ffffff;
+  --hero-bg: #0b0b0b;
+  --hero-ink: #ffffff;
+  --dark: #0b0b0b;
+  --dark-ink: #ffffff;
+}
+[data-theme="sky"] {
+  /* 2. Sky blue, cloudy white, #E0F354 */
+  --bg: #fdfdfe;
+  --surface: #e6f4ff;
+  --ink: #03131d;
+  --muted: #45596a;
+  --line: #c9e2f3;
+  --brand: #0099ff;
+  --brand-ink: #03131d;
+  --accent: #e0f354;
+  --accent-ink: #1c2100;
+  --hero-bg: #0099ff;
+  --hero-ink: #03131d;
+  --dark: #03131d;
+  --dark-ink: #fdfdfe;
+}
+[data-theme="citrus"] {
+  /* 3. Mandarin orange, forest green, crest yellow */
+  --bg: #fffdf5;
+  --surface: #f3f0dc;
+  --ink: #0e2a22;
+  --muted: #4c6058;
+  --line: #dcd8bd;
+  --brand: #fd550a;
+  --brand-ink: #1f0a00;
+  --accent: #e0f354;
+  --accent-ink: #1c2100;
+  --hero-bg: #015d47;
+  --hero-ink: #fffdf5;
+  --dark: #01382b;
+  --dark-ink: #fffdf5;
+}
+[data-theme="harbor"] {
+  /* 4. Seal blue, navy blue, crimson pink */
+  --bg: #dbf2fc;
+  --surface: #ffffff;
+  --ink: #072d59;
+  --muted: #3d5878;
+  --line: #b4d9ec;
+  --brand: #fd6e88;
+  --brand-ink: #072d59;
+  --accent: #fd6e88;
+  --accent-ink: #072d59;
+  --hero-bg: #072d59;
+  --hero-ink: #dbf2fc;
+  --dark: #072d59;
+  --dark-ink: #dbf2fc;
+}
+[data-theme="burgundy"] {
+  /* 5. Deep burgundy, champagne cream, copper orange */
+  --bg: #f0ddc3;
+  --surface: #f8ecdb;
+  --ink: #290a17;
+  --muted: #6a4a4c;
+  --line: #d9c1a3;
+  --brand: #ce593b;
+  --brand-ink: #290a17;
+  --accent: #ce593b;
+  --accent-ink: #290a17;
+  --hero-bg: #290a17;
+  --hero-ink: #f0ddc3;
+  --dark: #290a17;
+  --dark-ink: #f0ddc3;
+}
+[data-theme="electric"] {
+  /* 6. Linen cream, deep black, psychedelic blue */
+  --bg: #fbf1e7;
+  --surface: #ffffff;
+  --ink: #040203;
+  --muted: #55504b;
+  --line: #e2d5c6;
+  --brand: #002cfe;
+  --brand-ink: #ffffff;
+  --accent: #fbf1e7;
+  --accent-ink: #040203;
+  --hero-bg: #002cfe;
+  --hero-ink: #fbf1e7;
+  --dark: #040203;
+  --dark-ink: #fbf1e7;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-hero: var(--hero-bg);
+  --color-hero-ink: var(--hero-ink);
+  --color-dark: var(--dark);
+  --color-dark-ink: var(--dark-ink);
+  --font-display: "Anton", "Arial Narrow", Impact, sans-serif;
+  --font-sans: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    transition: background-color 0.25s, color 0.25s;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
+    line-height: 0.98;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 3px;
+  }
+  .on-hero :focus-visible,
+  .on-dark :focus-visible { outline-color: var(--accent); }
+  ::selection { background: var(--accent); color: var(--accent-ink); }
+}
+
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
+  .section { @apply py-16 sm:py-24; }
+
+  .eyebrow {
+    @apply text-sm font-semibold uppercase;
+    letter-spacing: 0.18em;
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-base font-semibold uppercase no-underline;
+    letter-spacing: 0.08em;
+    border: 2px solid transparent;
+    transition: transform 0.15s, background-color 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary { background: var(--brand); color: var(--brand-ink); }
+  .btn-outline { border-color: currentColor; color: inherit; }
+  .btn-outline:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  /* On the hero / call-to-action bands */
+  .on-hero .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .on-hero .btn-outline:hover { background: var(--hero-ink); color: var(--hero-bg); border-color: var(--hero-ink); }
+
+  /* Highlighter block behind a word in a headline */
+  .hl {
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: inline-block;
+    padding: 0.06em 0.14em 0.02em;
+    margin-top: 0.08em;
+    line-height: 0.95;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--brand);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .link:hover { text-decoration-thickness: 4px; }
+
+  .hero-muted { color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg)); }
+  .dark-muted { color: color-mix(in oklab, var(--dark-ink) 72%, var(--dark)); }
+
+  /* Placeholder until real photos arrive */
+  .photo-slot {
+    position: relative;
+    display: grid;
+    place-items: end start;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(135deg, color-mix(in oklab, var(--ink) 9%, transparent) 0 2px, transparent 2px 16px),
+      color-mix(in oklab, var(--brand) 22%, var(--surface));
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .on-hero .photo-slot {
+    background:
+      repeating-linear-gradient(135deg, color-mix(in oklab, var(--hero-ink) 14%, transparent) 0 2px, transparent 2px 16px),
+      color-mix(in oklab, var(--hero-ink) 12%, var(--hero-bg));
+    border-color: color-mix(in oklab, var(--hero-ink) 30%, var(--hero-bg));
+    color: var(--hero-ink);
+  }
+  .photo-slot > span {
+    margin: 0.75rem;
+    padding: 0.25rem 0.6rem;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Belt motif: a black belt with its red bar and white stripes */
+  .belt {
+    display: flex;
+    height: 14px;
+    background: var(--ink);
+  }
+  .belt::after {
+    content: "";
+    margin-left: auto;
+    margin-right: 8%;
+    width: 120px;
+    background:
+      linear-gradient(90deg, transparent 0 22px, #fff 22px 28px, transparent 28px 40px, #fff 40px 46px, transparent 46px),
+      #c8102e;
+  }
+
+  .marquee { overflow: hidden; white-space: nowrap; }
+  .marquee > div {
+    display: inline-flex;
+    gap: 2.5rem;
+    padding-right: 2.5rem;
+    animation: marquee 32s linear infinite;
+  }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+
+  .chip {
+    @apply inline-flex min-h-11 items-center px-4 text-sm font-semibold uppercase;
+    letter-spacing: 0.08em;
+    border: 2px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+  .field label, .field legend { @apply mb-1.5 block text-sm font-semibold uppercase; letter-spacing: 0.08em; }
+  .field input, .field select {
+    @apply min-h-12 w-full px-3.5 text-base;
+    background: var(--bg);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-radius: 0;
+  }
+  .choice {
+    @apply flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 font-semibold;
+    border: 2px solid var(--ink);
+    background: var(--bg);
+  }
+  .choice:has(input:checked) { background: var(--ink); color: var(--bg); }
+  .choice input { accent-color: var(--brand); width: 1.1rem; height: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .marquee > div { animation: none; }
+  .btn:hover { transform: none; }
+  * { transition-duration: 0.01ms !important; }
+}

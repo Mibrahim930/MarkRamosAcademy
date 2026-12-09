@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import ScheduleTable from '../components/ScheduleTable.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { site } from '../data/site';
+---
+
+<Base
+  title={`Class Schedule | ${site.name}`}
+  description="Weekly class times for adult and kids Jiu-Jitsu, No-Gi, Judo and competition training at Mark Ramos Academy in Lodi, NJ."
+>
+  <PageHero
+    eyebrow="Schedule"
+    title="Weekly class times"
+    intro="Filter by program to find your classes. New students can start in any class marked for their program."
+  />
+
+  <section class="section">
+    <div class="wrap">
+      <ScheduleTable />
+      <p class="mt-8 text-muted">
+        Holiday hours and schedule changes are posted on
+        <a class="link" href={site.social.instagram} target="_blank" rel="noopener">Instagram</a>. Questions? Call
+        <a class="link" href={site.phone.href}>{site.phone.display}</a>.
+      </p>
+    </div>
+  </section>
+
+  <CtaBand title="Pick a class and come train" />
+</Base>

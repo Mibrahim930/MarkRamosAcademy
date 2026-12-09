@@ -1,0 +1,13 @@
+---
+// Stand-in for a real photograph. Swap for an <Image> once photos arrive;
+// `label` says which shot belongs here.
+interface Props {
+  label: string;
+  class?: string;
+}
+const { label, class: className = 'aspect-[4/3]' } = Astro.props;
+---
+
+<div class:list={['photo-slot', className]} role="img" aria-label={`Photo placeholder: ${label}`}>
+  <span>Photo: {label}</span>
+</div>
