@@ -1,0 +1,63 @@
+---
+// The academy's phone and email as two lines:
+//   Call: (201) 450-6274
+//   Email: Markramosacademy@gmail.com
+// Each line stays on one line. In a narrow column the text shrinks to fit
+// (container query units) instead of wrapping the long email address.
+import { site } from '../data/site';
+
+interface Props {
+  class?: string;
+  /** Extra classes for the "Call:" / "Email:" labels, e.g. a muted colour. */
+  labelClass?: string;
+}
+const { class: className = '', labelClass = '' } = Astro.props;
+---
+
+<div class:list={['contact-lines', className]}>
+  <p class="contact-line">
+    <span class:list={['contact-label', labelClass]}>Call:</span>
+    <a class="link" href={site.phone.href}>{site.phone.display}</a>
+  </p>
+  <p class="contact-line">
+    <span class:list={['contact-label', labelClass]}>Email:</span>
+    <a class="link" href={`mailto:${site.email}`}>{site.email}</a>
+  </p>
+</div>
+
+<style>
+  .contact-lines {
+    container-type: inline-size;
+    display: grid;
+    gap: 0.25em;
+  }
+  .contact-line {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    white-space: nowrap;
+    /* Full size where there is room; smaller in a narrow column so the
+       email address always fits on one line. */
+    font-size: min(1em, 5.4cqi);
+  }
+  .contact-label {
+    flex: none;
+    min-width: 4.4em;
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  /* Browsers without container query units: let the address wrap rather
+     than run off the side. */
+  @supports not (width: 1cqi) {
+    .contact-line {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+    .contact-line a {
+      overflow-wrap: anywhere;
+    }
+  }
+</style>

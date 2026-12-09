@@ -180,13 +180,15 @@ const suggestions = [
             </div>
             <h3 class="mrc-help-title">Contact the academy</h3>
             <dl class="mrc-contact">
-              <div>
-                <dt>Phone</dt>
-                <dd><a href={site.phone.href} class="mrc-a">{site.phone.display}</a></dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd><a href={`mailto:${site.email}`} class="mrc-a">{site.email}</a></dd>
+              <div class="mrc-contact-lines">
+                <div class="mrc-contact-line">
+                  <dt>Call:</dt>
+                  <dd><a href={site.phone.href} class="mrc-a">{site.phone.display}</a></dd>
+                </div>
+                <div class="mrc-contact-line">
+                  <dt>Email:</dt>
+                  <dd><a href={`mailto:${site.email}`} class="mrc-a">{site.email}</a></dd>
+                </div>
               </div>
               <div>
                 <dt>Address</dt>
@@ -1065,6 +1067,35 @@ const suggestions = [
     display: inline-block;
     min-height: 44px;
     padding: 0.5rem 0;
+  }
+  /* Call: and Email: on their own lines, each kept on one line. The text
+     shrinks a little in a narrow panel so the address never wraps. */
+  .mrc-contact-lines {
+    container-type: inline-size;
+  }
+  .mrc-contact-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    white-space: nowrap;
+    font-size: min(1em, 5.3cqi);
+  }
+  .mrc-contact-line dt {
+    flex: none;
+    min-width: 4.6em;
+    font-size: 0.8125em;
+  }
+  .mrc-contact-line dd {
+    overflow-wrap: normal;
+  }
+  @supports not (width: 1cqi) {
+    .mrc-contact-line {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+    .mrc-contact-line dd {
+      overflow-wrap: anywhere;
+    }
   }
 
   .mrc-tabs {

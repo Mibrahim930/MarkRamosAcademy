@@ -221,6 +221,9 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
   (`api/book`, `api/booking/[token]/cancel`, `api/chat`, `api/cron/run`, `api/health`,
   `api/admin/*`), `robots.txt.ts`, `sitemap.xml.ts`.
 - `components/` — public components, `examples/` (the six interactive options), `admin/`.
+  `ContactLines.astro` renders the "Call: / Email:" pair on two lines (footer, contact page,
+  free-week and booking side panels); each line stays on one line and shrinks to fit a narrow
+  column (container query units) so the long email address never wraps.
 - `layouts/Base.astro` (public: header, footer, mobile "Free week / Call us" bar, theme
   switcher, chat widget, JSON-LD) and `layouts/Admin.astro` (staff, no widget).
 
@@ -460,7 +463,10 @@ policy (plain English, includes the chat assistant; needs review by someone qual
    the saved localStorage `mra-theme` choice, so anyone who tried the switcher keeps their old
    theme; decide whether to drop that logic.
 2. Which lineage option and which video option (A/B/C each); the main site currently runs A + A.
-3. Which phone number is current: (201) 294-0556 (used) or (201) 562-8966 (on the AJP listing).
+3. ~~Which phone number is current~~: closed. The owner confirmed (201) 450-6274 on 2026-12-09
+   (`tel:+12014506274`, set in `src/data/site.ts`). The two earlier candidates, (201) 294-0556
+   (previously used on the site) and (201) 562-8966 (on the AJP listing), are retired; outside
+   listings that still show them are an owner task (see `docs/LAUNCH.md`).
 4. Owner's email for `OWNER_EMAIL` (alerts + digest).
 5. Resend account + verified sending domain (`RESEND_API_KEY`, `EMAIL_FROM`).
 6. Cloudflare Turnstile keys (strongly recommended before launch).
@@ -566,7 +572,8 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 - **Live baseline at handoff** (curl): `web` `/api/health` = `{"ok":true,"database":"ok"}`,
   `data-chat-online="true"`. `web-interactive` `/api/health` =
   `{"ok":true,"database":"not_configured"}`, `data-chat-online="false"`, and its free-week page
-  says "There are no open classes ... Call us on (201) 294-0556". On both: home has
+  says "There are no open classes ... Call us on" followed by the site phone number (at the time
+  the old number; it now reads from `site.phone`). On both: home has
   `data-vxh-root` and `data-lxs-root`; `/examples/` 200 with noindex meta and
   `x-robots-tag: noindex, nofollow`; `/our-schedule` → `/schedule/` and `/plans-pricing` →
   `/free-week/` (301 on GET, 308 on HEAD); `/admin/` 302 → `/admin/login/` signed out;
@@ -588,7 +595,7 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 
 1. Ask for the owner's picks from tonight (theme, lineage, video) and apply them: set the
    default theme, remove the switcher, keep or drop the examples page and unused components.
-2. Collect the open items in section 6 (phone, owner email, Resend, Turnstile, coach details).
+2. Collect the open items in section 6 (owner email, Resend, Turnstile, coach details).
 3. Correct the unverified honours once Mark confirms: `coaches.ts`, the home stat counters and
    hero, `site.ts`, `coaches.astro`, `lineage.ts` and `programs.ts` (full list in section 6).
 4. Decide on `web-interactive` (delete if the user agrees).

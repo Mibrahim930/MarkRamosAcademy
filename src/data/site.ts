@@ -14,8 +14,8 @@ export const site = {
     state: 'NJ',
     zip: '07644',
   },
-  // TODO: owner to confirm which number is current: (201) 294-0556 or (201) 562-8966.
-  phone: { display: '(201) 294-0556', href: 'tel:+12012940556' },
+  // Confirmed by the owner on 2026-12-09.
+  phone: { display: '(201) 450-6274', href: 'tel:+12014506274' },
   email: 'Markramosacademy@gmail.com',
   social: {
     instagram: 'https://www.instagram.com/markramosacademy_legit/',
