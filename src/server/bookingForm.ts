@@ -98,7 +98,11 @@ export function validatePrefill(input: unknown, slots: Slot[]): FormPrefill {
   // a name or an audience that settles it, guessing would be worse than asking.
   if (matches.length !== 1) return prefill;
   const slot = matches[0];
-  return { ...prefill, slot: { date: slot.date, start: slot.start, name: slot.name } };
+  // A kids class means a child is training. Without this the form would open
+  // with the class picked and nobody chosen, and choosing "adult" there would
+  // silently drop the class the visitor was offered.
+  const settled: FormPrefill = slot.program === 'kids' && !who ? { who: 'child' } : prefill;
+  return { ...settled, slot: { date: slot.date, start: slot.start, name: slot.name } };
 }
 
 export function formPayload(slots: Slot[], prefill: FormPrefill, now: Date = new Date()): FormPayload {
