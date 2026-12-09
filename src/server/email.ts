@@ -68,8 +68,21 @@ export function safeSubject(subject: string): string {
 /** For the server log: who and what is left out, as both can be personal data. */
 const logLabel = (msg: Outgoing) => `${msg.kind} for booking ${msg.bookingId ?? 'none'}`;
 
+/** In test mode, send to the test address and say who the email was meant for. */
+function applyTestRecipient(msg: Outgoing): Outgoing {
+  const testTo = config.emailTestRecipient;
+  if (!testTo || msg.to.length === 0) return msg;
+  const meantFor = msg.to.join(', ');
+  const noteText = `[Test mode] In normal use this email goes to: ${meantFor}`;
+  const noteHtml = `<div style="background:#fff4cc;border:1px solid #e6c200;padding:8px 12px;margin:0 0 12px;font-family:Arial,sans-serif;font-size:13px;color:#5a4a00;">${templates.esc(noteText)}</div>`;
+  const html = /<body[^>]*>/i.test(msg.html)
+    ? msg.html.replace(/<body[^>]*>/i, (tag) => `${tag}${noteHtml}`)
+    : `${noteHtml}${msg.html}`;
+  return { ...msg, to: [testTo], html, text: `${noteText}\n\n${msg.text}` };
+}
+
 async function deliver(original: Outgoing): Promise<boolean> {
-  const msg: Outgoing = { ...original, subject: safeSubject(original.subject) };
+  const msg: Outgoing = applyTestRecipient({ ...original, subject: safeSubject(original.subject) });
   try {
     if (msg.to.length === 0) {
       await logAttempt(msg, 'failed', 'no recipient');

@@ -5,7 +5,7 @@
 import { formatTime } from '../data/schedule';
 import { site } from '../data/site';
 import { config } from './config';
-import { ACADEMY_TZ, academyParts, addDays, formatDateLong } from './time';
+import { ACADEMY_TZ, academyParts, academyToUtc, addDays, formatDateLong } from './time';
 import type { Booking, Experience } from './types';
 
 export interface RenderedEmail {
@@ -68,6 +68,40 @@ export const addressLine = () =>
   `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
 
 export const manageUrl = (b: Booking) => `${config.siteUrl}/booking/${encodeURIComponent(b.token)}/`;
+
+/** 'YYYYMMDDTHHMMSSZ' for a Google Calendar link. */
+const gcalUtc = (instant: Date) => instant.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+/**
+ * A Google Calendar "add event" link for the class, so one tap puts the
+ * visit on a calendar (the .ics attachment covers other calendar apps).
+ */
+export function googleCalendarUrl(b: Booking, audience: 'visitor' | 'owner'): string {
+  const start = b.startsAt;
+  const endGuess = academyToUtc(b.classDate, b.classEnd);
+  const end = endGuess.getTime() > start.getTime() ? endGuess : new Date(start.getTime() + 60 * 60 * 1000);
+  const text =
+    audience === 'owner' ? `Trial: ${fullName(b)} (${b.className})` : `${b.className} at ${site.name}`;
+  const detailsText =
+    audience === 'owner'
+      ? [
+          `Free week trial visitor: ${traineeLabel(b)}`,
+          `Phone: ${b.phone}`,
+          `Email: ${b.email}`,
+          `Experience: ${experienceLabel(b.experience)}`,
+        ].join('\n')
+      : [
+          'Your first class of the free week. Arrive 15 minutes early.',
+          `View or change your booking: ${manageUrl(b)}`,
+        ].join('\n');
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text,
+    details: detailsText,
+    location: `${site.name}, ${addressLine()}`,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}&dates=${gcalUtc(start)}/${gcalUtc(end)}`;
+}
 
 /** A tel: href for a visitor-typed US phone number. */
 export function telHref(phone: string): string {
@@ -265,6 +299,7 @@ export function bookingConfirmation(b: Booking): RenderedEmail {
     p(`Hi ${esc(b.firstName)},`),
     p(`Thanks for booking. Here are the details for ${esc(o.whose)}.`),
     details(classRows(b)),
+    p(link(googleCalendarUrl(b, 'visitor'), 'Add this class to Google Calendar')),
     p('<strong>Before you come</strong>'),
     bullets(whatToBring.map(esc)),
     p(esc(freeWeek)),
@@ -282,6 +317,8 @@ export function bookingConfirmation(b: Booking): RenderedEmail {
     `Thanks for booking. Here are the details for ${o.whose}.`,
     '',
     textRows(classTextRows(b)),
+    '',
+    `Add this class to Google Calendar: ${googleCalendarUrl(b, 'visitor')}`,
     '',
     'Before you come',
     ...whatToBring.map((t) => `- ${t}`),
@@ -469,8 +506,8 @@ export function ownerNotification(b: Booking): RenderedEmail {
     h1('New free week booking'),
     p(`${esc(traineeName(b))} is coming to ${esc(b.className)} on ${esc(formatDateLong(b.classDate))} at ${esc(formatTime(b.classStart))}.`),
     details(ownerRows(b, true)),
-    button(telHref(b.phone), `Call ${b.firstName}`),
-    p('Reply to this email to write to them directly. The calendar invite is attached.', true),
+    button(googleCalendarUrl(b, 'owner'), 'Add to Google Calendar'),
+    p(`${link(telHref(b.phone), `Call ${b.firstName}`)} or reply to this email to write to them directly. A calendar invite (.ics) is also attached.`, true),
   ].join('\n');
 
   const text = [
@@ -480,7 +517,9 @@ export function ownerNotification(b: Booking): RenderedEmail {
     '',
     textRows(ownerTextRows(b, true)),
     '',
-    'Reply to this email to write to them directly. The calendar invite is attached.',
+    `Add to Google Calendar: ${googleCalendarUrl(b, 'owner')}`,
+    '',
+    'Reply to this email to write to them directly. A calendar invite (.ics) is also attached.',
   ].join('\n');
 
   return {

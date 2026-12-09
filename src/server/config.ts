@@ -33,6 +33,14 @@ export const config = {
   get emailFrom() {
     return env('EMAIL_FROM') ?? 'Mark Ramos Academy <onboarding@resend.dev>';
   },
+  /**
+   * Test mode: when set, EVERY email (visitor and staff) is delivered to this
+   * one address instead of its real recipient, with a note saying who it was
+   * meant for. Use it for demos; remove it to email visitors for real.
+   */
+  get emailTestRecipient() {
+    return env('EMAIL_TEST_RECIPIENT');
+  },
   /** Where booking alerts and the morning digest go. Comma-separated for several people. */
   get ownerEmails() {
     return (env('OWNER_EMAIL') ?? '')
