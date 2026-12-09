@@ -144,7 +144,7 @@ Railway CLI. Pushes do not deploy by themselves while it is pinned. To deploy fr
 session: push, then call the Railway MCP tool `connect-service-source` on service `web`
 (id `47cc2c31-f33f-443b-9fbf-c863fdb20600`) with the repo, the branch and the new `commitSha`,
 and poll `list-deployments` until SUCCESS. Live at this note: deployment
-`351e4f8f-8f88-457e-b1c8-822477c83b8a`, commit `e2ff021` (belt intro, in-chat booking, new
+`d8eb2d34-b2c2-4974-8d93-d58e508f55a6`, commit `cd74a28` (belt intro, in-chat booking, new
 phone number, plus the booking-email change merged from `feat/phase-1-site`, which another
 session had deployed from that branch 20 minutes earlier). Checked live: `/api/health` ok, the
 intro plays on a phone-sized screen, and the chat on Sonnet 5.5 opens the booking form when asked
