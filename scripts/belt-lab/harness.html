@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>belt lab</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden; font-family: Barlow, Arial, Helvetica, sans-serif; }
+  .hero { position: fixed; inset: 0; background: #0b0b0b url(../../src/assets/photos/team-nogi.jpg) center / cover; filter: grayscale(1) brightness(0.55); }
+  .bxi-stage { display: block; position: fixed; top: 0; left: 0; right: 0; height: 100vh; overflow: hidden; color: #111; }
+  .bxi-svg { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100vh; overflow: visible; }
+  .bxi-patch { position: absolute; top: 0; left: 0; padding: 0.7rem 0.8rem; background: #fbfaf6; color: #111; outline: 2px dashed #b9b2a3; outline-offset: -6px; box-shadow: 0 2px 0 rgb(0 0 0 / 0.12); box-sizing: border-box; }
+  .bxi-patch svg { display: block; width: 100%; height: auto; }
+  .bxi-hint { position: absolute; left: 50%; bottom: 1.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; margin: 0; transform: translateX(-50%); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; color: #111; }
+  .bxi-skip { position: absolute; top: 1rem; right: 1rem; min-width: 44px; min-height: 44px; padding: 0 1rem; border: 2px solid #111; background: #f4f2ec; color: #111; font: inherit; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  .bare .bxi-patch, .bare .bxi-hint, .bare .bxi-skip, .bare .hero { display: none; }
+  .tag { position: fixed; left: 8px; bottom: 6px; font: 600 12px/1 monospace; color: #fff; background: rgb(0 0 0 / .65); padding: 4px 6px; z-index: 9; display: none; }
+  .tagged .tag { display: block; }
+</style>
+<div class="hero"></div>
+<div class="bxi-stage" data-bxi-stage>
+  <svg class="bxi-svg" data-bxi-svg aria-hidden="true"></svg>
+  <div class="bxi-patch" data-bxi-patch></div>
+  <p class="bxi-hint" data-bxi-hint><span>Scroll to untie the belt</span>
+    <svg viewBox="0 0 24 24" width="24" height="24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.5" /></svg></p>
+  <button type="button" class="bxi-skip" data-bxi-skip>Skip intro</button>
+</div>
+<div class="tag" id="tag"></div>
+<script>
+  // ?impl=<name> loads impl/<name>.js. ?bare=1 shows the drawing alone. ?tag=1 prints p.
+  // ?p=0.3 paints that moment at once. window.__paint(p) paints any moment;
+  // window.__last holds what render() returned.
+  var q = new URLSearchParams(location.search);
+  if (q.get('bare')) document.documentElement.classList.add('bare');
+  if (q.get('tag')) document.documentElement.classList.add('tagged');
+  var impl = q.get('impl') || 'before';
+  function load(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error('cannot load ' + src)); }; document.head.appendChild(s); }); }
+  var libs = ['gsap', 'ScrollTrigger', 'MotionPathPlugin', 'CustomEase', 'MorphSVGPlugin'];
+  window.__errors = [];
+  window.addEventListener('error', function (e) { window.__errors.push(String(e.message)); });
+  (async function () {
+    for (var i = 0; i < libs.length; i++) await load('../../node_modules/gsap/dist/' + libs[i] + '.min.js');
+    await load('impl/' + impl + '.js');
+    try { var logo = await (await fetch('../../src/assets/logo/mra-logo.svg')).text(); document.querySelector('[data-bxi-patch]').innerHTML = logo; } catch (e) {}
+    var svg = document.querySelector('[data-bxi-svg]'), stage = document.querySelector('[data-bxi-stage]');
+    var patch = stage.querySelector('[data-bxi-patch]'), hint = stage.querySelector('[data-bxi-hint]'), skip = stage.querySelector('[data-bxi-skip]');
+    var belt = window.createBelt(svg, { gsap: window.gsap, ScrollTrigger: window.ScrollTrigger, MotionPathPlugin: window.MotionPathPlugin, CustomEase: window.CustomEase, MorphSVGPlugin: window.MorphSVGPlugin });
+    var c01 = function (v) { return Math.min(1, Math.max(0, v)); };
+    window.__paint = function (p) {
+      var box = svg.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height);
+      var s = belt.render(W, H, p);
+      window.__last = s;
+      // The same sums as paint() in BeltIntro.astro.
+      var size = Math.round(Math.min(Math.max(Math.min(W, H) * 0.2, 104), 190));
+      patch.style.width = size + 'px';
+      patch.style.transform = 'translate(' + (W * (W > H ? 0.24 : 0.27) - size / 2 + s.underX).toFixed(1) + 'px,' + (s.by * 0.46 - size * 0.3).toFixed(1) + 'px)';
+      hint.style.opacity = String(1 - c01((p - 0.015) / 0.04));
+      var fade = 1 - c01((p - 0.5) / 0.08);
+      skip.style.opacity = String(fade); skip.style.visibility = fade ? 'visible' : 'hidden';
+      stage.style.display = p >= 1 ? 'none' : 'block';
+      document.getElementById('tag').textContent = impl + '  p=' + p.toFixed(3);
+      return s;
+    };
+    // Mean milliseconds per render over n moments spread across the intro.
+    window.__time = function (n) {
+      var box = svg.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height), t0 = performance.now();
+      for (var i = 0; i < n; i++) belt.render(W, H, (i * 0.618034) % 1 * 0.999);
+      return (performance.now() - t0) / n;
+    };
+    window.__paint(parseFloat(q.get('p') || '0'));
+    window.__ready = true;
+  })().catch(function (e) { window.__errors.push(String(e && e.stack || e)); window.__ready = true; });
+</script>

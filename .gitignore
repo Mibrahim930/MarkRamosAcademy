@@ -8,3 +8,6 @@ dist/
 
 # Screen recordings made for review, not part of the site
 /belt-intro-*
+
+# Belt lab pictures
+/scripts/belt-lab/out/
