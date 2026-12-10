@@ -1,6 +1,6 @@
 # Polish build: every agent's full report
 
-Generated 2026-12-10 16:01 UTC from the workflow journal. The same data as JSON: `docs/audit/build-reports.json`. Text is the agents' own words; nothing here has been checked by the lead unless `docs/HANDOFF-POLISH.md` says so.
+Generated 2026-12-10 16:36 UTC from the workflow journal. The same data as JSON: `docs/audit/build-reports.json`. Text is the agents' own words; nothing here has been checked by the lead unless `docs/HANDOFF-POLISH.md` says so.
 
 ## Design system (`build:design`)
 
@@ -531,3 +531,114 @@ Footer: InfoClassHours and the cta.classTimes heading are not adopted yet. The f
 ### unverified
 
 I did not run `npm run build` or a type check (not allowed). Pages compile and render in the dev server (all 200; 404 for /nope/), but TypeScript strictness was not checked: in particular the narrowing on policyRows and `class:list` passed to PhotoSlot. I did not check Safari or a real iPhone (the container-unit sizing on the contact tiles has the same no-cqi fallback risk as ContactLines, but no @supports fallback; on old browsers the value simply stays 1.75rem and could overflow a very narrow tile). Screens at 820 were checked for coaches, contact and drop-in only. 1440 and 390 were checked for every page. I did not test all six themes; only token classes are used. I checked keyboard focus only through axe and the shared classes, not by tabbing through each page. ClassRows booking links depend on the live date: they were correct at test time.
+
+## build:integrate (`build:integrate`)
+
+### Done
+
+- **build**: The site builds with no errors or warnings. I built in a copy of the tree (/tmp/claude-0/s/211289017676/scratchpad/build/integrate/mirror) because the server on 4520 runs from the repo's own dist/, and building there would have broken it. Ran global tsc over every .ts file in src: one real error (src/middleware.ts route could return void) is fixed, and it is now clean. npm start (node ./server.mjs) runs on 4550.
+- **server-checks**: check-listener.mjs: all pass. check-production.sh: all pass except 'chat response was compressed'. That is a false alarm: with no ANTHROPIC_API_KEY the chat route answers with an offline JSON message, not a stream. I tested streaming through the production stack with a local fake Messages API: text/event-stream, no Content-Encoding, chunks arriving at about 250ms intervals. A 300 KB chunked body was accepted (204) before my fix. A new readText() in src/server/http.ts is now used by book.ts, chat.ts and csp-report.ts, so a body over the limit answers 413 (it gave 500 on /api/book before). chat.ts now uses the shared json/contactLine/callUs and its local copies are gone.
+- **cross-file**: Base.astro: JSON-LD opening hours now come from openingHoursSpecification (one entry per block of classes), plus a noindex prop (robots noindex, no canonical) that 404.astro and examples.astro now pass. Footer: InfoAddress, InfoClassHours, the cta.classTimes heading and cta.freeWeek. Header: cta labels. CtaBand: cta, plus .btn-row with lg:shrink-0 (the pair was stacking unevenly on /schedule/ at 1440). global.css: shared .btn-row, white-space:nowrap on .btn, the [aria-invalid] wrong-field rule moved in from free-week.astro (the chat keeps its own copy, explained in a comment), and the unused .photo-flow and legacy .belt:empty rules deleted. photo-sizes: halfColumn starts at 768px, programCard is 112px on phones, new stripTile (PhotoStrip uses it). validation.ts is built from booking-rules and contracts. slots.ts uses the shared suitsAudience. types.ts re-exports Who/Experience/Style, with Style typed and cast in the row mapper. admin/schedule and admin/announcement use server/schemas.ts, and the admin reset copy now says 'built-in timetable'. schemas.ts uses programSlugs. Emails and the .ics invite use firstVisit (arriveEarlyMinutes, checklist, oneLine), fullAddress, classLabel and formatTimeRange 'words'; BookingCard uses formatTimeRange. Chat brief: each class names its coach, each coach lists 'Teaches', it says Honors, uses fullAddress, and no longer links /drop-in/. ChatWidget uses WHO/Who from contracts. faqs.ts has a Faq.programs field (the kids safety question is tagged) and [slug].astro's wider-type workaround is gone. Program pages and /coaches/ share ui/ClassRows.astro (moved from coach/; it takes a new usualStyle prop). Home and /coaches/ share the new LineageSection.astro (its duplicate style block was in both pages). PlayPauseIcon moved to ui/. BeltBar accepts any number of stripes (capped at 4), so callers no longer cast. Examples: 768px queries written as (width >= 48rem), hex colours replaced by the --belt-* tokens. Admin skip link uses z-(--z-skip). ThemeSwitcher moves up above the pinned booking bar on /free-week/ step 2. US spelling: canceled in emails and the cancel API, and Color in the ThemeSwitcher and /examples/. Email address in lowercase; site.gettingHere added and contact.astro reads it.
+- **dedupe**: Removed duplicate helpers: classLinks whoFor (it now uses booking-rules whoForProgram and slotValue), NextClasses' own booking-link builder (now uses slotHref, plus audienceTag in place of its 'Adults and teens' text), chat.ts's local json and contactLine, the admin pages' local zod schemas, and emailTemplates' addressLine and whatToBring. Removed deprecated fields now that nothing uses them: Coach.honours, hoursFrom().opens/.closes, PhotoSlot label= and legacyPhotoLabels.
+- **drop-in-merge**: Owner decision 4, done. New components/VisitingSection.astro sits at the foot of /free-week/ (#visiting): the four how-to-visit points, adult class times from the live timetable, Call and Instagram buttons, and a 'Before you come' card filled from site.dropIn. /drop-in and /drop-in/ return 301 to /free-week/#visiting (astro.config redirects). drop-in.astro is deleted, /drop-in/ is out of the sitemap, the header and footer 'Drop-in visitors' links point to the new section, and the chat brief and chat linker are updated.
+- **owner-answers-2**: Applied the owner's second set of answers, which the lead had left for after integration. coachFor(): Mark only takes classes from 4pm, so the Saturday 11:30am class and the Open Mat show no coach. Mark's bio and lineage line now say 'evening adult classes'. The free-week 'Both of us' note says the free week covers both. site.dropIn.waiver is set to the owner's words.
+- **a11y-fix**: Fixed the pre-existing axe label-content-name-mismatch on LineageExplore's Back/Next buttons by removing the aria-labels that did not match the visible text. axe now reports 0 violations on all 16 routes at 390 and 1440.
+- **screens**: Took full-page screenshots of every route at 390, 820 and 1440 on the built server and looked at them (tiled sheets). Also looked at all six themes (home at 1440, /programs/kids/ at 390) and at the standard SITE_VARIANT (home and /coaches/: photo hero, static Lineage with BeltBar; its button fits on one line). For 4520 I only compared the belt-intro first frame and the hero pause button, not the other pages.
+- **regressions**: Results on the built server. Page and console errors: none on any route at 390/820/1440, apart from the 404 status of /nope/ itself. Horizontal overflow: 0 at 320, 390, 820 and 1440 on every route. Belt intro: stage is block at the top, none after 1.6 screens, block again back at the top, on both builds. First frame differs from 4520 only in the hint-arrow box (17x12px at 1440; identical at 390 in the last run). Hero Pause video button: reachable on phones at 390 and 320 (on 4520 it was covered at 320). Keyboard: Tab through 10 pages at 390 and 1440, with reduced motion and with full motion (700ms waits): every stop has a visible ring, and nothing is covered by the phone bar or chat launcher. The only cover is the preview-only theme switcher over two /privacy/ contents links at 1440. Widgets: phone menu opens and Esc closes it, FAQ opens, the schedule Kids filter updates ?program=kids, the day picker works. Without JavaScript: nav links, FAQ summaries and the schedule's bookable rows (12) all show, and the free-week noscript message appears. Booking end to end on 4550 with @example.com: adult, child (only kids classes offered) and a preselected slot from /schedule/ and from the home Next classes box, all reaching /booking/<token>/?new=1. Email and invite text rendered via jiti and read. h1: exactly one per page.
+- **docs**: HANDOFF.md now covers: server.mjs as the start entry, RENDER_WIDTHS, /api/csp-report, the ALLOW_INDEXING domain redirects, photos.ts, firstVisit, reviews, contracts and booking-rules, and free-week #visiting. LAUNCH.md: the photos, drop-in policy and photo checklist lines. README: Railway start command is now npm start (it said node ./dist/server/entry.mjs, which would skip server.mjs). HANDOFF-POLISH.md section 11 has a new Integration log entry.
+
+### Skipped or needs the owner
+
+- **child-age-range**: Owner question: the booking form accepts a child's age of 3 to 17 only (CHILD_AGE in src/lib/booking-rules.ts), and its error message states that range. The owner said to state no kids age range. Keep it as a loose check with a neutral message ('Enter the child's age.'), or what is the real range?
+- **saturday-coach**: Owner question: who teaches the Saturday 11:30am BJJ class? Mark only teaches night classes, so it now shows no coach.
+- **drop-in-fee**: Owner question: is there a mat fee for drop-in visitors? Fill in site.dropIn.fee and its row appears.
+- **beltintro-hash-scroll**: BeltIntro.astro is off limits (owner-directed). The RatingLink.astro workaround for #reviews stays until endNow() scrolls to location.hash.
+- **phoneView-next**: Optional: home already has the NextClasses list, so ScheduleTable phoneView="next" was not needed.
+- **open-chat-hook**: Optional suggestion (window.mraOpenChat for program pages without class times); not needed now, since every program page has class times or a Call button.
+- **csp-enforcement**: Lead decision: CSP stays report-only. The [csp] log lines on 4550 confirm that inline scripts would be blocked if it were enforced.
+- **example-hex-videos**: VideoLetters #000/#fff and VideoReveal #808080 are blend-mode mask colours that must not follow the theme, so I left them.
+
+### Files changed
+
+- `src/middleware.ts`
+- `src/server/http.ts`
+- `src/pages/api/book.ts`
+- `src/pages/api/chat.ts`
+- `src/pages/api/csp-report.ts`
+- `src/pages/api/booking/[token]/cancel.ts`
+- `src/server/classLinks.ts`
+- `src/components/home/NextClasses.astro`
+- `src/layouts/Base.astro`
+- `src/layouts/Admin.astro`
+- `src/pages/404.astro`
+- `src/pages/examples.astro`
+- `src/components/Footer.astro`
+- `src/components/Header.astro`
+- `src/components/CtaBand.astro`
+- `src/components/VisitingSection.astro (new)`
+- `src/components/LineageSection.astro (new)`
+- `src/components/ui/ClassRows.astro (moved from components/coach/)`
+- `src/components/ui/PlayPauseIcon.astro (moved from components/home/)`
+- `src/pages/drop-in.astro (deleted)`
+- `src/pages/free-week.astro`
+- `src/pages/sitemap.xml.ts`
+- `astro.config.mjs`
+- `src/server/chat.ts`
+- `src/components/ChatWidget.astro`
+- `src/data/site.ts`
+- `src/data/coaches.ts`
+- `src/data/photos.ts`
+- `src/data/schedule.ts`
+- `src/data/faqs.ts`
+- `src/pages/contact.astro`
+- `src/pages/coaches.astro`
+- `src/pages/index.astro`
+- `src/pages/programs/[slug].astro`
+- `src/pages/booking/[token].astro`
+- `src/styles/global.css`
+- `src/lib/photo-sizes.ts`
+- `src/components/home/PhotoStrip.astro`
+- `src/components/home/ValuesMarquee.astro`
+- `src/components/examples/VideoHero.astro`
+- `src/components/examples/LineageExplore.astro`
+- `src/components/examples/LineageCards.astro`
+- `src/components/examples/VideoLetters.astro`
+- `src/components/examples/VideoReveal.astro`
+- `src/components/Lineage.astro`
+- `src/components/ui/BeltBar.astro`
+- `src/components/PhotoSlot.astro`
+- `src/components/ThemeSwitcher.astro`
+- `src/components/admin/BookingCard.astro`
+- `src/server/validation.ts`
+- `src/server/slots.ts`
+- `src/server/types.ts`
+- `src/server/bookings.ts`
+- `src/server/schemas.ts`
+- `src/server/emailTemplates.ts`
+- `src/server/ics.ts`
+- `src/pages/admin/schedule.astro`
+- `src/pages/admin/announcement.astro`
+- `docs/HANDOFF.md`
+- `docs/HANDOFF-POLISH.md`
+- `docs/LAUNCH.md`
+- `README.md`
+
+### notesForOthers
+
+Most of these edits were already committed by the lead's snapshot hook (7645e1b). Still uncommitted: README.md, the three docs, CtaBand.astro, coaches.ts, site.ts and free-week.astro.
+
+I built in a mirror copy (/tmp/claude-0/s/211289017676/scratchpad/build/integrate/mirror), not in the repo, so the 4520 pre-work server kept its dist/. The repo's own dist/ is therefore still the pre-work build. Run 'npm run build' in the repo once 4520 is no longer needed (and before any local npm start).
+
+The 4550 server is stopped (killed by its own PID). The 4520 and 4540 servers were not touched; 4540 still serves every page (200, /drop-in/ 301).
+
+New shared pieces: components/VisitingSection.astro (#visiting on /free-week/), components/LineageSection.astro, ui/ClassRows.astro (new usualStyle prop), ui/PlayPauseIcon.astro, readText() in server/http.ts, Base noindex prop, .btn-row and the .field wrong-field rule in global.css, site.gettingHere, site.dropIn {fee?, waiver?}, photoSizes.stripTile.
+
+Test data in the LOCAL database only: three new bookings, mra-int-adult/child/sched-mxhrteaq@example.com.
+
+Deploy note: Railway must use npm start (server.mjs). README said node ./dist/server/entry.mjs; fixed. HANDOFF says no start command is overridden on Railway, but check that before deploying.
+
+Lead: the chat brief now tells the model who teaches each class, and the pages already show it. It follows the owner's 'Mark only teaches night classes' answer, with Saturday 11:30am left unassigned.
+
+### unverified
+
+No type check of .astro files (@astrojs/check is not installed); only the .ts files passed tsc. Only Chromium was used: no Safari, iOS or Firefox, and no real touch or trackpad. No real screen reader (axe and DOM checks only). Live Anthropic streaming was checked against a local fake API, not the real one. Turnstile, real email sending (dry run only) and the Google Calendar link in a real account were not checked. I looked at the screenshots as tiled sheets (fullPage shots show the fixed phone bar, chat launcher and theme switcher mid-page, and the pinned lineage stage as blank space). Before/after against 4520 was compared for the belt-intro first frame and the hero pause button, not page by page. The standard SITE_VARIANT was viewed for the home page and /coaches/ only, and its regression checks (axe, keyboard) were not run. Six themes were checked on home (1440) and /programs/kids/ (390) only. The tab check covered 10 routes, not /examples/ or the program pages other than kids. Keyboard reachability through the BeltIntro (not intro=0) was not re-tested.

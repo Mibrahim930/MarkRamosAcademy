@@ -17,7 +17,8 @@ const {
       <h2 class="text-5xl sm:text-6xl">{title}</h2>
       <p class="hero-muted mt-4 max-w-xl text-lg">{text}</p>
     </div>
-    <div class="btn-row">
+    {/* shrink-0: beside the text from lg, the pair keeps one row rather than stacking unevenly. */}
+    <div class="btn-row lg:shrink-0">
       <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
       <a href={site.phone.href} class="btn btn-outline">{site.phone.display}</a>
     </div>

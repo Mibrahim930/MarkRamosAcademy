@@ -63,7 +63,7 @@ export const coaches: Coach[] = [
     bio: [
       'Born and raised in New Jersey, Mark Ramos holds black belts in both Brazilian Jiu-Jitsu and Judo under Edson Carvalho. He earned his jiu-jitsu black belt in 2011, opened the academy the following January, and today wears four stripes on that belt.',
       'He built his name in no-gi competition, winning world titles on the way up through the colored belts and earning his place at ADCC through the North American Trials. He teaches the way he trained: details first, then pressure.',
-      'Mark teaches the adult classes himself, gi and no-gi, so every adult student learns directly from the head instructor.',
+      'Mark teaches the evening adult classes himself, gi and no-gi, so adult students learn directly from the head instructor.',
     ],
     // As listed on the academy's previous website; see HANDOFF section 6.
     honors: [
@@ -133,22 +133,24 @@ export const coachScheduleHref = (slug: CoachSlug) => `/schedule/?coach=${slug}`
 export const coachesFor = (program: ProgramSlug) => coaches.filter((c) => c.teaches.includes(program));
 
 const weekdays: readonly Day[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+/** Classes from this time on are "night classes", the ones Mark teaches. */
+const EVENING = '16:00';
 
 /**
  * Who teaches a class. A class can name its coach (ClassSlot.coach);
- * otherwise the academy's standing arrangement applies: Katherina teaches
- * the kids classes, Darwin the weekday morning classes, Mark every other
- * adult class. Classes closed to free-week visitors (Sunday Open Mat) have no
- * set coach, so this returns undefined for them.
- * Owner to confirm (HANDOFF open item 8): does Mark also teach mornings,
- * and who runs the Open Mat?
+ * otherwise the academy's standing arrangement applies (owner, 2026-12-10):
+ * Katherina teaches the kids classes, Darwin the weekday morning classes and
+ * Mark the evening classes only. The Open Mat is run by different people, and
+ * nobody has said who takes a daytime weekend class, so those return
+ * undefined and no coach is shown.
  */
 export function coachFor(c: Pick<ClassSlot, 'day' | 'start' | 'program' | 'trial' | 'coach'>): Coach | undefined {
   if (c.coach) return getCoach(c.coach);
   if (c.program === 'kids') return getCoach('katherina-conti');
   if (!c.trial) return undefined;
   if (weekdays.includes(c.day) && c.start < '12:00') return getCoach('darwin');
-  return headCoach;
+  if (c.start >= EVENING) return headCoach;
+  return undefined;
 }
 
 /** A coach's classes from a timetable, Monday first, then by start time. */
@@ -185,5 +187,5 @@ export const headCoachCopy = {
   competitionIntro:
     'Train for tournaments under a coach who has stood on the podium at Worlds, Pans and the ADCC Trials.',
   lineageStory:
-    'Born and raised in New Jersey. A No-Gi World Champion on his way up through the belts, an ADCC veteran, and the founder of the academy in 2012. He teaches the adult classes in Lodi himself.',
+    'Born and raised in New Jersey. A No-Gi World Champion on his way up through the belts, an ADCC veteran, and the founder of the academy in 2012. He teaches the evening adult classes in Lodi himself.',
 } as const;

@@ -32,7 +32,11 @@ export const site = {
    * Owner to confirm: fill in either answer and its row appears; while both
    * are empty the "Before you come" card stays hidden.
    */
-  dropIn: { fee: undefined, waiver: undefined } as { fee?: string; waiver?: string },
+  // Waiver: owner, 2026-12-10 ("you will sign before your first class"). Fee: not answered.
+  dropIn: { fee: undefined, waiver: 'You will sign a waiver before your first class.' } as {
+    fee?: string;
+    waiver?: string;
+  },
   founded: 2012,
   trialOffer: 'One week free',
   // TODO: confirm with the owner's Google Business Profile before launch.

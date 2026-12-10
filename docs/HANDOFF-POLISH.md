@@ -1,4 +1,4 @@
-# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 16:16 UTC)
+# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 17:40 UTC)
 
 Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
 out of date, see "Docs" below). This file is the state of the work that was under way when the
@@ -25,12 +25,45 @@ look over and give your final say, then coordinate the agents to complete the ta
 | Build stage 2, pages: home | Done by agent (about 15:52 UTC), not reviewed |
 | Build stage 2, pages: booking | Done by agent (about 16:05 UTC), not reviewed |
 | Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | Done by agent (about 16:15 UTC), not reviewed |
-| Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | RUNNING (started about 16:15 UTC) |
+| Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | Done by agent (about 17:05 UTC): builds clean, 0 axe violations on 16 routes, booking tested end to end. |
 | Support agent A: owner's data answers + favicon.ico | Done 16:00 UTC, not reviewed |
 | Support agent B: the four Google reviews | Done 16:14 UTC; lead looked at the pictures, not yet shown to the owner in the built site |
-| Lead's own review of the result | Not done |
+| Lead's own review of the result | Done about 17:40 UTC, see "Lead review" just below this table |
 | Owner's follow-ups (section 5) | Partly applied: see the table in section 5 |
 | Deploy | NOT deployed. The live preview is pinned to commit `31de28a` or earlier (before any polish work) |
+
+### Lead review (about 17:40 UTC)
+
+Built in the repo (`npm run build`: complete, no errors) and run with `node server.mjs` on port
+4560 against the local test database, `SITE_VARIANT=interactive`, theme switcher off. Looked at
+screen-by-screen pictures of `/`, `/programs/`, `/programs/kids/`, `/schedule/`, `/coaches/`,
+`/first-class/`, `/free-week/`, `/contact/` and the 404 page at 390x844 (touch) and 1440x900.
+Routes: all 200, `/drop-in/` 301, `/nope/` 404. No page errors. Belt intro: `BeltIntro.astro` is
+byte-identical to commit `cf75a27`; stage shows at the top, is gone after scrolling, returns at
+the top, at both sizes.
+
+Found and fixed by the lead:
+- Phone hero: the "Five-star reviews on Google" line ran under the chat button. `RatingLink.astro`
+  now has right padding on phones so it wraps clear.
+- Booking form child-age message now neutral: "Enter your child's age." (`booking-rules.ts`).
+
+Looked right: pressable boxes with arrows on program cards, class rows, contact cards, 404
+tiles; next-classes boxes on home; four reviews; coaches page with each coach's classes; Darwin's
+short bio and no honours; free week page with the visiting section, waiver card and "covers
+both" note; footer with belt bar; schedule grid on desktop and day picker on phone.
+
+Not done by the lead: real iPhone/Safari check (the owner should open the preview on his phone
+after deploy); the standard variant; all six themes on every page; a live chat conversation
+(no API key locally).
+
+Known small things left: Saturday 11:30am class shows no coach (owner question); the lineage
+section on phones has tall blank areas while it is pinned (by design of the scroll effect, the
+owner asked to keep it); "Read more on Google" goes to a Maps search until the owner sends the
+listing link; drop-in mat fee unanswered.
+
+**NOT DEPLOYED. Next step: show the owner the pictures, get his go-ahead, then deploy the head of
+the branch with the Railway MCP (`connect-service-source`, pinned commit) and verify live. Check
+first that Railway's start command is `npm start` (the app must run through `server.mjs`).**
 
 **Section 11 at the end of this file is the running log: one detailed entry per agent, updated
 each time an agent finishes.** Every agent's complete report in its own words is in
@@ -134,10 +167,10 @@ Status of each answer (updated 16:10 UTC):
 
 | Answer | Status |
 |---|---|
-| 1. No kids age range | Data and copy: done (support agent A). Booking form's 3 to 17 age rule: OPEN |
+| 1. No kids age range | Data and copy: done (support agent A). Booking form: message is now the neutral "Enter your child's age." (3 to 17 stays only as a hidden sanity check) |
 | 2. Darwin: no accomplishments, short bio | Done in `coaches.ts` (support agent A); photo alt fixed by the lead. Not yet seen by the owner |
 | 3. No parking mention | Checked: none anywhere |
-| 4. Combine drop-in into the free week page | NOT STARTED (waits for the info agent, which is editing `drop-in.astro`; `free-week.astro` is now free) |
+| 4. Combine drop-in into the free week page | Done by the integration agent: `/free-week/#visiting`, `/drop-in/` redirects there (301) |
 | 5. Four Google reviews, full names, trimmed | Done (home page, and Dayana Jovel's on the kids page). Exact text in `docs/audit/support-reports.md` |
 | 6. Keep lineage, video and colour switcher | Kept (nothing to do) |
 
@@ -604,7 +637,37 @@ Footer: InfoClassHours and the cta.classTimes heading are not adopted yet. The f
 
 I did not run `npm run build` or a type check (not allowed). Pages compile and render in the dev server (all 200; 404 for /nope/), but TypeScript strictness was not checked: in particular the narrowing on policyRows and `class:list` passed to PhotoSlot. I did not check Safari or a real iPhone (the container-unit sizing on the contact tiles has the same no-cqi fallback risk as ContactLines, but no @supports fallback; on old browsers the value simply stays 1.75rem and could overflow a very narrow tile). Screens at 820 were checked for coaches, contact and drop-in only. 1440 and 390 were checked for every page. I did not test all six themes; only token classes are used. I checked keyboard focus only through axe and the shared classes, not by tabbing through each page. ClassRows booking links depend on the live date: they were correct at test time.
 
-### Integration (`integrate`): NOT FINISHED
+### Integration (`integrate`): finished (2026-12-10)
+
+Built with `npm run build` (in a copy of the tree, so the pre-work server on 4520 kept its
+`dist/`): no errors or warnings. `tsc` over every `.ts` file (global TypeScript, node types) is
+clean; `.astro` files are still not type-checked (`@astrojs/check` not installed). `npm start`
+(`node ./server.mjs`) runs and passes the server agent's listener and production checks; live
+chat streaming was checked through the production stack against a local fake Messages API.
+
+Cross-file work done: Base.astro JSON-LD opening hours from blocks, `noindex` prop (404,
+/examples/); footer on `InfoClassHours`/`InfoAddress`/`cta`; drop-in folded into /free-week/
+(`components/VisitingSection.astro`, `#visiting`; `/drop-in` 301s there; sitemap, header,
+footer and chat brief updated; `site.gettingHere`, `site.dropIn`); shared `.btn-row` and
+nowrap `.btn`; shared wrong-field style; `photo-sizes` (halfColumn md, programCard 112px,
+stripTile); `ui/ClassRows.astro` used by coaches and program pages; `LineageSection.astro`
+(home and coaches); `ui/PlayPauseIcon.astro`; validation.ts and slots.ts on
+`booking-rules.ts`; types from `contracts.ts`; admin pages on `server/schemas.ts`; emails and
+invite on `firstVisit.ts`, `fullAddress`, `classLabel`, `formatTimeRange`; chat brief names
+each class's coach and each coach's classes; deprecated `honours`, `opens/closes`, PhotoSlot
+`label=` and `legacyPhotoLabels` removed; duplicate `whoFor`/booking-link builders removed;
+`readText` in `server/http.ts` so a chunked body over the limit answers 413; US spelling
+(canceled, color); docs (HANDOFF sections 3-4, LAUNCH, README start command).
+
+Second owner answers applied: `coachFor()` gives Mark only classes from 4pm (the Saturday
+11:30am class and the Open Mat now show no coach), Mark's bio and lineage line say "evening
+adult classes", the "Both of us" note says the free week covers both, `site.dropIn.waiver` is
+set (shows "Before you come" in the visitors' section). The FAQ (on /first-class/ and in the
+chat brief) already carries the loaner gi, changing rooms and waiver.
+
+Still open: CHILD_AGE 3-17 (owner); who teaches the Saturday 11:30am class (owner); drop-in
+mat fee (owner); BeltIntro hash-link scroll (owner-directed file; RatingLink workaround stays);
+theme switcher (preview only) covers two /privacy/ contents links at 1440 when tabbing.
 
 ### Support agents (started 15:58 UTC to take unowned work)
 

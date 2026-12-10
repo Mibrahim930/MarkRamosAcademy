@@ -108,7 +108,7 @@ A round button in the bottom-right corner of every public page opens a small mes
 2. Add a Postgres database (or use Neon) and set the environment variables above on the service.
 3. Service settings (dashboard, Settings tab):
    - Build command: `npm run build` (Railpack, Railway's default builder, detects Node and runs this).
-   - Start command: `node ./dist/server/entry.mjs`
+   - Start command: `npm start` (runs `node ./server.mjs`, which serves `dist/` with compression and caching headers)
    - Healthcheck path: `/api/health`
    - Restart policy: on failure
 4. Deploy the current directory with `railway up`.

@@ -56,7 +56,9 @@ export const FIELD_MESSAGES = {
   email: 'Enter a valid email address, like name@example.com.',
   phone: 'Enter a phone number with area code, like (201) 555-0123.',
   childName: "Enter your child's first name.",
-  childAge: `Enter an age from ${CHILD_AGE.min} to ${CHILD_AGE.max}.`,
+  // Neutral on purpose: the owner has not confirmed a kids age range, so the
+  // site states none. CHILD_AGE stays only as a sanity check on the number.
+  childAge: "Enter your child's age.",
 } as const;
 
 /** What the free week includes, beside the booking form and on the confirmation page. */

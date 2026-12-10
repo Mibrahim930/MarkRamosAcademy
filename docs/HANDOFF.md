@@ -121,7 +121,8 @@ are **not** linked to GitHub (`source.repo` is null): deploy by uploading from t
   preview.
 - `railway up` uploads the folder; `.env` and `dist/` are excluded through `.gitignore` (there
   is no `.railwayignore`). Railway builds with Railpack: `npm run build`, then `npm start`
-  (`node ./dist/server/entry.mjs`); no start command is overridden. `package.json` engines
+  (`node ./server.mjs`, which wraps `dist/server/entry.mjs` with compression, security headers
+  and cache lifetimes; see `src/server/nodeListener.mjs`); no start command is overridden. `package.json` engines
   requires node >=22.
 - Both services run in region `sfo` (US West), 1 replica each, Railpack builder, no healthcheck
   path, app sleeping off. Neon is in `aws-us-east-1`, so every database query from `web` crosses
@@ -197,8 +198,14 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
   `@astrojs/check` nor `typescript` is in `node_modules` or `package.json`. `npm run build` is the
   only automated check.
 - Every page renders on the server so admin edits (schedule, announcement) show without a
-  redeploy. Built output: `dist/server/entry.mjs`. Start locally with
-  `PORT=4399 HOST=127.0.0.1 node dist/server/entry.mjs` (reads `.env` itself).
+  redeploy. Built output: `dist/server/entry.mjs`; the start entry is `server.mjs` (adds
+  compression, security headers on static files and cache lifetimes). Start locally with
+  `PORT=4399 HOST=127.0.0.1 npm start` (reads `.env` itself). Images: `/_image` only serves the
+  widths in `RENDER_WIDTHS` (`src/server/images.ts`) as WebP; a component that asks for a new
+  width must add it there, or the request answers 400 (`[image] refused` in the log). CSP is
+  report-only: browsers post violations to `/api/csp-report`, logged as `[csp]` lines.
+  `ALLOW_INDEXING=true` also 301-redirects `markramosacademy.com` and `*.up.railway.app` to www
+  (not `/api/*`), so add the bare domain on Railway as a second domain.
 - `astro.config.mjs`: `compressHTML: true` (Astro 7's default dropped spaces between text and
   links), `server.host: true`, `security.allowedDomains` lists markramosacademy.com, www,
   `**.up.railway.app`, localhost and 127.0.0.1 (**without this, every form POST behind Railway's
@@ -210,7 +217,11 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
 - `data/` — the content: `site.ts` (name, address, phone, email, socials, rating, theme list,
   nav), `schedule.ts` (built-in timetable + helpers), `programs.ts` (5 programs), `coaches.ts`
   (3 coaches), `faqs.ts`, `lineage.ts` (the lineage facts; feeds the three example lineages
-  Scroll, Explore, Cards and the chat brief), `photos.ts` (label → image map used by `PhotoSlot`).
+  Scroll, Explore, Cards and the chat brief), `photos.ts` (photo id → image and alt text; `<PhotoSlot photo="id" sizes={photoSizes.X} />`,
+  presets in `src/lib/photo-sizes.ts`), `firstVisit.ts` (arrival time, what to wear and bring:
+  used by the first-class page, booking page, emails and invite), `reviews.ts` (the four Google
+  reviews). Fixed value lists shared by forms and server: `src/lib/contracts.ts`; booking rules
+  and messages: `src/lib/booking-rules.ts`.
   The static `components/Lineage.astro` does **not** import `lineage.ts`: it keeps its own copy
   of the names and notes at lines 5–11, so update both when you edit lineage facts.
 - `site.url` in `site.ts` (`https://www.markramosacademy.com`, also `site` in
@@ -229,7 +240,8 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
 - `middleware.ts` — guards `/admin` and `/api/admin`, sets security headers, `no-store` +
   `noindex` on private paths, starts the scheduler.
 - `pages/` — public pages (`index`, `programs/index`, `programs/[slug]`, `schedule`, `coaches`,
-  `first-class`, `free-week`, `drop-in`, `contact`, `privacy`, `404`, `examples`), booking
+  `first-class`, `free-week` (with the visitors' section `#visiting`; `/drop-in/` redirects
+  there), `contact`, `privacy`, `404`, `examples`), booking
   (`booking/[token].astro`, `booking/[token]/invite.ics.ts`), admin (`admin/*`), API
   (`api/book`, `api/booking/[token]/cancel`, `api/chat`, `api/cron/run`, `api/health`,
   `api/admin/*`), `robots.txt.ts`, `sitemap.xml.ts`.
@@ -616,7 +628,7 @@ Research (IBJJF results, GracieMag, Digitsu) found:
   lenses → fix). Agents edit only files they own; tell them not to commit or deploy.
 - **Dev server**: Astro 7 allows one dev server per project; use `npx astro dev --port N
   --ignore-lock` if a stale lock blocks it. For realistic tests prefer the built server
-  (`npm run build` then `node dist/server/entry.mjs` with `PORT`/`HOST`). The `preview_start`
+  (`npm run build` then `npm start` with `PORT`/`HOST`). The `preview_start`
   browser tool looks for `.claude/launch.json` in the old scratch folder, so start servers with
   Bash in the background and open `http://localhost:<port>` with the browser tools instead.
 - **Browser**: the built-in browser pane works. Claude in Chrome was not connected. Instagram
