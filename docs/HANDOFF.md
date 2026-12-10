@@ -1,5 +1,9 @@
 # Handoff: Mark Ramos Academy website
 
+> **Read `docs/HANDOFF-POLISH.md` first.** It is the current state of work in progress (the
+> site-wide polish, the owner's latest answers, comment mode). Parts of this file are out of date.
+
+
 Written 2026-12-09 at the end of the first build session, for the session that takes over.
 Read this whole file before doing anything. It records the goal, every decision the user has
 made, what is built and deployed, what is unverified, and what is still open.

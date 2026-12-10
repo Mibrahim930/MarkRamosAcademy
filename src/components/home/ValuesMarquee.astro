@@ -58,15 +58,14 @@ const loop = [...values, ...values, ...values, ...values];
     font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
-  /* Still strip: one set of values, wrapped and centred. */
+  /* Still strip: one set of values, wrapped and centred. (global.css
+     already stops the motion for reduced motion; phones stop it here.) */
   @media (width < 48rem) {
     .vmq .vmq-track {
       animation: none;
-    }
-    .vmq-toggle {
-      display: none;
     }
   }
   @media (width < 48rem), (prefers-reduced-motion: reduce) {
@@ -79,6 +78,9 @@ const loop = [...values, ...values, ...values, ...values];
       padding-inline: 1.25rem;
       white-space: normal;
       text-align: center;
+    }
+    .vmq-toggle {
+      display: none;
     }
     .vmq-item:nth-child(n + 7) {
       display: none;

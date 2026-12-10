@@ -126,7 +126,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   .vxh-content {
     position: relative;
     padding-top: 6rem;
-    padding-bottom: 6.5rem;
+    padding-bottom: 4.5rem;
   }
 
   .vxh-eyebrow { color: var(--vxh-ink); margin: 0 0 1rem; }
@@ -175,10 +175,13 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     outline: 3px solid var(--vxh-ink);
   }
 
+  /* Top corner, at every size: it is in view as soon as the hero is, and
+     nothing fixed covers it (the chat launcher and the phone bar own the
+     bottom of the screen). */
   .vxh-toggle {
     position: absolute;
+    top: 1rem;
     right: 1rem;
-    bottom: 1rem;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -202,14 +205,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   }
   .vxh-toggle[data-paused] { background: var(--vxh-ink); color: var(--vxh-bg); }
 
-  /* Phones: the chat launcher and the "Free week / Call us" bar own the
-     bottom of the screen, so the pause button moves to the top corner
-     where nothing covers it. */
   @media (width < 48rem) {
-    .vxh-toggle {
-      top: 1rem;
-      bottom: auto;
-    }
     .vxh-content { padding-bottom: 3rem; }
   }
   /* Narrow phones: one full-width button per row, like every button pair. */
