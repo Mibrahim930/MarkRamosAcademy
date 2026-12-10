@@ -2,6 +2,8 @@
 // All date arithmetic is in academy time (America/New_York), never the
 // server's own zone.
 import type { ClassSlot } from '../data/schedule';
+// The audience rule is the one both booking forms use.
+import { suitsAudience } from '../lib/booking-rules';
 import { academyParts, academyToUtc, addDays, isIsoDate, weekdayOf } from './time';
 import type { Slot, Who } from './types';
 
@@ -14,11 +16,6 @@ export interface SlotOptions {
   who?: Who;
 }
 
-export function suitsAudience(program: ClassSlot['program'], who: Who | undefined): boolean {
-  if (who === 'child') return program === 'kids';
-  if (who === 'adult') return program !== 'kids';
-  return true;
-}
 
 /** Trial classes over the next two weeks, soonest first. */
 export function upcomingSlots(classes: ClassSlot[], now: Date = new Date(), opts: SlotOptions = {}): Slot[] {

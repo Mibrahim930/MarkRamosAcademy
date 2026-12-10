@@ -1,0 +1,45 @@
+---
+// When classes run each day, from the live timetable (staff edits included).
+// Each day lists its blocks of back-to-back classes, so a day with a morning
+// and an evening class never reads as open all day:
+//   Tue   9:30–10:30am · 4:30–5:30pm · 7–8:30pm
+// A day with several blocks wraps under itself, never under the day name.
+//
+//   <InfoClassHours />                                   contact page card
+//   <InfoClassHours short ddClass="dark-muted" />        footer (Mon, Tue, ...)
+import { dayNames, hoursFrom, formatTimeRange } from '../../data/schedule';
+import { getSchedule } from '../../server/content';
+
+interface Props {
+  /** Three-letter day names, for narrow columns. */
+  short?: boolean;
+  class?: string;
+  /** Classes for the day names, e.g. 'font-semibold'. */
+  dtClass?: string;
+  /** Classes for the times, e.g. 'text-muted' or 'dark-muted'. */
+  ddClass?: string;
+}
+const { short = false, class: className, dtClass, ddClass = 'text-muted' } = Astro.props;
+const hours = hoursFrom((await getSchedule()).classes);
+---
+
+<dl class:list={['grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5', className]}>
+  {
+    hours.map((h) => (
+      <>
+        <dt class={dtClass}>{short ? h.day : dayNames[h.day]}</dt>
+        <dd class={ddClass}>
+          {h.blocks.length
+            ? h.blocks.map((b, i) => (
+                <>
+                  {i > 0 && <span aria-hidden="true"> · </span>}
+                  <span class="whitespace-nowrap">{formatTimeRange(b.opens, b.closes, 'compact')}</span>
+                  {i < h.blocks.length - 1 && <span class="sr-only">, </span>}
+                </>
+              ))
+            : 'Closed'}
+        </dd>
+      </>
+    ))
+  }
+</dl>

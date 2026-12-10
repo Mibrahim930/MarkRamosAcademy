@@ -1,0 +1,35 @@
+---
+// The site's one icon set: square-capped 2.5px strokes on a 24px grid, drawn
+// to match the chat widget's icons. Icons size to the text (1em) unless a
+// class says otherwise, take the text colour, and are hidden from screen
+// readers: always put the meaning in text next to them.
+const paths = {
+  'arrow-right': 'M4 12h15M13 6l6 6-6 6',
+  // Leaves the site: the same box-and-arrow the chat uses on "Get directions".
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  plus: 'M12 4v16M4 12h16',
+  'chevron-right': 'M9 6l6 6-6 6',
+  phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z',
+  pin: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+} as const;
+
+export type IconName = keyof typeof paths;
+
+interface Props {
+  name: IconName;
+  class?: string;
+}
+const { name, class: className = 'h-[1em] w-[1em]' } = Astro.props;
+---
+
+<svg
+  class:list={['shrink-0', className]}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.5"
+  stroke-linecap="square"
+  stroke-linejoin="miter"
+  aria-hidden="true"
+  focusable="false"><path d={paths[name]} /></svg
+>

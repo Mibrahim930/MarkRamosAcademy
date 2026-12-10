@@ -1,17 +1,72 @@
 ---
-import { days, dayNames, classesOn, formatTime } from '../data/schedule';
-import { getSchedule } from '../server/content';
+// The weekly timetable, used on /schedule/ and the home page.
+//
+// Every class a newcomer can book is a pressable box that opens the free-week
+// form with that class's next date already chosen (see server/classLinks.ts).
+// Classes outside the free week (trial: false, such as the open mat) are flat,
+// muted boxes with no link, so only what can be booked looks pressable.
+//
+// Desktop (lg): seven columns, Monday first. Below lg the days stack, starting
+// with today. On phones a page can ask for a more compact view:
+//   phoneView="week" (default)  every day, stacked from today
+//   phoneView="day"             a sticky Mon-Sun picker shows one day at a
+//                               time, today first, with a "whole week" switch
+//   phoneView="next"            the next six bookable classes as a list, then
+//                               a link to /schedule/ (for the home page)
+//
+// Filters: chips by program (only programs with classes get one), and the
+// links /schedule/?program=kids and /schedule/?coach=darwin. The chips keep
+// the address in step so a filtered view can be shared.
+//
+// Without JavaScript every control here is hidden (they would do nothing) and
+// the whole week shows, still with working booking links.
+import { days, dayNames, classesOn, formatTimeRange } from '../data/schedule';
 import { programs } from '../data/programs';
+import { site } from '../data/site';
+import { coachFor, coaches } from '../data/coaches';
+import { getSchedule } from '../server/content';
+import { classBookings, relativeDay, slotHref } from '../server/classLinks';
+import { upcomingSlots } from '../server/slots';
+import { academyParts, weekdayOf } from '../server/time';
+import { audienceTag, splitClassName } from '../lib/schedule-display';
+import Icon from './ui/Icon.astro';
+
+interface Props {
+  /** Link classes a newcomer can book to the free-week form. Default true. */
+  bookable?: boolean;
+  /** How phones (below md) see the week. See the comment above. */
+  phoneView?: 'week' | 'day' | 'next';
+  /** Heading level for the day names: 3 by default, 2 if the page has no h2 above. */
+  dayHeading?: 'h2' | 'h3';
+}
+const { bookable = true, phoneView = 'week', dayHeading: DayHeading = 'h3' } = Astro.props;
 
 const { classes, isSample: scheduleIsSample } = await getSchedule();
+const now = new Date();
+const today = academyParts(now).weekday;
+const todayIndex = days.indexOf(today);
+const bookingFor = bookable ? classBookings(classes, now) : () => undefined;
+
 // Only offer a filter for programs that currently have classes on the timetable.
 const filters = [
   { id: 'all', label: 'All classes' },
   ...programs.filter((p) => classes.some((c) => c.program === p.slug)).map((p) => ({ id: p.slug, label: p.name })),
 ];
+// First names for the "?coach=" notice ("Showing Darwin's classes").
+const coachNames = Object.fromEntries(coaches.map((c) => [c.slug, c.firstName]));
+
+// The home page's phone list: the next six classes a newcomer can book.
+const nextClasses = (phoneView === 'next' && bookable ? upcomingSlots(classes, now).slice(0, 6) : []).map((s) => ({
+  ...s,
+  href: slotHref(s),
+  coach: coachFor({ ...s, day: weekdayOf(s.date), trial: true }),
+}));
+
+// Phone and tablet columns start at today; desktop keeps Monday first.
+const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
 ---
 
-<div data-schedule>
+<div data-schedule data-phone-view={phoneView} data-coach-names={JSON.stringify(coachNames)}>
   {
     scheduleIsSample && (
       <p class="card mb-6 border-l-8 border-l-brand px-4 py-3 text-sm">
@@ -21,7 +76,13 @@ const filters = [
     )
   }
 
-  <div class="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter classes by program">
+  <div
+    class:list={['mb-4 flex flex-wrap gap-2', phoneView === 'next' && 'max-md:hidden!']}
+    role="group"
+    aria-label="Filter classes by program"
+    data-filters
+    hidden
+  >
     {
       filters.map((f) => (
         <button type="button" class="chip" data-filter={f.id} aria-pressed={f.id === 'all' ? 'true' : 'false'}>
@@ -29,35 +90,185 @@ const filters = [
         </button>
       ))
     }
+    <button type="button" class="chip" aria-expanded="false" aria-controls="holiday-schedule" data-holiday-toggle>
+      Holiday Schedule
+    </button>
   </div>
+  <div
+    id="holiday-schedule"
+    class="mb-4 border-l-4 border-brand bg-surface px-4 py-3"
+    role="region"
+    aria-label="Holiday schedule"
+    data-holiday-panel
+    hidden
+  >
+    <p class="font-semibold">Holiday schedule</p>
+    {
+      site.holidayUpdates.length > 0 ? (
+        <ul class="mt-1 list-disc pl-5 text-muted">
+          {site.holidayUpdates.map((u) => (
+            <li>{u}</li>
+          ))}
+        </ul>
+      ) : (
+        <p class="mt-1 text-muted">No updates currently.</p>
+      )
+    }
+  </div>
+  <p class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold" data-coach-note hidden>
+    <span data-coach-note-text></span>
+    <button type="button" class="tap link -mx-1 min-h-11 px-1 font-semibold" data-coach-clear>Show all classes</button>
+  </p>
   <p class="sr-only" aria-live="polite" data-filter-status></p>
 
-  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-7 lg:gap-2">
+  {
+    phoneView === 'day' && (
+      <div class="sticky top-(--header-h) z-(--z-raise) -mx-5 mb-4 border-b-2 border-ink bg-bg px-5 py-2 sm:-mx-8 sm:px-8 md:hidden" data-day-picker hidden>
+        <div class="grid grid-cols-7 gap-1" role="group" aria-label="Choose a day">
+          {days.map((day) => (
+            <button
+              type="button"
+              class="chip group/pick relative min-h-11 justify-center px-0 data-vacant:not-aria-pressed:text-muted"
+              data-pick={day}
+              data-today={day === today ? '' : undefined}
+              aria-pressed="false"
+            >
+              <span aria-hidden="true">{day}</span>
+              <span class="sr-only" data-pick-name>{dayNames[day]}</span>
+              <span
+                class="absolute inset-x-2 bottom-1 hidden h-1 bg-brand group-data-today/pick:block"
+                aria-hidden="true"
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  {
+    phoneView === 'day' && (
+      <p class="mb-4 flex items-center justify-between gap-3 md:hidden" data-day-summary hidden>
+        <span class="font-semibold" data-day-summary-text />
+        <button type="button" class="tap link -mx-1 min-h-11 px-1 font-semibold" data-week-toggle>
+          Show the whole week
+        </button>
+      </p>
+    )
+  }
+
+  {
+    nextClasses.length > 0 && (
+      <div class="md:hidden">
+        <h3 class="eyebrow font-sans text-muted">Next classes you can book</h3>
+        <ul class="mt-3 space-y-2">
+          {nextClasses.map((s) => (
+            <li>
+              <a
+                href={s.href}
+                class="pressable flex items-center gap-4 border-2 border-ink border-l-8 border-l-brand bg-surface px-4 py-3 no-underline"
+              >
+                <span class="sr-only">Book your free class: </span>
+                <span class="w-28 shrink-0">
+                  <span class="eyebrow block text-xs text-muted">{relativeDay(s.date, now)}</span>
+                  <span class="block whitespace-nowrap font-semibold">{formatTimeRange(s.start, s.end, 'compact')}</span>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold leading-snug">{s.name}</span>
+                  <span class="block text-sm text-muted">
+                    {audienceTag(s.program)}
+                    {s.coach && <span class="whitespace-nowrap"> · with {s.coach.firstName}</span>}
+                  </span>
+                </span>
+                <Icon name="arrow-right" class="h-5 w-5 shrink-0 text-brand-text" />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <a href="/schedule/" class="btn btn-outline mt-4 w-full">See the full week</a>
+      </div>
+    )
+  }
+
+  <div class:list={['grid gap-3 sm:grid-cols-2 lg:grid-cols-7 lg:gap-2', nextClasses.length > 0 && 'max-md:hidden']}>
     {
-      days.map((day) => (
-        <section class="card flex flex-col" data-day={day} aria-labelledby={`day-${day}`}>
-          <h3
+      days.map((day, i) => (
+        <section
+          class:list={[
+            'card group flex flex-col max-lg:order-(--phone-order)',
+            'data-today:outline-3 data-today:-outline-offset-3 data-today:outline-brand-text',
+            // A day with nothing for the current filter is dropped below lg
+            // (in the day picker the chosen day stays, to say so).
+            phoneView === 'day' ? 'md:max-lg:data-vacant:hidden' : 'max-lg:data-vacant:hidden',
+            phoneView === 'day' && 'max-md:data-off:hidden',
+          ]}
+          style={`--phone-order:${phoneOrder(i)}`}
+          data-day={day}
+          data-day-name={dayNames[day]}
+          data-today={day === today ? '' : undefined}
+          aria-labelledby={`day-${day}`}
+        >
+          <DayHeading
             id={`day-${day}`}
-            class="flex items-center justify-between border-b border-line px-3 py-2.5 text-2xl"
+            class="flex items-center justify-between border-b border-line px-3 py-2.5 text-2xl lg:px-2.5"
           >
             <span>
               <span class="lg:hidden">{dayNames[day]}</span>
-              <span class="hidden lg:inline">{day}</span>
+              <span class="hidden lg:inline" aria-hidden="true">
+                {day}
+              </span>
+              <span class="sr-only max-lg:hidden">{dayNames[day]}</span>
             </span>
-            <span class="eyebrow hidden font-sans text-xs" data-today-badge>
-              Today
-            </span>
-          </h3>
+            <span class="eyebrow hidden font-sans text-xs group-data-today:inline">Today</span>
+          </DayHeading>
           <ul class="flex flex-1 flex-col gap-2 p-2">
-            {classesOn(classes, day).map((c) => (
-              <li class="border-l-4 border-brand bg-bg px-3 py-2" data-program={c.program}>
-                <p class="text-sm font-semibold">
-                  {formatTime(c.start)} – {formatTime(c.end)}
-                </p>
-                <p class="leading-snug">{c.name}</p>
-                <p class="text-xs font-semibold uppercase tracking-widest text-muted">{c.style}</p>
-              </li>
-            ))}
+            {classesOn(classes, day).map((c) => {
+              const booking = bookingFor(c);
+              const coach = coachFor(c);
+              const name = splitClassName(c.name);
+              const Box = booking ? 'a' : 'div';
+              return (
+                <li data-program={c.program} data-coach={coach?.slug}>
+                  <Box
+                    href={booking?.href}
+                    class:list={[
+                      'flex h-full flex-col border-l-4 px-3 py-2 lg:px-2.5',
+                      booking
+                        ? 'pressable border-brand bg-bg no-underline'
+                        : bookable
+                          ? 'border-dashed border-line text-muted' // outside the free week: flat on purpose
+                          : 'border-brand bg-bg',
+                    ]}
+                  >
+                    {booking && <span class="sr-only">Book your free class on {booking.when}: </span>}
+                    <span class="whitespace-nowrap text-sm font-semibold">
+                      {formatTimeRange(c.start, c.end, 'compact')}
+                    </span>
+                    <span class:list={['leading-snug', booking && 'font-semibold']}>
+                      {name.main} {name.level && <span class="whitespace-nowrap">{name.level}</span>}
+                    </span>
+                    <span class="mt-0.5 text-xs text-muted">
+                      <span class="lg:block">{audienceTag(c.program)}</span>
+                      {/* One line on phones; two in the narrow desktop columns, so no line starts with a dot. */}
+                      {coach && (
+                        <span class="whitespace-nowrap lg:block">
+                          <span class="lg:hidden"> · </span>with {coach.firstName}
+                        </span>
+                      )}
+                    </span>
+                    {booking ? (
+                      <span
+                        class="eyebrow mt-auto flex items-center gap-1 pt-1.5 text-xs text-brand-text"
+                        aria-hidden="true"
+                      >
+                        Book <Icon name="arrow-right" />
+                      </span>
+                    ) : (
+                      bookable && <span class="eyebrow mt-auto pt-1.5 text-xs">Not in the free week</span>
+                    )}
+                  </Box>
+                </li>
+              );
+            })}
             <li class="hidden px-3 py-2 text-sm text-muted" data-empty>
               No classes
             </li>
@@ -70,44 +281,155 @@ const filters = [
 
 <script>
   const order = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
   for (const root of document.querySelectorAll<HTMLElement>('[data-schedule]')) {
-    // Highlight today (academy local time).
-    const today = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' }).format(
+    const cols = [...root.querySelectorAll<HTMLElement>('[data-day]')];
+    const picks = [...root.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+
+    // Today, in academy time. The server marked it too; this corrects a page
+    // that was rendered before midnight.
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' }).format(
       new Date(),
     );
-    const todayCol = root.querySelector<HTMLElement>(`[data-day="${order.includes(today) ? today : ''}"]`);
-    if (todayCol) {
-      todayCol.style.outline = '3px solid var(--brand-text)';
-      todayCol.style.outlineOffset = '-3px';
-      todayCol.querySelector('[data-today-badge]')?.classList.remove('hidden');
+    const today = order.includes(weekday) ? weekday : '';
+    for (const el of [...cols, ...picks]) {
+      el.toggleAttribute('data-today', (el.dataset.day ?? el.dataset.pick) === today);
+    }
+    for (const pick of picks) {
+      const name = pick.querySelector('[data-pick-name]');
+      if (name && pick.dataset.pick === today) name.textContent += ' (today)';
     }
 
+    // ---- Filters: one program, or one coach from a ?coach= link ----
     const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-filter]')];
     const status = root.querySelector<HTMLElement>('[data-filter-status]');
-    const apply = (filter: string, announce: boolean) => {
+    const coachNote = root.querySelector<HTMLElement>('[data-coach-note]');
+    const coachNoteText = root.querySelector<HTMLElement>('[data-coach-note-text]');
+    const coachNames: Record<string, string> = JSON.parse(root.dataset.coachNames ?? '{}');
+    let program = 'all';
+    let coach = '';
+
+    const apply = (announce: boolean) => {
       let total = 0;
-      for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter));
-      for (const col of root.querySelectorAll<HTMLElement>('[data-day]')) {
+      for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.filter === program));
+      for (const col of cols) {
         let visible = 0;
         for (const item of col.querySelectorAll<HTMLElement>('[data-program]')) {
-          const show = filter === 'all' || item.dataset.program === filter;
+          const show =
+            (program === 'all' || item.dataset.program === program) && (!coach || item.dataset.coach === coach);
           item.hidden = !show;
           if (show) visible++;
         }
         total += visible;
         col.querySelector('[data-empty]')?.classList.toggle('hidden', visible > 0);
+        const vacant = visible === 0 && (program !== 'all' || coach !== '');
+        col.toggleAttribute('data-vacant', vacant);
+        root.querySelector(`[data-pick="${col.dataset.day}"]`)?.toggleAttribute('data-vacant', vacant);
       }
+      if (coachNote && coachNoteText) {
+        coachNote.hidden = !coach;
+        coachNoteText.textContent = coach ? `Showing ${coachNames[coach]}'s classes.` : '';
+      }
+      if (picker) showDay();
       if (status && announce) {
-        const label = chips.find((c) => c.dataset.filter === filter)?.textContent?.trim() ?? '';
+        const label = chips.find((c) => c.dataset.filter === program)?.textContent?.trim() ?? '';
         const noun = total === 1 ? 'class' : 'classes';
         status.textContent =
-          filter === 'all' ? `Showing all ${total} ${noun} this week.` : `Showing ${total} ${label} ${noun} this week.`;
+          program === 'all' ? `Showing all ${total} ${noun} this week.` : `Showing ${total} ${label} ${noun} this week.`;
       }
     };
-    for (const chip of chips) chip.addEventListener('click', () => apply(chip.dataset.filter!, true));
 
-    // Allow links such as /schedule/?program=kids
-    const preset = new URLSearchParams(location.search).get('program');
-    if (preset && chips.some((c) => c.dataset.filter === preset)) apply(preset, false);
+    // "Holiday Schedule" opens a note under the filters; the timetable stays as it is.
+    const holidayToggle = root.querySelector<HTMLButtonElement>('[data-holiday-toggle]');
+    const holidayPanel = root.querySelector<HTMLElement>('[data-holiday-panel]');
+    holidayToggle?.addEventListener('click', () => {
+      if (!holidayPanel) return;
+      holidayPanel.hidden = !holidayPanel.hidden;
+      holidayToggle.setAttribute('aria-expanded', String(!holidayPanel.hidden));
+    });
+
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        program = chip.dataset.filter!;
+        coach = '';
+        apply(true);
+        // Keep the address in step, so a filtered view can be shared or reloaded.
+        const url = new URL(location.href);
+        url.searchParams.delete('coach');
+        if (program === 'all') url.searchParams.delete('program');
+        else url.searchParams.set('program', program);
+        history.replaceState(history.state, '', url);
+      });
+    }
+    root.querySelector('[data-coach-clear]')?.addEventListener('click', () => {
+      coach = '';
+      apply(true);
+      const url = new URL(location.href);
+      url.searchParams.delete('coach');
+      history.replaceState(history.state, '', url);
+      chips[0]?.focus();
+    });
+
+    // ---- Phones: one day at a time (phoneView="day") ----
+    const picker = root.querySelector<HTMLElement>('[data-day-picker]');
+    const summary = root.querySelector<HTMLElement>('[data-day-summary]');
+    const summaryText = root.querySelector<HTMLElement>('[data-day-summary-text]');
+    const weekToggle = root.querySelector<HTMLButtonElement>('[data-week-toggle]');
+    let picked = today || 'Mon';
+    let wholeWeek = false;
+
+    function updateSummary() {
+      if (!summaryText || !weekToggle) return;
+      const col = cols.find((c) => c.dataset.day === picked);
+      const count = col ? [...col.querySelectorAll<HTMLElement>('[data-program]')].filter((i) => !i.hidden).length : 0;
+      const dayName = col?.dataset.dayName ?? picked;
+      summaryText.textContent = wholeWeek
+        ? 'The whole week'
+        : `${picked === today ? 'Today' : dayName}: ${count === 0 ? 'no classes' : count === 1 ? '1 class' : `${count} classes`}`;
+      weekToggle.textContent = wholeWeek ? 'Show one day' : 'Show the whole week';
+    }
+
+    const showDay = () => {
+      for (const pick of picks) pick.setAttribute('aria-pressed', String(!wholeWeek && pick.dataset.pick === picked));
+      // The whole week drops days with nothing for the filter; one day stays, to say so.
+      for (const col of cols) {
+        const off = wholeWeek ? col.hasAttribute('data-vacant') : col.dataset.day !== picked;
+        col.toggleAttribute('data-off', off);
+      }
+      updateSummary();
+    };
+
+    if (picker && summary) {
+      picker.hidden = false;
+      summary.hidden = false;
+      for (const pick of picks) {
+        pick.addEventListener('click', () => {
+          picked = pick.dataset.pick!;
+          wholeWeek = false;
+          showDay();
+          // If the picker is stuck under the header, bring the day's top into view.
+          const top = summary.getBoundingClientRect().top - picker.getBoundingClientRect().bottom;
+          if (top < 0) window.scrollBy({ top });
+        });
+      }
+      weekToggle?.addEventListener('click', () => {
+        wholeWeek = !wholeWeek;
+        if (!wholeWeek) picked = today || 'Mon';
+        showDay();
+      });
+      // data-off only hides a day below md (see the column classes), so
+      // widening the window shows the whole week again with no listener.
+      showDay();
+    }
+
+    // ---- Start: show the controls, then apply any filter from the address ----
+    const filterGroup = root.querySelector<HTMLElement>('[data-filters]');
+    if (filterGroup) filterGroup.hidden = false;
+    const params = new URLSearchParams(location.search);
+    const presetProgram = params.get('program');
+    const presetCoach = params.get('coach');
+    if (presetProgram && chips.some((c) => c.dataset.filter === presetProgram)) program = presetProgram;
+    if (presetCoach && coachNames[presetCoach]) coach = presetCoach;
+    apply(false);
   }
 </script>

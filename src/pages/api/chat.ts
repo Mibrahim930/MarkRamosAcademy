@@ -3,10 +3,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { site } from '../../data/site';
 import { isSameOrigin } from '../../server/auth';
+import { callUs, contactLine, json, readText } from '../../server/http';
+import { formPayload, openSlots, validatePrefill } from '../../server/bookingForm';
 import { describeChatError, isSpendLimitError, REFUSAL_REPLY, streamChatReply, type ChatTurn } from '../../server/chat';
 import { config } from '../../server/config';
+import type { Slot } from '../../server/types';
 import { clientIp, RateLimiter } from '../../server/ratelimit';
 
 export const prerender = false;
@@ -15,7 +17,11 @@ const MAX_BODY_BYTES = 64_000;
 // The widget keeps 24 items and adds the new question.
 const MAX_TURNS = 25;
 const TURNS_SENT = 10;
-const MAX_USER_CHARS = 1000;
+// The widget caps what a visitor types at 1,000 characters and may put a
+// short bracketed note about the booking form in front of it (see
+// ChatWidget.astro), so a visitor turn can be a little longer than that.
+const MAX_TYPED_CHARS = 1000;
+const MAX_USER_CHARS = MAX_TYPED_CHARS + 300;
 const MAX_ASSISTANT_CHARS = 4000;
 const MAX_TOTAL_CHARS = 6000;
 const HEARTBEAT_MS = 15_000;
@@ -33,13 +39,7 @@ const SITE_KEY = 'site';
 const SPEND_PAUSE_MS = 60 * 60 * 1000;
 let pausedUntil = 0;
 
-const contactLine = `call us on ${site.phone.display} or email ${site.email}`;
-
-const json = (status: number, body: object, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
-  });
+const NO_FORM_REPLY = `Online booking is not available right now. Please ${callUs} and we will book you in.`;
 
 const offline = (error: string) => json(503, { error, offline: true });
 
@@ -64,7 +64,7 @@ const requestSchema = z
     const fail = (message: string) => ctx.addIssue({ code: 'custom', message });
     for (const [i, m] of messages.entries()) {
       if (m.role === 'user' && (m.content.length < 1 || m.content.length > MAX_USER_CHARS)) {
-        return fail(`Please keep each message between 1 and ${MAX_USER_CHARS} characters.`);
+        return fail(`Please keep each message between 1 and ${MAX_TYPED_CHARS} characters.`);
       }
       if (m.role === 'assistant' && m.content.length > MAX_ASSISTANT_CHARS) {
         return fail('That conversation could not be read.');
@@ -133,8 +133,10 @@ export const POST: APIRoute = async (context) => {
     return offline(`The assistant has been busy today and is taking a break. Please ${contactLine}.`);
   }
 
-  const text = await request.text();
-  if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
+  // A body over the limit is almost always a very long conversation, so the
+  // message says so rather than "too large".
+  const text = await readText(request, MAX_BODY_BYTES);
+  if (text instanceof Response) {
     return json(400, { error: 'This conversation is getting long. Please start a new one.' });
   }
   let raw: unknown;
@@ -148,6 +150,15 @@ export const POST: APIRoute = async (context) => {
     return json(400, { error: parsed.error.issues[0]?.message ?? 'That conversation could not be read.' });
   }
   const turns = turnsForModel(parsed.data.messages);
+
+  // The open classes decide whether the booking tool is offered at all. A
+  // database hiccup here must not take the chat down with it.
+  let slots: Slot[] = [];
+  try {
+    slots = await openSlots();
+  } catch (err) {
+    console.error('[chat] could not read open classes:', err instanceof Error ? err.constructor.name : typeof err);
+  }
 
   perIpShort.record(ip, now);
   perIpDaily.record(ip, now);
@@ -180,12 +191,30 @@ export const POST: APIRoute = async (context) => {
 
       let sentText = false;
       try {
-        const stopReason = await streamChatReply(turns, upstream.signal, (piece) => {
+        const reply = await streamChatReply(turns, slots, upstream.signal, (piece) => {
           sentText = true;
           send('delta', { text: piece });
         });
+        let { stopReason } = reply;
         if (stopReason === 'refusal') {
           send('delta', { text: sentText ? `\n\n${REFUSAL_REPLY}` : REFUSAL_REPLY });
+        }
+        if (stopReason === 'tool_use') {
+          // Re-read the classes: the reply may have taken a while, and a class
+          // that has just passed the booking cut-off must not be offered.
+          const now = new Date();
+          let fresh: Slot[] = [];
+          try {
+            fresh = await openSlots(now);
+          } catch (err) {
+            console.error('[chat] could not read open classes:', err instanceof Error ? err.constructor.name : typeof err);
+          }
+          if (fresh.length) {
+            send('form', formPayload(fresh, validatePrefill(reply.toolInput, fresh), now));
+          } else {
+            stopReason = 'end_turn';
+            send('delta', { text: `${sentText ? '\n\n' : ''}${NO_FORM_REPLY}` });
+          }
         }
         send('done', { stopReason });
       } catch (err) {

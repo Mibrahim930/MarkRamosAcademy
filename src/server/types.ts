@@ -1,9 +1,9 @@
 // Shared server-side types. This file is the contract between the booking,
 // email, scheduler and admin modules: change it only with care.
 import type { ProgramSlug } from '../data/programs';
+import type { Experience, Style, Who } from '../lib/contracts';
 
-export type Who = 'adult' | 'child' | 'both';
-export type Experience = 'none' | 'some' | 'belt';
+export type { Experience, Style, Who } from '../lib/contracts';
 export type BookingStatus = 'booked' | 'cancelled' | 'attended' | 'no_show';
 export type EmailKind = 'confirmation' | 'owner' | 'reminder' | 'followup' | 'cancellation' | 'digest' | 'alert';
 
@@ -25,7 +25,7 @@ export interface Booking {
   classEnd: string; // 'HH:MM'
   className: string;
   program: ProgramSlug;
-  style: string;
+  style: Style;
   startsAt: Date; // the class start as an absolute instant
   status: BookingStatus;
   notes: string | null; // staff notes
@@ -58,7 +58,7 @@ export interface Slot {
   end: string;
   name: string;
   program: ProgramSlug;
-  style: string;
+  style: Style;
   startsAt: Date;
 }
 

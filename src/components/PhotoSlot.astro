@@ -1,36 +1,68 @@
 ---
-// A photograph, looked up by label in src/data/photos.ts. When no photo is
-// registered for the label, a striped placeholder names the shot that belongs here.
+// A photograph from src/data/photos.ts in a box that reserves its space.
+//
+//   <PhotoSlot photo="team-gi" class="aspect-[16/10]" sizes={photoSizes.programCard} />
+//
+// The picture is laid over the box (.photo-box in global.css) instead of sitting
+// in it. Sitting in it, Safari sized a box with an aspect ratio from the
+// photo's own height inside a column flex card, which made the box wider than
+// a phone's screen and zoomed the whole page out.
+//
+// `sizes` tells the browser how wide the box is drawn, so it downloads the
+// smallest file that is sharp enough. Pass the preset for the layout from
+// src/lib/photo-sizes.ts; the default suits a box that is full width on
+// phones and tablets and about half the page on desktop.
 import { Image } from 'astro:assets';
-import { photos } from '../data/photos';
+import { getPhoto, type PhotoId } from '../data/photos';
+import { photoSizes } from '../lib/photo-sizes';
 
 interface Props {
-  label: string;
+  /** Which photo, by its file name in src/assets/photos. */
+  photo: PhotoId;
   class?: string;
+  /** The `sizes` attribute: use a preset from src/lib/photo-sizes.ts. */
+  sizes?: string;
+  /** Overrides the photo's own object-position for this one box. */
+  position?: string;
   /** Set on the one image that is visible when the page first loads. */
   eager?: boolean;
 }
-const { label, class: className = 'aspect-[4/3]', eager = false } = Astro.props;
-const photo = photos[label];
+const {
+  photo: key,
+  class: className = 'aspect-[4/3]',
+  sizes = photoSizes.default,
+  position,
+  eager = false,
+} = Astro.props;
+const photo = getPhoto(key);
+const objectPosition = position ?? photo?.position;
+
+// A missing photo is a developer mistake (type checking catches it when the
+// key is a PhotoId). Show what is missing while developing; on the live site
+// keep the empty box so the layout holds, but never print the key.
+const dev = import.meta.env.DEV;
+if (!photo) console.warn(`[PhotoSlot] no photo registered for "${key}"`);
 ---
 
 {
   photo ? (
-    <div class:list={['overflow-hidden border border-line bg-surface', className]}>
+    <div class:list={['photo-box relative w-full overflow-hidden border border-line bg-surface', className]}>
       <Image
         src={photo.src}
         alt={photo.alt}
         widths={[480, 800, 1200]}
-        sizes="(min-width: 1024px) 560px, 100vw"
+        sizes={sizes}
         loading={eager ? 'eager' : 'lazy'}
         fetchpriority={eager ? 'high' : undefined}
         class="h-full w-full object-cover"
-        style={photo.position ? `object-position:${photo.position}` : undefined}
+        style={objectPosition ? `object-position:${objectPosition}` : undefined}
       />
     </div>
-  ) : (
-    <div class:list={['photo-slot', className]} role="img" aria-label={`Photo placeholder: ${label}`}>
-      <span>Photo: {label}</span>
+  ) : dev ? (
+    <div class:list={['photo-slot', className]} role="img" aria-label={`Photo placeholder: ${key}`}>
+      <span>Photo: {key}</span>
     </div>
+  ) : (
+    <div class:list={['photo-box relative w-full border border-line bg-surface', className]} aria-hidden="true" />
   )
 }

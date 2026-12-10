@@ -1,34 +1,43 @@
 ---
+// The coaching team. Each coach is one <article> with an id equal to their
+// slug, so program pages ("Taught by") and the chat can link to
+// /coaches/#katherina-conti. Under each bio: the classes that coach teaches,
+// taken from the live timetable (each row books that class), and a link to
+// the timetable filtered to them.
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
 import CtaBand from '../components/CtaBand.astro';
-import Lineage from '../components/Lineage.astro';
-import LineageScroll from '../components/examples/LineageScroll.astro';
-import { config } from '../server/config';
+import LineageSection from '../components/LineageSection.astro';
+import BeltBar from '../components/ui/BeltBar.astro';
+import InfoBulletList from '../components/ui/InfoBulletList.astro';
+import ClassRows from '../components/ui/ClassRows.astro';
+import { getSchedule } from '../server/content';
 import { site } from '../data/site';
-import { coaches } from '../data/coaches';
+import { coaches, headCoach, headCoachCopy, classesTaughtBy, coachHref, coachScheduleHref } from '../data/coaches';
+import { photoSizes } from '../lib/photo-sizes';
+
+const { classes } = await getSchedule();
 
 // Structured data for the head coach, limited to what this page states.
-const head = coaches[0];
-const headCoach = {
+const headCoachData = {
   '@type': 'Person',
-  '@id': `${site.url}/coaches/#${head.name.toLowerCase().replace(/\s+/g, '-')}`,
-  name: head.name,
-  honorificPrefix: head.title,
-  jobTitle: head.role,
+  '@id': `${site.url}${coachHref(headCoach.slug)}`,
+  name: headCoach.name,
+  honorificPrefix: headCoach.title,
+  jobTitle: headCoach.role,
   url: `${site.url}/coaches/`,
   knowsAbout: ['Brazilian Jiu-Jitsu', 'Judo', 'No-Gi grappling'],
-  award: head.honours,
+  award: headCoach.honors,
   worksFor: { '@id': `${site.url}/#academy` },
 };
 ---
 
 <Base
-  title={`Coaches | ${site.name}`}
-  description="Meet Professor Mark Ramos, Jiu-Jitsu and Judo black belt and 2x No-Gi World Champion, and the coaching team at Mark Ramos Academy in Lodi, NJ."
+  title={`Jiu-Jitsu Coaches in Lodi, NJ | ${site.name}`}
+  description={headCoachCopy.coachesPageDescription}
   breadcrumbs={[{ name: 'Coaches', path: '/coaches/' }]}
-  schema={[headCoach]}
+  schema={[headCoachData]}
 >
   <PageHero
     eyebrow="Coaches"
@@ -37,92 +46,65 @@ const headCoach = {
   />
 
   <section class="section">
-    <div class="wrap space-y-16">
+    <div class="wrap space-y-20 lg:space-y-24">
       {
-        coaches.map((coach, i) => (
-          <article class="grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
-            <PhotoSlot label={coach.photo} class:list={['aspect-[4/5] max-lg:aspect-[4/3]', i % 2 === 1 && 'lg:order-2']} />
-            <div>
-              <p class="eyebrow text-muted">{coach.role}</p>
-              <h2 class="mt-3 text-5xl sm:text-6xl">
-                {coach.title} {coach.name}
-              </h2>
-              {coach.belt === 'black' && (
-                <>
-                  <div class="belt mt-5 max-w-sm" aria-hidden="true" />
-                  <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">
-                    4-stripe black belt in Jiu-Jitsu · Black belt in Judo
-                  </p>
-                </>
-              )}
-              {coach.belt === 'brown' && (
-                <>
-                  {/* A brown belt with its black rank bar; fixed colours, like the black belt. */}
-                  <div class="relative mt-5 h-3.5 max-w-sm bg-[#6b4226]" aria-hidden="true">
-                    <span class="absolute inset-y-0 right-[8%] w-[120px] bg-[#111]" />
-                  </div>
-                  <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">Brown belt</p>
-                </>
-              )}
-              {coach.belt === 'purple' && (
-                <>
-                  {/* A purple belt with its black rank bar; fixed colours, like the black belt. */}
-                  <div class="relative mt-5 h-3.5 max-w-sm bg-[#6b2fa0]" aria-hidden="true">
-                    <span class="absolute inset-y-0 right-[8%] w-[120px] bg-[#111]" />
-                  </div>
-                  <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">Purple belt</p>
-                </>
-              )}
-              {coach.bio.map((para) => (
-                <p class="mt-5">{para}</p>
-              ))}
+        coaches.map((coach, i) => {
+          const taught = classesTaughtBy(classes, coach.slug);
+          return (
+            // The photo always sits in the narrow 0.8fr column: odd rows swap
+            // the template (and the order) rather than moving the photo into
+            // the wide column, so every portrait is the same size.
+            <article
+              id={coach.slug}
+              class:list={[
+                'grid items-start gap-8 lg:gap-12',
+                i % 2 === 1 ? 'lg:grid-cols-[1.2fr_0.8fr]' : 'lg:grid-cols-[0.8fr_1.2fr]',
+              ]}
+            >
+              <PhotoSlot
+                photo={coach.photo}
+                sizes={photoSizes.narrowColumn}
+                class:list={['aspect-[4/3] lg:aspect-[4/5]', i % 2 === 1 && 'lg:order-2']}
+              />
+              <div>
+                <p class="eyebrow text-muted">{coach.role}</p>
+                <h2 class="mt-3 text-5xl sm:text-6xl">
+                  {coach.title} {coach.name}
+                </h2>
+                {coach.belt !== 'none' && (
+                  <BeltBar rank={coach.belt} stripes={coach.stripes} class="mt-5 max-w-sm" />
+                )}
+                <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">{coach.rankLine}</p>
+                {coach.bio.map((para) => (
+                  <p class="mt-5">{para}</p>
+                ))}
 
-              {coach.honours.length > 0 && (
-                <>
-                  <h3 class="mt-8 text-3xl">Competition honours</h3>
-                  <ul class="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                    {coach.honours.map((h) => (
-                      <li class="flex gap-2.5">
-                        <span class="mt-2.5 h-2 w-2 shrink-0 bg-brand" aria-hidden="true" />
-                        {h}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </article>
-        ))
+                {coach.honors.length > 0 && (
+                  <>
+                    <h3 class="mt-8 text-3xl">Competition honors</h3>
+                    <InfoBulletList items={coach.honors} columns class="mt-4" />
+                  </>
+                )}
+
+                {taught.length > 0 && (
+                  <>
+                    <h3 class="mt-8 text-3xl">Teaches</h3>
+                    <p class="mt-1 text-sm text-muted">Press a class to book it as your free first class.</p>
+                    <ClassRows classes={taught} columns class="mt-4" />
+                    <a href={coachScheduleHref(coach.slug)} class="btn btn-outline mt-6 max-sm:w-full">
+                      See {coach.firstName}'s classes
+                    </a>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })
       }
     </div>
   </section>
 
-  {
-    config.siteVariant === 'interactive' ? (
-      <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
-        <LineageScroll />
-      </div>
-    ) : (
-      <Lineage />
-    )
-  }
+  <LineageSection />
 
   <CtaBand title="Come meet the coaches" />
 </Base>
-
-<style>
-  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
-     phones: the fixed "Free week / Call us" bar, and the colour switcher and
-     chat launcher that sit above it. */
-  @media (max-width: 767px) {
-    .lineage-pin {
-      --lxs-foot: 4.5rem;
-    }
-    .lineage-pin[data-switcher='on'] {
-      --lxs-foot: 10.5rem;
-    }
-    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
-      --lxs-foot: 9rem;
-    }
-  }
-</style>

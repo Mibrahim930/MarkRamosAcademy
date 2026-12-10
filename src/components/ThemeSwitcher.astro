@@ -2,6 +2,8 @@
 // Preview-only control for comparing the six colour sets.
 // Remove this component (and its use in Base.astro) once a theme is chosen.
 // It sits bottom-left so it stays clear of the chat launcher in the bottom-right corner.
+// Deliberately black on white in every theme, so it never looks like part of the design.
+// Swatches are small controls: they do not move; hover outlines them in grey.
 import { themes } from '../data/site';
 
 interface Props {
@@ -12,14 +14,14 @@ const { liftOnMobile = false } = Astro.props;
 
 <aside
   class:list={[
-    'fixed left-3 z-50 w-min border-2 border-black bg-white p-1.5 text-black shadow-[4px_4px_0_#000] md:bottom-3 md:p-2',
+    'fixed left-3 z-(--z-preview) w-min border-2 border-black bg-white p-1.5 text-black shadow-[4px_4px_0_black] md:bottom-3 md:p-2',
     liftOnMobile ? 'bottom-20' : 'bottom-3',
   ]}
-  aria-label="Preview colour theme"
+  aria-label="Preview color theme"
   data-theme-switcher
 >
   <p class="mb-1 text-[10px] leading-snug font-semibold uppercase tracking-widest md:mb-1.5 md:text-[11px]">
-    Colours: <span data-theme-name>Black, Red & White</span>
+    Colors: <span data-theme-name>Black, Red & White</span>
   </p>
   <div class="flex gap-1 md:gap-1.5">
     {
@@ -29,9 +31,9 @@ const { liftOnMobile = false } = Astro.props;
           data-theme-id={theme.id}
           data-theme-label={theme.name}
           aria-pressed="false"
-          aria-label={`Colour set ${i + 1}: ${theme.name}`}
+          aria-label={`Color set ${i + 1}: ${theme.name}`}
           title={`${i + 1}. ${theme.name}`}
-          class="flex h-7 w-7 cursor-pointer overflow-hidden border-2 border-black p-0 aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-black md:h-11 md:w-11 md:aria-pressed:outline-3 md:aria-pressed:outline-offset-2"
+          class="flex h-7 w-7 cursor-pointer overflow-hidden border-2 border-black p-0 [-webkit-tap-highlight-color:transparent] hover:outline-2 hover:outline-offset-1 hover:outline-neutral-400 aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-black md:h-11 md:w-11 md:aria-pressed:outline-3 md:aria-pressed:outline-offset-2"
         >
           {theme.swatches.map((colour) => <span class="h-full flex-1" style={`background:${colour}`} />)}
         </button>
@@ -61,8 +63,21 @@ const { liftOnMobile = false } = Astro.props;
           localStorage.setItem('mra-theme', id);
         } catch {}
         sync();
+        // Defined by the theme script in Base.astro: recolours the phone browser bar.
+        (window as Window & { mraSyncThemeColor?: () => void }).mraSyncThemeColor?.();
       });
     }
     sync();
   }
 </script>
+
+<style>
+  /* /free-week/ pins its Back / Continue bar to the bottom of a phone screen
+     (data-pinned) on a page without the phone bar: lift over it, as the chat
+     launcher does. */
+  @media (width < 48rem) {
+    :global(body:has([data-booking-bar][data-pinned])) [data-theme-switcher] {
+      bottom: calc(4rem + 0.75rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+</style>

@@ -1,47 +1,85 @@
 ---
+// Members' Google reviews, from src/data/reviews.ts (the only source).
+//
+// variant="section" (default): the home page's reviews section, id="reviews",
+// which the hero's rating line links to (home/RatingLink.astro). Shows every
+// review unless `ids` picks some.
+// variant="quote": one review as a bare <figure>, to sit inside another
+// section (the kids page uses Dayana Jovel's). Pass `class` to place it, and
+// a background utility when it sits on a grey band (the card is grey).
+//
+// Quotes render word for word as stored; the stars are decorative, with the
+// rating as text for screen readers.
+import ExternalLink from './ui/ExternalLink.astro';
 import { site } from '../data/site';
+import { reviews as allReviews, reviewsById, reviewSource, type Review, type ReviewId } from '../data/reviews';
 
-// What members mention most in public reviews. These are summaries, not
-// quotations. Swap in real quotes (with permission) from the academy's
-// Google reviews when available; see docs/LAUNCH.md.
-const themes = [
-  {
-    title: 'Coaching that knows its craft',
-    text: 'Members point first to how much the instructors know, and how clearly they pass it on.',
-  },
-  {
-    title: 'A family on the mats',
-    text: 'Reviews describe a supportive room where new students are looked after from day one.',
-  },
-  {
-    title: 'Promotions that are earned',
-    text: 'Belts here come from hard work and discipline, and students are proud of that.',
-  },
-];
+interface Props {
+  variant?: 'section' | 'quote';
+  /** Which reviews, in this order. Defaults to all of them. */
+  ids?: readonly ReviewId[];
+  class?: string;
+}
+
+const { variant = 'section', ids, class: className } = Astro.props;
+const items: readonly Review[] = ids ? reviewsById(ids) : allReviews;
+
+const stars = (r: Review) => '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars);
+const caption = (r: Review) => [r.context, `${reviewSource} review`].filter(Boolean).join(' · ');
 ---
 
-<section class="section bg-surface">
-  <div class="wrap">
-    <div class="flex flex-wrap items-end justify-between gap-6">
-      <div>
-        <p class="eyebrow text-muted">What members say</p>
-        <h2 class="mt-3 text-5xl sm:text-6xl">Rated {site.rating.value} on {site.rating.source}</h2>
+{
+  variant === 'section' ? (
+    <section id="reviews" class:list={['section', className]} aria-labelledby="reviews-title">
+      <div class="wrap">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p class="eyebrow text-muted">{reviewSource} reviews</p>
+            <h2 id="reviews-title" class="mt-3 text-5xl sm:text-6xl">
+              What members say
+            </h2>
+          </div>
+          <ExternalLink href={site.mapsUrl} class="btn btn-outline max-sm:w-full">
+            Read more on {reviewSource}
+          </ExternalLink>
+        </div>
+
+        <ul class="mt-10 grid gap-4 md:grid-cols-2" role="list">
+          {items.map((r) => (
+            <li class="flex">
+              <figure class="card flex w-full flex-col p-6 sm:p-8">
+                <p class="text-xl leading-none tracking-widest text-brand-text">
+                  <span aria-hidden="true">{stars(r)}</span>
+                  <span class="sr-only">Rated {r.stars} out of 5 stars</span>
+                </p>
+                <blockquote class="mt-5 flex-1 text-lg sm:text-xl">
+                  <p>“{r.quote.join(' ')}”</p>
+                </blockquote>
+                <figcaption class="mt-6 border-t border-line pt-4">
+                  <span class="block font-display text-2xl uppercase leading-none">{r.name}</span>
+                  <span class="mt-1.5 block text-sm text-muted">{caption(r)}</span>
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
       </div>
-      <a class="btn btn-outline" href={site.mapsUrl} target="_blank" rel="noopener">Read the reviews</a>
-    </div>
-    <p class="mt-4 text-2xl tracking-widest">
-      <span aria-hidden="true">★★★★★</span>
-      <span class="sr-only">{site.rating.value} out of 5 stars</span>
-    </p>
-    <ul class="mt-8 grid gap-4 md:grid-cols-3">
-      {
-        themes.map((t) => (
-          <li class="border border-line bg-bg p-6">
-            <h3 class="text-2xl">{t.title}</h3>
-            <p class="mt-3 text-muted">{t.text}</p>
-          </li>
-        ))
-      }
-    </ul>
-  </div>
-</section>
+    </section>
+  ) : (
+    items.map((r) => (
+      <figure class:list={['card border-l-8 border-l-brand p-6', className]}>
+        <p class="text-lg leading-none tracking-widest text-brand-text">
+          <span aria-hidden="true">{stars(r)}</span>
+          <span class="sr-only">Rated {r.stars} out of 5 stars</span>
+        </p>
+        <blockquote class="mt-4 text-lg">
+          <p>“{r.quote.join(' ')}”</p>
+        </blockquote>
+        <figcaption class="mt-5 border-t border-line pt-4">
+          <span class="block font-display text-2xl uppercase leading-none">{r.name}</span>
+          <span class="mt-1.5 block text-sm text-muted">{caption(r)}</span>
+        </figcaption>
+      </figure>
+    ))
+  )
+}

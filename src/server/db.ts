@@ -20,6 +20,23 @@ export function sql(): postgres.Sql {
   return client;
 }
 
+/** Thrown by withTimeout when the wait runs out. */
+export class TimeoutError extends Error {}
+
+/**
+ * Resolves with `work`, or rejects with a TimeoutError if it has not settled
+ * within `ms`. For reads that a page or health check waits on: a slow or unreachable
+ * database must not hold a response for the pool's 15 s connect timeout.
+ * The query itself keeps running; only the wait is cut short.
+ */
+export function withTimeout<T>(work: Promise<T>, ms: number, what = 'database query'): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimeoutError(`${what} took longer than ${ms} ms`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
 const SCHEMA = `
 create table if not exists bookings (
   id uuid primary key default gen_random_uuid(),
@@ -73,6 +90,22 @@ create table if not exists email_log (
   subject text not null,
   status text not null, -- 'sent' | 'dry_run' | 'failed'
   error text
+);
+
+-- Preview-only: notes the owner pins to pages in comment mode (src/server/review.ts).
+create table if not exists review_notes (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  path text not null,
+  x real not null,            -- 0..1 across the page
+  y int not null,             -- px from the top of the page
+  scroll_y int not null,
+  viewport_w int not null,
+  viewport_h int not null,
+  target text not null,       -- what was tapped, in words
+  theme text,
+  note text not null,
+  done boolean not null default false
 );
 `;
 

@@ -1,6 +1,9 @@
-// Free-week booking endpoint. JSON in, JSON out.
+// Free-week booking endpoint. JSON in, JSON out, in the shape every public
+// route uses (src/server/http.ts): { ok, error?, fields? }, where `fields`
+// maps an input's name to its message so the form can show it in place.
 import type { APIRoute } from 'astro';
 import { site } from '../../data/site';
+import { fixFieldsMessage } from '../../lib/booking-rules';
 import {
   createBookingIfNone,
   EMAIL_BOOKING_LIMIT,
@@ -9,12 +12,13 @@ import {
 } from '../../server/bookings';
 import { getSchedule } from '../../server/content';
 import { hasDb } from '../../server/db';
+import { callUs, fail, json, readText } from '../../server/http';
 import { sendBookingConfirmation, sendOwnerAlert, sendOwnerNotification } from '../../server/email';
 import { clientIp, RateLimiter } from '../../server/ratelimit';
 import { findSlot } from '../../server/slots';
 import { academyParts } from '../../server/time';
 import { turnstileEnabled, verifyTurnstile } from '../../server/turnstile';
-import { parseBookingInput, type FieldErrors } from '../../server/validation';
+import { parseBookingInput } from '../../server/validation';
 
 const MIN_FILL_MS = 3000;
 const MAX_BODY_BYTES = 10_000;
@@ -23,17 +27,6 @@ const MAX_BODY_BYTES = 10_000;
 const attempts = new RateLimiter(30, 60 * 60 * 1000);
 // Bookings actually made.
 const bookingsMade = new RateLimiter(5, 60 * 60 * 1000);
-
-const callUs = `call us on ${site.phone.display}`;
-
-const json = (status: number, body: object, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
-  });
-
-const fail = (status: number, error: string, fields?: FieldErrors, headers?: Record<string, string>) =>
-  json(status, fields ? { ok: false, error, fields } : { ok: false, error }, headers);
 
 /**
  * The form carries the time the page was rendered. A submission sooner than
@@ -57,7 +50,7 @@ function alertSiteLimit(now: number): Promise<boolean> {
     [
       `The website has taken ${SITE_BOOKING_LIMIT} free-week bookings in the last 24 hours, which is its safety limit, so it has stopped taking new ones for now.`,
       `Until the count drops below the limit, visitors are asked to call ${site.phone.display}. Booking reopens on its own; nothing needs to be done.`,
-      'If you were not expecting this many bookings, check the list in the admin for entries that look automated or that you do not recognise.',
+      'If you were not expecting this many bookings, check the list in the admin for entries that look automated or that you do not recognize.',
     ].join('\n\n'),
     { onceKey: `alert:booking-cap:${date}` },
   );
@@ -84,8 +77,8 @@ export const POST: APIRoute = async (context) => {
   if (!request.headers.get('content-type')?.includes('application/json')) {
     return fail(415, 'Please submit the booking form from our website.');
   }
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return fail(413, 'That request was too large.');
+  const text = await readText(request, MAX_BODY_BYTES);
+  if (text instanceof Response) return text;
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(text);
@@ -104,7 +97,7 @@ export const POST: APIRoute = async (context) => {
 
   const parsed = parseBookingInput(body);
   if (!parsed.ok) {
-    return fail(400, 'Please check the highlighted fields.', parsed.fields);
+    return fail(400, fixFieldsMessage(Object.keys(parsed.fields).length), parsed.fields);
   }
   const input = parsed.data;
 

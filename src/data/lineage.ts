@@ -1,7 +1,10 @@
 // The academy's teaching lineage, oldest first. This is the single source of
 // facts for every lineage display on the site: do not add claims about these
 // people anywhere else. Dates and details are limited to what is well
-// documented; the owner should review the wording.
+// documented; the owner should review the wording. Mark's own story states
+// his competition record, so it comes from coaches.ts (headCoachCopy) with
+// his other claims.
+import { headCoachCopy } from './coaches';
 
 export interface LineageLink {
   id: string;
@@ -23,7 +26,7 @@ export const lineage: LineageLink[] = [
     years: '1878–1941',
     note: 'Carried the art from Japan to Brazil',
     story:
-      'A judoka from the Kodokan in Tokyo who travelled the world taking on challengers. He settled in Brazil, where he arrived in 1914, and taught in Belém. One of his students there was a teenager named Carlos Gracie.',
+      'A judoka from the Kodokan in Tokyo who traveled the world taking on challengers. He settled in Brazil, where he arrived in 1914, and taught in Belém. One of his students there was a teenager named Carlos Gracie.',
     belt: 'black',
   },
   {
@@ -56,8 +59,7 @@ export const lineage: LineageLink[] = [
     id: 'mark-ramos',
     name: 'Mark Ramos',
     note: 'Head instructor, 4-stripe black belt',
-    story:
-      'Born and raised in New Jersey. A No-Gi World Champion on his way up through the belts, an ADCC veteran, and the founder of the academy in 2012. He teaches the adult classes in Lodi himself.',
+    story: headCoachCopy.lineageStory,
     belt: 'black',
   },
 ];

@@ -1,11 +1,21 @@
 ---
+// A visitor's own booking page, reached from the confirmation email and
+// straight after booking (?new=1): the class, who is training, where to go,
+// what to bring, add to calendar, and cancel. Private: the token is the only
+// key, and middleware sends noindex and no-store for /booking/.
 import Base from '../../layouts/Base.astro';
-import { site } from '../../data/site';
-import { formatTime } from '../../data/schedule';
+import ContactLines from '../../components/ContactLines.astro';
+import MapEmbed from '../../components/MapEmbed.astro';
+import ExternalLink from '../../components/ui/ExternalLink.astro';
+import InfoBulletList from '../../components/ui/InfoBulletList.astro';
+import { cta, fullAddress, site } from '../../data/site';
+import { formatTimeRange } from '../../data/schedule';
 import { getProgram } from '../../data/programs';
+import { arriveLine, checklist, oneLine } from '../../data/firstVisit';
+import { classLabel, FREE_WEEK_PERKS } from '../../lib/booking-rules';
 import { getBookingByToken } from '../../server/bookings';
 import { hasDb } from '../../server/db';
-import { addDays, formatDateLong } from '../../server/time';
+import { academyParts, academyToUtc, addDays, formatDateLong } from '../../server/time';
 
 const token = Astro.params.token ?? '';
 const booking = hasDb() && /^[A-Za-z0-9_-]{32,64}$/.test(token) ? await getBookingByToken(token) : null;
@@ -15,9 +25,12 @@ const started = booking.startsAt.getTime() <= Date.now();
 const state = booking.status === 'cancelled' ? 'cancelled' : started || booking.status !== 'booked' ? 'past' : 'upcoming';
 const isNew = state === 'upcoming' && Astro.url.searchParams.get('new') === '1';
 
-const when = `${formatDateLong(booking.classDate)}, ${formatTime(booking.classStart)} to ${formatTime(booking.classEnd)}`;
-const weekEnds = formatDateLong(addDays(booking.classDate, 6));
-const address = `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
+const label = classLabel({ name: booking.className, style: booking.style });
+const when = `${formatDateLong(booking.classDate)}, ${formatTimeRange(booking.classStart, booking.classEnd, 'words')}`;
+const lastDay = addDays(booking.classDate, 6);
+const weekEnds = formatDateLong(lastDay);
+// Someone opening the email link weeks later should not read "runs until".
+const weekOver = lastDay < academyParts().date;
 const program = getProgram(booking.program);
 const trainee =
   booking.who === 'adult'
@@ -26,21 +39,41 @@ const trainee =
       ? `${booking.childName} (age ${booking.childAge})`
       : `${booking.firstName} and ${booking.childName} (age ${booking.childAge})`;
 
-const eyebrow = { upcoming: isNew ? "You're booked" : 'Your booking', past: 'Your booking', cancelled: 'Booking cancelled' }[
-  state
+const beforeYouCome = [
+  arriveLine,
+  program?.bring ?? checklist.slice(1).join(' '),
+  `Your free week runs for seven days from this class, until ${weekEnds}.`,
 ];
-const heading = {
-  upcoming: isNew ? `See you on the mats, ${booking.firstName}` : `Your first class, ${booking.firstName}`,
-  past: 'This class has passed',
-  cancelled: 'This booking is cancelled',
+
+// "Add to Google Calendar" opens Google's own event form, which Android and
+// Gmail's in-app browser handle far better than a downloaded .ics. Times are
+// UTC (YYYYMMDDTHHMMSSZ), converted from academy time so daylight saving is
+// right. The manage link is left out: it would pass the private token to Google.
+const gcalTime = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const gcalHref = `https://calendar.google.com/calendar/render?${new URLSearchParams({
+  action: 'TEMPLATE',
+  text: `Free class: ${label} at ${site.name}`,
+  dates: `${gcalTime(booking.startsAt)}/${gcalTime(academyToUtc(booking.classDate, booking.classEnd))}`,
+  location: fullAddress,
+  details: `${oneLine} To see or cancel your booking, use the link in your confirmation email.`,
+})}`;
+
+const copy = {
+  upcoming: {
+    title: isNew ? "You're Booked" : 'Your Booking',
+    eyebrow: isNew ? "You're booked" : 'Your booking',
+    heading: isNew ? `See you on the mats, ${booking.firstName}` : `Your first class, ${booking.firstName}`,
+  },
+  past: { title: 'Your Booking', eyebrow: 'Your booking', heading: 'This class has passed' },
+  cancelled: { title: 'Booking Canceled', eyebrow: 'Booking canceled', heading: 'This booking is canceled' },
 }[state];
 ---
 
-<Base title={`${eyebrow} | ${site.name}`} description="Your free-week booking at Mark Ramos Academy." hideMobileBar>
+<Base title={`${copy.title} | ${site.name}`} description="Your free-week booking at Mark Ramos Academy." hideMobileBar>
   <section class="on-hero bg-hero text-hero-ink">
     <div class="wrap py-12 sm:py-16">
-      <p class="eyebrow hero-muted">{eyebrow}</p>
-      <h1 class="mt-3 text-5xl sm:text-6xl lg:text-7xl">{heading}</h1>
+      <p class="eyebrow hero-muted">{copy.eyebrow}</p>
+      <h1 class="mt-3 text-5xl sm:text-6xl lg:text-7xl">{copy.heading}</h1>
       {
         state === 'upcoming' && (
           <p class="hero-muted mt-5 max-w-2xl text-lg sm:text-xl">
@@ -53,7 +86,9 @@ const heading = {
       {
         state === 'past' && (
           <p class="hero-muted mt-5 max-w-2xl text-lg sm:text-xl">
-            Your free week runs until {weekEnds}. Come to any class for your program in that time.
+            {weekOver
+              ? `Your free week ended on ${weekEnds}. Ready to keep training? Call us or come by to talk about membership.`
+              : `Your free week runs until ${weekEnds}. Come to any class for your program in that time.`}
           </p>
         )
       }
@@ -73,7 +108,7 @@ const heading = {
         <dl class="card grid gap-5 p-6 sm:grid-cols-2">
           <div>
             <dt class="eyebrow text-muted">{state === 'cancelled' ? 'Was booked for' : 'First class'}</dt>
-            <dd class="mt-1 text-xl font-semibold">{booking.className} ({booking.style})</dd>
+            <dd class="mt-1 text-xl font-semibold">{label}</dd>
             <dd class="mt-1">{when}</dd>
           </div>
           <div>
@@ -82,9 +117,9 @@ const heading = {
           </div>
           <div class="sm:col-span-2">
             <dt class="eyebrow text-muted">Where</dt>
-            <dd class="mt-1 text-xl font-semibold">{address}</dd>
+            <dd class="mt-1 text-xl font-semibold">{fullAddress}</dd>
             <dd class="mt-1">
-              <a class="link" href={site.mapsUrl} target="_blank" rel="noopener">Get directions</a>
+              <ExternalLink href={site.mapsUrl}>Get directions</ExternalLink>
             </dd>
           </div>
         </dl>
@@ -93,40 +128,45 @@ const heading = {
           state === 'upcoming' && (
             <>
               <h2 class="mt-12 text-4xl">Before you come</h2>
-              <ul class="mt-4 space-y-2.5">
-                <li>Arrive 15 minutes early so a coach can show you around.</li>
-                <li>{program?.bring ?? 'Comfortable athletic clothes without zips or pockets, and water.'}</li>
-                <li>Your free week runs for seven days from this class, until {weekEnds}.</li>
-              </ul>
+              <InfoBulletList items={beforeYouCome} class="mt-4" />
 
-              <div class="mt-8 flex flex-wrap gap-3">
-                <a class="btn btn-primary" href={`/booking/${booking.token}/invite.ics`}>
-                  Add to calendar
-                </a>
-                <a class="btn btn-outline" href="/first-class/">
-                  What to expect
+              <h2 class="mt-10 text-3xl">Add it to your calendar</h2>
+              <div class="mt-4 btn-row">
+                <ExternalLink href={gcalHref} class="btn btn-outline">
+                  Google Calendar
+                </ExternalLink>
+                <a class="btn btn-outline" href={`/booking/${booking.token}/invite.ics`}>
+                  Apple / Outlook (.ics)
                 </a>
               </div>
+              <p class="mt-6">
+                <a class="link font-semibold" href="/first-class/">
+                  Read the {cta.firstClassGuide.toLowerCase()}
+                </a>{' '}
+                for what happens when you arrive.
+              </p>
 
               <div class="mt-12 border-t-2 border-line pt-8" data-cancel>
                 <h2 class="text-3xl">Can't make it?</h2>
                 <p class="mt-2 text-muted">
-                  Cancel here and we will free up your spot. You can book another class afterwards.
+                  Cancel here and we will free up your spot. You can book another class afterward.
                 </p>
                 <form method="post" action={`/api/booking/${booking.token}/cancel`} class="mt-5" data-cancel-form>
                   <button type="button" class="btn btn-outline" data-cancel-start aria-expanded="false" aria-controls="cancel-confirm">
                     Cancel this booking
                   </button>
-                  <div id="cancel-confirm" class="card p-5" data-cancel-confirm hidden>
+                  <div id="cancel-confirm" class="card border-l-8 border-l-brand p-5" data-cancel-confirm hidden>
                     <p class="font-semibold" tabindex="-1" data-cancel-question>
                       Cancel your class on {formatDateLong(booking.classDate)}?
                     </p>
-                    <div class="mt-4 flex flex-wrap gap-3">
-                      <button type="submit" class="btn btn-primary" data-cancel-submit>
-                        Yes, cancel it
-                      </button>
-                      <button type="button" class="btn btn-outline" data-cancel-keep>
+                    {/* Keeping the booking is the safe, main choice; cancelling is
+                        the outline button in the warning colour. */}
+                    <div class="mt-4 btn-row">
+                      <button type="button" class="btn btn-primary" data-cancel-keep>
                         Keep my booking
+                      </button>
+                      <button type="submit" class="btn btn-outline text-brand-text" data-cancel-submit>
+                        Yes, cancel it
                       </button>
                     </div>
                   </div>
@@ -139,8 +179,8 @@ const heading = {
 
         {
           state === 'cancelled' && (
-            <div class="mt-8 flex flex-wrap gap-3">
-              <a class="btn btn-primary" href="/free-week/">
+            <div class="mt-8 btn-row">
+              <a class="btn btn-primary" href={cta.freeWeekHref}>
                 Book another class
               </a>
               <a class="btn btn-outline" href="/schedule/">
@@ -152,7 +192,7 @@ const heading = {
 
         {
           state === 'past' && (
-            <div class="mt-8 flex flex-wrap gap-3">
+            <div class="mt-8 btn-row">
               <a class="btn btn-primary" href="/schedule/">
                 See the schedule
               </a>
@@ -165,12 +205,20 @@ const heading = {
       </div>
 
       <aside class="space-y-4">
+        {
+          state === 'upcoming' && (
+            <>
+              <div class="card p-6">
+                <h2 class="text-3xl">What you get</h2>
+                <InfoBulletList items={FREE_WEEK_PERKS} class="mt-4" />
+              </div>
+              <MapEmbed />
+            </>
+          )
+        }
         <div class="card p-6">
           <h2 class="text-3xl">Questions?</h2>
-          <p class="mt-3">
-            Call <a class="link" href={site.phone.href}>{site.phone.display}</a> or email{" "}
-            <a class="link break-all" href={`mailto:${site.email}`}>{site.email}</a>.
-          </p>
+          <ContactLines class="mt-3" labelClass="text-muted" />
         </div>
       </aside>
     </div>
@@ -184,6 +232,7 @@ const heading = {
     const confirmBox = form.querySelector<HTMLElement>('[data-cancel-confirm]')!;
     const question = form.querySelector<HTMLElement>('[data-cancel-question]')!;
     const submit = form.querySelector<HTMLButtonElement>('[data-cancel-submit]')!;
+    const submitLabel = submit.textContent?.trim() ?? '';
     const keep = form.querySelector<HTMLButtonElement>('[data-cancel-keep]')!;
     const error = form.querySelector<HTMLElement>('[data-cancel-error]')!;
 
@@ -201,7 +250,7 @@ const heading = {
       error.hidden = true;
       submit.disabled = true;
       keep.disabled = true;
-      submit.textContent = 'Cancelling…';
+      submit.textContent = 'Canceling…';
       try {
         const res = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' } });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -216,7 +265,7 @@ const heading = {
       error.hidden = false;
       submit.disabled = false;
       keep.disabled = false;
-      submit.textContent = 'Yes, cancel it';
+      submit.textContent = submitLabel;
     });
   }
 </script>

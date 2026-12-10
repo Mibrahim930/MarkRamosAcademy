@@ -2,7 +2,10 @@
 // Floating chat assistant: a round launcher in the corner of every public page
 // that opens a small messenger (Home, Messages, Help). Talks to /api/chat.
 import { config } from '../server/config';
-import { site } from '../data/site';
+import { hasDb } from '../server/db';
+import { cta, fullAddress, site } from '../data/site';
+import { EXPERIENCE, EXPERIENCE_OPTIONS } from '../lib/contracts';
+import { CHILD_AGE, EMAIL_MAX, NAME_MAX, PHONE_MAX } from '../lib/booking-rules';
 import { faqs } from '../data/faqs';
 import { programs } from '../data/programs';
 
@@ -14,12 +17,16 @@ interface Props {
 const { liftOnMobile = false } = Astro.props;
 const enabled = config.chatEnabled;
 const online = Boolean(config.anthropicApiKey);
+// The booking form can open inside the chat whenever bookings can be stored,
+// even while the assistant itself is offline. Without a database the "Book
+// my free week" links stay plain links to /free-week/, which says to call.
+const booking = hasDb();
 const phoneDigits = site.phone.href.replace(/\D/g, '').slice(-10);
 const host = new URL(site.url).host.replace(/^www\./, '');
-const address = `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
+const address = fullAddress;
 
 const quickLinks = [
-  { href: '/free-week/', label: 'Book my free week' },
+  { href: cta.freeWeekHref, label: cta.freeWeek, book: true },
   { href: '/schedule/', label: 'See the class schedule' },
   { href: '/first-class/', label: 'What to expect at your first class' },
   { href: '/coaches/', label: 'Meet the coaches' },
@@ -40,6 +47,7 @@ const suggestions = [
       class:list={['mrc-root', liftOnMobile && 'mrc-lift']}
       data-mrc-root
       data-chat-online={online ? 'true' : 'false'}
+      data-mrc-booking={booking ? 'true' : 'false'}
       data-mrc-phone={phoneDigits}
       data-mrc-phone-display={site.phone.display}
       data-mrc-host={host}
@@ -83,7 +91,7 @@ const suggestions = [
             <ul class="mrc-links">
               {quickLinks.map((link) => (
                 <li>
-                  <a href={link.href} class="mrc-link-row" {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                  <a href={link.href} class="mrc-link-row" {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...(link.book ? { 'data-mrc-book': '' } : {})}>
                     <span class="mrc-link-text">
                       <span class="mrc-link-label">{link.label}</span>
                       {link.detail && <span class="mrc-link-detail">{link.detail}</span>}
@@ -128,7 +136,7 @@ const suggestions = [
               <ul class="mrc-links mrc-links-flush">
                 {quickLinks.slice(0, 4).map((link) => (
                   <li>
-                    <a href={link.href} class="mrc-link-row">
+                    <a href={link.href} class="mrc-link-row" {...(link.book ? { 'data-mrc-book': '' } : {})}>
                       <span class="mrc-link-text"><span class="mrc-link-label">{link.label}</span></span>
                       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6" /></svg>
                     </a>
@@ -174,13 +182,15 @@ const suggestions = [
             </div>
             <h3 class="mrc-help-title">Contact the academy</h3>
             <dl class="mrc-contact">
-              <div>
-                <dt>Phone</dt>
-                <dd><a href={site.phone.href} class="mrc-a">{site.phone.display}</a></dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd><a href={`mailto:${site.email}`} class="mrc-a">{site.email}</a></dd>
+              <div class="mrc-contact-lines">
+                <div class="mrc-contact-line">
+                  <dt>Call:</dt>
+                  <dd><a href={site.phone.href} class="mrc-a">{site.phone.display}</a></dd>
+                </div>
+                <div class="mrc-contact-line">
+                  <dt>Email:</dt>
+                  <dd><a href={`mailto:${site.email}`} class="mrc-a">{site.email}</a></dd>
+                </div>
               </div>
               <div>
                 <dt>Address</dt>
@@ -211,6 +221,103 @@ const suggestions = [
       </div>
 
       <div class="mrc-sr" aria-live="polite" data-mrc-live></div>
+
+      {/* The free-week booking form shown inside the conversation. Cloned per
+          form; "__" in ids is replaced so labels stay tied to their fields. What
+          is typed here goes only to /api/book, never to the assistant. */}
+      <template data-mrc-book-template>
+        <section class="mrc-book field" aria-labelledby="mrcf-__-title">
+          <div class="mrc-book-head">
+            <h3 id="mrcf-__-title" class="mrc-book-title" tabindex="-1">{cta.freeWeek}</h3>
+            <button type="button" class="mrc-close" aria-label="Close the booking form" data-f-close>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+          <form novalidate data-f-form>
+            <div class="mrc-book-stage" data-f-stage="1">
+              <fieldset class="mrc-book-set" aria-describedby="mrcf-__-err-who">
+                <legend>Who is training?</legend>
+                <div class="mrc-book-choices">
+                  <label class="choice"><input type="radio" name="who" value="adult" /> Me (adult or teen)</label>
+                  <label class="choice"><input type="radio" name="who" value="child" /> My child</label>
+                  <label class="choice"><input type="radio" name="who" value="both" /> Both of us</label>
+                </div>
+                <p id="mrcf-__-err-who" class="mrc-book-err" role="alert" data-f-error="who" hidden></p>
+              </fieldset>
+              <div class="mrc-book-row">
+                <label for="mrcf-__-slot">First class</label>
+                <select id="mrcf-__-slot" name="slot" aria-describedby="mrcf-__-slot-hint mrcf-__-err-slot" data-f-slot></select>
+                <p id="mrcf-__-slot-hint" class="mrc-book-hint">The next two weeks. All times are Eastern.</p>
+                <p id="mrcf-__-err-slot" class="mrc-book-err" role="alert" data-f-error="slot" hidden></p>
+              </div>
+              <button type="button" class="btn btn-primary mrc-book-btn" data-f-next>Continue</button>
+            </div>
+
+            <div class="mrc-book-stage" data-f-stage="2" hidden>
+              <div class="mrc-book-picked">
+                <p class="mrc-book-picked-text">
+                  <span class="mrc-book-picked-label">Your first class</span>
+                  <strong data-f-picked-class></strong>
+                  <span data-f-picked-when></span>
+                </p>
+                <button type="button" class="mrc-text-btn" data-f-change>Change<span class="mrc-sr"> who is training or the class</span></button>
+              </div>
+              <div class="mrc-book-row">
+                <label for="mrcf-__-firstName">First name</label>
+                <input id="mrcf-__-firstName" name="firstName" autocomplete="given-name" maxlength={NAME_MAX} required aria-describedby="mrcf-__-err-firstName" />
+                <p id="mrcf-__-err-firstName" class="mrc-book-err" data-f-error="firstName" hidden></p>
+              </div>
+              <div class="mrc-book-row">
+                <label for="mrcf-__-lastName">Last name</label>
+                <input id="mrcf-__-lastName" name="lastName" autocomplete="family-name" maxlength={NAME_MAX} required aria-describedby="mrcf-__-err-lastName" />
+                <p id="mrcf-__-err-lastName" class="mrc-book-err" data-f-error="lastName" hidden></p>
+              </div>
+              <div class="mrc-book-row">
+                <label for="mrcf-__-email">Email</label>
+                <input id="mrcf-__-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength={EMAIL_MAX} required aria-describedby="mrcf-__-err-email" />
+                <p id="mrcf-__-err-email" class="mrc-book-err" data-f-error="email" hidden></p>
+              </div>
+              <div class="mrc-book-row">
+                <label for="mrcf-__-phone">Mobile phone</label>
+                <input id="mrcf-__-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength={PHONE_MAX} required aria-describedby="mrcf-__-err-phone" />
+                <p id="mrcf-__-err-phone" class="mrc-book-err" data-f-error="phone" hidden></p>
+              </div>
+              <div class="mrc-book-row" data-f-child hidden>
+                <label for="mrcf-__-childName">Child's first name</label>
+                <input id="mrcf-__-childName" name="childName" autocomplete="off" maxlength={NAME_MAX} aria-describedby="mrcf-__-err-childName" />
+                <p id="mrcf-__-err-childName" class="mrc-book-err" data-f-error="childName" hidden></p>
+              </div>
+              <div class="mrc-book-row" data-f-child hidden>
+                <label for="mrcf-__-childAge">Child's age</label>
+                <input id="mrcf-__-childAge" name="childAge" type="number" min={CHILD_AGE.min} max={CHILD_AGE.max} step="1" inputmode="numeric" autocomplete="off" aria-describedby="mrcf-__-err-childAge" />
+                <p id="mrcf-__-err-childAge" class="mrc-book-err" data-f-error="childAge" hidden></p>
+              </div>
+              <div class="mrc-book-row">
+                <label for="mrcf-__-experience">Experience</label>
+                <select id="mrcf-__-experience" name="experience">
+                  {EXPERIENCE.map((e) => <option value={e}>{EXPERIENCE_OPTIONS[e]}</option>)}
+                </select>
+              </div>
+              {/* Left empty by people; bots that fill every field give themselves away. */}
+              <div class="mrc-book-trap" aria-hidden="true">
+                <label for="mrcf-__-website">Website</label>
+                <input id="mrcf-__-website" name="website" tabindex="-1" autocomplete="off" />
+              </div>
+              <div class="mrc-book-turnstile" data-f-turnstile hidden></div>
+              <p class="mrc-book-fine">
+                These details go straight to the academy to confirm and remind you about your class. They are not sent to the
+                AI assistant. A parent or guardian must book for anyone under 18. <a href="/privacy/" class="mrc-a">Privacy</a>
+              </p>
+              <button type="submit" class="btn btn-primary mrc-book-btn" data-f-submit>{cta.freeWeek}</button>
+            </div>
+
+            <p class="mrc-book-alert" role="alert" data-f-alert hidden></p>
+          </form>
+          <p class="mrc-book-alt">
+            Rather use the full page? <a href="/free-week/" class="mrc-a">Book on the free week page</a>.
+          </p>
+        </section>
+      </template>
     </div>
   )
 }
@@ -220,8 +327,11 @@ const suggestions = [
     --mrc-b: calc(1rem + env(safe-area-inset-bottom, 0px));
     --mrc-size: 56px;
   }
-  @media (max-width: 767.98px) {
-    .mrc-lift {
+  /* Above the phone bar, or above the Back / Continue bar that /free-week/
+     pins to the bottom of the screen in its place (data-pinned). */
+  @media (width < 48rem) {
+    .mrc-lift,
+    :global(body:has([data-booking-bar][data-pinned])) .mrc-root {
       --mrc-b: calc(64px + 0.75rem + env(safe-area-inset-bottom, 0px));
     }
   }
@@ -246,7 +356,7 @@ const suggestions = [
     position: fixed;
     right: 1rem;
     bottom: var(--mrc-b);
-    z-index: 55;
+    z-index: var(--z-chat-launcher);
     display: grid;
     place-items: center;
     width: var(--mrc-size);
@@ -258,6 +368,11 @@ const suggestions = [
     color: var(--brand-ink);
     box-shadow: 0 0 0 2px var(--bg);
     cursor: pointer;
+    transition:
+      transform var(--dur) var(--ease-out),
+      background-color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   /* The launcher floats over hero and dark bands, so it carries its own
      two-tone ring instead of the page ring tuned for --bg. */
@@ -266,8 +381,24 @@ const suggestions = [
     outline-offset: 3px;
     box-shadow: 0 0 0 3px var(--bg);
   }
-  .mrc-launcher:hover {
-    background: color-mix(in oklab, var(--brand) 88%, var(--ink));
+  /* Round by the owner's choice, but it presses like every other button:
+     rises under a pointer, shrinks under a finger or click. */
+  @media (hover: hover) {
+    .mrc-launcher:hover {
+      background: color-mix(in oklab, var(--brand) 88%, var(--ink));
+      transform: translateY(-2px);
+    }
+  }
+  .mrc-launcher:active {
+    transform: scale(0.92);
+    transition-duration: var(--dur-fast);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mrc-launcher,
+    .mrc-launcher:hover,
+    .mrc-launcher:active {
+      transform: none;
+    }
   }
   .mrc-icon-open {
     display: none;
@@ -283,7 +414,7 @@ const suggestions = [
     position: fixed;
     right: 1rem;
     bottom: calc(var(--mrc-b) + var(--mrc-size) + 0.75rem);
-    z-index: 60;
+    z-index: var(--z-chat-panel);
     display: flex;
     flex-direction: column;
     width: min(380px, calc(100vw - 2rem));
@@ -293,11 +424,11 @@ const suggestions = [
     background: var(--bg);
     color: var(--ink);
     border: 2px solid var(--ink);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
+    box-shadow: 6px 6px 0 0 var(--ink); /* the site's hard offset shadow */
     font-size: 1rem;
     line-height: 1.5;
   }
-  @media (max-width: 767.98px) {
+  @media (width < 48rem) {
     .mrc-panel {
       inset: 0;
       width: 100%;
@@ -313,6 +444,11 @@ const suggestions = [
     }
     .mrc-tabs {
       padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    /* See the focusin handler: room for the booking form above the keyboard. */
+    .mrc-panel.mrc-form-typing .mrc-composer,
+    .mrc-panel.mrc-form-typing .mrc-tabs {
+      display: none;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -416,7 +552,8 @@ const suggestions = [
     outline-offset: 3px;
   }
 
-  .mrc-close {
+  .mrc-close,
+  .mrc-root :global(.mrc-close) {
     display: grid;
     flex: none;
     place-items: center;
@@ -428,10 +565,12 @@ const suggestions = [
     color: inherit;
     cursor: pointer;
   }
-  .mrc-close:hover {
+  .mrc-close:hover,
+  .mrc-root :global(.mrc-close:hover) {
     border-color: currentColor;
   }
-  .mrc-text-btn {
+  .mrc-text-btn,
+  .mrc-root :global(.mrc-text-btn) {
     min-height: 44px;
     padding: 0 0.75rem;
     border: 2px solid transparent;
@@ -444,7 +583,8 @@ const suggestions = [
     text-underline-offset: 4px;
     cursor: pointer;
   }
-  .mrc-text-btn:hover {
+  .mrc-text-btn:hover,
+  .mrc-root :global(.mrc-text-btn:hover) {
     border-color: currentColor;
   }
 
@@ -465,6 +605,21 @@ const suggestions = [
   }
   .mrc-ask:hover {
     background: color-mix(in oklab, var(--surface) 85%, var(--ink));
+  }
+  /* Home-tab rows, suggestion chips and tabs: a press tints them a step
+     darker than hover, so a tap on a phone (no hover) still answers. */
+  .mrc-ask,
+  .mrc-link-row,
+  .mrc-chip,
+  .mrc-tab {
+    transition: background-color var(--dur), color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .mrc-ask:active,
+  .mrc-link-row:active,
+  .mrc-tab:active {
+    background: color-mix(in oklab, var(--ink) 12%, var(--surface));
   }
   .mrc-ask-text {
     display: flex;
@@ -587,6 +742,172 @@ const suggestions = [
     color: var(--ink);
     font-size: 0.9375rem;
   }
+  /* ---- Booking form card (built from a template, so styled globally under
+     the thread). Reuses the site's .field / .choice / .btn look, sized down
+     for the 380px panel. */
+  .mrc-thread :global(.mrc-book) {
+    align-self: stretch;
+    padding: 0.875rem 0.875rem 0.75rem;
+    border: 2px solid var(--ink);
+    border-top-width: 6px;
+    border-top-color: var(--brand);
+    background: var(--bg);
+    color: var(--ink);
+    scroll-margin-top: 0.75rem;
+  }
+  .mrc-thread :global(.mrc-book-head) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: -0.25rem -0.5rem 0.5rem 0;
+  }
+  .mrc-thread :global(.mrc-book-title) {
+    margin: 0.5rem 0 0;
+    font-size: 1.625rem;
+    line-height: 1;
+  }
+  .mrc-thread :global(.mrc-book-title:focus) {
+    outline: none;
+  }
+  .mrc-thread :global(.mrc-book-title:focus-visible) {
+    outline: 3px solid var(--brand-text);
+    outline-offset: 3px;
+  }
+  .mrc-thread :global(.mrc-book-set) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .mrc-thread :global(.mrc-book-choices) {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .mrc-thread :global(.mrc-book .choice) {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    font-size: 1rem;
+  }
+  .mrc-thread :global(.mrc-book-row) {
+    margin-top: 0.875rem;
+  }
+  .mrc-thread :global(.mrc-book label),
+  .mrc-thread :global(.mrc-book legend) {
+    font-size: 0.8125rem;
+  }
+  .mrc-thread :global(.mrc-book input),
+  .mrc-thread :global(.mrc-book select) {
+    min-height: 44px;
+    font-size: 1rem; /* 16px keeps phones from zooming in on focus */
+  }
+  /* Same look as .field's wrong-field rule in global.css (red border plus a
+     bar down the left edge); repeated here because the chat's scoped field
+     styles outrank that layer. */
+  .mrc-thread :global(.mrc-book [aria-invalid='true']) {
+    border-color: var(--brand-text);
+    box-shadow: inset 4px 0 0 var(--brand-text);
+  }
+  .mrc-thread :global(.mrc-book-hint) {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .mrc-thread :global(.mrc-book-err) {
+    margin: 0.25rem 0 0;
+    color: var(--brand-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .mrc-thread :global(.mrc-book-btn) {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 1rem;
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+  }
+  .mrc-thread :global(.mrc-book-btn:disabled) {
+    cursor: wait;
+    opacity: 0.7;
+    transform: none;
+  }
+  .mrc-thread :global(.mrc-book-picked) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0 0.5rem 0.75rem;
+    border-left: 4px solid var(--brand);
+    background: var(--surface);
+  }
+  .mrc-thread :global(.mrc-book-picked-text) {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    min-width: 0;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .mrc-thread :global(.mrc-book-picked-label) {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .mrc-thread :global(.mrc-book-trap) {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .mrc-thread :global(.mrc-book-turnstile) {
+    margin-top: 1rem;
+  }
+  .mrc-thread :global(.mrc-book-fine),
+  .mrc-thread :global(.mrc-book-alt) {
+    margin: 0.875rem 0 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+  .mrc-thread :global(.mrc-book-alert) {
+    margin: 0.75rem 0 0;
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid var(--brand-text);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .mrc-thread :global(.mrc-book-done h3) {
+    margin: 0.25rem 0 0.5rem;
+    font-size: 1.625rem;
+    line-height: 1;
+  }
+  .mrc-thread :global(.mrc-book-done p) {
+    margin: 0.375rem 0 0;
+  }
+  .mrc-thread :global(.mrc-book-done .btn) {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 0.875rem;
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+  }
+  .mrc-thread :global(.mrc-book-stub) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+  }
+  .mrc-thread :global(.mrc-book-stub .mrc-text-btn) {
+    padding-inline: 0.5rem;
+    margin-right: -0.5rem;
+  }
+
   .mrc-a,
   .mrc-root :global(.mrc-a) {
     color: inherit;
@@ -633,6 +954,10 @@ const suggestions = [
   }
   .mrc-chip:hover {
     background: var(--ink);
+    color: var(--bg);
+  }
+  .mrc-chip:active {
+    background: color-mix(in oklab, var(--ink) 80%, var(--bg));
     color: var(--bg);
   }
 
@@ -789,6 +1114,35 @@ const suggestions = [
     min-height: 44px;
     padding: 0.5rem 0;
   }
+  /* Call: and Email: on their own lines, each kept on one line. The text
+     shrinks a little in a narrow panel so the address never wraps. */
+  .mrc-contact-lines {
+    container-type: inline-size;
+  }
+  .mrc-contact-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    white-space: nowrap;
+    font-size: min(1em, 5.3cqi);
+  }
+  .mrc-contact-line dt {
+    flex: none;
+    min-width: 4.6em;
+    font-size: 0.8125em;
+  }
+  .mrc-contact-line dd {
+    overflow-wrap: normal;
+  }
+  @supports not (width: 1cqi) {
+    .mrc-contact-line {
+      flex-wrap: wrap;
+      white-space: normal;
+    }
+    .mrc-contact-line dd {
+      overflow-wrap: anywhere;
+    }
+  }
 
   .mrc-tabs {
     display: grid;
@@ -843,15 +1197,39 @@ const suggestions = [
 </style>
 
 <script>
+  import { FIELD_MESSAGES, fixFieldsMessage, isPhoneWellFormed, suitsAudience } from '../lib/booking-rules';
+  import { WHO, type Who } from '../lib/contracts';
+
   type View = 'home' | 'messages' | 'help';
-  type Kind = 'user' | 'assistant' | 'note';
+  type Kind = 'user' | 'assistant' | 'note' | 'form' | 'event';
+  type FormStatus = 'open' | 'closed' | 'booked';
+  interface Booked {
+    /** "BJJ (All Levels)" */
+    name: string;
+    /** "Thursday, December 10, 6:30pm to 7:30pm" */
+    when: string;
+    /** "Wednesday, December 16" */
+    weekEnds: string;
+    /**
+     * "/booking/<token>/". Kept in memory for this page only and never saved:
+     * the page it opens shows the booker's name, email and child's details.
+     */
+    manageUrl?: string;
+  }
   interface Item {
     kind: Kind;
+    /** Message text, or for an "event" the bracketed note sent to the assistant. */
     text: string;
     /** Left out of what is sent to the server (no reply was received for it). */
     skip?: boolean;
     notSent?: boolean;
     call?: boolean;
+    /** On an assistant turn: the booking form was shown with this reply. */
+    form?: boolean;
+    /** On a "form" item: which form, and where it got to. Never any personal details. */
+    id?: string;
+    status?: FormStatus;
+    booked?: Booked;
   }
   interface Saved {
     items: Item[];
@@ -867,12 +1245,35 @@ const suggestions = [
     slugs: Set<string>;
     phoneHref: string;
   }
+  /** A bookable class, as /api/chat's "form" event and /api/slots send it. */
+  interface FormSlot {
+    date: string;
+    start: string;
+    end: string;
+    name: string;
+    program: string;
+    day: string;
+    time: string;
+    /** "BJJ (All Levels) · Gi": the name with its style (classLabel). Missing from older servers. */
+    label?: string;
+  }
+  interface FormPayload {
+    slots: FormSlot[];
+    prefill: { who?: Who; slot?: { date: string; start: string; name: string } };
+    turnstileSiteKey?: string;
+    renderedAt: number;
+  }
 
   const STORE_KEY = 'mrc-chat-v1';
   const MAX_ITEMS = 24;
   const MAX_CHARS = 1000;
+  // Room the server allows in a visitor turn, beyond what was typed, for the
+  // bracketed booking notes (MAX_USER_CHARS in src/pages/api/chat.ts).
+  const MAX_NOTE_CHARS = 280;
   const INPUT_MAX_HEIGHT = 112;
   const VIEWS: View[] = ['home', 'messages', 'help'];
+  const FORM_SHOWN_NOTE = '[The booking form was shown in the chat]';
+  const FORM_LEAD_IN = 'Here is the booking form.';
 
   const TEXT = {
     generic: 'Sorry, something went wrong on our side. Please try again, or call us.',
@@ -883,16 +1284,46 @@ const suggestions = [
     cutShort: 'That answer was cut short. Ask me to carry on, or call us.',
   };
 
-  const mobile = window.matchMedia('(max-width: 767.98px)');
+  const mobile = window.matchMedia('(width < 48rem)');
 
-  function isItem(value: unknown): value is Item {
-    const item = value as Item;
-    return (
-      !!item &&
-      typeof item === 'object' &&
-      (item.kind === 'user' || item.kind === 'assistant' || item.kind === 'note') &&
-      typeof item.text === 'string'
-    );
+  const isStr = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
+
+  /**
+   * Read one stored item, keeping only known fields. A form comes back as a
+   * stub or a confirmation: its classes and anything typed into it are never
+   * stored, so a form restored after a page change is never stale or prefilled.
+   */
+  function readItem(value: unknown): Item | null {
+    const raw = value as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object' || !isStr(raw.text, 4000)) return null;
+    const kind = raw.kind;
+    if (kind === 'user' || kind === 'assistant' || kind === 'note') {
+      const item: Item = { kind, text: raw.text };
+      if (raw.skip === true) item.skip = true;
+      if (raw.notSent === true) item.notSent = true;
+      if (raw.call === true) item.call = true;
+      if (kind === 'assistant' && raw.form === true) item.form = true;
+      return item;
+    }
+    if (kind === 'event') {
+      return /^\[[^\]\n]{1,200}\]$/.test(raw.text) ? { kind, text: raw.text } : null;
+    }
+    if (kind === 'form' && isStr(raw.id, 40)) {
+      const b = raw.booked as Record<string, unknown> | undefined;
+      // The manage link is never stored (see save), so a restored card points
+      // to the confirmation email instead.
+      if (raw.status === 'booked' && b && isStr(b.name) && isStr(b.when) && isStr(b.weekEnds)) {
+        return {
+          kind,
+          text: '',
+          id: raw.id,
+          status: 'booked',
+          booked: { name: b.name, when: b.when, weekEnds: b.weekEnds },
+        };
+      }
+      return { kind, text: '', id: raw.id, status: 'closed' };
+    }
+    return null;
   }
 
   function load(): Saved {
@@ -901,8 +1332,9 @@ const suggestions = [
       const raw = sessionStorage.getItem(STORE_KEY);
       if (!raw) return fresh;
       const data = JSON.parse(raw);
+      const items = Array.isArray(data?.items) ? data.items.map(readItem) : [];
       return {
-        items: Array.isArray(data?.items) ? data.items.filter(isItem).slice(-MAX_ITEMS) : [],
+        items: items.filter((i: Item | null): i is Item => i !== null).slice(-MAX_ITEMS),
         open: data?.open === true,
         view: VIEWS.includes(data?.view) ? data.view : 'home',
       };
@@ -911,9 +1343,50 @@ const suggestions = [
     }
   }
 
+  /** Check the shape of a form payload from the server before drawing anything from it. */
+  function readPayload(value: unknown): FormPayload | null {
+    const raw = value as Record<string, unknown> | null;
+    if (!raw || !Array.isArray(raw.slots) || typeof raw.renderedAt !== 'number') return null;
+    const slots = (raw.slots as Record<string, unknown>[]).filter(
+      (s) =>
+        !!s &&
+        /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) &&
+        /^\d{2}:\d{2}$/.test(String(s.start)) &&
+        isStr(s.end, 5) &&
+        isStr(s.name, 80) &&
+        isStr(s.program, 40) &&
+        isStr(s.day) &&
+        isStr(s.time) &&
+        (s.label === undefined || isStr(s.label, 120)),
+    ) as unknown as FormSlot[];
+    if (!slots.length) return null;
+    const p = (raw.prefill ?? {}) as Record<string, unknown>;
+    const prefill: FormPayload['prefill'] = {};
+    if ((WHO as readonly string[]).includes(p.who as string)) prefill.who = p.who as Who;
+    const ps = p.slot as Record<string, unknown> | undefined;
+    if (ps && slots.some((s) => s.date === ps.date && s.start === ps.start && s.name === ps.name)) {
+      prefill.slot = { date: String(ps.date), start: String(ps.start), name: String(ps.name) };
+    }
+    return {
+      slots,
+      prefill,
+      renderedAt: raw.renderedAt,
+      ...(isStr(raw.turnstileSiteKey) && raw.turnstileSiteKey ? { turnstileSiteKey: raw.turnstileSiteKey } : {}),
+    };
+  }
+
+  const longDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  /** "Thursday, December 10" for "2026-12-10", plus `days` days. */
+  function dateLabel(iso: string, days = 0): string {
+    const [y, m, d] = iso.split('-').map(Number);
+    return longDate.format(new Date(Date.UTC(y, m - 1, d + days)));
+  }
+
   function save(state: Saved) {
     try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify(state));
+      // The manage link opens a page with the booker's personal details, so it
+      // stays in memory and is left out of what is stored.
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(state, (key, v) => (key === 'manageUrl' ? undefined : v)));
     } catch {
       // Storage can be unavailable (private mode, quota); the chat still works for this page.
     }
@@ -991,7 +1464,7 @@ const suggestions = [
   function makeLinker(digits: string, host: string, slugs: string[]): Linker {
     const [a, b, c] = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6)];
     const h = host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pages = 'schedule|free-week|first-class|coaches|contact|drop-in|privacy';
+    const pages = 'schedule|free-week|first-class|coaches|contact|privacy';
     const re = new RegExp(
       `(https://www\\.google\\.com/maps[^\\s<>"'\\]]*)` +
         `|((?:https?://(?:www\\.)?${h})?/(?:(?:${pages})/?|programs/(?:[a-z0-9-]+/?)?)(?![\\w/-]))` +
@@ -1036,6 +1509,351 @@ const suggestions = [
     if (last < text.length) parent.append(text.slice(last));
   }
 
+  // ---- The booking form -------------------------------------------------
+
+  interface TurnstileApi {
+    render(el: HTMLElement, opts: { sitekey: string; theme?: string }): string;
+    getResponse(id: string): string | undefined;
+    reset(id: string): void;
+  }
+  let turnstileLoad: Promise<TurnstileApi | null> | null = null;
+
+  /** Load Cloudflare Turnstile once, only when a form needs it. */
+  function loadTurnstile(): Promise<TurnstileApi | null> {
+    const w = window as Window & { turnstile?: TurnstileApi };
+    if (w.turnstile) return Promise.resolve(w.turnstile);
+    turnstileLoad ??= new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.onload = () => resolve(w.turnstile ?? null);
+      script.onerror = () => {
+        turnstileLoad = null;
+        resolve(null);
+      };
+      document.head.append(script);
+    });
+    return turnstileLoad;
+  }
+
+  /** The open classes from the server, for a form the visitor opens without the assistant. */
+  async function fetchSlots(): Promise<{ payload: FormPayload | null; error: string }> {
+    try {
+      const res = await fetch('/api/slots', { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+      const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+      const payload = data?.ok === true ? readPayload(data) : null;
+      if (payload) return { payload, error: '' };
+      return {
+        payload: null,
+        error: typeof data?.error === 'string' && data.error ? data.error : 'We could not load the class list. Please try again, or call us.',
+      };
+    } catch {
+      return { payload: null, error: 'We could not reach the academy. Check your connection and try again, or call us.' };
+    }
+  }
+
+  // FIELD_MESSAGES, the phone rule and who suits which class come from
+  // src/lib/booking-rules.ts, shared with /free-week/ and the server.
+  const STAGE_OF: Record<string, 1 | 2> = { who: 1, slot: 1 };
+
+  interface BookingFormHooks {
+    onBooked(booked: Booked, note: string): void;
+    onClose(): void;
+  }
+  interface BookingForm {
+    id: string;
+    el: HTMLElement;
+    focus(): void;
+    /** Take a newer class list and suggestion from the assistant, keeping what was typed. */
+    update(next: FormPayload): void;
+  }
+
+  // POST /api/book turns away a form sent sooner than this after it was issued
+  // (MIN_FILL_MS there). With the class prefilled and phone autofill, a person
+  // can be quicker than that in the chat, so the button waits out the rest.
+  const MIN_FILL_MS = 3000;
+  const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+  let formCount = 0;
+
+  /**
+   * Build one booking form from the template. Everything typed stays in these
+   * inputs and goes only to POST /api/book; nothing of it is stored or sent to
+   * the assistant. The class list comes from the server and can be refreshed
+   * from /api/slots when a class has just gone.
+   */
+  function buildBookingForm(template: HTMLTemplateElement, initial: FormPayload, hooks: BookingFormHooks): BookingForm {
+    const uid = `${Date.now().toString(36)}${++formCount}`;
+    const el = (template.content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
+    for (const node of [el, ...el.querySelectorAll<HTMLElement>('*')]) {
+      for (const attr of ['id', 'for', 'aria-describedby', 'aria-labelledby']) {
+        const v = node.getAttribute(attr);
+        if (v?.includes('__')) node.setAttribute(attr, v.replaceAll('__', uid));
+      }
+    }
+
+    const f = <T extends Element>(sel: string) => el.querySelector<T>(sel)!;
+    const form = f<HTMLFormElement>('[data-f-form]');
+    const stages = [f<HTMLElement>('[data-f-stage="1"]'), f<HTMLElement>('[data-f-stage="2"]')];
+    const slotSelect = f<HTMLSelectElement>('[data-f-slot]');
+    const alertBox = f<HTMLElement>('[data-f-alert]');
+    const submit = f<HTMLButtonElement>('[data-f-submit]');
+    const change = f<HTMLButtonElement>('[data-f-change]');
+    const pickedClass = f<HTMLElement>('[data-f-picked-class]');
+    const pickedWhen = f<HTMLElement>('[data-f-picked-when]');
+    const turnstileBox = f<HTMLElement>('[data-f-turnstile]');
+    const title = f<HTMLElement>('.mrc-book-title');
+    const submitLabel = submit.textContent?.trim() ?? '';
+
+    let payload = initial;
+    // When the form arrived, by this browser's clock (renderedAt is the
+    // server's), to wait out the minimum fill time.
+    const issuedAt = Date.now();
+    let stage: 1 | 2 = 1;
+    let busy = false;
+    let turnstileId: string | null = null;
+
+    const value = (name: string) => String(new FormData(form).get(name) ?? '').trim();
+    const who = () => value('who') as Who | '';
+    const slotKey = (s: { date: string; start: string; name: string }) => `${s.date}T${s.start}|${s.name}`;
+    const chosen = () => payload.slots.find((s) => slotKey(s) === slotSelect.value);
+
+    /** Fill the class list for the chosen person, grouped by day, keeping the choice when it still fits. */
+    function fillSlots(keep = slotSelect.value) {
+      const w = who();
+      const placeholder = new Option(w ? 'Choose a class' : 'Choose who is training first', '');
+      const groups = new Map<string, HTMLOptGroupElement>();
+      for (const s of payload.slots) {
+        if (!suitsAudience(s.program, w)) continue;
+        let group = groups.get(s.day);
+        if (!group) {
+          group = document.createElement('optgroup');
+          group.label = s.day;
+          groups.set(s.day, group);
+        }
+        group.append(new Option(`${s.time}, ${s.label ?? s.name}`, slotKey(s)));
+      }
+      slotSelect.replaceChildren(placeholder, ...groups.values());
+      slotSelect.value = keep && [...slotSelect.options].some((o) => o.value === keep) ? keep : '';
+    }
+
+    function clearErrors() {
+      alertBox.hidden = true;
+      alertBox.textContent = '';
+      for (const node of el.querySelectorAll<HTMLElement>('[data-f-error]')) {
+        node.hidden = true;
+        node.textContent = '';
+      }
+      for (const node of el.querySelectorAll('[aria-invalid]')) node.removeAttribute('aria-invalid');
+    }
+
+    function fieldError(name: string, message: string) {
+      const slot = el.querySelector<HTMLElement>(`[data-f-error="${name}"]`);
+      if (slot) {
+        slot.textContent = message;
+        slot.hidden = false;
+      }
+      const input = form.querySelector<HTMLElement>(`[name="${name}"]`);
+      if (input && input.getAttribute('type') !== 'radio') input.setAttribute('aria-invalid', 'true');
+    }
+
+    function focusField(name: string) {
+      (
+        form.querySelector<HTMLElement>(`[name="${name}"]:checked`) ??
+        form.querySelector<HTMLElement>(`[name="${name}"]:not(:disabled)`)
+      )?.focus();
+    }
+
+    function showAlert(message: string) {
+      alertBox.textContent = message;
+      alertBox.hidden = false;
+    }
+
+    function showStage(next: 1 | 2, focus: boolean) {
+      stage = next;
+      stages.forEach((node, i) => (node.hidden = i + 1 !== next));
+      if (next === 2) {
+        const s = chosen();
+        const child = who() !== 'adult';
+        for (const node of el.querySelectorAll<HTMLElement>('[data-f-child]')) {
+          node.hidden = !child;
+          node.querySelector('input')!.required = child;
+        }
+        if (s) {
+          pickedClass.textContent = s.label ?? s.name;
+          pickedWhen.textContent = `${s.day.replace(/^(Today|Tomorrow), /, '$1, ')}, ${s.time}`;
+        }
+        if (payload.turnstileSiteKey && turnstileId === null) {
+          turnstileBox.hidden = false;
+          const key = payload.turnstileSiteKey;
+          void loadTurnstile().then((api) => {
+            if (api && turnstileId === null) turnstileId = api.render(turnstileBox, { sitekey: key, theme: 'light' });
+          });
+        }
+        if (focus) f<HTMLInputElement>('[name="firstName"]').focus();
+      } else if (focus) {
+        (form.querySelector<HTMLElement>('[name="who"]:checked') ? slotSelect : form.querySelector<HTMLElement>('[name="who"]'))?.focus();
+      }
+    }
+
+    /** Client-side checks, as on /free-week/. Returns the names of the bad fields. */
+    function check(): string[] {
+      clearErrors();
+      if (stage === 1) {
+        const bad: string[] = [];
+        if (!who()) bad.push('who');
+        if (!chosen()) bad.push('slot');
+        return bad;
+      }
+      const bad = [...stages[1].querySelectorAll<HTMLInputElement>('input, select')]
+        .filter((i) => !i.closest('[hidden]') && !i.closest('[aria-hidden="true"]') && !i.checkValidity())
+        .map((i) => i.name);
+      const phone = value('phone');
+      if (phone && !isPhoneWellFormed(phone) && !bad.includes('phone')) bad.push('phone');
+      return [...new Set(bad)];
+    }
+
+    function report(bad: string[]) {
+      for (const name of bad) fieldError(name, FIELD_MESSAGES[name as keyof typeof FIELD_MESSAGES] ?? 'Please check this field.');
+      // Stage 1's messages sit right under their question and announce
+      // themselves; repeating them in the alert showed the same line twice.
+      if (stage === 2) showAlert(fixFieldsMessage(bad.length));
+      focusField(bad[0]);
+    }
+
+    function setBusy(on: boolean) {
+      busy = on;
+      submit.disabled = on;
+      change.disabled = on;
+      submit.textContent = on ? 'Booking…' : submitLabel;
+      form.setAttribute('aria-busy', String(on));
+    }
+
+    async function book() {
+      const s = chosen();
+      if (!s) return showStage(1, true);
+      const turnstile = (window as Window & { turnstile?: TurnstileApi }).turnstile;
+      const body = {
+        who: who(),
+        classDate: s.date,
+        classStart: s.start,
+        className: s.name,
+        firstName: value('firstName'),
+        lastName: value('lastName'),
+        email: value('email'),
+        phone: value('phone'),
+        childName: value('childName'),
+        childAge: value('childAge'),
+        experience: value('experience'),
+        website: value('website'),
+        renderedAt: payload.renderedAt,
+        turnstileToken: turnstile && turnstileId !== null ? (turnstile.getResponse(turnstileId) ?? '') : '',
+      };
+
+      setBusy(true);
+      const wait = issuedAt + MIN_FILL_MS + 250 - Date.now();
+      if (wait > 0) await sleep(wait);
+      try {
+        const res = await fetch('/api/book', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(body),
+          credentials: 'same-origin',
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          manageUrl?: string;
+          error?: string;
+          fields?: Record<string, string>;
+        };
+        if (res.ok && data.ok && typeof data.manageUrl === 'string' && /^\/booking\/[\w-]+\/$/.test(data.manageUrl)) {
+          const when = `${dateLabel(s.date)}, ${s.time}`;
+          hooks.onBooked(
+            { name: s.name, when, weekEnds: dateLabel(s.date, 6), manageUrl: data.manageUrl },
+            `[The visitor booked ${s.name} on ${dateLabel(s.date)} at ${s.time.split(' to ')[0]} through the form]`,
+          );
+          return;
+        }
+
+        const fields = data.fields ?? {};
+        const names = Object.keys(fields);
+        // The class went while they were typing: fetch the current list so they
+        // can pick another without retyping anything.
+        if (res.status === 409 && fields.slot) {
+          const fresh = await fetchSlots();
+          if (fresh.payload) {
+            payload = { ...fresh.payload, renderedAt: payload.renderedAt };
+            fillSlots('');
+          }
+        }
+        const earliest = Math.min(2, ...names.map((n) => STAGE_OF[n] ?? 2)) as 1 | 2;
+        if (names.length && earliest !== stage) showStage(earliest, false);
+        clearErrors();
+        for (const name of names) fieldError(name, fields[name]);
+        showAlert(data.error ?? 'We could not complete your booking. Please try again.');
+        if (names.length) focusField(names.find((n) => (STAGE_OF[n] ?? 2) === earliest)!);
+      } catch {
+        showAlert('We could not reach the academy. Check your connection and try again.');
+      }
+      if (turnstile && turnstileId !== null) turnstile.reset(turnstileId);
+      setBusy(false);
+    }
+
+    // Prefill from the assistant (already checked against the open classes on
+    // the server). With both who and the class known, go straight to details.
+    if (payload.prefill.who) {
+      form.querySelector<HTMLInputElement>(`[name="who"][value="${payload.prefill.who}"]`)!.checked = true;
+    }
+    fillSlots(payload.prefill.slot ? slotKey(payload.prefill.slot) : '');
+    showStage(payload.prefill.who && chosen() ? 2 : 1, false);
+
+    for (const radio of form.querySelectorAll<HTMLInputElement>('[name="who"]')) {
+      radio.addEventListener('change', () => {
+        fillSlots();
+        el.querySelector<HTMLElement>('[data-f-error="who"]')!.hidden = true;
+      });
+    }
+    f<HTMLButtonElement>('[data-f-next]').addEventListener('click', () => {
+      const bad = check();
+      if (bad.length) report(bad);
+      else showStage(2, true);
+    });
+    change.addEventListener('click', () => {
+      clearErrors();
+      showStage(1, true);
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const bad = check();
+      if (bad.length) return report(bad);
+      if (stage === 1) return showStage(2, true);
+      void book();
+    });
+    f<HTMLButtonElement>('[data-f-close]').addEventListener('click', () => {
+      if (!busy) hooks.onClose();
+    });
+
+    /**
+     * The assistant opened the form again while this one is live (say, "can I
+     * do Thursday instead?"): take the fresh class list and its suggestion,
+     * and keep everything typed. The older renderedAt is kept, as the visitor
+     * has been filling this form in since then.
+     */
+    function update(next: FormPayload) {
+      if (busy) return;
+      payload = { ...next, renderedAt: Math.min(payload.renderedAt, next.renderedAt) };
+      if (next.prefill.who) {
+        form.querySelector<HTMLInputElement>(`[name="who"][value="${next.prefill.who}"]`)!.checked = true;
+      }
+      fillSlots(next.prefill.slot ? slotKey(next.prefill.slot) : slotSelect.value);
+      clearErrors();
+      showStage(who() && chosen() ? 2 : 1, false);
+    }
+
+    return { id: uid, el, focus: () => title.focus(), update };
+  }
+
   // ---- The chat ----------------------------------------------------------
 
   interface Chat {
@@ -1063,6 +1881,8 @@ const suggestions = [
     const stopBtn = q<HTMLButtonElement>('[data-mrc-stop]');
     const resetBtn = q<HTMLButtonElement>('[data-mrc-reset]');
     const label = launcher.querySelector<HTMLElement>('[data-mrc-launcher-label]');
+    const formTemplate = q<HTMLTemplateElement>('[data-mrc-book-template]');
+    const canBook = root.dataset.mrcBooking === 'true';
 
     const phoneDisplay = root.dataset.mrcPhoneDisplay ?? '';
     const linker = makeLinker(
@@ -1076,6 +1896,10 @@ const suggestions = [
     let controller: AbortController | null = null;
     // Bumped by "Start over" so a reply still in flight cannot write into the new conversation.
     let epoch = 0;
+    // The one live booking form, if any. Its element is reused across re-renders
+    // so whatever the visitor has typed survives other messages arriving.
+    let liveForm: { id: string; form: BookingForm } | null = null;
+    let loadingForm = false;
 
     const persist = () => save(state);
 
@@ -1101,7 +1925,9 @@ const suggestions = [
       thread.scrollTop = Math.max(0, thread.scrollTop + gap - 16);
     };
 
-    function renderItem(item: Item): HTMLElement {
+    function renderItem(item: Item): HTMLElement | null {
+      if (item.kind === 'event') return null;
+      if (item.kind === 'form') return renderForm(item);
       if (item.kind === 'note') {
         const note = el('p', 'mrc-note', item.text);
         if (item.call && linker.phoneHref.length > 6) {
@@ -1112,6 +1938,8 @@ const suggestions = [
         }
         return note;
       }
+      // A reply that was only the booking form has no bubble of its own.
+      if (item.kind === 'assistant' && item.text.trim() === '') return null;
       const bubble = el('div', `mrc-msg mrc-msg-${item.kind}`);
       bubble.append(el('span', 'mrc-sr', item.kind === 'user' ? 'You: ' : 'Assistant: '));
       const body = el('span', 'mrc-msg-body');
@@ -1122,10 +1950,138 @@ const suggestions = [
       return bubble;
     }
 
+    function renderForm(item: Item): HTMLElement {
+      const current = liveForm;
+      if (item.status === 'open' && current && current.id === item.id) return current.form.el;
+      if (item.status === 'booked' && item.booked) {
+        const b = item.booked;
+        const card = el('section', 'mrc-book mrc-book-done');
+        card.setAttribute('aria-labelledby', `mrcd-${item.id}`);
+        const heading = el('h3', '', 'You are booked in');
+        heading.id = `mrcd-${item.id}`;
+        heading.tabIndex = -1;
+        heading.dataset.mrcDone = item.id;
+        const what = el('p');
+        what.append(el('strong', '', b.name), el('br'), b.when);
+        card.append(
+          heading,
+          what,
+          el('p', '', `Your free week runs until ${b.weekEnds}. Come to any class for your program in that time.`),
+        );
+        if (b.manageUrl) {
+          const link = el('a', 'btn btn-outline', 'See or cancel your booking');
+          link.href = b.manageUrl;
+          card.append(el('p', '', 'We have emailed your confirmation. It has the same link if you need to cancel.'), link);
+        } else {
+          card.append(el('p', '', 'We have emailed your confirmation. Use the link in that email to see or cancel your booking.'));
+        }
+        return card;
+      }
+      const stub = el('div', 'mrc-note mrc-book-stub');
+      stub.append(el('span', '', 'Booking form closed.'));
+      if (canBook) {
+        const again = el('button', 'mrc-text-btn', 'Open it again');
+        again.type = 'button';
+        again.addEventListener('click', () => void openFromMenu(false));
+        stub.append(again);
+      }
+      return stub;
+    }
+
     function commit() {
       if (state.items.length > MAX_ITEMS) state.items = state.items.slice(-MAX_ITEMS);
-      itemsEl.replaceChildren(...state.items.map(renderItem));
+      const liveId = liveForm?.id;
+      if (liveId && !state.items.some((i) => i.kind === 'form' && i.id === liveId && i.status === 'open')) liveForm = null;
+      itemsEl.replaceChildren(...state.items.map(renderItem).filter((n): n is HTMLElement => n !== null));
       persist();
+    }
+
+    /** Scroll the thread so the top of an element sits near the top. */
+    function scrollToTop(node: Element) {
+      const gap = node.getBoundingClientRect().top - thread.getBoundingClientRect().top;
+      thread.scrollTop = Math.max(0, thread.scrollTop + gap - 12);
+    }
+
+    /**
+     * Show the booking form at the end of the conversation. Only one is live at
+     * a time: when one already is, it moves down and takes the new class list
+     * and suggestion, keeping whatever the visitor has typed into it.
+     */
+    function showForm(payload: FormPayload, focus: boolean) {
+      const current = liveForm;
+      const existing = current && state.items.find((i) => i.kind === 'form' && i.id === current.id && i.status === 'open');
+      if (current && existing) {
+        current.form.update(payload);
+        state.items.splice(state.items.indexOf(existing), 1);
+        state.items.push(existing);
+        commit();
+        syncChrome();
+        scrollToTop(current.form.el);
+        if (focus) current.form.focus();
+        return;
+      }
+      for (const item of state.items) if (item.kind === 'form' && item.status === 'open') item.status = 'closed';
+      const item: Item = { kind: 'form', text: '', id: '', status: 'open' };
+      const form = buildBookingForm(formTemplate, payload, {
+        onBooked(booked, note) {
+          item.status = 'booked';
+          item.booked = booked;
+          state.items.push({ kind: 'event', text: note });
+          liveForm = null;
+          commit();
+          const heading = itemsEl.querySelector<HTMLElement>(`[data-mrc-done="${item.id}"]`);
+          if (heading) {
+            scrollToTop(heading.parentElement!);
+            heading.focus();
+          }
+          announce(`You are booked in for ${booked.name}, ${booked.when}. We have emailed your confirmation.`);
+        },
+        onClose() {
+          item.status = 'closed';
+          state.items.push({ kind: 'event', text: '[The visitor closed the booking form without booking]' });
+          liveForm = null;
+          commit();
+          announce('Booking form closed.');
+          if (online) input.focus();
+          else offlineHeading.focus();
+        },
+      });
+      item.id = form.id;
+      liveForm = { id: item.id, form };
+      state.items.push(item);
+      commit();
+      syncChrome();
+      scrollToTop(form.el);
+      if (focus) form.focus();
+    }
+
+    /**
+     * Open the form without the assistant: from the Home tab, the offline
+     * links or "Open it again". Works while the assistant is offline, as long
+     * as the site can take bookings.
+     */
+    async function openFromMenu(fromMenu: boolean) {
+      showView('messages');
+      if (liveForm) {
+        scrollToTop(liveForm.form.el);
+        liveForm.form.focus();
+        return;
+      }
+      if (loadingForm) return;
+      loadingForm = true;
+      announce('Opening the booking form.');
+      const { payload, error } = await fetchSlots();
+      loadingForm = false;
+      if (payload) {
+        if (fromMenu) state.items.push({ kind: 'event', text: '[The visitor opened the booking form from the chat menu]' });
+        showForm(payload, true);
+      } else {
+        state.items.push({ kind: 'note', text: error, call: true });
+        commit();
+        syncChrome();
+        settleThread();
+        announce(error);
+      }
     }
 
     function syncChrome() {
@@ -1154,18 +2110,62 @@ const suggestions = [
       input.style.overflowY = full > INPUT_MAX_HEIGHT ? 'auto' : 'hidden';
     }
 
-    function wire(): Wire[] {
-      const out: Wire[] = [];
-      for (const item of state.items) {
-        if (item.kind === 'note' || item.skip || item.text.trim() === '') continue;
-        const role = item.kind;
-        if (out.length === 0 && role !== 'user') continue;
-        if (out.length > 0 && out[out.length - 1].role === role) continue;
-        out.push({ role, content: item.text });
+    /** Join bracketed booking notes into one short prefix, newest kept if they run long. */
+    function notePrefix(notes: string[]): string {
+      let text = '';
+      for (const note of [...notes].reverse()) {
+        const next = text ? `${note} ${text}` : note;
+        if (next.length > MAX_NOTE_CHARS) break;
+        text = next;
       }
-      if (out.length > 0 && out[out.length - 1].role === 'user') out.pop();
-      // Alternating and user-first, so an even-length slice still opens with the visitor.
-      return out.slice(-22);
+      return text;
+    }
+
+    /**
+     * The conversation as the server takes it: alternating plain-text turns,
+     * opening with the visitor and ending with the new question. What happened
+     * in a booking form travels as short bracketed notes (never anything typed
+     * into it), all in front of the next visitor message: FORM_SHOWN_NOTE for a
+     * reply that showed the form, then the form's outcome ("booked ...",
+     * "closed ..."). A visitor could type the same words themselves, so
+     * the notes carry no more weight than anything else they say.
+     */
+    function wire(next: string): Wire[] {
+      const out: Wire[] = [];
+      // Notes since the last visitor message that was sent.
+      let pending: string[] = [];
+      for (const item of state.items) {
+        if (item.kind === 'event') {
+          pending.push(item.text);
+          continue;
+        }
+        if (item.kind === 'note' || item.kind === 'form' || item.skip) continue;
+        if (item.kind === 'assistant') {
+          // The reply goes back exactly as the model wrote it, so it never sees a
+          // bracketed note in its own words and learns to type one instead of
+          // calling the tool. A reply that was only the form keeps the lead-in the
+          // brief asks for, so the turns still alternate.
+          const content = item.text.trim() || (item.form ? FORM_LEAD_IN : '');
+          if (!content || out.length === 0 || out[out.length - 1].role === 'assistant') continue;
+          out.push({ role: 'assistant', content });
+          if (item.form) pending.push(FORM_SHOWN_NOTE);
+          continue;
+        }
+        if (item.text.trim() === '' || out[out.length - 1]?.role === 'user') continue;
+        const prefix = notePrefix(pending);
+        pending = [];
+        out.push({ role: 'user', content: prefix ? `${prefix}\n\n${item.text}` : item.text });
+      }
+      // A visitor message left without a reply is dropped; its notes still apply.
+      if (out.length > 0 && out[out.length - 1].role === 'user') {
+        const dropped = out.pop()!.content;
+        const notes = /^(\[[^\]\n]*\](?: \[[^\]\n]*\])*)\n\n/.exec(dropped)?.[1];
+        if (notes) pending.unshift(notes);
+      }
+      const prefix = notePrefix(pending);
+      out.push({ role: 'user', content: prefix ? `${prefix}\n\n${next}` : next });
+      // Alternating and user-first, so an odd-length slice still opens with the visitor.
+      return out.slice(-23);
     }
 
     function focusInView(view: View) {
@@ -1198,7 +2198,9 @@ const suggestions = [
 
     function focusables(): HTMLElement[] {
       return [
-        ...panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), textarea:not([disabled]), summary'),
+        ...panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), summary',
+        ),
       ].filter((node) => node.tabIndex >= 0 && node.getClientRects().length > 0);
     }
 
@@ -1235,7 +2237,6 @@ const suggestions = [
       const text = raw.trim().slice(0, MAX_CHARS);
       if (!text || controller || !online) return;
 
-      const history = wire();
       const user: Item = { kind: 'user', text, skip: true };
       state.items.push(user);
       input.value = '';
@@ -1262,12 +2263,14 @@ const suggestions = [
       let reply = '';
       let lastDelta = '';
       let body: HTMLElement | null = null;
+      // Set when the assistant asked for the booking form; the classes come from the server.
+      let formPayload: FormPayload | null = null;
 
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
-          body: JSON.stringify({ messages: [...history, { role: 'user', content: text }] }),
+          body: JSON.stringify({ messages: wire(text) }),
           credentials: 'same-origin',
           signal: ctrl.signal,
         });
@@ -1301,6 +2304,10 @@ const suggestions = [
               if (stick) scrollDown();
               return false;
             }
+            if (event === 'form') {
+              formPayload = readPayload(payload);
+              return false;
+            }
             if (event === 'done') {
               result.finished = true;
               result.stopReason = typeof payload?.stopReason === 'string' ? payload.stopReason : '';
@@ -1332,12 +2339,13 @@ const suggestions = [
 
       if (myEpoch !== epoch) return;
       controller = null;
-      const kept = reply.trim() !== '';
+      const shown = formPayload as FormPayload | null;
+      const kept = reply.trim() !== '' || shown !== null;
       let note = '';
 
       if (kept) {
         user.skip = false;
-        state.items.push({ kind: 'assistant', text: reply });
+        state.items.push(shown ? { kind: 'assistant', text: reply, form: true } : { kind: 'assistant', text: reply });
       } else if (!result.finished) {
         user.notSent = true;
         if (!result.offline && input.value === '') input.value = text;
@@ -1363,6 +2371,15 @@ const suggestions = [
       resize();
       settleThread();
 
+      const takeFocus = open && (hadFocus || document.activeElement === document.body || document.activeElement === input);
+      if (shown) {
+        // The form goes after the reply and takes focus, so keyboard and screen
+        // reader users land on it; its heading says what it is.
+        showForm(shown, takeFocus);
+        announce(`${reply.trim() ? `${reply.trim()}\n` : ''}The booking form is open in the conversation.`);
+        return;
+      }
+
       if (result.aborted) announce('Reply stopped.');
       else if (kept && result.finished) announce(note ? `${reply}\n${note}` : reply);
       else if (note) announce(note);
@@ -1378,6 +2395,7 @@ const suggestions = [
       controller?.abort();
       controller = null;
       state.items = [];
+      liveForm = null;
       commit();
       syncChrome();
       announce('Conversation cleared.');
@@ -1387,8 +2405,46 @@ const suggestions = [
 
     // Events
 
+    // On the phone sheet the on-screen keyboard can leave little room above it.
+    // While a text field in the booking form has focus, the composer and the
+    // tab bar step aside (CSS, phone only) so the form gets that room.
+    // The class stays on while focus moves to the form's own buttons: dropping
+    // it on mousedown of "Book my free week" would shift the layout under the
+    // finger and the tap would miss.
+    const typingInForm = (node: EventTarget | null) =>
+      node instanceof HTMLElement && node.matches('.mrc-book input:not([type="radio"]):not([type="checkbox"]), .mrc-book textarea');
+    const inLiveForm = (node: EventTarget | null) =>
+      node instanceof HTMLElement && node.closest('.mrc-book:not(.mrc-book-done)') !== null;
+    const typingClass = 'mrc-form-typing';
+    panel.addEventListener('focusin', (event) => {
+      const keep = panel.classList.contains(typingClass) && inLiveForm(event.target);
+      panel.classList.toggle(typingClass, typingInForm(event.target) || keep);
+    });
+    panel.addEventListener('focusout', (event) => {
+      if (event.relatedTarget !== null) return; // focusin above decides
+      // Focus went nowhere: a tap on empty space, or a button that does not
+      // take focus (Safari). Give that tap time to land, then let the
+      // composer back unless the visitor is still in the form.
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (!typingInForm(active) && !inLiveForm(active)) panel.classList.remove(typingClass);
+      }, 400);
+    });
+
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-mrc-close]')) {
       button.addEventListener('click', () => doClose(true));
+    }
+
+    // "Book my free week" links open the form in the chat when bookings can be
+    // taken; otherwise (no database) they stay links to /free-week/.
+    if (canBook) {
+      for (const link of root.querySelectorAll<HTMLAnchorElement>('[data-mrc-book]')) {
+        link.addEventListener('click', (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          void openFromMenu(true);
+        });
+      }
     }
 
     q<HTMLButtonElement>('[data-mrc-ask]').addEventListener('click', () => {
@@ -1467,7 +2523,7 @@ const suggestions = [
     // On phones the sheet covers the page, so following a link should not reopen it on arrival.
     panel.addEventListener('click', (event) => {
       const link = (event.target as Element).closest('a');
-      if (link && mobile.matches && link.target !== '_blank' && /^https?:$/.test(link.protocol)) {
+      if (link && !event.defaultPrevented && mobile.matches && link.target !== '_blank' && /^https?:$/.test(link.protocol)) {
         state.open = false;
         persist();
       }

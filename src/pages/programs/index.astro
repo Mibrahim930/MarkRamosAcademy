@@ -1,10 +1,25 @@
 ---
+// The five programs as alternating photo / text rows. Each row is one
+// pressable card that goes to the program page (stretched link on the title);
+// programs with classes on the timetable also get a "Class times" button that
+// opens the schedule filtered to them. Judo and Competition have no set times,
+// so they get no such button rather than a link to an unfiltered week.
+//
+// The photo covers a box as tall as the text column (from md), so every row
+// is as tall as its text, not as its photo.
 import Base from '../../layouts/Base.astro';
 import PageHero from '../../components/PageHero.astro';
 import PhotoSlot from '../../components/PhotoSlot.astro';
 import CtaBand from '../../components/CtaBand.astro';
-import { site } from '../../data/site';
+import Icon from '../../components/ui/Icon.astro';
+import { site, cta } from '../../data/site';
 import { programs } from '../../data/programs';
+import { getSchedule } from '../../server/content';
+import { programEyebrow } from '../../lib/schedule-display';
+import { photoSizes } from '../../lib/photo-sizes';
+
+const { classes } = await getSchedule();
+const hasClasses = (slug: string) => classes.some((c) => c.program === slug);
 ---
 
 <Base
@@ -19,28 +34,42 @@ import { programs } from '../../data/programs';
   />
 
   <section class="section">
-    <div class="wrap space-y-6">
+    <ul class="wrap space-y-8">
       {
         programs.map((p, i) => (
-          <article class="card grid md:grid-cols-2">
-            <PhotoSlot label={p.photo} class:list={['aspect-[16/10] md:aspect-auto md:min-h-80', i % 2 === 1 && 'md:order-2']} />
-            <div class="p-6 sm:p-10">
-              <p class="eyebrow text-muted">{p.audience}</p>
-              <h2 class="mt-3 text-4xl sm:text-5xl">{p.name}</h2>
+          <li class="card card-link grid md:grid-cols-2">
+            <PhotoSlot
+              photo={p.photo}
+              sizes={photoSizes.programRow}
+              class:list={[
+                'aspect-[16/10] border-0 md:aspect-auto md:h-full md:min-h-[22rem]',
+                i % 2 === 1 && 'md:order-2',
+              ]}
+            />
+            <div class="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
+              <p class="eyebrow text-muted">{programEyebrow(p)}</p>
+              <h2 class="mt-3 text-4xl sm:text-5xl">
+                <a href={`/programs/${p.slug}/`} class="stretched-link no-underline">
+                  {p.name}
+                </a>
+              </h2>
               <p class="mt-4">{p.intro}</p>
-              <div class="mt-6 flex flex-wrap gap-3">
-                <a href={`/programs/${p.slug}/`} class="btn btn-primary">
-                  About {p.name}
-                </a>
-                <a href={`/schedule/?program=${p.slug}`} class="btn btn-outline">
-                  Class times
-                </a>
+              <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <span class="eyebrow flex items-center gap-1.5 text-brand-text" aria-hidden="true">
+                  Program details <Icon name="arrow-right" class="card-arrow h-[1em] w-[1em]" />
+                </span>
+                {hasClasses(p.slug) && (
+                  <a href={`/schedule/?program=${p.slug}`} class="btn btn-outline">
+                    {cta.classTimes}
+                    <span class="sr-only"> for {p.name}</span>
+                  </a>
+                )}
               </div>
             </div>
-          </article>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 
   <CtaBand />

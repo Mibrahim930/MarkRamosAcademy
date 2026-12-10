@@ -10,8 +10,10 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ThemeSwitcher from '../components/ThemeSwitcher.astro';
 import ChatWidget from '../components/ChatWidget.astro';
+import ReviewMode from '../components/ReviewMode.astro';
+import { reviewing } from '../server/review';
 import { site, themes } from '../data/site';
-import { hoursFrom, dayNames } from '../data/schedule';
+import { openingHoursSpecification } from '../data/schedule';
 import { getSchedule, getAnnouncement } from '../server/content';
 import { config } from '../server/config';
 
@@ -28,14 +30,16 @@ interface Props {
   breadcrumbs?: Crumb[];
   /** Extra schema.org nodes for this page (added to the page's JSON-LD graph). */
   schema?: Record<string, unknown>[];
+  /** Pages that must never be indexed (404, /examples/): robots noindex and no canonical. */
+  noindex?: boolean;
 }
 
-const { title, description = site.description, hideMobileBar = false, breadcrumbs = [], schema = [] } = Astro.props;
+const { title, description = site.description, hideMobileBar = false, breadcrumbs = [], schema = [], noindex = false } = Astro.props;
 const abs = (path: string) => new URL(path, site.url).href;
 const canonical = abs(Astro.url.pathname);
 const shareImage = abs('/og.png');
 const themeIds = themes.map((t) => t.id);
-const hours = hoursFrom((await getSchedule()).classes);
+const schedule = await getSchedule();
 const announcement = await getAnnouncement();
 
 // 79 S Main St, Lodi NJ 07644, from the US Census Bureau geocoder
@@ -64,14 +68,9 @@ const business = {
   geo: { '@type': 'GeoCoordinates', ...geo },
   hasMap: site.mapsUrl,
   sameAs: [site.social.instagram, site.social.facebook],
-  openingHoursSpecification: hours
-    .filter((h) => h.opens && h.closes)
-    .map((h) => ({
-      '@type': 'OpeningHoursSpecification',
-      dayOfWeek: dayNames[h.day],
-      opens: h.opens,
-      closes: h.closes,
-    })),
+  // One entry per block of classes, so the gap between morning and evening
+  // classes is never shown as open.
+  openingHoursSpecification: openingHoursSpecification(schedule.classes),
 };
 
 const breadcrumbList = breadcrumbs.length
@@ -90,6 +89,9 @@ const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [business, ...(breadcrumbList ? [breadcrumbList] : []), ...schema],
 };
+
+// Preview-only comment mode: on for a browser that opened ?review=<key>.
+const inReview = reviewing(Astro);
 ---
 
 <!doctype html>
@@ -99,12 +101,14 @@ const structuredData = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     <link rel="preload" href={antonLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={barlowLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    {/* Browser bar colour on phones: filled in from the theme's --bg below. */}
+    <meta name="theme-color" data-theme-color />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content="en_US" />
@@ -122,7 +126,7 @@ const structuredData = {
     <meta name="twitter:image" content={shareImage} />
     <meta name="twitter:image:alt" content={`${site.name}: Brazilian Jiu-Jitsu in Lodi, NJ`} />
     {/* Search engines stay out until ALLOW_INDEXING=true is set at launch. */}
-    {!config.allowIndexing && <meta name="robots" content="noindex" />}
+    {(noindex || !config.allowIndexing) && <meta name="robots" content="noindex" />}
     <script is:inline define:vars={{ themeIds }}>
       // Apply the chosen colour theme before first paint (?theme=sky or last choice).
       (function () {
@@ -132,6 +136,20 @@ const structuredData = {
           else chosen = localStorage.getItem('mra-theme');
         } catch (e) {}
         if (chosen && themeIds.includes(chosen)) document.documentElement.dataset.theme = chosen;
+
+        // Match the phone browser's bar to the page (--bg of the theme). Read
+        // once the stylesheet has applied, and again by the theme switcher.
+        window.mraSyncThemeColor = function () {
+          var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+          var meta = document.querySelector('meta[data-theme-color]');
+          if (bg && meta) meta.setAttribute('content', bg);
+        };
+        document.addEventListener('DOMContentLoaded', window.mraSyncThemeColor);
+        window.addEventListener('load', window.mraSyncThemeColor);
+
+        // iOS Safari only applies :active (the press state of buttons and
+        // cards) when the page listens for touches.
+        document.addEventListener('touchstart', function () {}, { passive: true });
       })();
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
@@ -139,7 +157,7 @@ const structuredData = {
   <body class:list={[!hideMobileBar && 'pb-16 md:pb-0']}>
     <a
       href="#main"
-      class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+      class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--z-skip)"
       >Skip to content</a
     >
     {
@@ -160,30 +178,56 @@ const structuredData = {
       )
     }
     <Header />
-    <main id="main" tabindex="-1" class="outline-none">
-      <slot />
-    </main>
-    <Footer />
-
+    {/* Phone quick actions. Fixed to the bottom of the screen, but placed
+        right after the header in the page so it is an early tab stop. */}
     {
       !hideMobileBar && (
         <nav
           aria-label="Quick actions"
-          class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 border-t-2 border-ink md:hidden"
+          class="fixed inset-x-0 bottom-0 z-(--z-mobile-bar) grid grid-cols-2 border-t-2 border-ink md:hidden"
+          data-quick-actions
         >
-          <a href="/free-week/" class="btn btn-primary min-h-16">
+          <a href="/free-week/" class="btn btn-primary inset-focus min-h-16">
             Free week
           </a>
-          <a href={site.phone.href} class="btn min-h-16 bg-ink text-bg">
+          <a href={site.phone.href} class="btn inset-focus min-h-16 bg-ink text-bg">
             Call us
           </a>
         </nav>
       )
     }
+    <main id="main" tabindex="-1" class="outline-none">
+      <slot />
+    </main>
+    <Footer />
+
     {config.showThemeSwitcher && <ThemeSwitcher liftOnMobile={!hideMobileBar} />}
     {config.chatEnabled && <ChatWidget liftOnMobile={!hideMobileBar} />}
+    {inReview && <ReviewMode />}
   </body>
 </html>
+
+<script>
+  // Keyboard focus never lands behind the sticky header, the phone bar or the
+  // chat launcher. Chromium does not scroll for focus when the element is
+  // already inside the window, even if a fixed bar covers it, so scroll-padding
+  // alone is not enough. The clear area is read from html's scroll-padding
+  // (global.css), so CSS stays the one place that knows the bar sizes.
+  const fixedUi = '[data-site-header], [data-quick-actions], [data-mrc-root], [data-theme-switcher]';
+  document.addEventListener('focusin', (event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLElement) || !el.matches(':focus-visible') || el.closest(fixedUi)) return;
+    requestAnimationFrame(() => {
+      const css = getComputedStyle(document.documentElement);
+      const top = parseFloat(css.scrollPaddingTop) || 0;
+      const bottom = innerHeight - (parseFloat(css.scrollPaddingBottom) || 0);
+      const box = el.getBoundingClientRect();
+      if (box.height > bottom - top) return;
+      const by = box.bottom > bottom ? box.bottom - bottom : box.top < top ? box.top - top : 0;
+      if (by) window.scrollBy({ top: by, behavior: 'instant' });
+    });
+  });
+</script>
 
 <style is:global>
   /* Room under the footer's last row so the fixed chat launcher and theme

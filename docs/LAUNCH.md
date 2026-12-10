@@ -5,12 +5,12 @@ Everything that has to happen before the new website replaces the old Wix site a
 ## 1. Decide and supply content
 
 - [ ] **Choose a colour theme.** Open the preview site, use the colour picker in the bottom corner to compare the six sets, and tell the developer which one you want. The picker is removed at launch.
-- [ ] **Confirm the phone number.** Two numbers appear in old listings: (201) 294-0556 and (201) 562-8966. Tell us which one should be on the site, in emails and on Google.
+- [x] **Confirm the phone number.** Confirmed on 2026-12-09: (201) 450-6274. The site and its emails now use it. Old listings still show (201) 294-0556 or (201) 562-8966, so update the number on Google Business Profile, Instagram, Facebook, the AJP listing and anywhere else the academy is listed.
 - [ ] **Send the real class schedule.** The site currently shows sample times, with a "Sample timetable" note. Once you can sign in to the admin, you can enter the schedule yourself at `/admin/schedule/`; saving it removes the note.
-- [ ] **Send photos.** Every grey striped box on the site is a photo placeholder, labelled with the shot it needs: Mark teaching, each program, the coaches, a new student being welcomed. Landscape photos from a phone are fine; good light matters more than the camera.
+- [ ] **Send better photos where you have them.** Every box now shows a real photo (`src/data/photos.ts`); the Judo program's mats photo is the weakest. Landscape photos from a phone are fine; good light matters more than the camera.
 - [ ] **Check the coach details.** Confirm Mark's current black belt degree and team affiliation, Katherina Conti's rank, and whether any other coaches should be listed.
 - [ ] **Check the answers in the FAQ**, especially loaner gis, the youngest age for kids classes and changing facilities.
-- [ ] **Confirm the drop-in policy** for visitors from other academies.
+- [ ] **Confirm the drop-in policy** for visitors from other academies (mat fee, waiver). Fill in `site.dropIn` in `src/data/site.ts` and it appears in the visitors' section of `/free-week/`.
 - [ ] **Confirm the Google rating** shown on the home page (currently "5.0"), and if you like, pick two or three Google reviews you have permission to quote.
 - [ ] **Read the privacy policy** at `/privacy/`. Have someone qualified review it, and tell us about anything that does not match how the academy actually works.
 
@@ -98,4 +98,4 @@ If you know of other old links that people use (in Instagram bios, flyers, QR co
 - [ ] Theme switcher off: `SHOW_THEME_SWITCHER=false`.
 - [ ] Indexing on: `ALLOW_INDEXING=true`.
 - [ ] Sample schedule replaced with the real one (the "Sample timetable" note is gone).
-- [ ] Photo placeholders replaced, or at least the home page and coaches page.
+- [ ] Photos checked by the owner (every box has one; swap any he dislikes in `src/data/photos.ts`).

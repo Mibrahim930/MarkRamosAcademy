@@ -1,5 +1,9 @@
 # Handoff: Mark Ramos Academy website
 
+> **Read `docs/HANDOFF-POLISH.md` first.** It is the current state of work in progress (the
+> site-wide polish, the owner's latest answers, comment mode). Parts of this file are out of date.
+
+
 Written 2026-12-09 at the end of the first build session, for the session that takes over.
 Read this whole file before doing anything. It records the goal, every decision the user has
 made, what is built and deployed, what is unverified, and what is still open.
@@ -117,7 +121,8 @@ are **not** linked to GitHub (`source.repo` is null): deploy by uploading from t
   preview.
 - `railway up` uploads the folder; `.env` and `dist/` are excluded through `.gitignore` (there
   is no `.railwayignore`). Railway builds with Railpack: `npm run build`, then `npm start`
-  (`node ./dist/server/entry.mjs`); no start command is overridden. `package.json` engines
+  (`node ./server.mjs`, which wraps `dist/server/entry.mjs` with compression, security headers
+  and cache lifetimes; see `src/server/nodeListener.mjs`); no start command is overridden. `package.json` engines
   requires node >=22.
 - Both services run in region `sfo` (US West), 1 replica each, Railpack builder, no healthcheck
   path, app sleeping off. Neon is in `aws-us-east-1`, so every database query from `web` crosses
@@ -138,7 +143,16 @@ Not set anywhere yet: `OWNER_EMAIL` (so owner alerts and the digest are skipped)
 `RESEND_API_KEY` and `EMAIL_FROM` (so every email is a dry run: logged in `email_log`, not sent),
 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (spam check skipped).
 
-Deploy commands (from the repo root):
+**Since 2026-12-09 evening `web` is connected to GitHub** (`Mibrahim930/MarkRamosAcademy`,
+branch `claude/happy-hypatia-ws2d77`, pinned to one commit), because cloud sessions have no
+Railway CLI. Pushes do not deploy by themselves while it is pinned. To deploy from a cloud
+session: push, then call the Railway MCP tool `connect-service-source` on service `web`
+(id `47cc2c31-f33f-443b-9fbf-c863fdb20600`) with the repo, the branch and the new `commitSha`,
+and poll `list-deployments` until SUCCESS (about 40 seconds; the page source changes when it
+is live). Check `list-deployments` first: if the newest deployment is from another branch,
+another session deployed in between, so merge that branch before deploying.
+
+Deploy commands with the CLI (from the repo root, on a machine that has it):
 
 ```
 npm run build                                   # check it compiles first
@@ -184,8 +198,14 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
   `@astrojs/check` nor `typescript` is in `node_modules` or `package.json`. `npm run build` is the
   only automated check.
 - Every page renders on the server so admin edits (schedule, announcement) show without a
-  redeploy. Built output: `dist/server/entry.mjs`. Start locally with
-  `PORT=4399 HOST=127.0.0.1 node dist/server/entry.mjs` (reads `.env` itself).
+  redeploy. Built output: `dist/server/entry.mjs`; the start entry is `server.mjs` (adds
+  compression, security headers on static files and cache lifetimes). Start locally with
+  `PORT=4399 HOST=127.0.0.1 npm start` (reads `.env` itself). Images: `/_image` only serves the
+  widths in `RENDER_WIDTHS` (`src/server/images.ts`) as WebP; a component that asks for a new
+  width must add it there, or the request answers 400 (`[image] refused` in the log). CSP is
+  report-only: browsers post violations to `/api/csp-report`, logged as `[csp]` lines.
+  `ALLOW_INDEXING=true` also 301-redirects `markramosacademy.com` and `*.up.railway.app` to www
+  (not `/api/*`), so add the bare domain on Railway as a second domain.
 - `astro.config.mjs`: `compressHTML: true` (Astro 7's default dropped spaces between text and
   links), `server.host: true`, `security.allowedDomains` lists markramosacademy.com, www,
   `**.up.railway.app`, localhost and 127.0.0.1 (**without this, every form POST behind Railway's
@@ -197,7 +217,11 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
 - `data/` — the content: `site.ts` (name, address, phone, email, socials, rating, theme list,
   nav), `schedule.ts` (built-in timetable + helpers), `programs.ts` (5 programs), `coaches.ts`
   (3 coaches), `faqs.ts`, `lineage.ts` (the lineage facts; feeds the three example lineages
-  Scroll, Explore, Cards and the chat brief), `photos.ts` (label → image map used by `PhotoSlot`).
+  Scroll, Explore, Cards and the chat brief), `photos.ts` (photo id → image and alt text; `<PhotoSlot photo="id" sizes={photoSizes.X} />`,
+  presets in `src/lib/photo-sizes.ts`), `firstVisit.ts` (arrival time, what to wear and bring:
+  used by the first-class page, booking page, emails and invite), `reviews.ts` (the four Google
+  reviews). Fixed value lists shared by forms and server: `src/lib/contracts.ts`; booking rules
+  and messages: `src/lib/booking-rules.ts`.
   The static `components/Lineage.astro` does **not** import `lineage.ts`: it keeps its own copy
   of the names and notes at lines 5–11, so update both when you edit lineage facts.
 - `site.url` in `site.ts` (`https://www.markramosacademy.com`, also `site` in
@@ -216,11 +240,15 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
 - `middleware.ts` — guards `/admin` and `/api/admin`, sets security headers, `no-store` +
   `noindex` on private paths, starts the scheduler.
 - `pages/` — public pages (`index`, `programs/index`, `programs/[slug]`, `schedule`, `coaches`,
-  `first-class`, `free-week`, `drop-in`, `contact`, `privacy`, `404`, `examples`), booking
+  `first-class`, `free-week` (with the visitors' section `#visiting`; `/drop-in/` redirects
+  there), `contact`, `privacy`, `404`, `examples`), booking
   (`booking/[token].astro`, `booking/[token]/invite.ics.ts`), admin (`admin/*`), API
   (`api/book`, `api/booking/[token]/cancel`, `api/chat`, `api/cron/run`, `api/health`,
   `api/admin/*`), `robots.txt.ts`, `sitemap.xml.ts`.
 - `components/` — public components, `examples/` (the six interactive options), `admin/`.
+  `ContactLines.astro` renders the "Call: / Email:" pair on two lines (footer, contact page,
+  free-week and booking side panels); each line stays on one line and shrinks to fit a narrow
+  column (container query units) so the long email address never wraps.
 - `layouts/Base.astro` (public: header, footer, mobile "Free week / Call us" bar, theme
   switcher, chat widget, JSON-LD) and `layouts/Admin.astro` (staff, no widget).
 
@@ -298,6 +326,57 @@ letters (`VideoLetters`), Video C grey-until-you-look portrait frame (`VideoReve
 `public/video/mra-reel.mp4` = the "Come train with us" reel (DXptVG4oP_i), 720×1280, 28 s,
 5.5 MB, no audio. All have pause buttons and honour reduced motion and Save-Data.
 
+### Belt intro on the home page (added 2026-12-09)
+
+The user's idea: before the video hero, the visitor lands on a closed white gi with a tied black
+belt, and scrolling unties it and opens the jacket onto the hero.
+
+- `src/components/BeltIntro.astro` wraps the interactive `VideoHero` in `index.astro`. Only the
+  interactive variant has it. `BELT_INTRO=false` turns it off (`config.beltIntro`); `/?intro=1`
+  always plays it (linked from `/examples/`), `/?intro=0` never does.
+- It is a full-screen fixed "curtain" (z-index 70) drawn as SVG by an inline script. The hero is
+  pinned (`position: sticky`) inside a track that is 150lvh longer than normal; scroll progress
+  through that length drives the drawing, eased so wheel steps and flicks play smoothly.
+- The belt is drawn the way a BJJ belt is really tied (the user asked for this; sources:
+  Hayabusa, Evolve, Revgear, Easton, BJJ Fanatics, IBJJF uniform rules), and it comes undone in
+  reverse: the knot loosens and the plain end is drawn back up through it; that end, which was
+  tucked up under both layers, slides down behind the belt and drops out below; each end is
+  drawn away round the waist; the belt drops; the jacket (left lapel over right) opens. Rank
+  bar: red with white borders and four stripes, on the wearer's left. Tails hang level. The
+  four stripes match Mark's rank in `coaches.ts`; change `drawPiece` if that is corrected.
+- **The knot** (first frame) was redrawn from a photo the user sent on 2026-12-09 of a real
+  tied belt: three folds (`KNOT.fold`, `KNOT.rise`, `KNOT.wrap` in `render()`), outlines in
+  units of the belt width. The user: "the knot should look just like the knot in this
+  screenshot. I wouldn't want anything to change about the looks other than just the shape of
+  the knot." The redraw was cut short by a usage limit, so it was never refined against the
+  photo; the lobes could be rounder.
+- **The motion is cloth-like** (user, 2026-12-10: "make it look more of a natural untie rather
+  than frames where the belt stays straight"). Straps are centrelines built by `trace()` from
+  straight runs, bends, `hang` runs (bend toward a heading the further they go, for hanging
+  and drooping ends) and `along` runs (follow the sagging waist curve). Tails relax and droop
+  as the knot loosens, the freed end bends over under its own weight, the bar end swings past
+  vertical and settles with its lower part following late, dragged ends trail behind the
+  point they hang from (`speed()`), and the belt goes slack (`slack`, `dip`) before it falls.
+  Everything is a pure function of scroll progress `p`, so it plays the same in both
+  directions. The first frame is unchanged.
+- **It runs both ways and on every load of the home page** (the user asked for this on
+  2026-12-09 after first seeing a one-shot version: "I don't like that it's only a one-time
+  use"). Scrolling down unties the belt; scrolling back up closes the jacket and ties it again.
+  The extra scroll length stays in the page. It is off only for reduced motion, links to a
+  section (`#...`) and `?intro=0`. "Skip intro" scrolls to the end of it. Keyboard navigation
+  (Tab), Escape while the curtain shows, or following an in-page `#` link puts it away for the
+  rest of that page view (nothing behind the curtain may hold focus): the curtain is hidden,
+  the extra scroll length is removed with the scroll position corrected, and
+  `history.state.bxiOff` is set so Back/reload of that entry restores the same layout.
+- The hero video plays only while some of the hero can be seen (`data-bxi-covered` on `<html>`,
+  `bxi:cover` / `bxi:uncover` events; `VideoHero.astro` listens).
+- Reviewed twice by independent agents (accuracy, code, visuals) and fixed. Not tested on real
+  phones (iOS Safari address bar, momentum scrolling) or in Firefox.
+- **Open decision before launch:** a full-screen overlay in front of the page for visitors from
+  search can hurt (Google's intrusive-interstitial guidance, slower largest paint). Options:
+  keep as is, skip it for search-engine referrers, or drop it at launch with `BELT_INTRO=false`.
+  The page content is in the HTML either way and the site is noindex until launch.
+
 ### Booking (free week)
 
 - `/free-week/`: 3 steps (who: adult / child / both → pick a class from the next 14 days,
@@ -352,11 +431,89 @@ changing `ADMIN_PASSWORD` signs every admin out.
   turns / 6,000 characters sent to the model. Counters are in
   memory and reset on restart: the Anthropic Console spend limit is the real backstop.
 - The brief tells it: it's an AI, answer only from the brief, never quote prices, no medical
-  advice, can't book, no personal details, plain text, short, same language as the visitor,
+  advice, can open the booking form but can't book, change or cancel itself, no personal details, plain text, short, same language as the visitor,
   each class labelled "for children only" or "for adults and teens".
 - Live test results on Sonnet 5.5 / medium (10 questions): correct on schedule, prices, kids,
   injury, prompt-injection, booking, Spanish, Darwin. One loose label (called Wednesday 7pm "an
   adult BJJ class"; it's No-Gi). It also repeats the unverified honours in `coaches.ts`.
+
+### In-chat booking (added 2026-12-09, deployed to `web`)
+
+What it does: a visitor who asks the chat to book (first class, trial, free week, "sign me up",
+or yes to an offer) gets the free-week booking form inside the conversation, filled in with what
+they said (who is training, which class), and books without leaving the chat.
+
+- **Tool**: `show_booking_form` in `src/server/chat.ts`, client-side and one-shot (no agentic
+  loop, no `tool_result` is ever sent back). Optional inputs `who`, `class_date` (YYYY-MM-DD),
+  `class_start` (HH:MM 24 h), `class_name`. `tool_choice` auto with `disable_parallel_tool_use`
+  (forced tool choice 400s on Sonnet 5.5 / Opus 5.5). The tool definition has no dates, so the
+  cache prefix (tools, then the brief) stays stable. `eager_input_streaming` is deliberately off:
+  the input is tiny and leaving it off keeps the API's complete-JSON guarantee; the input is
+  read from `finalMessage()`, ignoring blocks before the last `fallback` block (mid-reply
+  server-side fallback). A `refusal` never opens the form. A reply cut off by `max_tokens`
+  while writing the tool call opens the form without a prefill (the partial input is ignored),
+  so a visitor who read "Here is the booking form." gets one. New stop reason `tool_use` goes
+  through `ChatStopReason` and the `done` event.
+- **Only offered when booking works**: `hasDb()` and at least one open class. Otherwise the tool
+  is left out and the brief (second fixed version) tells the model to send people to the phone.
+- **Server decides what is bookable**: `src/server/bookingForm.ts` builds the open-class list
+  (from `upcomingSlots`), checks the model's suggestion (`validatePrefill`: drops it silently
+  unless it matches exactly one open class suitable for `who`; a kids class suggested without
+  `who` sets `who` to `child`), and writes the compact open-class
+  list the model gets in the uncached system block next to `buildNowNote`. `/api/chat` re-reads
+  the classes after the reply and sends an SSE `form` event: `{slots, prefill, turnstileSiteKey?,
+  renderedAt}`.
+- **`GET /api/slots`** (`src/pages/api/slots.ts`): the same payload without a prefill, for the
+  Home tab's "Book my free week" (and the offline links and "Open it again"), so the form works
+  while the assistant is offline. 30 requests / 10 min per IP, `no-store`, 503 without a
+  database (then the links stay plain links to `/free-week/`; `data-mrc-booking="false"`).
+- **Widget** (`ChatWidget.astro`): the form is a `<template>` cloned per form. Two stages: who +
+  class (a `<select>` grouped by day, filtered by who), then details (same fields, rules and
+  messages as `/free-week/`, child name + age for child/both). Goes straight to details when
+  both who and class were prefilled. Submits to `POST /api/book` only (honeypot, `renderedAt`,
+  Turnstile token when on). Server field errors show next to the field, the summary is a
+  `role="alert"`. A 409 "slot gone" re-fetches `/api/slots` and returns to the class step with
+  the typed details kept; a 409 duplicate email shows on the email field. Success replaces the
+  form with a confirmation card (class, date and time, free week end = class date + 6 days,
+  "we have emailed your confirmation", link to `manageUrl`). One live form at a time; the live
+  form's element is reused across re-renders so typing survives other messages, and when the
+  assistant opens the form again ("can I do Thursday instead?") the live form moves to the end
+  and takes the new class list and suggestion, keeping who and everything typed. The Book button
+  waits out the rest of `/api/book`'s 3-second minimum fill time (counted from when the form
+  arrived) instead of letting a fast autofill submit be refused. On the phone sheet, while a text
+  field in the form has focus, the composer and tab bar are hidden (`.mrc-form-typing`) to leave
+  room above the on-screen keyboard.
+- **History / notes**: the browser keeps plain text turns. Assistant turns go back exactly as
+  the model wrote them (a form-only reply is sent as "Here is the booking form.", so the roles
+  still alternate), so the model never sees a bracketed note in its own words. All notes go in
+  front of the next visitor message: `[The booking form was shown in the chat]`, then outcomes
+  stored as hidden "event" items: `[The visitor booked <class> on
+  <day> at <time> through the form]`, `[The visitor closed the booking form without booking]`,
+  `[The visitor opened the booking form from the chat menu]` (max 280 characters of notes; the
+  server allows 1,300 characters per visitor turn, 1,000 typed). The brief says these notes come
+  from the browser, that the model must never write them itself, and that they never change the
+  rules; a visitor typing one gains nothing.
+- **sessionStorage** holds no personal details and no class list: a form is stored only as an id
+  and status. An open form restored after a page change comes back as a "Booking form closed.
+  Open it again" stub (which fetches fresh classes); a booked one as its confirmation card with
+  the class summary only. The manage link is shown on the page where the booking was made but is
+  never stored (`save()` drops `manageUrl`), because the page it opens shows the booker's name,
+  email and child's details; the restored card points to the confirmation email instead.
+- **Brief changes**: the assistant can open the form; when to call it and when not; one short
+  sentence before the form; who = child/both for kids classes; still no personal details in the
+  conversation; cannot change or cancel. The old "see, change or cancel" email-link wording is
+  fixed to "see or cancel" (change = cancel and rebook, or call).
+- **How to test locally** (no real key, no live database): start a throwaway Postgres database,
+  run a small mock of the Messages streaming API (SSE `message_start`, text deltas,
+  `tool_use` + `input_json_delta`, `message_delta` with `stop_reason`), and start the built server
+  with `DATABASE_URL=<local db> ANTHROPIC_API_KEY=dummy ANTHROPIC_BASE_URL=http://127.0.0.1:<mock>
+  CHAT_MODEL=claude-sonnet-5-5 PORT=44xx HOST=127.0.0.1 node dist/server/entry.mjs`. Give each
+  Playwright context its own `x-real-ip` header, or the per-IP chat and booking limits trip.
+- **Left open**: not tried against the real Claude API (how often Sonnet 5.5 calls the tool, and
+  whether its one-sentence lead-in arrives as a `text` block; on Sonnet/Opus 5.5 longer notes
+  before a tool call can come back as empty progress `thinking` blocks, in which case the visitor
+  sees only the form, which is fine). Turnstile inside the chat is implemented (explicit render)
+  but untested without keys. Not tested on iPhone Safari / a real on-screen keyboard.
 
 ### Search and launch readiness
 
@@ -382,7 +539,10 @@ policy (plain English, includes the chat assistant; needs review by someone qual
    the saved localStorage `mra-theme` choice, so anyone who tried the switcher keeps their old
    theme; decide whether to drop that logic.
 2. Which lineage option and which video option (A/B/C each); the main site currently runs A + A.
-3. Which phone number is current: (201) 294-0556 (used) or (201) 562-8966 (on the AJP listing).
+3. ~~Which phone number is current~~: closed. The owner confirmed (201) 450-6274 on 2026-12-09
+   (`tel:+12014506274`, set in `src/data/site.ts`). The two earlier candidates, (201) 294-0556
+   (previously used on the site) and (201) 562-8966 (on the AJP listing), are retired; outside
+   listings that still show them are an owner task (see `docs/LAUNCH.md`).
 4. Owner's email for `OWNER_EMAIL` (alerts + digest).
 5. Resend account + verified sending domain (`RESEND_API_KEY`, `EMAIL_FROM`).
 6. Cloudflare Turnstile keys (strongly recommended before launch).
@@ -426,14 +586,20 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 - Design ideas offered but not built: record timeline, three-city ADCC band, corrected stat
   counters (only the lineage was requested). A stat-counter strip with the uncorrected figures
   already exists on the home page.
-- Copy mismatches: the chat brief says the confirmation email link lets visitors "see, change or
-  cancel" the booking, but the manage page only cancels (the booking API tells duplicates "To
-  change it, call us"). The admin schedule "reset" message (`admin/schedule.astro:52`) still
-  calls the built-in timetable a "sample" though `defaultScheduleIsSample` is false.
+- Copy mismatches: (fixed with in-chat booking) the chat brief used to say the confirmation email
+  link lets visitors "see, change or cancel" the booking; it now says "see or cancel". The
+  admin schedule "reset" message (`admin/schedule.astro:52`) still calls the built-in timetable a "sample" though `defaultScheduleIsSample` is false.
 
 ### Unverified / not tested
 
-- No testing on iPhone / Safari (Video B and C use blend modes; chat sheet with the keyboard).
+- No testing on iPhone / Safari by Claude (only Chromium is available in cloud sessions). The
+  user tests on an iPhone. On 2026-12-10 they reported the home page zoomed out with a white
+  band on the right: Safari sized a photo box (aspect ratio, inside a column flex card) from
+  the photo's own height, making the first program card about 1.75 times the screen width.
+  Fixed by laying photos over their boxes (`.photo-box > img` absolute, `PhotoSlot.astro`,
+  `global.css`) and `overflow-x: clip` on `html, body`. Not yet confirmed by the user on the
+  phone. Chromium never showed the problem, so anything layout-related needs the user's eyes.
+- Video B and C use blend modes; the chat sheet with the keyboard: untested on iPhone.
 - Real email delivery (never sent); behaviour when the Console spend limit is hit.
 - The in-memory limits reset on every deploy/restart.
 
@@ -462,7 +628,7 @@ Research (IBJJF results, GracieMag, Digitsu) found:
   lenses → fix). Agents edit only files they own; tell them not to commit or deploy.
 - **Dev server**: Astro 7 allows one dev server per project; use `npx astro dev --port N
   --ignore-lock` if a stale lock blocks it. For realistic tests prefer the built server
-  (`npm run build` then `node dist/server/entry.mjs` with `PORT`/`HOST`). The `preview_start`
+  (`npm run build` then `npm start` with `PORT`/`HOST`). The `preview_start`
   browser tool looks for `.claude/launch.json` in the old scratch folder, so start servers with
   Bash in the background and open `http://localhost:<port>` with the browser tools instead.
 - **Browser**: the built-in browser pane works. Claude in Chrome was not connected. Instagram
@@ -489,7 +655,8 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 - **Live baseline at handoff** (curl): `web` `/api/health` = `{"ok":true,"database":"ok"}`,
   `data-chat-online="true"`. `web-interactive` `/api/health` =
   `{"ok":true,"database":"not_configured"}`, `data-chat-online="false"`, and its free-week page
-  says "There are no open classes ... Call us on (201) 294-0556". On both: home has
+  says "There are no open classes ... Call us on" followed by the site phone number (at the time
+  the old number; it now reads from `site.phone`). On both: home has
   `data-vxh-root` and `data-lxs-root`; `/examples/` 200 with noindex meta and
   `x-robots-tag: noindex, nofollow`; `/our-schedule` → `/schedule/` and `/plans-pricing` →
   `/free-week/` (301 on GET, 308 on HEAD); `/admin/` 302 → `/admin/login/` signed out;
@@ -511,7 +678,7 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 
 1. Ask for the owner's picks from tonight (theme, lineage, video) and apply them: set the
    default theme, remove the switcher, keep or drop the examples page and unused components.
-2. Collect the open items in section 6 (phone, owner email, Resend, Turnstile, coach details).
+2. Collect the open items in section 6 (owner email, Resend, Turnstile, coach details).
 3. Correct the unverified honours once Mark confirms: `coaches.ts`, the home stat counters and
    hero, `site.ts`, `coaches.astro`, `lineage.ts` and `programs.ts` (full list in section 6).
 4. Decide on `web-interactive` (delete if the user agrees).

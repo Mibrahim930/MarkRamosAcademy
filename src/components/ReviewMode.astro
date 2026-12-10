@@ -1,0 +1,193 @@
+---
+// Preview-only comment mode (see src/server/review.ts). Rendered only for a
+// browser that opened a page with ?review=<key>. A "Comment" button sits at
+// the left edge; press it, tap the spot you mean, type the note, save. Saved
+// notes show as numbered pins on the page they belong to. Remove before launch.
+---
+
+<div class="rvw" data-rvw>
+  <button type="button" class="rvw-add" data-rvw-add aria-pressed="false">Comment</button>
+  <p class="rvw-tip" data-rvw-tip hidden>Tap the spot you mean</p>
+  <div class="rvw-pins" data-rvw-pins></div>
+  <form class="rvw-sheet" data-rvw-sheet hidden>
+    <p class="rvw-on" data-rvw-on></p>
+    <label class="rvw-label" for="rvw-note">What should change here?</label>
+    <textarea id="rvw-note" class="rvw-text" data-rvw-text rows="4" maxlength="2000" required></textarea>
+    <p class="rvw-error" data-rvw-error role="alert" hidden></p>
+    <div class="rvw-row">
+      <button type="button" class="rvw-btn" data-rvw-cancel>Cancel</button>
+      <button type="submit" class="rvw-btn rvw-btn-go">Save note</button>
+    </div>
+  </form>
+  <div class="rvw-sheet" data-rvw-view hidden>
+    <p class="rvw-on" data-rvw-view-on></p>
+    <p class="rvw-read" data-rvw-view-text></p>
+    <div class="rvw-row">
+      <button type="button" class="rvw-btn" data-rvw-delete>Delete</button>
+      <button type="button" class="rvw-btn rvw-btn-go" data-rvw-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    var root = document.querySelector('[data-rvw]');
+    if (!root) return;
+    var q = function (s) { return root.querySelector(s); };
+    var add = q('[data-rvw-add]'), tip = q('[data-rvw-tip]'), pins = q('[data-rvw-pins]');
+    var sheet = q('[data-rvw-sheet]'), text = q('[data-rvw-text]'), on = q('[data-rvw-on]'), error = q('[data-rvw-error]');
+    var view = q('[data-rvw-view]'), viewOn = q('[data-rvw-view-on]'), viewText = q('[data-rvw-view-text]');
+    var path = location.pathname;
+    var picking = false, pending = null, notes = [], open = null;
+
+    // What was tapped, in words: enough to find it again without the pin.
+    function describe(el) {
+      var words = '';
+      for (var e = el; e && e !== document.body && !words; e = e.parentElement) {
+        words = (e.getAttribute('aria-label') || e.getAttribute('alt') || (e.innerText || '').trim()).replace(/\s+/g, ' ');
+      }
+      var tag = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '');
+      return (tag + (words ? ': ' + words : '')).slice(0, 280);
+    }
+
+    function docHeight() { return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight); }
+
+    function drawPins() {
+      pins.textContent = '';
+      pins.style.height = docHeight() + 'px';
+      notes.forEach(function (n, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rvw-pin' + (n.done ? ' rvw-pin-done' : '');
+        b.textContent = String(i + 1);
+        b.style.left = (n.x * 100).toFixed(2) + '%';
+        b.style.top = n.y + 'px';
+        b.setAttribute('aria-label', 'Note ' + (i + 1));
+        b.addEventListener('click', function (ev) { ev.stopPropagation(); show(n, i); });
+        pins.appendChild(b);
+      });
+    }
+
+    function show(n, i) {
+      open = n;
+      viewOn.textContent = 'Note ' + (i + 1) + (n.done ? ' (done)' : '') + ' · ' + n.target;
+      viewText.textContent = n.note;
+      sheet.hidden = true;
+      view.hidden = false;
+    }
+
+    function setPicking(value) {
+      picking = value;
+      add.setAttribute('aria-pressed', String(value));
+      add.textContent = value ? 'Cancel' : 'Comment';
+      tip.hidden = !value;
+      document.documentElement.classList.toggle('rvw-picking', value);
+    }
+
+    function api(method, body) {
+      return fetch('/api/review' + (method === 'GET' ? '?path=' + encodeURIComponent(path) : ''), {
+        method: method,
+        headers: body ? { 'content-type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+        credentials: 'same-origin',
+      }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
+    }
+
+    add.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      view.hidden = true;
+      sheet.hidden = true;
+      setPicking(!picking);
+    });
+
+    // While picking, the next tap anywhere marks the spot instead of doing
+    // what it would normally do.
+    document.addEventListener('click', function (ev) {
+      if (!picking || root.contains(ev.target)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      var width = document.documentElement.clientWidth || window.innerWidth;
+      pending = {
+        path: path,
+        x: Math.min(1, Math.max(0, ev.clientX / width)),
+        y: Math.round(ev.clientY + window.scrollY),
+        scrollY: Math.round(window.scrollY),
+        viewportW: Math.round(window.innerWidth),
+        viewportH: Math.round(window.innerHeight),
+        target: describe(ev.target),
+        theme: document.documentElement.dataset.theme || null,
+      };
+      setPicking(false);
+      on.textContent = pending.target;
+      error.hidden = true;
+      text.value = '';
+      sheet.hidden = false;
+      text.focus();
+    }, true);
+
+    sheet.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!pending || !text.value.trim()) return;
+      var body = Object.assign({}, pending, { note: text.value.trim() });
+      api('POST', body).then(function (res) {
+        if (!res.ok) { error.textContent = res.error || 'That did not save. Try again.'; error.hidden = false; return; }
+        notes.push(res.note);
+        pending = null;
+        sheet.hidden = true;
+        drawPins();
+      });
+    });
+    q('[data-rvw-cancel]').addEventListener('click', function () { pending = null; sheet.hidden = true; });
+    q('[data-rvw-close]').addEventListener('click', function () { view.hidden = true; });
+    q('[data-rvw-delete]').addEventListener('click', function () {
+      if (!open) return;
+      var gone = open;
+      api('DELETE', { id: gone.id }).then(function (res) {
+        if (!res.ok) return;
+        notes = notes.filter(function (n) { return n.id !== gone.id; });
+        view.hidden = true;
+        drawPins();
+      });
+    });
+
+    api('GET').then(function (res) { if (res.ok) { notes = res.notes; drawPins(); } });
+    window.addEventListener('resize', drawPins);
+    window.addEventListener('load', drawPins);
+  })();
+</script>
+
+<style is:global>
+  .rvw { font: 600 14px/1.4 system-ui, sans-serif; color: #111; }
+  .rvw-add {
+    position: fixed; left: 0; top: 42%; z-index: 95;
+    min-height: 48px; padding: 0 14px;
+    border: 2px solid #111; border-left: 0; background: #ffd60a; color: #111;
+    font: inherit; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+  }
+  .rvw-add[aria-pressed='true'] { background: #111; color: #ffd60a; }
+  .rvw-tip {
+    position: fixed; left: 50%; top: 12px; z-index: 95; transform: translateX(-50%); margin: 0;
+    padding: 8px 14px; background: #111; color: #ffd60a; white-space: nowrap; pointer-events: none;
+  }
+  html.rvw-picking, html.rvw-picking * { cursor: crosshair !important; }
+  .rvw-pins { position: absolute; left: 0; top: 0; width: 100%; z-index: 90; pointer-events: none; overflow: hidden; }
+  .rvw-pin {
+    position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0;
+    border: 2px solid #111; border-radius: 50%; background: #ffd60a; color: #111;
+    font: 700 13px/1 system-ui, sans-serif; cursor: pointer; pointer-events: auto;
+  }
+  .rvw-pin-done { background: #b7e4c7; }
+  .rvw-sheet {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 96; max-width: 480px; margin: 0 auto;
+    padding: 14px; border: 2px solid #111; background: #fffbe6; box-shadow: 6px 6px 0 rgb(0 0 0 / 0.35);
+  }
+  .rvw-on { margin: 0 0 8px; font-weight: 400; font-size: 12px; color: #444; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rvw-label { display: block; margin-bottom: 6px; }
+  .rvw-text { display: block; width: 100%; padding: 10px; border: 2px solid #111; background: #fff; color: #111; font: 400 16px/1.4 system-ui, sans-serif; }
+  .rvw-read { margin: 0 0 10px; font-weight: 400; font-size: 16px; white-space: pre-wrap; }
+  .rvw-error { margin: 8px 0 0; color: #b00020; }
+  .rvw-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .rvw-btn { min-height: 44px; padding: 0 16px; border: 2px solid #111; background: #fff; color: #111; font: inherit; cursor: pointer; }
+  .rvw-btn-go { background: #111; color: #fff; }
+  @media print { .rvw { display: none; } }
+</style>

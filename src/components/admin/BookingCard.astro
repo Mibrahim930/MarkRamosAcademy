@@ -1,5 +1,5 @@
 ---
-import { formatTime } from '../../data/schedule';
+import { formatTimeRange } from '../../data/schedule';
 import type { Booking, BookingStatus } from '../../server/types';
 
 interface Props {
@@ -42,7 +42,7 @@ const notesId = `notes-${b.id}`;
     <div>
       <p class="text-sm font-semibold text-muted">
         {showDate && <>{showDate} · </>}
-        {formatTime(b.classStart)}–{formatTime(b.classEnd)} · {b.className}
+        {formatTimeRange(b.classStart, b.classEnd)} · {b.className}
       </p>
       <h3 id={`booking-${b.id}-title`} class="mt-1">
         {

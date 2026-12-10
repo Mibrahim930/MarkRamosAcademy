@@ -21,6 +21,14 @@ export const config = {
   get databaseUrl() {
     return env('DATABASE_URL');
   },
+  /**
+   * Preview-only comment mode (see src/server/review.ts). Opening any page
+   * with ?review=<this key> turns it on for that browser. Unset = feature off.
+   * Remove before launch.
+   */
+  get reviewKey() {
+    return env('REVIEW_KEY');
+  },
   /** Public address of the site, used in emails and calendar invites. No trailing slash. */
   get siteUrl() {
     return (env('SITE_URL') ?? 'http://localhost:4321').replace(/\/$/, '');
@@ -94,6 +102,13 @@ export const config = {
    */
   get siteVariant() {
     return env('SITE_VARIANT') === 'interactive' ? 'interactive' : 'standard';
+  },
+  /**
+   * The belt-untying intro in front of the video hero on the home page
+   * (interactive variant only). Set to "false" to turn it off.
+   */
+  get beltIntro() {
+    return env('BELT_INTRO') !== 'false';
   },
   /** The colour-theme switcher (preview only) is shown unless this is exactly "false". */
   get showThemeSwitcher() {

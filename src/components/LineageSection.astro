@@ -1,0 +1,34 @@
+---
+// The lineage section shared by the home page and /coaches/: the pinned
+// scroll version (SITE_VARIANT=interactive) or the static belt version.
+import Lineage from './Lineage.astro';
+import LineageScroll from './examples/LineageScroll.astro';
+import { config } from '../server/config';
+---
+
+{
+  config.siteVariant === 'interactive' ? (
+    <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
+      <LineageScroll />
+    </div>
+  ) : (
+    <Lineage />
+  )
+}
+
+<style>
+  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
+     phones: the fixed "Free week / Call us" bar, and the colour switcher and
+     chat launcher that sit above it. */
+  @media (width < 48rem) {
+    .lineage-pin {
+      --lxs-foot: 4.5rem;
+    }
+    .lineage-pin[data-switcher='on'] {
+      --lxs-foot: 10.5rem;
+    }
+    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
+      --lxs-foot: 9rem;
+    }
+  }
+</style>

@@ -1,0 +1,18 @@
+---
+// One belt, drawn in its real colours (fixed tokens in global.css, the same in
+// every theme): the rank bar is red on a black belt and black on the others,
+// with up to four white stripes. Decorative: say the rank in text nearby.
+//   <BeltBar rank="black" stripes={4} class="mt-5 max-w-sm" />
+interface Props {
+  rank: 'white' | 'blue' | 'purple' | 'brown' | 'black';
+  /** 0 to 4 (more are drawn as 4). */
+  stripes?: number;
+  size?: 'sm' | 'md' | 'lg';
+  class?: string;
+}
+const { rank, stripes = 0, size = 'md', class: className } = Astro.props;
+---
+
+<div class:list={['belt', `belt-${rank}`, size !== 'md' && `belt-${size}`, className]} aria-hidden="true">
+  <span class="belt-bar">{Array.from({ length: Math.min(Math.max(stripes, 0), 4) }, () => <span class="belt-stripe" />)}</span>
+</div>

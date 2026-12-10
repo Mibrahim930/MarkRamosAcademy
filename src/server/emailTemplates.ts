@@ -2,8 +2,10 @@
 // plain text. Layout is table-based with inline styles so it renders the
 // same in Gmail, Outlook and Apple Mail. Every value that came from a visitor
 // goes through esc() before it touches HTML.
-import { formatTime } from '../data/schedule';
-import { site } from '../data/site';
+import { arriveEarlyMinutes, checklist } from '../data/firstVisit';
+import { formatTime, formatTimeRange } from '../data/schedule';
+import { fullAddress, site } from '../data/site';
+import { classLabel } from '../lib/booking-rules';
 import { config } from './config';
 import { ACADEMY_TZ, academyParts, academyToUtc, addDays, formatDateLong } from './time';
 import type { Booking, Experience } from './types';
@@ -62,10 +64,10 @@ export function shortDate(date: string): string {
     .replace(',', '');
 }
 
-export const timeRange = (b: Booking) => `${formatTime(b.classStart)} to ${formatTime(b.classEnd)}`;
+export const timeRange = (b: Booking) => formatTimeRange(b.classStart, b.classEnd, 'words');
 
-export const addressLine = () =>
-  `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
+/** The class as the booking forms label it: "Kids Class · Gi", "No-Gi (All Levels)". */
+const classOf = (b: Booking) => classLabel({ name: b.className, style: b.style });
 
 export const manageUrl = (b: Booking) => `${config.siteUrl}/booking/${encodeURIComponent(b.token)}/`;
 
@@ -91,14 +93,14 @@ export function googleCalendarUrl(b: Booking, audience: 'visitor' | 'owner'): st
           `Experience: ${experienceLabel(b.experience)}`,
         ].join('\n')
       : [
-          'Your first class of the free week. Arrive 15 minutes early.',
+          `Your first class of the free week. Arrive ${arriveEarlyMinutes} minutes early.`,
           `View or change your booking: ${manageUrl(b)}`,
         ].join('\n');
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text,
     details: detailsText,
-    location: `${site.name}, ${addressLine()}`,
+    location: `${site.name}, ${fullAddress}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}&dates=${gcalUtc(start)}/${gcalUtc(end)}`;
 }
@@ -227,7 +229,7 @@ ${rows}
 function visitorFooter(): string {
   return [
     esc(site.name),
-    esc(addressLine()),
+    esc(fullAddress),
     `${link(site.phone.href, site.phone.display)} &middot; ${link(site.url, site.url.replace(/^https?:\/\//, ''))}`,
     'You are receiving this because you booked a free class with us.',
   ].join('<br>');
@@ -237,7 +239,7 @@ const ownerFooter = () => `Sent by the ${esc(site.name)} website.`;
 
 // Plain-text helpers
 const textFooter = () =>
-  ['--', site.name, addressLine(), site.phone.display, site.url].join('\n');
+  ['--', site.name, fullAddress, site.phone.display, site.url].join('\n');
 
 const textRows = (rows: Array<[string, string]>) => rows.map(([l, v]) => `${l}: ${v}`).join('\n');
 
@@ -266,27 +268,24 @@ function classOwner(b: Booking): { heading: string; whose: string; subjectLead: 
 
 function classRows(b: Booking): Array<[string, string]> {
   return [
-    ['Class', esc(b.className)],
+    ['Class', esc(classOf(b))],
     ['Date', esc(formatDateLong(b.classDate))],
     ['Time', `${esc(timeRange(b))} (Eastern time)`],
-    ['Where', `${esc(addressLine())}<br>${link(site.mapsUrl, 'Open in Google Maps')}`],
+    ['Where', `${esc(fullAddress)}<br>${link(site.mapsUrl, 'Open in Google Maps')}`],
   ];
 }
 
 function classTextRows(b: Booking): Array<[string, string]> {
   return [
-    ['Class', b.className],
+    ['Class', classOf(b)],
     ['Date', formatDateLong(b.classDate)],
     ['Time', `${timeRange(b)} (Eastern time)`],
-    ['Where', `${addressLine()} (map: ${site.mapsUrl})`],
+    ['Where', `${fullAddress} (map: ${site.mapsUrl})`],
   ];
 }
 
-const whatToBring = [
-  'Arrive 15 minutes early so we can show you around and get you settled.',
-  'Wear a T-shirt and shorts without zips or pockets.',
-  'Bring a bottle of water.',
-];
+// Arrive, wear, bring: the same three lines as the booking page (firstVisit.ts).
+const whatToBring = checklist;
 
 export function bookingConfirmation(b: Booking): RenderedEmail {
   const o = classOwner(b);
@@ -430,25 +429,25 @@ export function followup(b: Booking): RenderedEmail {
 }
 
 export function cancellation(b: Booking): RenderedEmail {
-  const subject = `Your class on ${shortDate(b.classDate)} is cancelled`;
+  const subject = `Your class on ${shortDate(b.classDate)} is canceled`;
   const bookUrl = `${config.siteUrl}/free-week/`;
   const o = classOwner(b);
 
   const body = [
-    h1('Your booking is cancelled'),
+    h1('Your booking is canceled'),
     p(`Hi ${esc(b.firstName)},`),
-    p(`We have cancelled ${esc(o.whose)}: ${esc(b.className)} on ${esc(formatDateLong(b.classDate))} at ${esc(formatTime(b.classStart))}.`),
+    p(`We have canceled ${esc(o.whose)}: ${esc(b.className)} on ${esc(formatDateLong(b.classDate))} at ${esc(formatTime(b.classStart))}.`),
     p('If you would like to come another day, you can book a new class whenever suits you.'),
     button(bookUrl, 'Book another class'),
     p(`If this was a mistake, call us on ${link(site.phone.href, site.phone.display)} and we will sort it out.`, true),
   ].join('\n');
 
   const text = [
-    'Your booking is cancelled',
+    'Your booking is canceled',
     '',
     `Hi ${b.firstName},`,
     '',
-    `We have cancelled ${o.whose}: ${b.className} on ${formatDateLong(b.classDate)} at ${formatTime(b.classStart)}.`,
+    `We have canceled ${o.whose}: ${b.className} on ${formatDateLong(b.classDate)} at ${formatTime(b.classStart)}.`,
     '',
     `If you would like to come another day, you can book a new class here: ${bookUrl}`,
     '',
@@ -474,7 +473,7 @@ function ownerRows(b: Booking, includeBooked: boolean): Array<[string, string]> 
     ['Phone', link(telHref(b.phone), b.phone)],
     ['Email', link(`mailto:${b.email}`, b.email)],
     ['Experience', esc(experienceLabel(b.experience))],
-    ['Class', esc(b.className)],
+    ['Class', esc(classOf(b))],
     ['Date', esc(formatDateLong(b.classDate))],
     ['Time', esc(timeRange(b))],
   ];
@@ -489,7 +488,7 @@ function ownerTextRows(b: Booking, includeBooked: boolean): Array<[string, strin
     ['Phone', b.phone],
     ['Email', b.email],
     ['Experience', experienceLabel(b.experience)],
-    ['Class', b.className],
+    ['Class', classOf(b)],
     ['Date', formatDateLong(b.classDate)],
     ['Time', timeRange(b)],
   ];
@@ -530,18 +529,18 @@ export function ownerNotification(b: Booking): RenderedEmail {
 }
 
 export function ownerCancellation(b: Booking): RenderedEmail {
-  const subject = `Cancelled trial: ${ownerSummary(b)}`;
+  const subject = `Canceled trial: ${ownerSummary(b)}`;
   const body = [
-    h1('Trial cancelled'),
-    p(`${esc(fullName(b))} cancelled their free class. The spot is open again.`),
+    h1('Trial canceled'),
+    p(`${esc(fullName(b))} canceled their free class. The spot is open again.`),
     details(ownerRows(b, true)),
     p('Reply to this email to write to them directly.', true),
   ].join('\n');
 
   const text = [
-    'Trial cancelled',
+    'Trial canceled',
     '',
-    `${fullName(b)} cancelled their free class. The spot is open again.`,
+    `${fullName(b)} canceled their free class. The spot is open again.`,
     '',
     textRows(ownerTextRows(b, true)),
     '',

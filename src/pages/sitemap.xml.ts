@@ -12,7 +12,6 @@ const paths = [
   '/coaches/',
   '/first-class/',
   '/free-week/',
-  '/drop-in/',
   '/contact/',
   '/privacy/',
 ];

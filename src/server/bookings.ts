@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type postgres from 'postgres';
 import type { ProgramSlug } from '../data/programs';
 import { ensureSchema, sql } from './db';
-import type { Booking, BookingStatus, Experience, NewBookingInput, Slot, Who } from './types';
+import type { Booking, BookingStatus, Experience, NewBookingInput, Slot, Style, Who } from './types';
 
 interface BookingRow {
   id: string;
@@ -84,7 +84,8 @@ function toBooking(r: BookingRow): Booking {
     classEnd: r.class_end,
     className: r.class_name,
     program: r.program,
-    style: r.style,
+    // The column is plain text; only the timetable's styles are ever written to it.
+    style: r.style as Style,
     startsAt: r.starts_at,
     status: r.status,
     notes: r.notes,

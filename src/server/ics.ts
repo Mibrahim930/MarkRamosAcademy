@@ -1,9 +1,9 @@
 // RFC 5545 calendar invites for a booking. One VEVENT per file, times in
 // UTC so no VTIMEZONE block is needed, and a stable UID so re-importing the
 // invite updates the existing calendar entry instead of duplicating it.
-import { site } from '../data/site';
+import { oneLine } from '../data/firstVisit';
+import { fullAddress, site } from '../data/site';
 import {
-  addressLine,
   experienceLabel,
   fullName,
   manageUrl,
@@ -61,7 +61,7 @@ function classEnd(b: Booking): Date {
 
 /** Build the .ics file for a booking. */
 export function bookingInvite(b: Booking, audience: InviteAudience, now: Date = new Date()): string {
-  const location = `${site.name}, ${addressLine()}`;
+  const location = `${site.name}, ${fullAddress}`;
   let summary: string;
   let description: string;
 
@@ -77,7 +77,7 @@ export function bookingInvite(b: Booking, audience: InviteAudience, now: Date = 
     summary = `Jiu-Jitsu at ${site.name}`;
     description = [
       `${b.className}, ${formatDateLong(b.classDate)}, ${timeRange(b)}.`,
-      'Arrive 15 minutes early. Wear a T-shirt and shorts without zips or pockets, and bring water.',
+      oneLine,
       `View or change your booking: ${manageUrl(b)}`,
       `Questions: ${site.phone.display}`,
     ].join('\n');

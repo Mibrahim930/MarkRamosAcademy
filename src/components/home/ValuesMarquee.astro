@@ -1,0 +1,100 @@
+---
+// The academy's values as a moving strip under the home hero (.marquee in
+// global.css does the motion). Moving text must be pausable (WCAG 2.2.2), so
+// a Pause button sits at the start of the strip: at the left edge, clear of
+// the chat launcher in the bottom-right corner.
+//
+// On phones, and for anyone who prefers reduced motion, the strip does not
+// move at all: the six values sit still, wrapped and centred, and the
+// button is not needed. That also leaves the phone hero with one pause
+// control (the video's) instead of two.
+import PlayPauseIcon from '../ui/PlayPauseIcon.astro';
+
+const values = ['Respect', 'Discipline', 'Family', 'Hard work', 'Humility', 'Heart'];
+// Four copies: the strip scrolls by half its width, so two copies must
+// always cover the widest screen.
+const loop = [...values, ...values, ...values, ...values];
+---
+
+<div class="marquee vmq border-t border-current/20 font-display text-2xl uppercase" data-marquee>
+  <button type="button" class="vmq-toggle tap inset-focus" aria-pressed="false" data-marquee-toggle>
+    <PlayPauseIcon />
+    <span data-marquee-label>Pause</span>
+  </button>
+  <div class="vmq-track" aria-hidden="true">
+    {loop.map((v) => <span class="vmq-item">{v}</span>)}
+  </div>
+  <p class="sr-only">Our values: {values.join(', ')}.</p>
+</div>
+
+<style>
+  .vmq {
+    display: flex;
+    align-items: stretch;
+  }
+  .vmq-track {
+    padding-block: 0.75rem;
+  }
+  .vmq-item::after {
+    content: '·';
+    margin-left: 0.4em;
+  }
+  /* Sits above the moving text, which slides under it. The strip clips
+     anything outside it, so the focus ring is drawn inside (.inset-focus). */
+  .vmq-toggle {
+    position: relative;
+    z-index: var(--z-raise);
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 1rem;
+    border-right: 2px solid currentColor;
+    background-color: var(--hero-bg);
+    color: var(--hero-ink);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Still strip, for reduced motion only: one set of values, wrapped and
+     centred. On phones the strip scrolls like everywhere else (the owner asked
+     for it back, 2026-12-10). */
+  @media (prefers-reduced-motion: reduce) {
+    .vmq .vmq-track {
+      flex: 1;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: 0.4em;
+      row-gap: 0;
+      padding-inline: 1.25rem;
+      white-space: normal;
+      text-align: center;
+    }
+    .vmq-toggle {
+      display: none;
+    }
+    .vmq-item:nth-child(n + 7) {
+      display: none;
+    }
+    .vmq-item:nth-child(6)::after {
+      content: none;
+    }
+  }
+</style>
+
+<script>
+  for (const marquee of document.querySelectorAll<HTMLElement>('[data-marquee]')) {
+    const toggle = marquee.querySelector<HTMLButtonElement>('[data-marquee-toggle]');
+    const label = marquee.querySelector<HTMLElement>('[data-marquee-label]');
+    toggle?.addEventListener('click', () => {
+      const paused = marquee.toggleAttribute('data-paused');
+      toggle.setAttribute('aria-pressed', String(paused));
+      if (label) label.textContent = paused ? 'Play' : 'Pause';
+    });
+  }
+</script>

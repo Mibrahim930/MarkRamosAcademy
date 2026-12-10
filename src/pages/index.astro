@@ -1,92 +1,92 @@
 ---
+// The home page. SITE_VARIANT=interactive uses the video hero (inside the
+// owner's belt intro) and the scroll lineage; anything else uses the photo
+// hero and the static belt lineage. Everything between them is shared.
+//
+// Order: hero, values strip, credentials, programs, the room, three steps,
+// next classes, head coach, reviews, lineage, questions, find us, call to
+// action. Reviews sit before the lineage so the social proof comes early;
+// the full week is on /schedule/, so the home page shows only the next few
+// classes, each one bookable.
 import Base from '../layouts/Base.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
-import ScheduleTable from '../components/ScheduleTable.astro';
 import Reviews from '../components/Reviews.astro';
-import Lineage from '../components/Lineage.astro';
-import LineageScroll from '../components/examples/LineageScroll.astro';
+import LineageSection from '../components/LineageSection.astro';
 import VideoHero from '../components/examples/VideoHero.astro';
-import { config } from '../server/config';
+import BeltIntro from '../components/BeltIntro.astro';
 import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
 import MapEmbed from '../components/MapEmbed.astro';
-import { site } from '../data/site';
+import NextClasses from '../components/home/NextClasses.astro';
+import PhotoStrip from '../components/home/PhotoStrip.astro';
+import RatingLink from '../components/home/RatingLink.astro';
+import ValuesMarquee from '../components/home/ValuesMarquee.astro';
+import BeltBar from '../components/ui/BeltBar.astro';
+import ExternalLink from '../components/ui/ExternalLink.astro';
+import Icon from '../components/ui/Icon.astro';
+import InfoAddress from '../components/ui/InfoAddress.astro';
+import InfoBulletList from '../components/ui/InfoBulletList.astro';
+import { config } from '../server/config';
+import { site, cta } from '../data/site';
 import { programs } from '../data/programs';
-import { coaches } from '../data/coaches';
+import { headCoach } from '../data/coaches';
 import { faqs } from '../data/faqs';
+import { showUpStep } from '../data/firstVisit';
+import { photoSizes } from '../lib/photo-sizes';
 
 const interactive = config.siteVariant === 'interactive';
-const head = coaches[0];
-const values = ['Respect', 'Discipline', 'Family', 'Hard work', 'Humility', 'Heart'];
-const credentials = [
-  { figure: '2x', label: 'No-Gi World Champion' },
-  { figure: '2x', label: 'Pan American Champion' },
-  { figure: '2x', label: 'ADCC Trials Champion' },
-  { figure: String(site.founded), label: 'Teaching in New Jersey since' },
-];
+
+const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ';
+const heroLede =
+  'Classes for adults and kids at every level, taught by black belt Mark Ramos. No experience needed, and your first week is free.';
+// The photo hero highlights the tagline's last two words ("World Champion").
+const taglineWords = site.tagline.split(' ');
+const taglineLead = taglineWords.slice(0, -2).join(' ');
+const taglineHighlight = taglineWords.slice(-2);
+
+const credentials = [...(headCoach.headline ?? []), { figure: String(site.founded), label: 'Academy founded' }];
 const steps = [
   { title: 'Pick a class', text: 'Choose the day and time that suits you. It takes about a minute.' },
-  { title: 'Show up', text: 'Arrive 15 minutes early in a T-shirt and shorts. We will take it from there.' },
+  { title: 'Show up', text: showUpStep },
   { title: 'Train for a week', text: 'Come to as many classes as you like for seven days, free.' },
 ];
+// Photos for "Inside the academy" that the page does not already show (the
+// rash guard shot is the photo hero's own picture in the standard variant).
+const stripPhotos = interactive
+  ? (['team-with-kids', 'nogi-rolling', 'rashguard-back'] as const)
+  : (['team-with-kids', 'nogi-rolling'] as const);
 ---
 
 <Base title={`Brazilian Jiu-Jitsu in Lodi, NJ | ${site.name}`}>
   <!-- Hero -->
   {
     interactive && (
-      <VideoHero
-        headingLevel="h1"
-        eyebrow="Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ"
-        title="Train with a World Champion"
-        lede="Classes for adults and kids at every level, taught by black belt Mark Ramos. No experience needed, and your first week is free."
-      >
-        <p class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold uppercase tracking-widest">
-          <span aria-hidden="true">★★★★★</span>
-          <span>
-            Rated {site.rating.value} on {site.rating.source}
-          </span>
-        </p>
+      <BeltIntro enabled={config.beltIntro}>
+      <VideoHero headingLevel="h1" eyebrow={heroEyebrow} title={site.tagline} lede={heroLede}>
+        <RatingLink />
       </VideoHero>
+      </BeltIntro>
     )
   }
   <section class="on-hero bg-hero text-hero-ink">
     {!interactive && (
     <div class="wrap grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:py-24">
       <div>
-        <p class="eyebrow hero-muted">Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ</p>
+        <p class="eyebrow hero-muted">{heroEyebrow}</p>
         <h1 class="mt-4 text-[clamp(3.5rem,11vw,8rem)]">
-          Train with a <span class="hl">World</span> <span class="hl">Champion</span>
+          {taglineLead} {taglineHighlight.map((w) => <><span class="hl">{w}</span>{' '}</>)}
         </h1>
-        <p class="hero-muted mt-6 max-w-xl text-lg sm:text-xl">
-          Classes for adults and kids at every level, taught by black belt Mark Ramos. No experience needed, and your
-          first week is free.
-        </p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a href="/free-week/" class="btn btn-primary">Book my free week</a>
+        <p class="hero-muted mt-6 max-w-xl text-lg sm:text-xl">{heroLede}</p>
+        <div class="mt-8 btn-row">
+          <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
           <a href="/schedule/" class="btn btn-outline">See the schedule</a>
         </div>
-        <p class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold uppercase tracking-widest">
-          <span aria-hidden="true">★★★★★</span>
-          <span>Rated {site.rating.value} on {site.rating.source}</span>
-        </p>
+        <RatingLink />
       </div>
-      <PhotoSlot eager label="Mark Ramos teaching class" class="aspect-[4/5] w-full max-lg:aspect-[16/10]" />
+      <PhotoSlot eager photo="rashguard-back" class="aspect-[4/5] w-full max-lg:aspect-[16/10]" />
     </div>
     )}
-    <div class="marquee border-t border-current/20 py-3 font-display text-2xl uppercase" data-marquee>
-      <div aria-hidden="true">
-        {[...values, ...values, ...values, ...values].map((v) => <span>{v} ·</span>)}
-      </div>
-      <button
-        type="button"
-        class="absolute inset-y-0 right-0 grid min-w-11 place-items-center bg-hero px-3 font-sans text-xs font-semibold tracking-widest text-hero-ink"
-        aria-pressed="false"
-        data-marquee-toggle
-      >
-        Pause
-      </button>
-    </div>
+    <ValuesMarquee />
   </section>
 
   <!-- Credentials -->
@@ -94,7 +94,7 @@ const steps = [
     <dl class="wrap grid grid-cols-2 lg:grid-cols-4">
       {
         credentials.map((c) => (
-          <div class="flex flex-col-reverse border-line px-2 py-8 not-last:lg:border-r odd:max-lg:border-r max-lg:nth-[-n+2]:border-b sm:px-6">
+          <div class="flex flex-col-reverse justify-end border-line py-8 pr-4 not-last:lg:border-r odd:max-lg:border-r max-lg:nth-[-n+2]:border-b max-lg:even:pl-4 lg:px-6 lg:first:pl-0">
             <dt class="mt-1 text-sm font-semibold uppercase tracking-widest text-muted">{c.label}</dt>
             <dd class="font-display text-6xl leading-none sm:text-7xl">{c.figure}</dd>
           </div>
@@ -104,43 +104,49 @@ const steps = [
   </section>
 
   <!-- Programs -->
-  <section class="section">
+  <section class="section pt-12! sm:pt-14!">
     <div class="wrap">
       <p class="eyebrow text-muted">Programs</p>
       <h2 class="mt-3 max-w-3xl text-5xl sm:text-7xl">Find your place on the mats</h2>
+      <!-- Phones: each program is a compact row (thumbnail beside the text),
+           so six programs do not become six screens of photos. -->
       <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {
           programs.map((p, i) => (
             <li class:list={[i === 0 && 'sm:col-span-2 lg:col-span-1']}>
-              <a href={`/programs/${p.slug}/`} class="card group flex h-full flex-col no-underline">
-                <PhotoSlot label={p.photo} class="aspect-[16/10]" />
-                <div class="flex flex-1 flex-col p-6">
-                  <h3 class="text-3xl">{p.name}</h3>
-                  <p class="mt-2 flex-1 text-muted">{p.short}</p>
-                  <p class="mt-5 text-sm font-semibold uppercase tracking-widest">
+              <a href={`/programs/${p.slug}/`} class="card card-link flex h-full flex-col max-sm:flex-row">
+                <PhotoSlot
+                  photo={p.photo}
+                  class="aspect-[16/10] max-sm:aspect-auto max-sm:w-28 max-sm:shrink-0 max-sm:self-stretch"
+                  sizes={photoSizes.programCard}
+                />
+                <div class="flex flex-1 flex-col p-6 max-sm:p-4">
+                  <h3 class="text-3xl max-sm:text-2xl">{p.name}</h3>
+                  <p class="mt-2 flex-1 text-muted max-sm:text-base">{p.short}</p>
+                  <p class="mt-5 flex items-center gap-2 text-sm font-semibold uppercase tracking-widest max-sm:mt-3">
                     Learn more
-                    <span class="inline-block transition-transform group-hover:translate-x-1.5" aria-hidden="true">
-                      →
-                    </span>
+                    <span class="card-arrow" aria-hidden="true"><Icon name="arrow-right" /></span>
                   </p>
                 </div>
               </a>
             </li>
           ))
         }
-        <li>
+        <li class="sm:col-span-2 lg:col-span-1">
           <a
-            href="/free-week/"
-            class="on-hero flex h-full min-h-64 flex-col justify-between bg-hero p-6 text-hero-ink no-underline"
+            href={cta.freeWeekHref}
+            class="card-link on-hero flex h-full flex-col bg-hero p-6 text-hero-ink"
           >
             <h3 class="text-4xl">Not sure where to start?</h3>
-            <p class="hero-muted mt-3">Book a free week and a coach will point you to the right class.</p>
-            <span class="btn btn-primary mt-6 self-start">Book my free week</span>
+            <p class="hero-muted mt-3 mb-6">Book a free week and a coach will point you to the right class.</p>
+            <span class="btn btn-primary mt-auto self-start max-sm:w-full">{cta.freeWeek}</span>
           </a>
         </li>
       </ul>
     </div>
   </section>
+
+  <PhotoStrip photos={[...stripPhotos]} />
 
   <!-- How to start -->
   <section class="section bg-surface">
@@ -160,66 +166,54 @@ const steps = [
           ))
         }
       </ol>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a href="/free-week/" class="btn btn-primary">Book my free week</a>
+      <div class="mt-8 btn-row">
+        <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
         <a href="/first-class/" class="btn btn-outline">What to expect</a>
       </div>
     </div>
   </section>
 
-  <!-- Schedule -->
+  <!-- Next classes -->
   <section class="section">
     <div class="wrap">
-      <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="eyebrow text-muted">Schedule</p>
-          <h2 class="mt-3 text-5xl sm:text-7xl">Classes every day</h2>
-        </div>
-        <a href="/schedule/" class="link font-semibold">Open the full schedule</a>
+      <p class="eyebrow text-muted">Schedule</p>
+      <h2 class="mt-3 text-5xl sm:text-7xl">Classes every day</h2>
+      <p class="mt-4 max-w-2xl text-muted">The next classes you can try for free. Choose one to book it.</p>
+      <div class="mt-8">
+        <NextClasses />
       </div>
-      <ScheduleTable />
+      <div class="mt-8 btn-row">
+        <a href="/schedule/" class="btn btn-outline">See the full week</a>
+      </div>
     </div>
   </section>
 
   <!-- Head coach -->
   <section class="section bg-surface">
-    <div class="wrap grid items-center gap-10 lg:grid-cols-2">
-      <PhotoSlot label={head.photo} class="aspect-[4/5] max-lg:aspect-[4/3]" />
+    <div class="wrap grid items-center gap-10 md:grid-cols-2">
+      <PhotoSlot photo={headCoach.photo} class="aspect-[4/3] md:aspect-[4/5]" sizes={photoSizes.halfColumn} />
       <div>
-        <p class="eyebrow text-muted">{head.role}</p>
-        <h2 class="mt-3 text-5xl sm:text-7xl">{head.title} {head.name}</h2>
-        <div class="belt mt-5 max-w-sm" aria-hidden="true"></div>
-        <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">4-stripe black belt in Jiu-Jitsu · Black belt in Judo</p>
-        <p class="mt-5">{head.bio[0]}</p>
-        <ul class="mt-6 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-          {
-            head.honours.map((h) => (
-              <li class="flex gap-2.5">
-                <span class="mt-2.5 h-2 w-2 shrink-0 bg-brand" aria-hidden="true" />
-                {h}
-              </li>
-            ))
-          }
-        </ul>
-        <a href="/coaches/" class="btn btn-outline mt-8">Meet the coaches</a>
+        <p class="eyebrow text-muted">{headCoach.role}</p>
+        <h2 class="mt-3 text-5xl sm:text-7xl">{headCoach.title} {headCoach.name}</h2>
+        {
+          headCoach.belt !== 'none' && (
+            <BeltBar rank={headCoach.belt} stripes={headCoach.stripes} class="mt-5 max-w-sm" />
+          )
+        }
+        <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">{headCoach.rankLine}</p>
+        <p class="mt-5">{headCoach.bio[0]}</p>
+        <InfoBulletList items={headCoach.honors} columns class="mt-6" />
+        <a href="/coaches/" class="btn btn-outline mt-8 max-sm:w-full">Meet the coaches</a>
       </div>
     </div>
   </section>
 
-  {
-    interactive ? (
-      <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
-        <LineageScroll />
-      </div>
-    ) : (
-      <Lineage />
-    )
-  }
-
   <Reviews />
 
+  <LineageSection />
+
   <!-- FAQ -->
-  <section class="section">
+  <section class="section border-t border-line">
     <div class="wrap grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
       <div>
         <p class="eyebrow text-muted">Questions</p>
@@ -227,7 +221,7 @@ const steps = [
         <p class="mt-5 text-muted">
           Everyone starts as a beginner. Here is what new students ask most.
         </p>
-        <a href="/first-class/" class="btn btn-outline mt-6">First class guide</a>
+        <a href="/first-class/" class="btn btn-outline mt-6 max-sm:w-full">{cta.firstClassGuide}</a>
       </div>
       <Faq items={faqs.slice(0, 5)} />
     </div>
@@ -239,50 +233,18 @@ const steps = [
       <div>
         <p class="eyebrow text-muted">Find us</p>
         <h2 class="mt-3 text-5xl sm:text-7xl">{site.address.city}, New Jersey</h2>
-        <address class="mt-6 text-xl not-italic">
-          {site.address.street}<br />
-          {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
-        </address>
+        <InfoAddress class="mt-6 text-xl" />
         <p class="mt-4 text-xl">
           <a class="link" href={site.phone.href}>{site.phone.display}</a>
         </p>
-        <div class="mt-6 flex flex-wrap gap-3">
-          <a class="btn btn-primary" href={site.mapsUrl} target="_blank" rel="noopener">Get directions</a>
+        <div class="mt-6 btn-row">
+          <ExternalLink class="btn btn-primary" href={site.mapsUrl}>Get directions</ExternalLink>
           <a class="btn btn-outline" href="/contact/">Contact</a>
         </div>
       </div>
-      <MapEmbed class="aspect-[4/3]" />
+      <MapEmbed />
     </div>
   </section>
 
   <CtaBand />
 </Base>
-
-<script>
-  // Moving text must be pausable (WCAG 2.2.2). Reduced-motion users never see it move.
-  for (const marquee of document.querySelectorAll<HTMLElement>('[data-marquee]')) {
-    const toggle = marquee.querySelector<HTMLButtonElement>('[data-marquee-toggle]');
-    toggle?.addEventListener('click', () => {
-      const paused = marquee.toggleAttribute('data-paused');
-      toggle.setAttribute('aria-pressed', String(paused));
-      toggle.textContent = paused ? 'Play' : 'Pause';
-    });
-  }
-</script>
-
-<style>
-  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
-     phones: the fixed "Free week / Call us" bar, and the colour switcher and
-     chat launcher that sit above it. */
-  @media (max-width: 767px) {
-    .lineage-pin {
-      --lxs-foot: 4.5rem;
-    }
-    .lineage-pin[data-switcher='on'] {
-      --lxs-foot: 10.5rem;
-    }
-    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
-      --lxs-foot: 9rem;
-    }
-  }
-</style>

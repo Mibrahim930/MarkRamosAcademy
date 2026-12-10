@@ -4,8 +4,8 @@
 // link by link while each person in the lineage steps forward in turn. Without
 // JavaScript, with reduced motion, or when the pinned stage would not fit the
 // screen it is a plain vertical list with every belt fully drawn.
-// Belt colours are fixed (a black belt is black in every theme); everything
-// else uses the theme tokens. Every class, id and data attribute is prefixed
+// Belt colours are fixed (the --belt-* tokens: a black belt is black in every
+// theme); everything else uses the theme tokens. Every class, id and data attribute is prefixed
 // "lxs" so several examples can share one page.
 import { lineage, nextLink, type LineageLink } from '../../data/lineage';
 
@@ -129,8 +129,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs-item-belt {
     position: relative;
     height: 18px;
-    background: #111;
-    border-block: 1px solid #111;
+    background: var(--belt-black);
+    border-block: 1px solid var(--belt-black);
   }
   /* The red bar near the end of each black belt */
   .lxs-item-belt::after {
@@ -139,25 +139,26 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     inset-block: -1px;
     right: 12%;
     width: 22%;
-    background: #c8102e;
+    background: var(--belt-red);
   }
   .lxs-item-belt-white {
-    background: #fff;
-    border: 1px solid #111;
+    background: var(--belt-white);
+    border: 1px solid var(--belt-black);
   }
   .lxs-item-belt-white::after {
-    background: #111;
+    background: var(--belt-black);
   }
   .lxs-item-body {
     display: grid;
     gap: 1rem;
     padding-top: 1.25rem;
   }
-  @media (min-width: 1024px) {
+  @media (width >= 64rem) {
     .lxs-item-body {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 3rem;
-      align-items: end;
+      /* The story starts level with the name, not at its foot. */
+      align-items: start;
     }
   }
   .lxs-num {
@@ -184,30 +185,28 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs[data-lxs-on] .lxs-hint {
     display: block;
   }
+  /* Scroll length: 55% of a screen per person (plus one screen for the
+     pinned stage itself). Long enough that one wheel step or flick never
+     skips a person, short enough that six people are not six screens. */
   .lxs[data-lxs-on] .lxs-track {
     position: relative;
-    height: calc(var(--lxs-n) * 85vh + 100vh);
-    height: calc(var(--lxs-n) * 85svh + 100svh);
+    height: calc(var(--lxs-n) * 55vh + 100vh);
+    height: calc(var(--lxs-n) * 55svh + 100svh);
   }
   .lxs[data-lxs-on] .lxs-stage {
     position: sticky;
     top: 0;
     height: 100vh;
     height: 100svh;
-    /* Keep the stage clear of the site's sticky header (h-16 / sm:h-20).
-       A page with more sticky chrome can raise --lxs-head. */
-    padding-top: var(--lxs-head, 4rem);
+    /* Keep the stage clear of the site's sticky header. A page with more
+       sticky chrome can raise --lxs-head. */
+    padding-top: var(--lxs-head, var(--header-h));
     /* Room for anything fixed to the bottom of the screen (a quick-action
        bar, the colour switcher). A page with such a bar sets --lxs-foot. */
     padding-bottom: var(--lxs-foot, 0px);
     display: flex;
     align-items: center;
     overflow: clip;
-  }
-  @media (min-width: 640px) {
-    .lxs[data-lxs-on] .lxs-stage {
-      padding-top: var(--lxs-head, 5rem);
-    }
   }
   .lxs[data-lxs-on] .lxs-stage-inner {
     display: grid;
@@ -272,25 +271,25 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs-seg-fill {
     position: absolute;
     inset: 0;
-    background: #111;
+    background: var(--belt-black);
     transform-origin: left center;
     /* Each link draws during the first 70% of its own step */
     transform: scaleX(clamp(0, calc((var(--lxs-p) * var(--lxs-n) - var(--lxs-i)) * 1.4), 1));
     will-change: transform;
   }
   .lxs-seg-fill-white {
-    background: #fff;
-    border: 2px solid #111;
+    background: var(--belt-white);
+    border: 2px solid var(--belt-black);
   }
   .lxs-seg-bar {
     position: absolute;
     inset-block: 0;
     right: 12%;
     width: 22%;
-    background: #c8102e;
+    background: var(--belt-red);
   }
   .lxs-seg-fill-white .lxs-seg-bar {
-    background: #111;
+    background: var(--belt-black);
   }
   .lxs-seg-label {
     position: absolute;
@@ -321,8 +320,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     opacity: 0;
     transform: translateY(1.5rem);
     transition:
-      opacity 0.45s ease,
-      transform 0.45s ease;
+      opacity var(--dur-slow) var(--ease-out),
+      transform var(--dur-slow) var(--ease-out);
     pointer-events: none;
   }
   .lxs[data-lxs-on] .lxs-item[data-lxs-active] {
@@ -335,6 +334,13 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   }
   .lxs[data-lxs-on] .lxs-item-body {
     padding-top: 0;
+  }
+  /* The status ("2 of 6") and the belt labels already number each person. */
+  .lxs[data-lxs-on] .lxs-num {
+    display: none;
+  }
+  .lxs[data-lxs-on] .lxs-name {
+    margin-top: 0;
   }
   .lxs[data-lxs-on] .lxs-name {
     font-size: clamp(2.5rem, min(10vw, 12vh), 8rem);
