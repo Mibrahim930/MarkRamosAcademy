@@ -24,15 +24,21 @@
 // own, plus the scroll length as a custom property. If this replaces
 // BeltIntro, make the block is:global again.
 import Logo from './Logo.astro';
-// Classic scripts, copied as they are into /_astro/ under a hashed name, so
-// the server sends them with a year's cache lifetime (immutable) and the
-// report-only CSP ('self') has nothing to say about them.
+// GSAP and the drawing are classic scripts, copied as they are into /_astro/
+// under a hashed name: the server sends those with a year's cache lifetime
+// (immutable), and the report-only CSP (script-src 'self') has nothing to say
+// about them.
 import gsapUrl from 'gsap/dist/gsap.min.js?url';
 import scrollTriggerUrl from 'gsap/dist/ScrollTrigger.min.js?url';
 import motionPathUrl from 'gsap/dist/MotionPathPlugin.min.js?url';
 import customEaseUrl from 'gsap/dist/CustomEase.min.js?url';
 import morphSvgUrl from 'gsap/dist/MorphSVGPlugin.min.js?url';
 import beltUrl from '../lib/belt-untie.js?url';
+import gsapSource from 'gsap/dist/gsap.min.js?raw';
+import scrollTriggerSource from 'gsap/dist/ScrollTrigger.min.js?raw';
+import motionPathSource from 'gsap/dist/MotionPathPlugin.min.js?raw';
+import customEaseSource from 'gsap/dist/CustomEase.min.js?raw';
+import morphSvgSource from 'gsap/dist/MorphSVGPlugin.min.js?raw';
 import beltSource from '../lib/belt-untie.js?raw';
 
 interface Props {
@@ -45,35 +51,50 @@ interface Props {
    * custom property --bxi-length on the track.
    */
   length?: number;
+  /**
+   * How GSAP and the drawing reach the page. False (the default): as cached
+   * files, fetched alongside the stylesheets. True: written into the page.
+   * Measured in Chromium, first belt frame on a phone-sized screen, first
+   * visit / repeat visit, production (BeltIntro) given first:
+   *   "Fast 3G" (1.6 Mbit/s, 560 ms):  1.70 s / 0.77 s;  files 2.26 s / 0.76 s;  in the page 1.68 s / 1.06 s
+   *   "4G" (9 Mbit/s, 165 ms):         0.55 s / 0.29 s;  files 0.63 s / 0.32 s;  in the page 0.56 s / 0.30 s
+   * Files cost a first-time visitor on a slow connection about half a second
+   * of plain cloth before the belt appears (60 KB more to fetch before the
+   * first frame); in the page costs every visit 50 KB more HTML that no
+   * browser can cache, and three more inline scripts for the CSP to report.
+   */
+  inline?: boolean;
 }
-const { enabled = true, length } = Astro.props;
+const { enabled = true, length, inline = false } = Astro.props;
 
 // GSAP core and ScrollTrigger are always needed. The other plugins of the
 // lab's contract are sent only if the belt file names them outside a comment.
 const code = beltSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-const optional: [string, string][] = [
-  ['MotionPathPlugin', motionPathUrl],
-  ['CustomEase', customEaseUrl],
-  ['MorphSVGPlugin', morphSvgUrl],
+const uses = (name: string) => new RegExp(`\\b${name}\\b`).test(code);
+const scripts = [
+  { url: gsapUrl, source: gsapSource },
+  { url: scrollTriggerUrl, source: scrollTriggerSource },
+  ...(uses('MotionPathPlugin') ? [{ url: motionPathUrl, source: motionPathSource }] : []),
+  ...(uses('CustomEase') ? [{ url: customEaseUrl, source: customEaseSource }] : []),
+  ...(uses('MorphSVGPlugin') ? [{ url: morphSvgUrl, source: morphSvgSource }] : []),
+  { url: beltUrl, source: beltSource },
 ];
-const files = [
-  gsapUrl,
-  scrollTriggerUrl,
-  ...optional.filter(([name]) => new RegExp(`\\b${name}\\b`).test(code)).map(([, url]) => url),
-  beltUrl,
-];
-// TEMP measurement switch
-import gsapRaw from 'gsap/dist/gsap.min.js?raw';
-import stRaw from 'gsap/dist/ScrollTrigger.min.js?raw';
-const mode = Astro.url.searchParams.get('bxl') ?? 'dyn';
-const dynFiles = mode.startsWith('dyn') ? files : [];
-const prio = mode === 'dynlow' ? 'auto' : 'high';
+// The files the page fetches (none when they are written into the page).
+const files = inline ? [] : scripts.map((s) => s.url);
+// ?intro=0 is the one "no intro" the server can see coming.
+const hint = Astro.url.searchParams.get('intro') !== '0';
 ---
 
 {
   enabled ? (
     <Fragment>
-      <script is:inline define:vars={{ files: dynFiles, prio }}>
+      {
+        /* Fetched as early as the stylesheets, though the script that asks
+           for them (below) has to wait for those. Not for a visitor who
+           prefers reduced motion, who gets no intro. */
+        hint && files.map((f) => <link rel="preload" as="script" href={f} media="(prefers-reduced-motion: no-preference)" />)
+      }
+      <script is:inline define:vars={{ files }}>
         // Decided before the hero is laid out, so the page never jumps.
         (function () {
           var on = true;
@@ -95,18 +116,15 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
           document.documentElement.classList.add('bxi-on');
           // The hero's video waits while the closed jacket covers it.
           document.documentElement.setAttribute('data-bxi-covered', '');
-          // GSAP and the belt drawing are fetched from here, the earliest
-          // point that knows the intro will show, and only then: a visitor
-          // who gets no intro downloads none of it. Added this way they run
-          // in order (async = false) without holding up the parser.
+          // GSAP and the belt drawing are run from here, and only when the
+          // intro will show. Added this way they run in order (async = false)
+          // without holding up the parser, and use what the preload links
+          // above have already fetched.
           var load = (window.bxiUntie = { left: files.length, failed: false, ready: null });
           files.forEach(function (src) {
             var s = document.createElement('script');
             s.src = src;
             s.async = false;
-            // Scripts added by script are fetched at low priority otherwise,
-            // behind the fonts and pictures.
-            s.fetchPriority = prio;
             s.onload = function () {
               load.left--;
               if (!load.left && load.ready) load.ready();
@@ -282,8 +300,7 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
         </button>
       </div>
 
-      {mode === 'block' && files.map((f) => <script is:inline src={f}></script>)}
-      {mode === 'inline' && <Fragment><script is:inline set:html={gsapRaw}></script><script is:inline set:html={stRaw}></script><script is:inline set:html={beltSource}></script></Fragment>}
+      {inline && scripts.map((s) => <script is:inline set:html={s.source.replace(/<\/script/gi, '<\\/script')} />)}
       <script is:inline>
         (function () {
           var root = document.documentElement;
@@ -335,10 +352,13 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
           var start = 0; // scroll position where the hero pins
           var distance = 1; // scroll length of the intro
           var shown = -1; // progress on screen
+          var range = 1; // the scroll length ScrollTrigger follows (whole pixels)
           var open = false; // the jacket is fully open and the curtain is hidden
           var ended = false; // put away for the rest of this page view
           var belt = null; // the drawing, once its file and GSAP are here
-          var state = { p: 0 }; // what ScrollTrigger moves: the progress to draw
+          // What ScrollTrigger moves: how far through `range` the scroll
+          // position is, smoothed (0 to 1).
+          var state = { at: 0 };
           var tween = null;
           var trigger = null;
           var giveUp = 0;
@@ -370,9 +390,18 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
           function reach() {
             return Math.max(1, (start + distance) * 0.88);
           }
-          function target() {
+          function progressAt(y) {
             var end = reach();
-            return window.scrollY >= end - 1 ? 1 : clamp01(window.scrollY / end);
+            return y >= end - 1 ? 1 : clamp01(y / end);
+          }
+          // The progress to draw: BeltIntro's own sum, worked on the scroll
+          // position as ScrollTrigger has smoothed it. Once that has all but
+          // arrived it is taken as arrived, so the drawing comes to rest on
+          // exactly the frame the scroll position stands for.
+          function progress() {
+            var y = state.at * range;
+            if (Math.abs(y - window.scrollY) < 0.5) y = window.scrollY;
+            return progressAt(y);
           }
 
           function setOpen(value) {
@@ -427,7 +456,7 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
           function sync(again) {
             if (ended || !belt) return;
             try {
-              var p = state.p;
+              var p = progress();
               if (p >= 1) {
                 shown = p;
                 return setOpen(true);
@@ -504,7 +533,7 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
             // A restored scroll position, or far down the page: no catching
             // up to play.
             var far = window.scrollY - (start + distance) > window.innerHeight;
-            if ((restoring && performance.now() < 1500) || (far && state.p < 1)) jump();
+            if ((restoring && performance.now() < 1500) || (far && !open)) jump();
           }
 
           function onResize() {
@@ -541,25 +570,18 @@ const prio = mode === 'dynlow' ? 'auto' : 'high';
                 MorphSVGPlugin: window.MorphSVGPlugin,
               });
               measure();
-              // Progress follows the scroll position from the top of the page
-              // to reach(), as BeltIntro's does, and is complete a pixel
-              // short of it (target() above).
-              tween = gsap.to(state, {
-                p: 1,
-                duration: 1,
-                paused: true,
-                ease: function (s) {
-                  var end = reach();
-                  return s * end >= end - 1 ? 1 : s;
-                },
-                onUpdate: sync,
-              });
+              // ScrollTrigger follows the scroll position from the top of the
+              // page to where the intro is complete (reach(), as in
+              // BeltIntro), and its numeric scrub does the smoothing.
+              tween = gsap.to(state, { at: 1, duration: 1, ease: 'none', paused: true, onUpdate: sync });
               trigger = ST.create({
                 animation: tween,
                 start: 0,
-                end: reach,
+                end: function () {
+                  return (range = Math.ceil(reach()));
+                },
                 scrub: SCRUB,
-                // A refresh sets the progress without telling the tween.
+                // A refresh moves the tween without telling it.
                 onRefresh: function () {
                   sync();
                 },

@@ -42,7 +42,6 @@ const interactive = config.siteVariant === 'interactive';
 // GSAP. /?intro=film and /?intro=untie show a trial on any setting.
 const introParam = Astro.url.searchParams.get('intro');
 const introStyle = introParam === 'film' || introParam === 'untie' ? introParam : config.beltIntroStyle;
-if (Astro.url.searchParams.get('bxl') === 'dynpre') Astro.response.headers.set('Link', ['/_astro/gsap.min.DGRnK-Pf.js','/_astro/ScrollTrigger.min.Dbf7qZAf.js','/_astro/belt-untie.-Oe6CdET.js'].map((u) => `<${u}>; rel=preload; as=script`).join(', '));
 const Intro = introStyle === 'film' ? BeltIntroFilm : introStyle === 'untie' ? BeltIntroUntie : BeltIntro;
 
 const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ';
