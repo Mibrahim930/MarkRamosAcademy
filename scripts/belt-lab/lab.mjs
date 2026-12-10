@@ -33,7 +33,7 @@ export async function openPage(browser, base, impl, w, h, opts = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${base}?impl=${encodeURIComponent(impl)}${opts.bare ? '&bare=1' : ''}${opts.tag ? '&tag=1' : ''}`);
+  await page.goto(`${base}?impl=${encodeURIComponent(impl)}${opts.bare ? '&bare=1' : ''}${opts.tag ? '&tag=1' : ''}${opts.label ? '&label=' + encodeURIComponent(opts.label) : ''}`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 20000 });
   const boot = await page.evaluate('window.__errors');
   if (boot.length) throw new Error(`${impl}: ${boot.join(' | ')}`);

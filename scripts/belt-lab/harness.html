@@ -14,6 +14,9 @@
   .bare .bxi-patch, .bare .bxi-hint, .bare .bxi-skip, .bare .hero { display: none; }
   .tag { position: fixed; left: 8px; bottom: 6px; font: 600 12px/1 monospace; color: #fff; background: rgb(0 0 0 / .65); padding: 4px 6px; z-index: 9; display: none; }
   .tagged .tag { display: block; }
+  .label { position: fixed; left: 0; right: 0; top: 0; padding: 10px 0; text-align: center; font: 700 15px/1 Arial, Helvetica, sans-serif; letter-spacing: .16em; color: #fff; background: #111; z-index: 9; display: none; }
+  .labelled .label { display: block; }
+  .labelled .bxi-skip { top: calc(1rem + 35px); }
 </style>
 <div class="hero"></div>
 <div class="bxi-stage" data-bxi-stage>
@@ -24,6 +27,7 @@
   <button type="button" class="bxi-skip" data-bxi-skip>Skip intro</button>
 </div>
 <div class="tag" id="tag"></div>
+<div class="label" id="label"></div>
 <script>
   // ?impl=<name> loads impl/<name>.js. ?bare=1 shows the drawing alone. ?tag=1 prints p.
   // ?p=0.3 paints that moment at once. window.__paint(p) paints any moment;
@@ -31,6 +35,7 @@
   var q = new URLSearchParams(location.search);
   if (q.get('bare')) document.documentElement.classList.add('bare');
   if (q.get('tag')) document.documentElement.classList.add('tagged');
+  if (q.get('label')) { document.documentElement.classList.add('labelled'); document.getElementById('label').textContent = q.get('label'); }
   var impl = q.get('impl') || 'before';
   function load(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error('cannot load ' + src)); }; document.head.appendChild(s); }); }
   var libs = ['gsap', 'ScrollTrigger', 'MotionPathPlugin', 'CustomEase', 'MorphSVGPlugin'];
