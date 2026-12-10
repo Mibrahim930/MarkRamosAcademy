@@ -1,8 +1,77 @@
-# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 18:35 UTC)
+# Handoff: site polish (written 2026-12-10 15:50 UTC, last full check against the whole conversation 18:45 UTC)
 
-Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
-out of date, see "Docs" below). This file is the state of the work that was under way when the
-session that wrote it stopped. Nothing here has been confirmed by the owner unless it says so.
+Read section 0 first; it is the current state. Sections 1 to 11 are the record of how it got
+there, kept in the order things happened, so some early paragraphs describe states that have
+since passed (each says so). Then `docs/HANDOFF.md` for the long-standing project background.
+
+## 0. Current state at a glance
+
+**The polish work is finished, integrated, reviewed by the lead, and LIVE** on the preview,
+https://web-production-9284c9e4.up.railway.app, deployed from branch
+`claude/happy-hypatia-ws2d77`. Railway's `web` service is pinned to a commit: check
+`describe-service` for the one that is live and compare it with `git log -1`. Nothing is
+uncommitted or unpushed.
+
+### Waiting on the owner
+
+1. **Does the hero video play on his iPhone again?** (Reported 17:57 UTC that it did not; fixed by
+   going back to H.264; not confirmed. If it still shows the photo: Low Power Mode blocks autoplay.)
+2. **Link to the gym's Google listing**, for the "Read more on Google" button (it goes to a Maps
+   search now). Asked three times, not answered.
+3. **Belt intro verdict.** He has never said whether the version live since commit `cf75a27` is
+   what he wants (section 7).
+4. **iPhone framing fix** (page zoomed out in Safari): never confirmed in words; his later
+   screenshots show the right width.
+5. **Theme choice.** Six colour themes are still offered by the switcher; none chosen. Until then
+   the switcher, both home variants and `/examples/` stay (section 5, answer 6).
+6. **"2012 / Academy founded"** on the home figures strip, "since 2012" in the footer and "founder
+   of the academy in 2012" in the lineage text: he asked to remove "opened the academy the
+   following January" from Mark's bio and gave no reason. If the reason is that the date is wrong,
+   these three need to go too. Not asked yet. ASK.
+7. From the agents' reports, never asked or never answered: which nearby towns to name; a Judo
+   photo (the Judo card shows empty mats) and whether to keep the Judo and Competition programs
+   at all given they have no classes on the timetable; a first-class photo of a coach welcoming an
+   adult; a storefront photo; whether Mark's listed honours are right (long-standing, see
+   `docs/HANDOFF.md`); which hours Google should show; whether the domain goes behind
+   Cloudflare; a `main` branch. Showers: he said only "changing rooms", so showers are not
+   mentioned.
+
+### Work still open (nobody is on it)
+
+- **Comment mode: check for new notes at the start of every session** (section 6). All 12 notes
+  left so far are applied and marked done.
+- Holiday updates are typed into `site.holidayUpdates` in `src/data/site.ts`. Offered to the
+  owner: a field in the admin pages so Mark can do it himself. Not answered, not built.
+- `BeltIntro.astro` (frozen; ask the owner before touching): a click on an in-page `#` link while
+  the intro is active lands near the top instead of on the target. `home/RatingLink.astro` carries
+  a workaround for `#reviews` only. Real fix: after `endNow()`, scroll to the hash target.
+- `public/video/mra-reel.av1.v1.mp4` is unused (see "Owner's iPhone report" in section 2).
+  Delete it, or test AV1 on a real iPhone before using it.
+- `site.rating` (5.0, 34 reviews, unconfirmed) is in `site.ts` but shown nowhere and not in
+  JSON-LD. Remove it or have the owner confirm it.
+- The lineage text says Mark "teaches the evening adult classes"; he also teaches Saturday
+  11:30am. Harmless, but reword if the owner notices.
+- Not done on purpose (section 4): splitting `ChatWidget.astro`; enforcing the CSP (report-only
+  now); tests and `astro check` (`@astrojs/check` is not installed; only `.ts` files were
+  type-checked); removing preview-only code (theme switcher, comment mode, `/examples/`, second
+  home variant) before launch.
+- Never checked by anyone: a real iPhone or Safari beyond the owner's screenshots; Firefox; a
+  real screen reader; a live chat conversation on the polished build (no API key locally);
+  Turnstile; real email sending; the Google Calendar link in a real account; the standard home
+  variant beyond one look at `/` and `/coaches/`; all six themes on every page.
+- Launch checklist: `docs/LAUNCH.md`.
+
+### How the owner works (learned the hard way in this session)
+
+- He reports by iPhone screenshot and by comment mode. Chromium here never reproduces Safari
+  bugs, so say plainly what was not tested on a real phone.
+- **Show him pictures before deploying anything visual.** Twice something went live that he had
+  not seen (a changed belt-intro first frame; Darwin's first crop) and he objected strongly.
+- He wants words kept exactly when quoting people, no invented facts, no AI-upscaled photos.
+- He answers in short lists; unanswered items stay unanswered until asked again plainly.
+- He asked for Opus agents to do the polish and for the lead to have the final say. Agents made
+  two changes he disliked and noticed at once (static values strip on phones, the video format);
+  when an agent's report says it changed how something he approved behaves, check it with him.
 
 ## 1. What the owner asked for (his words)
 
@@ -20,17 +89,17 @@ look over and give your final say, then coordinate the agents to complete the ta
 |---|---|
 | Audit by six Opus agents (95 findings) | Done. All findings: `docs/audit/findings.json` |
 | Lead's decisions on the findings | Done. See section 4 |
-| Build stage 1, foundations (design system, data, server) | Done by agents, NOT reviewed, NOT built |
-| Build stage 2, pages: programs and schedule | Done by agent, not reviewed |
-| Build stage 2, pages: home | Done by agent (about 15:52 UTC), not reviewed |
-| Build stage 2, pages: booking | Done by agent (about 16:05 UTC), not reviewed |
-| Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | Done by agent (about 16:15 UTC), not reviewed |
+| Build stage 1, foundations (design system, data, server) | Done by agents; integrated, built and reviewed later (rows below) |
+| Build stage 2, pages: programs and schedule | Done by agent |
+| Build stage 2, pages: home | Done by agent (about 15:52 UTC) |
+| Build stage 2, pages: booking | Done by agent (about 16:05 UTC) |
+| Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | Done by agent (about 16:15 UTC) |
 | Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | Done by agent (about 17:05 UTC): builds clean, 0 axe violations on 16 routes, booking tested end to end. |
-| Support agent A: owner's data answers + favicon.ico | Done 16:00 UTC, not reviewed |
-| Support agent B: the four Google reviews | Done 16:14 UTC; lead looked at the pictures, not yet shown to the owner in the built site |
+| Support agent A: owner's data answers + favicon.ico | Done 16:00 UTC |
+| Support agent B: the four Google reviews | Done 16:14 UTC; live; the owner has seen the pictures |
 | Lead's own review of the result | Done about 17:40 UTC, see "Lead review" just below this table |
-| Owner's follow-ups (section 5) | Partly applied: see the table in section 5 |
-| Deploy | DEPLOYED about 17:55 UTC and verified live; see "Deployed" below |
+| Owner's follow-ups (section 5) | All applied and live |
+| Deploy | DEPLOYED about 17:55 UTC and verified live; four small follow-up deploys since (owner comments, renames and holiday note, video and values strip, three more comments). See below |
 
 ### Lead review (about 17:40 UTC)
 
@@ -56,10 +125,10 @@ Not done by the lead: real iPhone/Safari check (the owner should open the previe
 after deploy); the standard variant; all six themes on every page; a live chat conversation
 (no API key locally).
 
-Known small things left: Saturday 11:30am class shows no coach (owner question); the lineage
+Known small things left at that time (see section 0 for the current list): Saturday 11:30am class showed no coach (since answered: Mark); the lineage
 section on phones has tall blank areas while it is pinned (by design of the scroll effect, the
 owner asked to keep it); "Read more on Google" goes to a Maps search until the owner sends the
-listing link; drop-in mat fee unanswered.
+listing link; drop-in mat fee (since answered: never mention fees).
 
 Railway has no start-command override, so it runs `npm start` (`server.mjs`).
 
@@ -112,6 +181,16 @@ standing still. Both were changes the home agent made:
   here); AV1 is the only change to playback on iPhone, so `VideoHero.astro` now always uses the
   H.264 file, as before the polish. `public/video/mra-reel.av1.v1.mp4` is unused. Do not switch
   AV1 back on without a real iPhone test. WAITING for the owner to confirm the video plays again.
+  Deployed as commit `6c090cf` and checked live in Chromium at phone size (H.264 playing, strip
+  moving).
+
+### Three more comments from the owner (left 18:20 to 18:26 UTC, applied about 18:40 UTC)
+
+| Note | Where | What was done |
+|---|---|---|
+| "They are all included in the full week" (on Open Mat) | `/schedule/` | Open Mat is now part of the free week: `trial: true` in `src/data/schedule.ts`. The "Not in the free week" tag and the hero sentence about it disappear by themselves, and the Open Mat becomes bookable as a first class like the others. It still shows no coach. Note: if the timetable has been saved from the admin page, the database copy wins over `schedule.ts`; check the live page |
+| Remove "He teaches the way he trained: details first, then pressure." and "Mark teaches the evening adult classes himself, gi and no-gi, so adult students learn directly from the head instructor." | Mark's bio, `/coaches/` | Removed (`coaches.ts`) |
+| "There is a big gap between the accomplishments and programs" | home | Top padding of the Programs section cut from 96px to 56px (`index.astro`) |
 
 **Section 11 at the end of this file is the running log: one detailed entry per agent, updated
 each time an agent finishes.** Every agent's complete report in its own words is in
@@ -121,20 +200,12 @@ including the stages that have not run, are in `docs/audit/build-workflow.js`. A
 cannot resume that workflow run; use the briefs in that file to start the remaining agents (or
 do the work directly).
 
-**The working tree has NEVER been built since the polish work began.** The agents were not
-allowed to build (they checked their pages on a shared `astro dev` server, port 4540, which
-compiles each page on request). Expect loose ends between files. The commits named "Site
-polish: work in progress snapshot" are raw agent output pushed only because a hook requires
-uncommitted work to be pushed; none is a reviewed state.
+(History: until the integration stage, about 17:05 UTC, the tree had never been built, and the
+commits named "Site polish: work in progress snapshot" are raw agent output pushed only because
+a hook requires uncommitted work to be pushed. From commit `37e9272` on, every commit was built
+and looked at.)
 
-### If the integration agent was cut off
-
-Check `git status` and `git log` for what landed. The info agent's files: `src/pages/coaches.astro`,
-`first-class.astro`, `contact.astro`, `drop-in.astro`, `privacy.astro`, `404.astro`,
-`examples.astro`, `src/components/coach/*`. Its finding ids and brief, and the integration
-agent's brief, are in `docs/audit/build-workflow.js`.
-
-### Open cross-agent items the integration step must close (collected from the reports)
+### Cross-agent items collected from the reports (ALL CLOSED by the integration agent or the lead, except the three marked OPEN)
 
 - `src/server/validation.ts` still has its own copies of the name/phone/age limits and messages;
   build them from `src/lib/booking-rules.ts`. `src/server/slots.ts` still defines its own
@@ -149,30 +220,22 @@ agent's brief, are in `docs/audit/build-workflow.js`.
   add `stripTile: '(min-width: 640px) 360px, 80vw'` (local const in `home/PhotoStrip.astro`).
 - `ThemeSwitcher` (preview only) covers the Back button of the new pinned bar on `/free-week/`
   step 2 on phones; lift it when `body:has([data-booking-bar][data-pinned])`.
-- BeltIntro (frozen, owner-directed; ask before touching): clicking an in-page `#` link while
+- OPEN. BeltIntro (frozen, owner-directed; ask before touching): clicking an in-page `#` link while
   the intro is active lands near the top, not on the target. `RatingLink.astro` carries a
   workaround for `#reviews` only. Real fix is in BeltIntro `endNow()`: scroll to the hash target.
-- Child age 3 to 17 in the booking form conflicts with "state no kids age range" (see
-  `docs/audit/support-reports.md`, open item 2).
-- Standard variant (`SITE_VARIANT` not `interactive`) of the home page was never rendered.
-- No type check has been run by anyone (`@astrojs/check` is not installed).
+- Child age 3 to 17 in the booking form: closed by the lead (neutral message, see Lead review).
+- Standard variant: the integration agent looked at `/` and `/coaches/` only.
+- OPEN. No type check of `.astro` files (`@astrojs/check` is not installed); `.ts` files pass `tsc`.
 - Three test bookings (`mra-adult/child/both-<stamp>@example.com`) exist in the LOCAL test
-  database only.
+  database only (OPEN but harmless; the local database does not survive the session).
 
-## 3. What to do next, in order
+## 3. What to do next
 
-1. See what the home and booking agents finished (above); finish what they left.
-2. Run the info-pages work (brief in `docs/audit/build-workflow.js`, key "info"), with the
-   owner's follow-ups from section 5 folded in (they change coaches, drop-in, reviews).
-3. Run the integration stage (same file, key "integrate"): `npm run build`, make `npm start`
-   work (the start command is now `node ./server.mjs`, never yet run), apply the cross-file
-   requests in the agents' notes, screenshot every route at 390x844, 820x1180 and 1440x900 and
-   look at each, run the server engineer's checks, run the regression list in that brief.
-4. Review the result yourself before showing the owner. He has been burned in this session by
-   work shipped without the first frame being looked at: LOOK at every page, and compare
-   against the last deployed build.
-5. Show the owner pictures (or the preview link once deployed) and get his go-ahead to deploy.
-6. Update `docs/HANDOFF.md`, `docs/LAUNCH.md` and `README.md` (see "Docs").
+Steps 1 to 6 of the original plan (finish the agents' work, integrate, review, show the owner,
+deploy, update the docs) are DONE. What is next is section 0: the owner's open questions and
+the open work list. Whatever comes next, keep to the order that worked: build, LOOK at every
+changed page at phone and desktop size, show the owner pictures, deploy on his word, verify
+live, mark his comments done, update this file.
 
 Rules that held throughout and still hold:
 - **Never touch `src/components/BeltIntro.astro` as part of this work.** The owner is directing
@@ -182,6 +245,8 @@ Rules that held throughout and still hold:
   page ready to take it.
 - Visual language: square, hard-edged, poster-like (Anton + Barlow, 2px ink borders, hard offset
   shadows). No rounded soft-shadow styling.
+- Program names are the owner's: "Adult Gi BJJ", "Kids Class", "No-Gi BJJ". Never mention mat
+  fees, parking, the entrance, a kids age range, showers or Darwin's individual results.
 - US spelling in visible copy. The button reads "Book my free week" everywhere except the tight
   header button and the phone bar, which read "Free week".
 - Keep both home-page variants (`SITE_VARIANT`), the colour switcher and `/examples/` working:
@@ -207,16 +272,16 @@ Deliberately NOT done, and why:
 - Enforcing the Content-Security-Policy: report-only for now, because several components use
   inline scripts. The server agent listed what must change to enforce it (in build-reports).
 - `favicon.ico`: done by support agent A (`public/favicon.ico`). `og.png` exists at 1200x630 and looks right; a new share image should follow the theme once chosen.
-- The hero video: the server agent made the AV1 file; the home agent wired it into `VideoHero.astro` (AV1 when supported, one fallback to H.264, no autoplay on slow connections). Only tried in Chromium.
+- The hero video: the server agent made an AV1 file and the home agent wired it in; it broke playback on the owner's iPhone and was reverted to H.264 only (section 2, "Owner's iPhone report").
 
 ## 5. The owner's answers (2026-12-10)
 
-Status of each answer (updated 16:10 UTC):
+Status of each answer (all applied and live):
 
 | Answer | Status |
 |---|---|
 | 1. No kids age range | Data and copy: done (support agent A). Booking form: message is now the neutral "Enter your child's age." (3 to 17 stays only as a hidden sanity check) |
-| 2. Darwin: no accomplishments, short bio | Done in `coaches.ts` (support agent A); photo alt fixed by the lead. Not yet seen by the owner |
+| 2. Darwin: no accomplishments, short bio | Done in `coaches.ts` (support agent A); photo alt fixed by the lead. Live |
 | 3. No parking mention | Checked: none anywhere |
 | 4. Combine drop-in into the free week page | Done by the integration agent: `/free-week/#visiting`, `/drop-in/` redirects there (301) |
 | 5. Four Google reviews, full names, trimmed | Done (home page, and Dayana Jovel's on the kids page). Exact text in `docs/audit/support-reports.md` |
@@ -242,17 +307,28 @@ Full text, including the four Google reviews transcribed exactly: `docs/audit/ow
 6. **Keep** the current lineage style and video style, and **keep the colour switcher**: no
    theme chosen yet. So the "remove preview-only code" work stays parked.
 
-Still unanswered: who teaches which class (does Mark teach mornings; who runs Sunday open mat);
-drop-in mat fee and waiver; which hours Google should show; whether Mark's honours are correct
-(long-standing, see `docs/HANDOFF.md`); answers for the missing FAQs (loaner gis, showers,
-minimum age); nearby towns to name; whether the domain goes behind Cloudflare; a `main` branch.
+Since answered (see below and section 2): who teaches which class, the waiver, loaner gi,
+changing rooms, mat fee (never mention). What is still unanswered is listed once, in section 0.
 
 ### Second set of owner answers (about 16:25 UTC)
 
 Loaner gi: yes. Changing rooms: yes. Waiver: yes, signed before the first class. Open Mat: run by
 different people (name no coach). Mark teaches night classes only. The free week covers both
 people when a parent and child book together. Exact words, what is applied (`faqs.ts`) and what
-is still to apply after integration: `docs/audit/owner-answers.md`, last section.
+is still to apply after integration: `docs/audit/owner-answers.md`, last section. (All of it has
+since been applied by the integration agent: FAQ, the "Both of us" note on `/free-week/`, the
+waiver card in the visiting section, the chat assistant's brief.)
+
+### Third and later answers
+
+- 16:53 UTC: "Mark teaches Saturday, push it live and send me the link".
+- 17:02 UTC: remove the sandals; change the program names everywhere; a Holiday Schedule filter
+  that says no updates currently ("whenever a holiday comes up we will add updates"); do not
+  mention mat fees.
+- 17:57 UTC: iPhone screenshot, "what happened to the video, and the scrolling words under?"
+- 18:20 to 18:26 UTC, by comment mode: Open Mat is included in the free week; two sentences out
+  of Mark's bio; the gap above Programs.
+Each is written up in section 2.
 
 ## 6. Comment mode (new, live on the preview)
 
@@ -268,7 +344,11 @@ and deployed (commit `f70597b`): `src/components/ReviewMode.astro`, `src/server/
   (read the key with the Railway tool `list-variables`). Each note has the path, position,
   viewport size, what was tapped, the theme and the text. `PATCH` with `{id, done}` marks one
   done; `DELETE` with `{id}` removes it.
-- **Check for notes at the start of the next session**: he may have left some.
+- **Check for notes at the start of every session and before ending one**: he uses it. He has left
+  12 so far (9 before the polish, 3 at 18:20 UTC); all are applied and marked done. The lead
+  found the last three only by chance, an hour after he wrote them.
+- The key was also kept in the session's scratchpad, which does not survive; the Railway variable
+  is the source.
 - Preview-only. Remove before launch (the file header in `review.ts` lists what to delete).
 
 ## 7. Belt intro (frozen for this work)
@@ -287,18 +367,32 @@ the first frame must not change. He had not given a verdict on this last version
 polish work began. An independent frame-by-frame check for cut-offs was started and stopped
 to save usage, so that version has only the lead's own review behind it.
 
-## 8. Other things done this session (all deployed unless noted)
+## 8. Everything else from this session, oldest first (all deployed)
 
-- iPhone framing fix: Safari sized photo boxes from the photo's height and zoomed the page out.
-  Photos are now laid over their boxes (`.photo-box`), plus `overflow-x: clip` on html/body.
-  **The owner has not confirmed it on his phone in words**, though his later screenshots show
-  the page at the right width.
-- Coach Darwin's photo: a centred, levelled crop of his podium picture
-  (`src/assets/photos/coach-darwin.jpg`). The owner rejected an AI-upscaled version; do not
-  use one. A better original would be needed for a sharper result.
-- Phone number (201) 450-6274 and Call / Email on separate lines; in-chat free-week booking;
-  booking emails with a Google Calendar link and `EMAIL_TEST_RECIPIENT` (from another session,
-  merged from `feat/phase-1-site`).
+- **Belt intro** on the home page (owner's idea, 2026-12-09): a tied black belt that unties as
+  you scroll and leads into the video hero. He asked that the tie be accurate to how a BJJ belt
+  is really tied (looked up and followed). Then: the knot must look "just like the knot in this
+  screenshot" (his photo) with nothing else about the look changed; and it must not be one-time
+  per link: it unties scrolling down and ties again scrolling up. Then a long run of rejected
+  versions; the full story and the rules it left are in section 7.
+- **Booking inside the chat**: the site's AI assistant can show the free-week form in the chat
+  and book a first class (built by an Opus agent at his request).
+- **Phone number (201) 450-6274** everywhere, and Call / Email on separate lines.
+- From another session, merged from `feat/phase-1-site`: booking emails with a Google Calendar
+  link and `EMAIL_TEST_RECIPIENT`.
+- **iPhone framing fix** (commit `d023d1f`): Safari sized photo boxes from the photo's height and
+  zoomed the page out. Photos are now laid over their boxes (`.photo-box > img` absolute), plus
+  `overflow-x: clip` on html/body. Never reproduced in Chromium; not confirmed by him in words.
+- **Coach Darwin's photo** (commit `31de28a`): he sent a podium picture and asked to "crop it
+  and make it look professional", then "showcase him winning, but just overall be better quality
+  and straight on". A Higgsfield AI upscale was tried (2 credits) and he rejected it: "Just use
+  the cropped before photo". So it is a centred, levelled crop with a light sharpen
+  (`src/assets/photos/coach-darwin.jpg`, 1200x1500). Do not use an AI-upscaled photo. A sharper
+  result needs a better original. Its alt text names no event or medal (his later answer).
+- **Google reviews**: the lead could not read Google Maps, Yelp or Facebook from here and
+  refused to use anonymous aggregator snippets; he sent four screenshots, transcribed exactly in
+  `docs/audit/owner-answers.md`.
+- **Comment mode** (section 6), then the polish work (everything above).
 
 ## 9. How to work here
 
@@ -321,12 +415,14 @@ to save usage, so that version has only the lead's own review behind it.
   pre-polish site, build commit `f70597b` in a separate worktree.
 - A stop hook asks for uncommitted changes to be committed and pushed each time a turn ends.
 
-## 10. Docs that are out of date
+## 10. Other docs
 
-`docs/HANDOFF.md`, `docs/LAUNCH.md` and `README.md` have not been updated for: the belt
-intro's last three rewrites (section 7), comment mode, the polish work, the new start command
-(`node ./server.mjs`), the new data fields and helpers, and the owner's answers. The audit's
-findings `organisation-docs-stale`, `standards-10` and `pages-b-launch-doc` list specifics.
+The integration agent updated `docs/HANDOFF.md`, `docs/LAUNCH.md` and `README.md` at about
+17:00 UTC (start command `npm start` / `server.mjs`, the new data files and helpers, the merged
+drop-in section). They do NOT yet cover what came after: the program renames, the Holiday
+Schedule note, Open Mat in the free week, the video going back to H.264, Mark's shorter bio, or
+the belt intro's last rewrites and comment mode in any detail. This file is the source for
+those until they are folded in.
 
 <!-- AGENT-LOG-START (generated; rerun scratchpad handoff/log.py or edit by hand) -->
 ## 11. Agent log (updated 2026-12-10 16:01 UTC)

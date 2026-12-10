@@ -55,7 +55,7 @@ export const defaultClasses: ClassSlot[] = [
 
   { day: 'Sat', start: '11:30', end: '13:00', name: 'BJJ (All Levels)', program: 'adults', style: 'Gi', trial: true },
 
-  { day: 'Sun', start: '11:00', end: '12:30', name: 'Open Mat', program: 'adults', style: 'No-Gi', trial: false },
+  { day: 'Sun', start: '11:00', end: '12:30', name: 'Open Mat', program: 'adults', style: 'No-Gi', trial: true },
 ];
 
 /** "18:30" -> "6:30pm", "12:00" -> "12pm". */

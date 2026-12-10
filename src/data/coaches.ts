@@ -62,8 +62,7 @@ export const coaches: Coach[] = [
     rankLine: '4-stripe black belt in Jiu-Jitsu · Black belt in Judo',
     bio: [
       'Born and raised in New Jersey, Mark Ramos holds black belts in both Brazilian Jiu-Jitsu and Judo under Edson Carvalho. He earned his jiu-jitsu black belt in 2011 and today wears four stripes on that belt.',
-      'He built his name in no-gi competition, winning world titles on the way up through the colored belts and earning his place at ADCC through the North American Trials. He teaches the way he trained: details first, then pressure.',
-      'Mark teaches the evening adult classes himself, gi and no-gi, so adult students learn directly from the head instructor.',
+      'He built his name in no-gi competition, winning world titles on the way up through the colored belts and earning his place at ADCC through the North American Trials.',
     ],
     // As listed on the academy's previous website; see HANDOFF section 6.
     honors: [
