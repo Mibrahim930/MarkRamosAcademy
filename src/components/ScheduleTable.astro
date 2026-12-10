@@ -143,7 +143,7 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
                 class="pressable flex items-center gap-4 border-2 border-ink border-l-8 border-l-brand bg-surface px-4 py-3 no-underline"
               >
                 <span class="sr-only">Book your free class: </span>
-                <span class="w-24 shrink-0">
+                <span class="w-28 shrink-0">
                   <span class="eyebrow block text-xs text-muted">{relativeDay(s.date, now)}</span>
                   <span class="block whitespace-nowrap font-semibold">{formatTimeRange(s.start, s.end, 'compact')}</span>
                 </span>
@@ -151,7 +151,7 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
                   <span class="block font-semibold leading-snug">{s.name}</span>
                   <span class="block text-sm text-muted">
                     {audienceTag(s.program)}
-                    {s.coach && ` · with ${s.coach.firstName}`}
+                    {s.coach && <span class="whitespace-nowrap"> · with {s.coach.firstName}</span>}
                   </span>
                 </span>
                 <Icon name="arrow-right" class="h-5 w-5 shrink-0 text-brand-text" />
