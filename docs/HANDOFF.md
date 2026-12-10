@@ -143,12 +143,9 @@ branch `claude/happy-hypatia-ws2d77`, pinned to one commit), because cloud sessi
 Railway CLI. Pushes do not deploy by themselves while it is pinned. To deploy from a cloud
 session: push, then call the Railway MCP tool `connect-service-source` on service `web`
 (id `47cc2c31-f33f-443b-9fbf-c863fdb20600`) with the repo, the branch and the new `commitSha`,
-and poll `list-deployments` until SUCCESS. Live at this note: deployment
-`d8eb2d34-b2c2-4974-8d93-d58e508f55a6`, commit `cd74a28` (belt intro, in-chat booking, new
-phone number, plus the booking-email change merged from `feat/phase-1-site`, which another
-session had deployed from that branch 20 minutes earlier). Checked live: `/api/health` ok, the
-intro plays on a phone-sized screen, and the chat on Sonnet 5.5 opens the booking form when asked
-to book (no live booking was submitted).
+and poll `list-deployments` until SUCCESS (about 40 seconds; the page source changes when it
+is live). Check `list-deployments` first: if the newest deployment is from another branch,
+another session deployed in between, so merge that branch before deploying.
 
 Deploy commands with the CLI (from the repo root, on a machine that has it):
 
@@ -326,12 +323,26 @@ belt, and scrolling unties it and opens the jacket onto the hero.
   through that length drives the drawing, eased so wheel steps and flicks play smoothly.
 - The belt is drawn the way a BJJ belt is really tied (the user asked for this; sources:
   Hayabusa, Evolve, Revgear, Easton, BJJ Fanatics, IBJJF uniform rules), and it comes undone in
-  reverse: the flat square knot loosens and the plain end is drawn back up through it; that end,
-  which was tucked up under both layers, slides down behind the belt and out below; both ends
-  are lifted flat and drawn away round the waist; the belt drops; the jacket (left lapel over
-  right) opens. Rank bar: red with white borders and four stripes, on the wearer's left. Tails
-  hang level. The four stripes match Mark's rank in `coaches.ts`; change `drawPiece` if that is
-  corrected.
+  reverse: the knot loosens and the plain end is drawn back up through it; that end, which was
+  tucked up under both layers, slides down behind the belt and drops out below; each end is
+  drawn away round the waist; the belt drops; the jacket (left lapel over right) opens. Rank
+  bar: red with white borders and four stripes, on the wearer's left. Tails hang level. The
+  four stripes match Mark's rank in `coaches.ts`; change `drawPiece` if that is corrected.
+- **The knot** (first frame) was redrawn from a photo the user sent on 2026-12-09 of a real
+  tied belt: three folds (`KNOT.fold`, `KNOT.rise`, `KNOT.wrap` in `render()`), outlines in
+  units of the belt width. The user: "the knot should look just like the knot in this
+  screenshot. I wouldn't want anything to change about the looks other than just the shape of
+  the knot." The redraw was cut short by a usage limit, so it was never refined against the
+  photo; the lobes could be rounder.
+- **The motion is cloth-like** (user, 2026-12-10: "make it look more of a natural untie rather
+  than frames where the belt stays straight"). Straps are centrelines built by `trace()` from
+  straight runs, bends, `hang` runs (bend toward a heading the further they go, for hanging
+  and drooping ends) and `along` runs (follow the sagging waist curve). Tails relax and droop
+  as the knot loosens, the freed end bends over under its own weight, the bar end swings past
+  vertical and settles with its lower part following late, dragged ends trail behind the
+  point they hang from (`speed()`), and the belt goes slack (`slack`, `dip`) before it falls.
+  Everything is a pure function of scroll progress `p`, so it plays the same in both
+  directions. The first frame is unchanged.
 - **It runs both ways and on every load of the home page** (the user asked for this on
   2026-12-09 after first seeing a one-shot version: "I don't like that it's only a one-time
   use"). Scrolling down unties the belt; scrolling back up closes the jacket and ties it again.
@@ -565,7 +576,14 @@ Research (IBJJF results, GracieMag, Digitsu) found:
 
 ### Unverified / not tested
 
-- No testing on iPhone / Safari (Video B and C use blend modes; chat sheet with the keyboard).
+- No testing on iPhone / Safari by Claude (only Chromium is available in cloud sessions). The
+  user tests on an iPhone. On 2026-12-10 they reported the home page zoomed out with a white
+  band on the right: Safari sized a photo box (aspect ratio, inside a column flex card) from
+  the photo's own height, making the first program card about 1.75 times the screen width.
+  Fixed by laying photos over their boxes (`.photo-box > img` absolute, `PhotoSlot.astro`,
+  `global.css`) and `overflow-x: clip` on `html, body`. Not yet confirmed by the user on the
+  phone. Chromium never showed the problem, so anything layout-related needs the user's eyes.
+- Video B and C use blend modes; the chat sheet with the keyboard: untested on iPhone.
 - Real email delivery (never sent); behaviour when the Console spend limit is hit.
 - The in-memory limits reset on every deploy/restart.
 
