@@ -193,7 +193,7 @@ const renderedAt = now.getTime();
                   <div class="mt-5 space-y-6" data-choices="slot">
                     {days.map((day) => (
                       <div data-day>
-                        <h3 class="text-2xl">{day.label}</h3>
+                        <h2 class="text-2xl">{day.label}</h2>
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                           {day.slots.map((s) => (
                             <label
@@ -209,7 +209,7 @@ const renderedAt = now.getTime();
                                 disabled={who ? !suitsAudience(s.program, who) : undefined}
                                 data-class-name={s.name}
                                 data-label={classLabel(s)}
-                                data-day={day.label}
+                                data-day-label={day.label}
                                 data-short-day={day.short}
                                 data-time={formatTimeRange(s.start, s.end)}
                                 required
@@ -241,9 +241,8 @@ const renderedAt = now.getTime();
                     <p class="min-w-0">
                       <span class="eyebrow block text-muted">Your first class</span>
                       <strong class="mt-1 block text-lg leading-snug" data-recap-class>{picked && classLabel(picked)}</strong>
-                      <span class="block" data-recap-when>
-                        {picked && `${days.find((d) => d.slots.includes(picked!))?.label} · ${formatTimeRange(picked.start, picked.end)}`}
-                      </span>
+                      <span class="block" data-recap-day>{picked && days.find((d) => d.slots.includes(picked!))?.label}</span>
+                      <span class="block tabular-nums" data-recap-time>{picked && formatTimeRange(picked.start, picked.end)}</span>
                     </p>
                     <button type="button" class="btn btn-outline min-h-11 px-4 py-2 text-sm" data-change>
                       Change<span class="sr-only"> class</span>
@@ -457,7 +456,8 @@ const renderedAt = now.getTime();
     const barDay = q<HTMLElement>('[data-bar-day]');
     const barTime = q<HTMLElement>('[data-bar-time]');
     const recapClass = q<HTMLElement>('[data-recap-class]');
-    const recapWhen = q<HTMLElement>('[data-recap-when]');
+    const recapDay = q<HTMLElement>('[data-recap-day]');
+    const recapTime = q<HTMLElement>('[data-recap-time]');
     const change = q<HTMLButtonElement>('[data-change]');
     const back = q<HTMLButtonElement>('[data-back]');
     const next = q<HTMLButtonElement>('[data-next]');
@@ -501,11 +501,13 @@ const renderedAt = now.getTime();
     /** Show the chosen class in the pinned phone bar and in step 3's recap. */
     function renderChoice() {
       const c = chosen();
-      barDay.textContent = c?.dataset.shortDay ?? 'No class';
-      barTime.textContent = c ? (c.dataset.time ?? '').split(' – ')[0] : 'chosen yet';
+      barDay.textContent = c?.dataset.shortDay ?? 'Pick a class';
+      // The start time only: the bar has room for "6:30pm", not the range.
+      barTime.textContent = c ? (c.dataset.time ?? '').split(' – ')[0] : '';
       if (c) {
         recapClass.textContent = c.dataset.label ?? '';
-        recapWhen.textContent = `${c.dataset.day} · ${c.dataset.time}`;
+        recapDay.textContent = c.dataset.dayLabel ?? '';
+        recapTime.textContent = c.dataset.time ?? '';
       }
     }
 
@@ -538,9 +540,14 @@ const renderedAt = now.getTime();
       }
       for (const el of form!.querySelectorAll(`[name="${name}"][aria-invalid]`)) el.removeAttribute('aria-invalid');
       form!.querySelector(`[data-choices="${name}"]`)?.removeAttribute('data-invalid');
-      if (fieldSummary && !form!.querySelector('[aria-invalid], [data-choices][data-invalid]')) {
-        error.hidden = true;
-        fieldSummary = false;
+      // Keep the count in the summary true as fields are fixed, then drop it.
+      if (fieldSummary) {
+        const left = form!.querySelectorAll('[aria-invalid], [data-choices][data-invalid]').length;
+        if (left) error.textContent = fixFieldsMessage(left);
+        else {
+          error.hidden = true;
+          fieldSummary = false;
+        }
       }
     }
 

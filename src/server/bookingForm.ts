@@ -5,11 +5,13 @@
 // of open classes the model reads so it can turn "Thursday evening" into a
 // real date. Bookings themselves still go only through POST /api/book.
 import { z } from 'zod';
-import { formatTime } from '../data/schedule';
+import { formatTime, formatTimeRange } from '../data/schedule';
+import { classLabel, suitsAudience } from '../lib/booking-rules';
+import { WHO } from '../lib/contracts';
 import { config } from './config';
 import { getSchedule } from './content';
 import { hasDb } from './db';
-import { suitsAudience, upcomingSlots } from './slots';
+import { upcomingSlots } from './slots';
 import { academyParts, addDays, formatDateLong, weekdayOf } from './time';
 import { turnstileEnabled } from './turnstile';
 import type { Slot, Who } from './types';
@@ -25,6 +27,8 @@ export interface FormSlot {
   day: string;
   /** "6:30pm to 7:30pm". */
   time: string;
+  /** "BJJ (All Levels) · Gi": the name, plus the style when the name does not say it. */
+  label: string;
 }
 
 export interface FormPrefill {
@@ -60,14 +64,15 @@ function toFormSlots(slots: Slot[], now: Date): FormSlot[] {
       name: s.name,
       program: s.program,
       day: s.date === today ? `Today, ${label}` : s.date === tomorrow ? `Tomorrow, ${label}` : label,
-      time: `${formatTime(s.start)} to ${formatTime(s.end)}`,
+      time: formatTimeRange(s.start, s.end, 'words'),
+      label: classLabel(s),
     };
   });
 }
 
 // What the model may pass to show_booking_form. Every field is optional and
 // read on its own, so one malformed value drops only that value.
-const whoSchema = z.enum(['adult', 'child', 'both']);
+const whoSchema = z.enum(WHO);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const startSchema = z.string().regex(/^\d{1,2}:\d{2}$/);
 const nameSchema = z.string().trim().min(1).max(80);

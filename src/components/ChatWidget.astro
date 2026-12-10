@@ -3,7 +3,9 @@
 // that opens a small messenger (Home, Messages, Help). Talks to /api/chat.
 import { config } from '../server/config';
 import { hasDb } from '../server/db';
-import { site } from '../data/site';
+import { cta, fullAddress, site } from '../data/site';
+import { EXPERIENCE, EXPERIENCE_OPTIONS } from '../lib/contracts';
+import { CHILD_AGE, EMAIL_MAX, NAME_MAX, PHONE_MAX } from '../lib/booking-rules';
 import { faqs } from '../data/faqs';
 import { programs } from '../data/programs';
 
@@ -21,10 +23,10 @@ const online = Boolean(config.anthropicApiKey);
 const booking = hasDb();
 const phoneDigits = site.phone.href.replace(/\D/g, '').slice(-10);
 const host = new URL(site.url).host.replace(/^www\./, '');
-const address = `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
+const address = fullAddress;
 
 const quickLinks = [
-  { href: '/free-week/', label: 'Book my free week', book: true },
+  { href: cta.freeWeekHref, label: cta.freeWeek, book: true },
   { href: '/schedule/', label: 'See the class schedule' },
   { href: '/first-class/', label: 'What to expect at your first class' },
   { href: '/coaches/', label: 'Meet the coaches' },
@@ -226,7 +228,7 @@ const suggestions = [
       <template data-mrc-book-template>
         <section class="mrc-book field" aria-labelledby="mrcf-__-title">
           <div class="mrc-book-head">
-            <h3 id="mrcf-__-title" class="mrc-book-title" tabindex="-1">Book your free week</h3>
+            <h3 id="mrcf-__-title" class="mrc-book-title" tabindex="-1">{cta.freeWeek}</h3>
             <button type="button" class="mrc-close" aria-label="Close the booking form" data-f-close>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -240,13 +242,13 @@ const suggestions = [
                   <label class="choice"><input type="radio" name="who" value="child" /> My child</label>
                   <label class="choice"><input type="radio" name="who" value="both" /> Both of us</label>
                 </div>
-                <p id="mrcf-__-err-who" class="mrc-book-err" data-f-error="who" hidden></p>
+                <p id="mrcf-__-err-who" class="mrc-book-err" role="alert" data-f-error="who" hidden></p>
               </fieldset>
               <div class="mrc-book-row">
                 <label for="mrcf-__-slot">First class</label>
                 <select id="mrcf-__-slot" name="slot" aria-describedby="mrcf-__-slot-hint mrcf-__-err-slot" data-f-slot></select>
                 <p id="mrcf-__-slot-hint" class="mrc-book-hint">The next two weeks. All times are Eastern.</p>
-                <p id="mrcf-__-err-slot" class="mrc-book-err" data-f-error="slot" hidden></p>
+                <p id="mrcf-__-err-slot" class="mrc-book-err" role="alert" data-f-error="slot" hidden></p>
               </div>
               <button type="button" class="btn btn-primary mrc-book-btn" data-f-next>Continue</button>
             </div>
@@ -262,40 +264,38 @@ const suggestions = [
               </div>
               <div class="mrc-book-row">
                 <label for="mrcf-__-firstName">First name</label>
-                <input id="mrcf-__-firstName" name="firstName" autocomplete="given-name" maxlength="60" required aria-describedby="mrcf-__-err-firstName" />
+                <input id="mrcf-__-firstName" name="firstName" autocomplete="given-name" maxlength={NAME_MAX} required aria-describedby="mrcf-__-err-firstName" />
                 <p id="mrcf-__-err-firstName" class="mrc-book-err" data-f-error="firstName" hidden></p>
               </div>
               <div class="mrc-book-row">
                 <label for="mrcf-__-lastName">Last name</label>
-                <input id="mrcf-__-lastName" name="lastName" autocomplete="family-name" maxlength="60" required aria-describedby="mrcf-__-err-lastName" />
+                <input id="mrcf-__-lastName" name="lastName" autocomplete="family-name" maxlength={NAME_MAX} required aria-describedby="mrcf-__-err-lastName" />
                 <p id="mrcf-__-err-lastName" class="mrc-book-err" data-f-error="lastName" hidden></p>
               </div>
               <div class="mrc-book-row">
                 <label for="mrcf-__-email">Email</label>
-                <input id="mrcf-__-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" required aria-describedby="mrcf-__-err-email" />
+                <input id="mrcf-__-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength={EMAIL_MAX} required aria-describedby="mrcf-__-err-email" />
                 <p id="mrcf-__-err-email" class="mrc-book-err" data-f-error="email" hidden></p>
               </div>
               <div class="mrc-book-row">
                 <label for="mrcf-__-phone">Mobile phone</label>
-                <input id="mrcf-__-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required aria-describedby="mrcf-__-err-phone" />
+                <input id="mrcf-__-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength={PHONE_MAX} required aria-describedby="mrcf-__-err-phone" />
                 <p id="mrcf-__-err-phone" class="mrc-book-err" data-f-error="phone" hidden></p>
               </div>
               <div class="mrc-book-row" data-f-child hidden>
                 <label for="mrcf-__-childName">Child's first name</label>
-                <input id="mrcf-__-childName" name="childName" autocomplete="off" maxlength="60" aria-describedby="mrcf-__-err-childName" />
+                <input id="mrcf-__-childName" name="childName" autocomplete="off" maxlength={NAME_MAX} aria-describedby="mrcf-__-err-childName" />
                 <p id="mrcf-__-err-childName" class="mrc-book-err" data-f-error="childName" hidden></p>
               </div>
               <div class="mrc-book-row" data-f-child hidden>
                 <label for="mrcf-__-childAge">Child's age</label>
-                <input id="mrcf-__-childAge" name="childAge" type="number" min="3" max="17" step="1" inputmode="numeric" autocomplete="off" aria-describedby="mrcf-__-err-childAge" />
+                <input id="mrcf-__-childAge" name="childAge" type="number" min={CHILD_AGE.min} max={CHILD_AGE.max} step="1" inputmode="numeric" autocomplete="off" aria-describedby="mrcf-__-err-childAge" />
                 <p id="mrcf-__-err-childAge" class="mrc-book-err" data-f-error="childAge" hidden></p>
               </div>
               <div class="mrc-book-row">
                 <label for="mrcf-__-experience">Experience</label>
                 <select id="mrcf-__-experience" name="experience">
-                  <option value="none">Brand new</option>
-                  <option value="some">Some training</option>
-                  <option value="belt">I hold a belt rank</option>
+                  {EXPERIENCE.map((e) => <option value={e}>{EXPERIENCE_OPTIONS[e]}</option>)}
                 </select>
               </div>
               {/* Left empty by people; bots that fill every field give themselves away. */}
@@ -308,7 +308,7 @@ const suggestions = [
                 These details go straight to the academy to confirm and remind you about your class. They are not sent to the
                 AI assistant. A parent or guardian must book for anyone under 18. <a href="/privacy/" class="mrc-a">Privacy</a>
               </p>
-              <button type="submit" class="btn btn-primary mrc-book-btn" data-f-submit>Book my free week</button>
+              <button type="submit" class="btn btn-primary mrc-book-btn" data-f-submit>{cta.freeWeek}</button>
             </div>
 
             <p class="mrc-book-alert" role="alert" data-f-alert hidden></p>
@@ -327,8 +327,11 @@ const suggestions = [
     --mrc-b: calc(1rem + env(safe-area-inset-bottom, 0px));
     --mrc-size: 56px;
   }
-  @media (max-width: 767.98px) {
-    .mrc-lift {
+  /* Above the phone bar, or above the Back / Continue bar that /free-week/
+     pins to the bottom of the screen in its place (data-pinned). */
+  @media (width < 48rem) {
+    .mrc-lift,
+    :global(body:has([data-booking-bar][data-pinned])) .mrc-root {
       --mrc-b: calc(64px + 0.75rem + env(safe-area-inset-bottom, 0px));
     }
   }
@@ -353,7 +356,7 @@ const suggestions = [
     position: fixed;
     right: 1rem;
     bottom: var(--mrc-b);
-    z-index: 55;
+    z-index: var(--z-chat-launcher);
     display: grid;
     place-items: center;
     width: var(--mrc-size);
@@ -365,6 +368,11 @@ const suggestions = [
     color: var(--brand-ink);
     box-shadow: 0 0 0 2px var(--bg);
     cursor: pointer;
+    transition:
+      transform var(--dur) var(--ease-out),
+      background-color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   /* The launcher floats over hero and dark bands, so it carries its own
      two-tone ring instead of the page ring tuned for --bg. */
@@ -373,8 +381,24 @@ const suggestions = [
     outline-offset: 3px;
     box-shadow: 0 0 0 3px var(--bg);
   }
-  .mrc-launcher:hover {
-    background: color-mix(in oklab, var(--brand) 88%, var(--ink));
+  /* Round by the owner's choice, but it presses like every other button:
+     rises under a pointer, shrinks under a finger or click. */
+  @media (hover: hover) {
+    .mrc-launcher:hover {
+      background: color-mix(in oklab, var(--brand) 88%, var(--ink));
+      transform: translateY(-2px);
+    }
+  }
+  .mrc-launcher:active {
+    transform: scale(0.92);
+    transition-duration: var(--dur-fast);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mrc-launcher,
+    .mrc-launcher:hover,
+    .mrc-launcher:active {
+      transform: none;
+    }
   }
   .mrc-icon-open {
     display: none;
@@ -390,7 +414,7 @@ const suggestions = [
     position: fixed;
     right: 1rem;
     bottom: calc(var(--mrc-b) + var(--mrc-size) + 0.75rem);
-    z-index: 60;
+    z-index: var(--z-chat-panel);
     display: flex;
     flex-direction: column;
     width: min(380px, calc(100vw - 2rem));
@@ -400,11 +424,11 @@ const suggestions = [
     background: var(--bg);
     color: var(--ink);
     border: 2px solid var(--ink);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
+    box-shadow: 6px 6px 0 0 var(--ink); /* the site's hard offset shadow */
     font-size: 1rem;
     line-height: 1.5;
   }
-  @media (max-width: 767.98px) {
+  @media (width < 48rem) {
     .mrc-panel {
       inset: 0;
       width: 100%;
@@ -581,6 +605,21 @@ const suggestions = [
   }
   .mrc-ask:hover {
     background: color-mix(in oklab, var(--surface) 85%, var(--ink));
+  }
+  /* Home-tab rows, suggestion chips and tabs: a press tints them a step
+     darker than hover, so a tap on a phone (no hover) still answers. */
+  .mrc-ask,
+  .mrc-link-row,
+  .mrc-chip,
+  .mrc-tab {
+    transition: background-color var(--dur), color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .mrc-ask:active,
+  .mrc-link-row:active,
+  .mrc-tab:active {
+    background: color-mix(in oklab, var(--ink) 12%, var(--surface));
   }
   .mrc-ask-text {
     display: flex;
@@ -762,9 +801,10 @@ const suggestions = [
     min-height: 44px;
     font-size: 1rem; /* 16px keeps phones from zooming in on focus */
   }
+  /* Same look as /free-week/: red border plus a bar down the left edge. */
   .mrc-thread :global(.mrc-book [aria-invalid='true']) {
     border-color: var(--brand-text);
-    box-shadow: inset 0 0 0 1px var(--brand-text);
+    box-shadow: inset 4px 0 0 var(--brand-text);
   }
   .mrc-thread :global(.mrc-book-hint) {
     margin: 0.25rem 0 0;
@@ -912,6 +952,10 @@ const suggestions = [
   }
   .mrc-chip:hover {
     background: var(--ink);
+    color: var(--bg);
+  }
+  .mrc-chip:active {
+    background: color-mix(in oklab, var(--ink) 80%, var(--bg));
     color: var(--bg);
   }
 
@@ -1151,6 +1195,8 @@ const suggestions = [
 </style>
 
 <script>
+  import { FIELD_MESSAGES, fixFieldsMessage, isPhoneWellFormed, suitsAudience } from '../lib/booking-rules';
+
   type View = 'home' | 'messages' | 'help';
   type Kind = 'user' | 'assistant' | 'note' | 'form' | 'event';
   type Who = 'adult' | 'child' | 'both';
@@ -1206,6 +1252,8 @@ const suggestions = [
     program: string;
     day: string;
     time: string;
+    /** "BJJ (All Levels) · Gi": the name with its style (classLabel). Missing from older servers. */
+    label?: string;
   }
   interface FormPayload {
     slots: FormSlot[];
@@ -1234,7 +1282,7 @@ const suggestions = [
     cutShort: 'That answer was cut short. Ask me to carry on, or call us.',
   };
 
-  const mobile = window.matchMedia('(max-width: 767.98px)');
+  const mobile = window.matchMedia('(width < 48rem)');
   const WHO: Who[] = ['adult', 'child', 'both'];
 
   const isStr = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
@@ -1307,7 +1355,8 @@ const suggestions = [
         isStr(s.name, 80) &&
         isStr(s.program, 40) &&
         isStr(s.day) &&
-        isStr(s.time),
+        isStr(s.time) &&
+        (s.label === undefined || isStr(s.label, 120)),
     ) as unknown as FormSlot[];
     if (!slots.length) return null;
     const p = (raw.prefill ?? {}) as Record<string, unknown>;
@@ -1502,17 +1551,8 @@ const suggestions = [
     }
   }
 
-  // Same rules and wording as the form on /free-week/.
-  const FIELD_MESSAGES: Record<string, string> = {
-    who: 'Choose who is training to continue.',
-    slot: 'Choose a class to continue.',
-    firstName: 'Enter your first name.',
-    lastName: 'Enter your last name.',
-    email: 'Enter a valid email address, like name@example.com.',
-    phone: 'Enter a phone number with area code, like (201) 555-0123.',
-    childName: "Enter your child's first name.",
-    childAge: 'Enter an age from 3 to 17.',
-  };
+  // FIELD_MESSAGES, the phone rule and who suits which class come from
+  // src/lib/booking-rules.ts, shared with /free-week/ and the server.
   const STAGE_OF: Record<string, 1 | 2> = { who: 1, slot: 1 };
 
   interface BookingFormHooks {
@@ -1562,6 +1602,7 @@ const suggestions = [
     const pickedWhen = f<HTMLElement>('[data-f-picked-when]');
     const turnstileBox = f<HTMLElement>('[data-f-turnstile]');
     const title = f<HTMLElement>('.mrc-book-title');
+    const submitLabel = submit.textContent?.trim() ?? '';
 
     let payload = initial;
     // When the form arrived, by this browser's clock (renderedAt is the
@@ -1575,7 +1616,6 @@ const suggestions = [
     const who = () => value('who') as Who | '';
     const slotKey = (s: { date: string; start: string; name: string }) => `${s.date}T${s.start}|${s.name}`;
     const chosen = () => payload.slots.find((s) => slotKey(s) === slotSelect.value);
-    const fits = (s: FormSlot, w: Who | '') => (w === 'child' ? s.program === 'kids' : w === 'adult' ? s.program !== 'kids' : true);
 
     /** Fill the class list for the chosen person, grouped by day, keeping the choice when it still fits. */
     function fillSlots(keep = slotSelect.value) {
@@ -1583,14 +1623,14 @@ const suggestions = [
       const placeholder = new Option(w ? 'Choose a class' : 'Choose who is training first', '');
       const groups = new Map<string, HTMLOptGroupElement>();
       for (const s of payload.slots) {
-        if (!fits(s, w)) continue;
+        if (!suitsAudience(s.program, w)) continue;
         let group = groups.get(s.day);
         if (!group) {
           group = document.createElement('optgroup');
           group.label = s.day;
           groups.set(s.day, group);
         }
-        group.append(new Option(`${s.time}, ${s.name}`, slotKey(s)));
+        group.append(new Option(`${s.time}, ${s.label ?? s.name}`, slotKey(s)));
       }
       slotSelect.replaceChildren(placeholder, ...groups.values());
       slotSelect.value = keep && [...slotSelect.options].some((o) => o.value === keep) ? keep : '';
@@ -1639,7 +1679,7 @@ const suggestions = [
           node.querySelector('input')!.required = child;
         }
         if (s) {
-          pickedClass.textContent = s.name;
+          pickedClass.textContent = s.label ?? s.name;
           pickedWhen.textContent = `${s.day.replace(/^(Today|Tomorrow), /, '$1, ')}, ${s.time}`;
         }
         if (payload.turnstileSiteKey && turnstileId === null) {
@@ -1668,14 +1708,15 @@ const suggestions = [
         .filter((i) => !i.closest('[hidden]') && !i.closest('[aria-hidden="true"]') && !i.checkValidity())
         .map((i) => i.name);
       const phone = value('phone');
-      const digits = phone.replace(/\D/g, '').length;
-      if (phone && !(/^[\d\s().+-]+$/.test(phone) && digits >= 10 && digits <= 15) && !bad.includes('phone')) bad.push('phone');
+      if (phone && !isPhoneWellFormed(phone) && !bad.includes('phone')) bad.push('phone');
       return [...new Set(bad)];
     }
 
     function report(bad: string[]) {
-      for (const name of bad) fieldError(name, FIELD_MESSAGES[name] ?? 'Please check this field.');
-      showAlert(stage === 1 ? FIELD_MESSAGES[bad[0]] : 'Please fix the highlighted fields.');
+      for (const name of bad) fieldError(name, FIELD_MESSAGES[name as keyof typeof FIELD_MESSAGES] ?? 'Please check this field.');
+      // Stage 1's messages sit right under their question and announce
+      // themselves; repeating them in the alert showed the same line twice.
+      if (stage === 2) showAlert(fixFieldsMessage(bad.length));
       focusField(bad[0]);
     }
 
@@ -1683,7 +1724,7 @@ const suggestions = [
       busy = on;
       submit.disabled = on;
       change.disabled = on;
-      submit.textContent = on ? 'Booking…' : 'Book my free week';
+      submit.textContent = on ? 'Booking…' : submitLabel;
       form.setAttribute('aria-busy', String(on));
     }
 

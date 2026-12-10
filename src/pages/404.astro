@@ -1,14 +1,50 @@
 ---
+// Any unknown address, and unknown /booking/<token>/ links (rewritten here),
+// land on this page. The server already sends X-Robots-Tag: noindex with
+// every 404. Below the hero: the four places most people were looking for,
+// and a line for someone holding an old booking link.
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
-import { site } from '../data/site';
+import Icon from '../components/ui/Icon.astro';
+import { site, cta } from '../data/site';
+
+const destinations = [
+  { href: cta.freeWeekHref, title: cta.freeWeek, text: 'Pick your first class and train for seven days.' },
+  { href: '/schedule/', title: 'Class schedule', text: 'Every class this week, for adults and kids.' },
+  { href: '/programs/', title: 'Programs', text: 'Jiu-Jitsu, No-Gi, Judo, kids and competition.' },
+  { href: '/contact/', title: 'Contact & directions', text: 'Address, phone, email and the map.' },
+];
 ---
 
-<Base title={`Page not found | ${site.name}`}>
+<Base title={`Page Not Found | ${site.name}`} description="This page could not be found. Find the class schedule, programs and free week at Mark Ramos Academy.">
   <PageHero eyebrow="Page not found" title="That page tapped out" intro="The link may be old, or the page may have moved.">
     <div class="mt-8 flex flex-wrap gap-3">
       <a href="/" class="btn btn-primary">Back to home</a>
-      <a href="/schedule/" class="btn btn-outline">See the schedule</a>
     </div>
   </PageHero>
+
+  <section class="section">
+    <div class="wrap">
+      <h2 class="text-4xl sm:text-5xl">Try one of these</h2>
+      <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {
+          destinations.map((d) => (
+            <li>
+              <a href={d.href} class="card card-link flex h-full flex-col p-6">
+                <h3 class="text-3xl">{d.title}</h3>
+                <p class="mt-2 text-muted">{d.text}</p>
+                <span class="mt-auto pt-5 text-brand-text" aria-hidden="true">
+                  <Icon name="arrow-right" class="card-arrow h-6 w-6" />
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-10 max-w-2xl">
+        Looking for your booking? Use the link in your confirmation email, or call
+        <a class="link font-semibold" href={site.phone.href}>{site.phone.display}</a>.
+      </p>
+    </div>
+  </section>
 </Base>

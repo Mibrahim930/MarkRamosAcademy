@@ -1,0 +1,61 @@
+---
+// Weekly classes as a list of rows you can press to book: day and time, then
+// the class name (and its coach, if asked). A row a newcomer can book links
+// to /free-week/ with that class's next date preselected (classLinks.ts); a
+// class outside the free week (the Sunday Open Mat) stays a flat dashed row,
+// so a box only rises when it goes somewhere.
+//
+// It matches the "Class times" rows on the program pages, which build the
+// same row inline; the two can share this component.
+//
+//   <ClassRows classes={classesTaughtBy(classes, coach.slug)} columns />
+import Icon from '../ui/Icon.astro';
+import { coachFor } from '../../data/coaches';
+import { dayNames, formatTimeRange, type ClassSlot } from '../../data/schedule';
+import { classBookings } from '../../server/classLinks';
+
+interface Props {
+  /** The classes to list, already in the order to show them. */
+  classes: ClassSlot[];
+  /** Add "with Katherina" to each row (lists that mix coaches). */
+  showCoach?: boolean;
+  /** Two columns from sm up, for longer lists. */
+  columns?: boolean;
+  class?: string;
+}
+const { classes, showCoach = false, columns = false, class: className } = Astro.props;
+const bookingFor = classBookings(classes, new Date());
+---
+
+<ul class:list={['grid gap-2', columns && 'sm:grid-cols-2', className]}>
+  {
+    classes.map((c) => {
+      const booking = bookingFor(c);
+      const coach = showCoach ? coachFor(c) : undefined;
+      const details = [c.name, coach && `with ${coach.firstName}`].filter(Boolean).join(' · ');
+      const Box = booking ? 'a' : 'div';
+      return (
+        <li>
+          <Box
+            href={booking?.href}
+            class:list={[
+              'flex h-full items-center gap-4 border-2 px-4 py-3',
+              booking ? 'pressable border-ink bg-bg no-underline' : 'border-dashed border-line text-muted',
+            ]}
+          >
+            {booking && <span class="sr-only">Book your free class on {booking.when}: </span>}
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap justify-between gap-x-3 font-semibold">
+                <span>{dayNames[c.day]}</span>
+                <span class="whitespace-nowrap">{formatTimeRange(c.start, c.end, 'compact')}</span>
+              </span>
+              <span class="block text-sm text-muted">{details}</span>
+              {!booking && <span class="eyebrow mt-1 block text-xs">Not in the free week</span>}
+            </span>
+            {booking && <Icon name="arrow-right" class="h-5 w-5 text-brand-text" />}
+          </Box>
+        </li>
+      );
+    })
+  }
+</ul>
