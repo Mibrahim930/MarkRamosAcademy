@@ -188,24 +188,35 @@ const { enabled = true } = Astro.props;
               const pieces = {};
               ['up', 'w1', 'p0', 'q', 'pT'].forEach((k) => (pieces[k] = makePiece()));
 
-              // The knot's face, drawn as the three folds a tied belt shows, back to
-              // front: the puffy fold coming down from the upper left with its small
-              // peak, the strap rising from the lower left into the crease, and the band
-              // wrapped upright round the knot on the right. Each is a filled outline
-              // with a stitched strap clipped to it and its edge line on top.
+              // The knot. Tied, it is drawn as the three folds a tied belt shows, back
+              // to front: the puffy fold coming over the belt from behind (the plain
+              // end going into the knot), the strap rising from the lower left (the same
+              // end leaving it, on its way to the tail), and the band wrapped upright
+              // round both (the bar end, doubled back up the front). Each is a filled
+              // outline with a stitched strap clipped to it and its edge line on top.
+              // Untying takes them apart the way the knot really comes apart: see
+              // "The knot" in render().
               const knotG = el('g', {}, beltG);
               const knotShadow = el('path', { fill: '#000', 'fill-opacity': 0.2 }, knotG);
-              const knotParts = ['fold', 'rise', 'wrap'].map((name) => {
+              const wipeClip = el('path', {}, el('clipPath', { id: 'bxi-knot-wipe' }, defs));
+              const knotPart = (name) => {
                 const clip = el('path', {}, el('clipPath', { id: 'bxi-knot-' + name }, defs));
-                const body = el('path', { fill: BELT, stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
-                const inner = el('g', { 'clip-path': 'url(#bxi-knot-' + name + ')' }, knotG);
+                const g = el('g', name === 'rise' ? { 'clip-path': 'url(#bxi-knot-wipe)' } : {}, knotG);
+                const body = el('path', { fill: BELT, stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+                const inner = el('g', { 'clip-path': 'url(#bxi-knot-' + name + ')' }, g);
                 const piece = makePiece(inner, true);
                 // The shade the fold in front casts into the crease.
                 const shade = name === 'wrap' ? null : el('path', { fill: '#000', 'fill-opacity': 0.75 }, inner);
                 const hollow = name === 'fold' ? el('path', { fill: '#000', 'fill-opacity': 0.75 }, inner) : null;
-                const rim = el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, knotG);
-                return { clip, body, inner, piece, shade, hollow, rim };
-              });
+                const rim = el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+                return { g, clip, body, inner, piece, shade, hollow, rim };
+              };
+              const foldPart = knotPart('fold');
+              // The plain end's loop, where it comes down the front into the knot.
+              const loopFront = makePiece(knotG);
+              const risePart = knotPart('rise');
+              const wrapPart = knotPart('wrap');
+              const knotParts = [foldPart, risePart, wrapPart];
               let knotT = 0; // the belt width the outlines were last built for
               // Outlines in units of the belt's width, about the belt's centre, traced
               // from a photograph of a tied belt. All run clockwise.
@@ -264,10 +275,14 @@ const { enabled = true } = Astro.props;
                     }
                   }
                 }
+                return measure(pts);
+              }
+
+              const measure = (pts) => {
                 const len = [0];
                 for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
                 return { pts, len, total: len[len.length - 1] };
-              }
+              };
 
               // The part of a centreline between two distances along it, as path data.
               function slice(line, s0, s1) {
@@ -342,25 +357,25 @@ const { enabled = true } = Astro.props;
                 const by = Math.max(H * 0.3, Math.min(H * 0.48, H - HINT - 0.75 * t - 3.8 * t * SIN));
                 const TAIL = clamp((H - HINT - by - 0.75 * t) / SIN, 2.9 * t, 4.6 * t);
 
-                // Scrolling undoes the belt in the reverse of the order it is tied, and
-                // the belt behaves like cloth while it does: ends hang and swing, the
-                // lower part of a moving end trails behind, and the belt sags as it
-                // goes slack.
-                //   A  the square knot comes undone: the tails relax, the plain end is
-                //      drawn back up through the knot (what leaves below shows above at
-                //      the same moment), stands taut while it is pulled and then falls
-                //      over; the bar end drops and swings to hang straight down;
+                // Scrolling undoes the belt in the reverse of the order it is tied, strap
+                // by strap, and the belt behaves like cloth while it does: ends hang and
+                // swing, the lower part of a moving end trails behind, and the belt sags
+                // as it goes slack.
+                //   A  the square knot comes undone. The plain end is pulled up into a
+                //      loop above the knot while its tail is drawn in below and slides
+                //      out from under the wrap; its end pops free and the strap falls
+                //      over. With nothing left to hold it, the wrap (the bar end, doubled
+                //      back up the front) unfolds and the bar end drops and swings to
+                //      hang straight down;
                 //   B  the plain end, tucked under both layers, is drawn back down
                 //      behind the belt: a fold of it shows below first, then the end
                 //      drops through and swings to rest;
                 //   C  each end is drawn back round the waist the way it came, its
                 //      hanging tail trailing behind it, the bar end first;
                 //   D  the belt sags, drops, and the jacket opens.
-                const loose = seg(p, 0, 0.05);
                 const relax = easeInOut(seg(p, 0.01, 0.12));
-                const A = easeOutIn(seg(p, 0.01, 0.3));
-                const B = seg(p, 0.28, 0.44);
-                const C = seg(p, 0.42, 0.66);
+                const B = seg(p, 0.3, 0.45);
+                const C = seg(p, 0.43, 0.66);
                 const D = easeIn(seg(p, 0.57, 0.86));
                 const open = easeSine(seg(p, 0.66, 0.97));
                 step = Math.max(6, t * 0.16);
@@ -404,7 +419,7 @@ const { enabled = true } = Astro.props;
                 set(under, 'transform', `translate(${f(underX)} 0)`);
 
                 const r = 0.5 * t;
-                const xs = kx - 0.3 * t; // where the plain end crosses the front
+                const xs = kx - 0.5 * t; // where the plain end crosses the front and goes under
                 const deg = (d) => rad(d);
                 // How fast an eased move is going (0 at rest, 1 at its quickest): a
                 // dragged end trails by this much.
@@ -442,7 +457,7 @@ const { enabled = true } = Astro.props;
                 // down and settles.
                 const drop = seg(through, 0.1, 1);
                 const pSwing = (o) => 90 + 13 * Math.exp(-2.5 * o) * Math.cos(5 * o);
-                const pSway = (v) => (v < 0.44 ? 0 : 2.5 * Math.sin((v - 0.44) * 60) * seg(v, 0.44, 0.47));
+                const pSway = (v) => (v < 0.45 ? 0 : 2.5 * Math.sin((v - 0.45) * 60) * seg(v, 0.45, 0.48));
                 const pRoot = pSwing(drop) + pSway(p) - 40 * speed(cp);
                 const pTip = 90 + 0.6 * (pSwing(Math.max(0, drop - 0.22)) - 90) + 1.2 * pSway(p - 0.02) - 26 * speed(cp - 0.14);
                 const p0 = trace(-9 * t, yo(-9 * t), 0, [
@@ -452,61 +467,96 @@ const { enabled = true } = Astro.props;
                 ]);
                 drawPiece(pieces.p0, p0, p0.total, t, false);
 
-                // up: the same end where it comes up behind the belt. Tied, it goes over
-                // the top and into the knot, so nothing stands above the belt. As the
-                // knot is undone it is drawn up and out (A) and, being cloth, bends over
-                // under its own weight the longer it gets; then it slides back down
-                // behind the belt (first half of B). The belt in front hides its base.
-                const upMax = Math.min(3.5 * t, (by - 0.5 * t - 14) / Math.cos(rad(15)));
-                // One pull moves the end: what the tail below loses, the end above gains.
-                const pull = easeInOut(seg(A, 0.18, 0.92));
-                const upLen = upMax * seg(pull, 0.12, 1) * (1 - seg(through, 0, 0.5));
-                // Pulled, it stands nearly straight; let go, it falls over and its tip
-                // swings before it comes to rest. Sliding back down, the shorter it
-                // gets the straighter it stands.
-                const fall = easeInOut(seg(p, 0.17, 0.3));
-                const upTo = 285 + 40 + 82 * fall + 10 * Math.exp(-4 * fall) * Math.sin(9 * fall);
-                const up = trace(xs + 0.05 * t, yw(xs) + 0.3 * t, deg(285), [
-                  { len: 0.8 * t },
-                  { hang: upLen, to: deg(upTo), k: ((0.04 + 0.32 * fall) * (0.35 + 0.65 * (upLen / upMax))) / t },
-                ]);
-                drawPiece(pieces.up, up, upLen > 0.25 * t ? up.total : 0, t, false);
+                // The plain end above the belt. Tied, it comes up behind the belt and
+                // folds over the front into the knot. Untying pulls it up into a loop:
+                // up behind the belt, over, and down the front to where it goes under
+                // the wrap. The loop grows as the tail is drawn in below. When the end
+                // comes out from under the wrap the loop opens and the strap falls over
+                // (the "cane"): nearly straight while it is still moving up, then bending
+                // under its own weight, its tip swinging before it rests. In B it slides
+                // back down behind the belt, straightening as it shortens.
+                const KX = kx, KY = yw(kx) + 0.05 * t; // the knot's own origin
+                const upMax = Math.min(4.6 * t, (by - 0.5 * t - 14) / Math.cos(rad(15)));
+                const upLen = upMax * (1 - seg(through, 0, 0.5));
+                const fall = easeInOut(seg(p, 0.215, 0.33));
+                const upTo = deg(285 + 40 + 82 * fall + 10 * Math.exp(-4 * fall) * Math.sin(9 * fall));
+                const upK = ((0.04 + 0.32 * fall) * (0.35 + 0.65 * (upLen / upMax))) / t;
+                const pop = seg(p, 0.19, 0.245);
+                const strands = seg(p, 0.004, 0.02); // the strap loop lifts out of the drawn fold
+                if (pop < 1) {
+                  // The loop: up behind the belt, over the top, and down the front to
+                  // under the wrap. It is as long, at its tallest, as the strap that
+                  // will stand free. Then the end comes up out of the knot (the down
+                  // leg shortens to a hook) and the hook unfurls over the top.
+                  const g = easeInOut(seg(p, 0.012, 0.19));
+                  const g1 = seg(g, 0, 0.3);
+                  const hid = (0.05 + 0.4 * g1) * t;
+                  const whole = 0.45 * t + upMax;
+                  const leg = (l1) => 0.36 * t + 0.99 * (hid + l1); // the down leg that reaches under the wrap
+                  const l1Max = (whole - 0.45 * t - 3.107 * 0.58 * t - 0.36 * t - 0.99 * 0.45 * t) / 1.99;
+                  const lift = seg(pop, 0, 0.6), unfurl = easeInOut(seg(pop, 0.45, 1));
+                  const theta = rad((178 - 38 * lift) * (1 - unfurl));
+                  const rho = (0.25 + 0.33 * g1 + 0.3 * unfurl) * t;
+                  const l3 = pop > 0 ? leg(l1Max) + (0.7 * t - leg(l1Max)) * lift : leg(l1Max * g);
+                  const l1 = pop > 0 ? Math.max(0, whole - hid - theta * rho - l3) : l1Max * g;
+                  const loop = trace(KX - 0.5 * t, KY - 0.2 * t, deg(285), [
+                    { len: hid },
+                    { hang: l1, to: upTo, k: upK },
+                    { turn: theta, r: rho },
+                    { hang: l3, to: upTo, k: upK * unfurl },
+                  ]);
+                  const sTop = hid + l1 + (theta * rho) / 2;
+                  strokePiece(pieces.up, slice(loop, 0, sTop), t);
+                  strokePiece(loopFront, slice(loop, sTop - 6, loop.total), t);
+                } else {
+                  const cane = trace(KX - 0.5 * t, KY - 0.2 * t, deg(285), [{ len: 0.45 * t }, { hang: upLen, to: upTo, k: upK }]);
+                  strokePiece(pieces.up, upLen > 0.25 * t ? slice(cane, 0, cane.total) : '', t);
+                  strokePiece(loopFront, '', t);
+                }
+                set(pieces.up.g, 'opacity', f(strands));
+                set(loopFront.g, 'opacity', f(strands));
 
                 // pT: the plain end's tail, hanging to the left of the knot. As the knot
-                // loosens it relaxes and droops; undoing the knot draws it back up
-                // through, swinging in as it goes.
+                // loosens it relaxes and droops; then it is drawn up into the knot,
+                // swinging in as it goes.
                 const tSwing = (u) => 122 - 18 * easeInOut(clamp(u, 0, 1));
-                const tailP = trace(kx - 0.35 * t, by + 0.45 * t, deg(tSwing(A)), [
+                const ta = seg(p, 0.03, 0.16);
+                const tailP = trace(kx - 0.35 * t, by + 0.45 * t, deg(tSwing(ta)), [
                   { len: 0.35 * t },
-                  { hang: TAIL, to: deg(90 + 0.45 * (tSwing(A - 0.2) - 90)), k: (0.3 * relax) / t },
+                  { hang: TAIL, to: deg(90 + 0.45 * (tSwing(ta - 0.2) - 90)), k: (0.3 * relax) / t },
                 ]);
-                drawPiece(pieces.pT, tailP, tailP.total * (1 - seg(pull, 0, 0.85)), t, false);
+                drawPiece(pieces.pT, tailP, tailP.total * (1 - easeInOut(seg(p, 0.05, 0.15))), t, false);
 
                 // q: the end from the right, with the rank bar. Tied, it doubles back
-                // inside the knot and hangs to the right. As the knot lets go it drops,
-                // swings a little past straight down and settles, its lower part
+                // up the front of the knot as the wrap and hangs to the right. It can
+                // only droop until the plain end is out; then the wrap unfolds and it
+                // drops, swings a little past straight down and settles, its lower part
                 // following late. In C the point it hangs from is drawn away to the
                 // right and the tail trails after it.
                 const cq = seg(C, 0, 0.76);
+                const free = easeInOut(seg(p, 0.2, 0.3));
+                const uq = Math.max(0, (p - 0.215) / 0.16);
                 const qSwing = (u) => 90 - 32 * Math.exp(-3 * Math.max(0, u)) * Math.cos(4.2 * Math.max(0, u));
                 // While it hangs it keeps swaying a little, less and less.
-                const sway = (v) => (v < 0.2 ? 0 : 2.5 * Math.sin((v - 0.2) * 52) * seg(v, 0.2, 0.24) * (1 - 0.7 * seg(v, 0.24, 0.46)));
-                const qRoot = qSwing(A) + sway(p) + 40 * speed(cq);
-                const qTip = 90 + 0.5 * (qSwing(A - 0.2) - 90) + 1.2 * sway(p - 0.02) + 26 * speed(cq - 0.14);
+                const sway = (v) => (v < 0.31 ? 0 : 2.5 * Math.sin((v - 0.31) * 52) * seg(v, 0.31, 0.34) * (1 - 0.7 * seg(v, 0.34, 0.47)));
+                const qRoot = qSwing(uq) + sway(p) + 40 * speed(cq);
+                const qTip = 90 + 0.5 * (qSwing(uq - 0.35) - 90) + 1.2 * sway(p - 0.02) + 26 * speed(cq - 0.14);
                 // Freed from the knot it slides out a little, so the two ends hang side by side.
-                const qx = kx + t * (0.7 + 0.65 * A) + (W + 4.5 * t - kx) * easeInOut(cq);
+                const qx = kx + t * (0.7 + 0.65 * free) + (W + 4.5 * t - kx) * easeInOut(cq);
                 const q = trace(W + 9 * t, yo(W + 9 * t), Math.PI, [
                   { along: yo, to: qx },
-                  { turn: deg(qRoot) - Math.PI, r: t * (0.42 + 0.3 * A) },
+                  { turn: deg(qRoot) - Math.PI, r: t * (0.42 + 0.3 * free) },
                   { len: 0.1 * t },
                   { hang: TAIL, to: deg(qTip), k: (0.3 * relax) / t },
                 ]);
                 drawPiece(pieces.q, q, q.total, t, true);
 
-                // The knot's face. It loosens, then comes apart as the plain end is drawn
-                // through it.
-                const gone = seg(pull, 0.2, 0.8);
-                if (gone >= 1) {
+                // The knot. Each drawn fold leaves the way the strap it stands for
+                // leaves: the fold over the top tucks away under the strap loop as the
+                // loop lifts out of it; the strap rising from the lower left is drawn away
+                // under the wrap, end first, once the tail has gone in; and the wrap,
+                // with nothing left inside it, unfolds downward onto the hanging bar end.
+                if (p >= 0.31) {
                   set(knotG, 'display', 'none');
                 } else {
                   set(knotG, 'display', 'inline');
@@ -524,20 +574,22 @@ const { enabled = true } = Astro.props;
                       if (k.hollow) set(k.hollow, 'd', sc(KNOT.hollow));
                     });
                   }
-                  // The shadow goes as soon as the knot starts to come apart. Only the
-                  // stitching and the outlines fade; the black fills stay until the knot
-                  // has shrunk into the belt, where black on black hides them.
-                  set(knotShadow, 'display', gone > 0 ? 'none' : 'inline');
-                  knotParts.forEach((k) => {
-                    set(k.inner, 'opacity', f(1 - gone));
-                    set(k.rim, 'opacity', f(1 - gone));
-                    set(k.body, 'stroke-opacity', f(1 - gone));
-                    set(k.body, 'fill-opacity', f(1 - seg(gone, 0.45, 1)));
-                  });
-                  // It loosens, then shrinks a little as it fades: the straps underneath
-                  // are already in place, so the join it leaves is the finished one.
-                  const ks = 1 + 0.08 * loose - 0.3 * gone;
-                  set(knotG, 'transform', `translate(${f(kx)} ${f(yw(kx) + 0.05 * t)}) scale(${ks.toFixed(3)})`);
+                  set(knotG, 'transform', `translate(${f(KX)} ${f(KY)})`);
+                  set(knotShadow, 'opacity', f(1 - seg(p, 0.005, 0.03)));
+                  // The loop is drawn in page coordinates, the folds in the knot's own.
+                  set(loopFront.g, 'transform', `translate(${f(-KX)} ${f(-KY)})`);
+                  // (No fading: it shrinks, still solid, under the loop's front leg.)
+                  const tuck = easeInOut(seg(p, 0.02, 0.075));
+                  set(foldPart.g, 'display', tuck < 1 ? 'inline' : 'none');
+                  set(foldPart.g, 'transform', `translate(${f(0.3 * t)} ${f(-0.3 * t)}) scale(${(1 - 0.72 * tuck).toFixed(3)}) translate(${f(-0.3 * t)} ${f(0.3 * t)})`);
+                  const cut = (-1.2 + 1.7 * easeInOut(seg(p, 0.15, 0.2))) * t;
+                  set(wipeClip, 'd', `M${f(cut)} ${f(-3 * t)}H${f(4 * t)}V${f(3 * t)}H${f(cut)}Z`);
+                  const unfold = easeInOut(seg(p, 0.215, 0.285));
+                  // Past edge-on it hangs shorter, so it never reaches the rank bar.
+                  const flip = Math.cos(Math.PI * unfold) * (unfold > 0.5 ? 0.55 : 1);
+                  const hinge = 0.85 * t;
+                  set(wrapPart.g, 'transform', `translate(${f(0.15 * t * unfold)} ${f(hinge)}) scale(1 ${flip.toFixed(3)}) translate(0 ${f(-hinge)})`);
+                  set(wrapPart.g, 'opacity', f(1 - seg(p, 0.27, 0.3)));
                 }
                 return { underX, t, by, kx };
               }
