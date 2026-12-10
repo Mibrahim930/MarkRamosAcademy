@@ -1,6 +1,11 @@
 ---
 // A photograph, looked up by label in src/data/photos.ts. When no photo is
 // registered for the label, a striped placeholder names the shot that belongs here.
+//
+// The picture is laid over the box (.photo-box in global.css) instead of sitting
+// in it. Sitting in it, Safari sized a box with an aspect ratio from the
+// photo's own height inside a column flex card, which made the box wider than
+// a phone's screen and zoomed the whole page out.
 import { Image } from 'astro:assets';
 import { photos } from '../data/photos';
 
@@ -16,7 +21,7 @@ const photo = photos[label];
 
 {
   photo ? (
-    <div class:list={['overflow-hidden border border-line bg-surface', className]}>
+    <div class:list={['photo-box relative w-full overflow-hidden border border-line bg-surface', className]}>
       <Image
         src={photo.src}
         alt={photo.alt}

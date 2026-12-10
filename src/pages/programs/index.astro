@@ -23,7 +23,7 @@ import { programs } from '../../data/programs';
       {
         programs.map((p, i) => (
           <article class="card grid md:grid-cols-2">
-            <PhotoSlot label={p.photo} class:list={['aspect-[16/10] md:aspect-auto md:min-h-80', i % 2 === 1 && 'md:order-2']} />
+            <PhotoSlot label={p.photo} class:list={['photo-flow aspect-[16/10] md:aspect-auto md:min-h-80', i % 2 === 1 && 'md:order-2']} />
             <div class="p-6 sm:p-10">
               <p class="eyebrow text-muted">{p.audience}</p>
               <h2 class="mt-3 text-4xl sm:text-5xl">{p.name}</h2>
