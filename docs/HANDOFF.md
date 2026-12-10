@@ -72,10 +72,9 @@ theme, which lineage option and which video option. Expect those answers next.
 ### Repo and branches
 
 - Local folder: `C:\Users\ibrah\MarkRamosAcademy` (Windows; Git Bash and PowerShell both available).
-- GitHub: https://github.com/Mibrahim930/MarkRamosAcademy, branch **`feat/phase-1-site`**.
-  There is **no `main` branch** (the repo was empty), so there is nothing to open a PR against yet.
-  `feat/phase-1-site` is the GitHub default branch; the session environment's "Main branch: main"
-  hint is wrong. The repo is **PUBLIC**: anything pushed is world-readable, so never commit keys.
+- GitHub: https://github.com/Mibrahim930/MarkRamosAcademy, branch **`main`** (the
+  default branch since 2026-12-10; `feat/phase-1-site` was deleted, see `docs/HANDOFF-POLISH.md`
+  section 0). The repo is **PUBLIC**: anything pushed is world-readable, so never commit keys.
 - Commits so far: `42fd635` (phase 1 pages and themes), `a11d55e` (booking, admin, chat, real
   content, interactive options), `7b2dd18` (chat effort medium + class audience labels).
 - `docs/HANDOFF.md` (this file) is not committed yet.
@@ -102,9 +101,9 @@ theme, which lineage option and which video option. Expect those answers next.
   reads and writes production bookings, and the middleware (`src/middleware.ts` →
   `startScheduler()`) starts the in-process scheduler against it: reminders, follow-ups, the
   digest claim and the retention purge. Blank or swap `DATABASE_URL` for local experiments.
-- Code defaults differ from the chosen settings: `CHAT_MODEL` defaults to `claude-opus-5-5`
-  (and `README.md:49,102` and `docs/LAUNCH.md:36` still describe Opus as the model). Sonnet 5.5
-  only applies because `CHAT_MODEL` is set on Railway; removing it switches the chat to Opus.
+- Code defaults differ from the chosen settings: `CHAT_MODEL` now defaults to
+  `claude-sonnet-5-5` in the code and the docs (changed 2026-12-10), the same as the value set on
+  Railway.
   `CHAT_ENABLED=false` removes the chat button. `EMAIL_FROM` defaults to
   `Mark Ramos Academy <onboarding@resend.dev>`. `OWNER_EMAIL` accepts a comma-separated list.
   `SHOW_THEME_SWITCHER` shows the switcher unless it is exactly `false` (unset = shown; the
@@ -144,7 +143,7 @@ Not set anywhere yet: `OWNER_EMAIL` (so owner alerts and the digest are skipped)
 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (spam check skipped).
 
 **Since 2026-12-09 evening `web` is connected to GitHub** (`Mibrahim930/MarkRamosAcademy`,
-branch `claude/happy-hypatia-ws2d77`, pinned to one commit), because cloud sessions have no
+branch `main` since 2026-12-10, pinned to one commit), because cloud sessions have no
 Railway CLI. Pushes do not deploy by themselves while it is pinned. To deploy from a cloud
 session: push, then call the Railway MCP tool `connect-service-source` on service `web`
 (id `47cc2c31-f33f-443b-9fbf-c863fdb20600`) with the repo, the branch and the new `commitSha`,

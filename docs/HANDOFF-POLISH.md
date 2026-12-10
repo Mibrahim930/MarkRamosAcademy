@@ -6,9 +6,31 @@ since passed (each says so). Then `docs/HANDOFF.md` for the long-standing projec
 
 ## 0. Current state at a glance
 
+### Branches (changed 2026-12-10, about 19:15 UTC; this overrides every older branch name below)
+
+- **`main` is the one true copy** and the GitHub default branch. It holds the newest approved
+  code, and the preview (Railway `web`) deploys from it, pinned to a commit. At launch the real
+  domain deploys from it too.
+- **Start every session from `main`.** A cloud session works on its own `claude/...` branch;
+  when the user approves the work, merge it into `main`, deploy `main`, and delete the work
+  branch. Pushing to `main` needs the user's yes.
+- `feat/phase-1-site` and `claude/happy-hypatia-ws2d77` were deleted on the user's instruction;
+  all their commits are in `main`. Wherever this file or `docs/HANDOFF.md` names them, read
+  `main`.
+- Why: a session on 2026-12-10 was started from the stale `feat/phase-1-site` (then the default
+  branch), read an out-of-date handoff, and nearly deployed day-old code over the polished
+  preview. It checked `describe-service` first and stopped. Always check what is live before a
+  deploy.
+- That session added three small fixes, now in `main` and live on the preview: an empty
+  `messages` array to `/api/chat` gets a 400 instead of a 500; a visitor at the per-IP daily
+  chat cap is told so (the 429 used to say "sending quickly"); `CHAT_MODEL` now defaults to
+  `claude-sonnet-5-5` in `config.ts`, `README.md`, `.env.example` and `docs/LAUNCH.md`. The user
+  approved deploying them although the owner had said to leave the site as is; no page changed.
+- The user's picks, restated 2026-12-10: lineage A (scroll) and the full-screen video hero stay;
+  the phone number stays (201) 294-0556; the colour theme is still undecided.
+
 **The polish work is finished, integrated, reviewed by the lead, and LIVE** on the preview,
-https://web-production-9284c9e4.up.railway.app, deployed from branch
-`claude/happy-hypatia-ws2d77`. Railway's `web` service is pinned to a commit: check
+https://web-production-9284c9e4.up.railway.app, deployed from branch `main`. Railway's `web` service is pinned to a commit: check
 `describe-service` for the one that is live and compare it with `git log -1`. Nothing is
 uncommitted or unpushed.
 
@@ -403,7 +425,7 @@ to save usage, so that version has only the lead's own review behind it.
 
 ## 9. How to work here
 
-- Branch `claude/happy-hypatia-ws2d77`; push only there; no pull request unless asked. The
+- Work on the session's own `claude/...` branch and merge into `main` when the user approves (see section 0); no pull request unless asked. The
   repository is PUBLIC: never commit keys.
 - Deploy from a cloud session (no Railway CLI): push, then the Railway tool
   `connect-service-source` on service `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`, project
