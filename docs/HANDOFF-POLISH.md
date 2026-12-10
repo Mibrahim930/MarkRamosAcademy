@@ -6,6 +6,55 @@ since passed (each says so). Then `docs/HANDOFF.md` for the long-standing projec
 
 ## 0. Current state at a glance
 
+### Read this first: where the last session stopped (2026-12-10, about 20:45 UTC)
+
+The user is starting a new session to carry on with the **belt intro**, using two skills he has
+just added: `web-animation-skills` (github.com/iart-ai/web-animation-skills) and `gsap-skills`
+(github.com/greensock/gsap-skills). They were not visible in the last session, which had started
+before he added them. First thing: check they are there (ListSkills, or the skill list). If they
+are not, tell him; they must show as enabled in his Claude skill settings. He also has a set of
+Remotion skills and `ui-ux-pro-max` (which has GSAP presets).
+
+- **The Higgsfield belt trial is paused and saved, not approved.** Full record:
+  `docs/BELT-FILM-TRIAL.md` (in this folder). Short version: he asked to see the belt-untying
+  intro made better with Higgsfield. About 620 credits later the best take passes through the
+  right stages but, in his words, "the belt just fuses open and doesn't actually untie. Save it
+  and don't generate anything else, we will revisit this." What he wants is a belt that visibly
+  goes through the motions of being untied.
+- **Do not generate anything on Higgsfield, or spend credits anywhere, unless he asks, and say
+  the cost before each generation.** He was unhappy that 13 clips were made before he was told
+  the cost ("you are using so many credits", "why would you need to generate more than 8
+  videos"). Start with the cheapest thing that answers the question, one at a time.
+- **The trial's code is on branch `claude/hopeful-shannon-5wfuuf`, not on `main`.** Do not ask
+  him to delete that branch. It holds `src/components/BeltIntroFilm.astro` (shown only at
+  `/?intro=film`), the frames in `public/belt-film/p/`, `scripts/belt-film/` with the source
+  stills and clip, and the same notes. To continue that work, start from that branch or merge it
+  into the new session's branch. If the belt is redone in code (GSAP, SVG) instead, the three
+  stage stills in `scripts/belt-film/source/` on that branch are still the agreed picture of the
+  stages: knot loosened into a loop, one end pulled out leaving a single crossing, both ends
+  hanging free, then the belt drops.
+- **`src/components/BeltIntro.astro` is still frozen and untouched**, and it is what the live
+  preview shows. Any new version is a separate component behind a switch until he and the owner
+  approve it. He wants to see a video or a private link before anything goes to the live site.
+- **A private place to show him work:** the spare Railway service `web-interactive`
+  (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`), https://web-interactive-production.up.railway.app.
+  It is pinned to commit `30e8ceb` of `claude/hopeful-shannon-5wfuuf` and shows the trial at
+  `/?intro=film`. It has no database or chat key. Deploy trial work there with
+  `connect-service-source`, never to `web`, until he approves.
+- **What he means by "live site":** his new site on Railway,
+  https://web-production-9284c9e4.up.railway.app (service `web`), not markramosacademy.com,
+  which is still the old Wix site. `web` is pinned to `main` at commit `9a1bd5a`; later commits
+  on `main` change only these notes.
+- **Comment mode was not checked in the last session.** The Railway tool returned variable names
+  only, so `REVIEW_KEY` could not be read and the owner's notes could not be fetched. Ask the
+  user for the comments link or the key value, then check for new notes (section 6).
+- **How he likes to work:** short plain explanations ("break down the issue to me"); to be
+  shown things before they go live; and to be asked before money is spent. Recordings for him go
+  in the repository folder as `belt-intro-*` files, which git ignores on the trial branch.
+- Still open from before, not raised again: whether Mark's listed honours are right (the site
+  says "Train with a World Champion" and "2x Pan American Champion"), the colour theme, and the
+  owner's Google listing link.
+
 ### Branches (changed 2026-12-10, about 19:15 UTC; this overrides every older branch name below)
 
 - **`main` is the one true copy.** It holds the newest approved
@@ -17,8 +66,8 @@ since passed (each says so). Then `docs/HANDOFF.md` for the long-standing projec
 - `main` is the GitHub default branch, and the user deleted `feat/phase-1-site` and
   `claude/happy-hypatia-ws2d77` (2026-12-10; all their commits are in `main`). Wherever this file
   or `docs/HANDOFF.md` names them, read `main`. Cloud sessions cannot change repository settings
-  or delete branches, so ask the user to delete a finished `claude/...` branch on github.com;
-  `claude/hopeful-shannon-5wfuuf` is finished and can go.
+  or delete branches, so ask the user to delete a finished `claude/...` branch on github.com.
+  `claude/hopeful-shannon-5wfuuf` must be KEPT: it holds the paused belt trial (see above).
 - Why: a session on 2026-12-10 was started from the stale `feat/phase-1-site` (then the default
   branch), read an out-of-date handoff, and nearly deployed day-old code over the polished
   preview. It checked `describe-service` first and stopped. Always check what is live before a
