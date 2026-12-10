@@ -77,7 +77,7 @@ export const config = {
   },
   /** Claude model the chat assistant uses. */
   get chatModel() {
-    return env('CHAT_MODEL') ?? 'claude-opus-5-5';
+    return env('CHAT_MODEL') ?? 'claude-sonnet-5-5';
   },
   /** Set to "false" to remove the chat button from the site entirely. */
   get chatEnabled() {
@@ -95,7 +95,7 @@ export const config = {
   get siteVariant() {
     return env('SITE_VARIANT') === 'interactive' ? 'interactive' : 'standard';
   },
-  /** Set to "true" to show the colour-theme switcher (preview only). */
+  /** The colour-theme switcher (preview only) is shown unless this is exactly "false". */
   get showThemeSwitcher() {
     return env('SHOW_THEME_SWITCHER') !== 'false';
   },

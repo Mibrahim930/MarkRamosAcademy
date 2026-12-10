@@ -46,7 +46,7 @@ Set these in `.env` locally and as service variables on Railway. `.env.example` 
 | `ALLOW_INDEXING` | Search engines | `false` until launch. While false, every page has `noindex`, `robots.txt` disallows everything and `/sitemap.xml` returns 404. |
 | `SHOW_THEME_SWITCHER` | Theme preview | Set to `false` once a colour theme is chosen. |
 | `ANTHROPIC_API_KEY` | Chat assistant | Claude API key. Without it the chat button still opens, with quick links and FAQs, and says the assistant is offline. |
-| `CHAT_MODEL` | Optional | Claude model for the chat assistant. Defaults to `claude-opus-5-5`. |
+| `CHAT_MODEL` | Optional | Claude model for the chat assistant. Defaults to `claude-sonnet-5-5`. |
 | `CHAT_ENABLED` | Optional | Set to `false` to remove the chat button from the site. |
 
 ## Project layout
@@ -99,7 +99,7 @@ A round button in the bottom-right corner of every public page opens a small mes
 - **Route** (`src/pages/api/chat.ts`): same-origin only, rejects bodies over 64 KB from the declared length before reading them, validates the conversation (up to 25 turns, 1,000 characters per visitor message), passes the model only the last 10 turns within 6,000 characters, and answers with server-sent events (`delta`, `done`, `error`). Before the stream starts, failures are JSON: 400, 403, 429 with `retry-after`, or 503 with `offline: true`.
 - **Model call** (`src/server/chat.ts`): the system prompt is built from the site data and the live schedule, so the assistant answers only from what the academy has published and points visitors to `/free-week/` or the phone. That brief is prompt-cached; a second, uncached block carries the current New York date and time.
 - **Rate limits** (in memory, reset on restart): 12 messages per 5 minutes and 60 per day for each visitor IP, and 300 per rolling 24 hours for the whole site, after which the chat says it is taking a break. Replies are capped at 1,200 output tokens. If the API reports a spend limit, the chat goes offline for an hour before trying again. Because these limits live in memory, the hard backstop on cost is the monthly spend limit set on the Anthropic Console workspace; set it low.
-- **Model choice**: the default is `claude-opus-5-5`. `claude-haiku-5-5` is a much cheaper option for short questions like these; the owner can switch by setting `CHAT_MODEL=claude-haiku-5-5` on Railway and redeploying.
+- **Model choice**: the default is `claude-sonnet-5-5`. `claude-haiku-5-5` is a much cheaper option for short questions like these; the owner can switch by setting `CHAT_MODEL=claude-haiku-5-5` on Railway and redeploying.
 
 ## Deploying to Railway
 

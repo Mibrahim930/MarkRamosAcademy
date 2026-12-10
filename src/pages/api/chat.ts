@@ -73,7 +73,7 @@ const requestSchema = z
         return fail('That conversation could not be read.');
       }
     }
-    if (messages.at(-1)!.role !== 'user') return fail('That conversation could not be read.');
+    if (messages.at(-1)?.role !== 'user') return fail('That conversation could not be read.');
   });
 
 /**
@@ -116,11 +116,16 @@ export const POST: APIRoute = async (context) => {
   // Read lazily: Astro throws if the adapter cannot supply an address.
   const ip = clientIp(request, () => context.clientAddress);
   const now = Date.now();
-  const wait = Math.max(perIpShort.retryAfter(ip, now), perIpDaily.retryAfter(ip, now));
+  const dailyWait = perIpDaily.retryAfter(ip, now);
+  const wait = Math.max(perIpShort.retryAfter(ip, now), dailyWait);
   if (wait) {
     return json(
       429,
-      { error: `You have sent a lot of messages in a short time. Please wait a little and try again, or ${contactLine}.` },
+      {
+        error: dailyWait
+          ? `You have reached today's limit for chat messages. Please try again tomorrow, or ${contactLine}.`
+          : `You have sent a lot of messages in a short time. Please wait a little and try again, or ${contactLine}.`,
+      },
       { 'retry-after': String(wait) },
     );
   }

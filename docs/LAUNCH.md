@@ -33,7 +33,7 @@ The chat button in the corner of the site answers visitors' questions using Clau
 - [ ] Under **API keys**, create a key in that workspace, named something like "Website chat". It is shown only once.
 - [ ] In Railway, open the website service, go to **Variables**, and add `ANTHROPIC_API_KEY` with the key as its value. Paste it straight from the Console into Railway; do not send it by email or text. Railway redeploys the site when the variable is saved.
 - [ ] Open the site, click the round button in the bottom-right corner, and ask a question such as "What time are adult classes?" to check that a reply comes back.
-- [ ] Optional: the assistant uses Claude Opus by default. To spend less, set `CHAT_MODEL=claude-haiku-5-5` on Railway; it costs much less per message, though its answers may be less polished, so try a few questions after switching. To remove the chat button altogether, set `CHAT_ENABLED=false`.
+- [ ] Optional: the assistant uses Claude Sonnet by default. To spend less, set `CHAT_MODEL=claude-haiku-5-5` on Railway; it costs much less per message, though its answers may be less polished, so try a few questions after switching. To remove the chat button altogether, set `CHAT_ENABLED=false`.
 
 ## 3. Configure the live site on Railway (developer)
 
