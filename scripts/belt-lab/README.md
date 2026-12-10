@@ -96,6 +96,28 @@ opened far. A suggested split: untie 0 to about 0.55, drop about 0.52 to 0.74, j
 The page's scroll length can be made longer at integration if the untie needs more room, so do
 not rush the untie to fit; say what scroll length you would give it.
 
+## How to work here: small steps, pictures first
+
+An earlier builder tried to solve the whole animation in its head, thought for twenty-five
+minutes at a stretch, and produced nothing. Do not do that. Geometry is found by looking at
+pictures, not by deduction.
+
+- Never reason for more than a minute or two without running something. Think a little, change
+  the code, shoot a picture, READ it, repeat. Dozens of short loops, not one long plan.
+- Always have a working file on disk. Start with `cp impl/before.js impl/<name>.js` (it already
+  passes `first-frame`), then change it a piece at a time, running `check.mjs --quick` often.
+- Milestones, each reached with code saved and a picture looked at before you think about the next:
+  1. your file is a copy of production's and passes `first-frame`;
+  2. it reports `strands` for the two end straps in their tied pose, and the straps you will
+     animate are drawn from those same points (still identical at p = 0);
+  3. the knot loosens into a loop;  4. an end is drawn out through the loop;
+  5. the straps uncross and hang free;  6. the belt drops and the jacket opens;
+  7. weight, trailing and settle; every screen size; all gates.
+- Keep the story comment short (under 30 lines) and correct it as the pictures teach you.
+- A helpful trick while building: draw each strap's centreline and a dot every tenth material
+  point in a bright colour on top (behind a `?debug` check or a flag you remove), so you can see
+  what the material is doing apart from how it is painted.
+
 ## The contract
 
 One file, `impl/<name>.js`, a classic script (no imports) that sets:

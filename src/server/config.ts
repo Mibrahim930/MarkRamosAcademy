@@ -111,12 +111,16 @@ export const config = {
     return env('BELT_INTRO') !== 'false';
   },
   /**
-   * "film" plays the belt of the intro from generated frames (a trial, see
-   * BeltIntroFilm.astro). Anything else draws it as before. /?intro=film
-   * shows the trial on any setting.
+   * Which belt intro the home page shows. Two trials can be switched on:
+   * "film" plays the belt from generated frames (BeltIntroFilm.astro), and
+   * "untie" is the belt rebuilt in code and driven by GSAP
+   * (BeltIntroUntie.astro, drawing in src/lib/belt-untie.js). Anything else
+   * draws it as before (BeltIntro.astro, production). /?intro=film and
+   * /?intro=untie show a trial on any setting.
    */
-  get beltIntroStyle() {
-    return env('BELT_INTRO_STYLE') === 'film' ? 'film' : 'drawn';
+  get beltIntroStyle(): 'film' | 'untie' | 'drawn' {
+    const style = env('BELT_INTRO_STYLE');
+    return style === 'film' || style === 'untie' ? style : 'drawn';
   },
   /** The colour-theme switcher (preview only) is shown unless this is exactly "false". */
   get showThemeSwitcher() {

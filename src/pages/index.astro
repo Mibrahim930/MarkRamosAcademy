@@ -15,6 +15,7 @@ import LineageSection from '../components/LineageSection.astro';
 import VideoHero from '../components/examples/VideoHero.astro';
 import BeltIntro from '../components/BeltIntro.astro';
 import BeltIntroFilm from '../components/BeltIntroFilm.astro';
+import BeltIntroUntie from '../components/BeltIntroUntie.astro';
 import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
 import MapEmbed from '../components/MapEmbed.astro';
@@ -36,9 +37,13 @@ import { showUpStep } from '../data/firstVisit';
 import { photoSizes } from '../lib/photo-sizes';
 
 const interactive = config.siteVariant === 'interactive';
-// The belt intro as drawn, or the trial that plays the belt from generated frames.
-const Intro =
-  config.beltIntroStyle === 'film' || Astro.url.searchParams.get('intro') === 'film' ? BeltIntroFilm : BeltIntro;
+// The belt intro as drawn (production), or one of two trials: "film" plays the
+// belt from generated frames, "untie" is the belt rebuilt in code and driven by
+// GSAP. /?intro=film and /?intro=untie show a trial on any setting.
+const introParam = Astro.url.searchParams.get('intro');
+const introStyle = introParam === 'film' || introParam === 'untie' ? introParam : config.beltIntroStyle;
+if (Astro.url.searchParams.get('bxl') === 'dynpre') Astro.response.headers.set('Link', ['/_astro/gsap.min.DGRnK-Pf.js','/_astro/ScrollTrigger.min.Dbf7qZAf.js','/_astro/belt-untie.-Oe6CdET.js'].map((u) => `<${u}>; rel=preload; as=script`).join(', '));
+const Intro = introStyle === 'film' ? BeltIntroFilm : introStyle === 'untie' ? BeltIntroUntie : BeltIntro;
 
 const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ';
 const heroLede =

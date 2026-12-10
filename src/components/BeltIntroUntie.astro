@@ -1,0 +1,603 @@
+---
+// Home page intro, new version: the same page behaviour as BeltIntro.astro
+// (the closed gi, the pinned hero, Skip, Tab and Escape, the hero video
+// waiting under the curtain), with two parts changed:
+//
+//   1. The drawing comes from src/lib/belt-untie.js, used only through the
+//      belt lab's contract: window.createBelt(svg, libs).render(W, H, p).
+//      Replacing that one file replaces the belt.
+//   2. Scroll drives it through GSAP ScrollTrigger with a numeric scrub (see
+//      SCRUB below), in place of BeltIntro's own scroll follower.
+//
+// Shown only at /?intro=untie or with BELT_INTRO_STYLE=untie (see
+// src/pages/index.astro). BeltIntro.astro stays the production intro and is
+// not touched by this file.
+//
+// It is an enhancement only. Without JavaScript, with reduced motion or on a
+// link to a section (#...), the wrapper does nothing and the hero shows
+// straight away. ?intro=0 turns it off, ?intro=1 forces it. If GSAP or the
+// drawing fails to load, or anything throws, the ordinary page is left.
+//
+// The styles are inline on purpose (is:inline, sent only when this intro is
+// shown): a bundled <style> would change the home page's stylesheet, and so
+// the production page, before this intro is approved. They are BeltIntro's
+// own, plus the scroll length as a custom property. If this replaces
+// BeltIntro, make the block is:global again.
+import Logo from './Logo.astro';
+// Classic scripts, copied as they are into /_astro/ under a hashed name, so
+// the server sends them with a year's cache lifetime (immutable) and the
+// report-only CSP ('self') has nothing to say about them.
+import gsapUrl from 'gsap/dist/gsap.min.js?url';
+import scrollTriggerUrl from 'gsap/dist/ScrollTrigger.min.js?url';
+import motionPathUrl from 'gsap/dist/MotionPathPlugin.min.js?url';
+import customEaseUrl from 'gsap/dist/CustomEase.min.js?url';
+import morphSvgUrl from 'gsap/dist/MorphSVGPlugin.min.js?url';
+import beltUrl from '../lib/belt-untie.js?url';
+import beltSource from '../lib/belt-untie.js?raw';
+
+interface Props {
+  /** False renders the slot alone. */
+  enabled?: boolean;
+  /**
+   * Scroll length of the intro in hundredths of the screen height. 150 (one
+   * and a half screens) is what BeltIntro uses and the default here; a longer
+   * untie can be given more room, for example length={220}. It sets the CSS
+   * custom property --bxi-length on the track.
+   */
+  length?: number;
+}
+const { enabled = true, length } = Astro.props;
+
+// GSAP core and ScrollTrigger are always needed. The other plugins of the
+// lab's contract are sent only if the belt file names them outside a comment.
+const code = beltSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+const optional: [string, string][] = [
+  ['MotionPathPlugin', motionPathUrl],
+  ['CustomEase', customEaseUrl],
+  ['MorphSVGPlugin', morphSvgUrl],
+];
+const files = [
+  gsapUrl,
+  scrollTriggerUrl,
+  ...optional.filter(([name]) => new RegExp(`\\b${name}\\b`).test(code)).map(([, url]) => url),
+  beltUrl,
+];
+// TEMP measurement switch
+import gsapRaw from 'gsap/dist/gsap.min.js?raw';
+import stRaw from 'gsap/dist/ScrollTrigger.min.js?raw';
+const mode = Astro.url.searchParams.get('bxl') ?? 'dyn';
+const dynFiles = mode.startsWith('dyn') ? files : [];
+const prio = mode === 'dynlow' ? 'auto' : 'high';
+---
+
+{
+  enabled ? (
+    <Fragment>
+      <script is:inline define:vars={{ files: dynFiles, prio }}>
+        // Decided before the hero is laid out, so the page never jumps.
+        (function () {
+          var on = true;
+          try {
+            var q = new URLSearchParams(location.search).get('intro');
+            var nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) on = false;
+            // An entry where the intro was put away (see below) comes back
+            // without it, so the browser restores the scroll position
+            // against the same layout.
+            else if ((nav === 'back_forward' || nav === 'reload') && history.state && history.state.bxiOff) on = false;
+            else if (q === '1') on = true;
+            else if (q === '0') on = false;
+            else if (location.hash) on = false;
+          } catch (e) {
+            on = false;
+          }
+          if (!on) return;
+          document.documentElement.classList.add('bxi-on');
+          // The hero's video waits while the closed jacket covers it.
+          document.documentElement.setAttribute('data-bxi-covered', '');
+          // GSAP and the belt drawing are fetched from here, the earliest
+          // point that knows the intro will show, and only then: a visitor
+          // who gets no intro downloads none of it. Added this way they run
+          // in order (async = false) without holding up the parser.
+          var load = (window.bxiUntie = { left: files.length, failed: false, ready: null });
+          files.forEach(function (src) {
+            var s = document.createElement('script');
+            s.src = src;
+            s.async = false;
+            // Scripts added by script are fetched at low priority otherwise,
+            // behind the fonts and pictures.
+            s.fetchPriority = prio;
+            s.onload = function () {
+              load.left--;
+              if (!load.left && load.ready) load.ready();
+            };
+            s.onerror = function () {
+              load.failed = true;
+              if (load.ready) load.ready();
+            };
+            document.head.appendChild(s);
+          });
+        })();
+      </script>
+
+      <style is:inline>
+        .bxi-stage { display: none; }
+
+        /* The scroll distance the intro takes. A block, not padding: a sticky
+           element cannot travel into its parent's padding. lvh keeps the length
+           steady while a phone's address bar slides away. */
+        html.bxi-on .bxi-track::after {
+          content: '';
+          display: block;
+          height: calc(var(--bxi-length, 150) * 1vh);
+        }
+        @supports (height: 1lvh) {
+          html.bxi-on .bxi-track::after { height: calc(var(--bxi-length, 150) * 1lvh); }
+        }
+        /* Where the hero is shorter than the screen, the gap under it matches it. */
+        html.bxi-on .bxi-track { background: #0b0b0b; }
+        html.bxi-on .bxi-pin {
+          position: sticky;
+          top: var(--bxi-top, 4rem);
+        }
+
+        html.bxi-on .bxi-stage {
+          display: block;
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 100vh;
+          /* Above the header, the phone action bar and the chat button. */
+          z-index: 70;
+          overflow: hidden;
+          /* Plain gi white until the first frame is drawn, so the page never flashes through. */
+          background: #f4f2ec;
+          color: #111;
+          touch-action: pan-y pinch-zoom;
+        }
+        html.bxi-on .bxi-stage[data-bxi-drawn] { background: none; }
+        /* The patch, the hint and Skip wait for the first frame: on a slow
+           connection the plain cloth can be up before the drawing code arrives. */
+        html.bxi-on .bxi-stage:not([data-bxi-drawn]) > :not(.bxi-svg) { visibility: hidden; }
+        /* An announcement bar stays readable above the closed jacket. */
+        html.bxi-on body > [role='region'][aria-label='Announcement'] { position: relative; z-index: 71; }
+        html.bxi-on .bxi-stage[data-bxi-done] { display: none; }
+
+        /* The drawing is laid out in the smallest screen height, so nothing in it
+           moves when a phone's address bar slides away; the stage is the largest,
+           so the curtain still reaches the bottom when it has. */
+        .bxi-svg {
+          position: absolute;
+          top: 0;
+          left: 0;
+          display: block;
+          width: 100%;
+          height: 100vh;
+          overflow: visible;
+        }
+        .bxi-hint { bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+        @supports (height: 1lvh) {
+          html.bxi-on .bxi-stage { height: 100lvh; }
+          .bxi-svg { height: 100svh; }
+          .bxi-hint { bottom: calc(100lvh - 100svh + max(1.5rem, env(safe-area-inset-bottom))); }
+        }
+
+        /* While the jacket opens the stage lets clicks through, but not the cloth. */
+        .bxi-cloth { pointer-events: fill; }
+
+        .bxi-patch {
+          position: absolute;
+          top: 0;
+          left: 0;
+          padding: 0.7rem 0.8rem;
+          background: #fbfaf6;
+          color: #111;
+          outline: 2px dashed #b9b2a3;
+          outline-offset: -6px;
+          box-shadow: 0 2px 0 rgb(0 0 0 / 0.12);
+          will-change: transform;
+        }
+        .bxi-patch .logo { display: block; width: 100%; }
+
+        .bxi-hint {
+          position: absolute;
+          left: 50%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.35rem;
+          margin: 0;
+          transform: translateX(-50%);
+          font-size: 0.8125rem;
+          font-weight: 600;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          white-space: nowrap;
+          color: #111;
+          pointer-events: none;
+        }
+        .bxi-arrow { animation: bxi-nudge 1.6s ease-in-out infinite; }
+        @keyframes bxi-nudge {
+          0%, 100% { transform: translateY(-3px); }
+          50% { transform: translateY(4px); }
+        }
+
+        .bxi-skip {
+          position: absolute;
+          top: calc(max(1rem, env(safe-area-inset-top)) + var(--bxi-bar, 0px));
+          right: 1rem;
+          min-width: 44px;
+          min-height: 44px;
+          padding: 0 1rem;
+          border: 2px solid #111;
+          background: #f4f2ec;
+          color: #111;
+          font: inherit;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          cursor: pointer;
+          pointer-events: auto;
+        }
+        .bxi-skip:hover { background: #111; color: #f4f2ec; }
+        .bxi-skip:focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+        @media (max-width: 479px) {
+          /* Quieter on a phone, where it sits close to the logo patch. */
+          .bxi-skip { padding: 0 0.75rem; border-width: 1px; border-color: rgb(17 17 17 / 0.55); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .bxi-arrow { animation: none; }
+        }
+
+        @media print {
+          html.bxi-on .bxi-stage { display: none; }
+          html.bxi-on .bxi-track::after { display: none; }
+          html.bxi-on .bxi-track { background: none; }
+          html.bxi-on .bxi-pin { position: static; }
+        }
+      </style>
+
+      <div class="bxi-track" data-bxi-track style={length ? `--bxi-length:${length}` : undefined}>
+        <div class="bxi-pin">
+          <slot />
+        </div>
+      </div>
+
+      <div class="bxi-stage" data-bxi-stage>
+        <svg class="bxi-svg" data-bxi-svg aria-hidden="true" focusable="false" />
+        <div class="bxi-patch" data-bxi-patch aria-hidden="true">
+          <Logo label="" />
+        </div>
+        <p class="bxi-hint" data-bxi-hint aria-hidden="true">
+          <span>Scroll to untie the belt</span>
+          <svg class="bxi-arrow" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+            <path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.5" />
+          </svg>
+        </p>
+        <button type="button" class="bxi-skip" data-bxi-skip>
+          Skip intro
+        </button>
+      </div>
+
+      {mode === 'block' && files.map((f) => <script is:inline src={f}></script>)}
+      {mode === 'inline' && <Fragment><script is:inline set:html={gsapRaw}></script><script is:inline set:html={stRaw}></script><script is:inline set:html={beltSource}></script></Fragment>}
+      <script is:inline>
+        (function () {
+          var root = document.documentElement;
+          if (!root.classList.contains('bxi-on')) return;
+
+          // Seconds the drawing takes to catch up with the scroll position
+          // (ScrollTrigger's numeric scrub; it eases out). 0.6 has the
+          // drawing 95% of the way there about a quarter of a second after
+          // the scroll stops, which is what BeltIntro's own follower did, and
+          // is long enough to join a mouse wheel's steps into one motion.
+          var SCRUB = 0.6;
+          // If GSAP or the drawing has not arrived after this long, show the
+          // ordinary page instead of a plain curtain.
+          var GIVE_UP_MS = 10000;
+
+          function uncover() {
+            if (!root.hasAttribute('data-bxi-covered')) return;
+            root.removeAttribute('data-bxi-covered');
+            document.dispatchEvent(new Event('bxi:uncover'));
+          }
+          function cover() {
+            if (root.hasAttribute('data-bxi-covered')) return;
+            root.setAttribute('data-bxi-covered', '');
+            document.dispatchEvent(new Event('bxi:cover'));
+          }
+          // Anything going wrong must leave the ordinary page, never a blank curtain.
+          function abort() {
+            var s = document.querySelector('[data-bxi-stage]');
+            if (s) s.setAttribute('data-bxi-done', '');
+            root.classList.remove('bxi-on');
+            uncover();
+          }
+
+          var stage = document.querySelector('[data-bxi-stage]');
+          var track = document.querySelector('[data-bxi-track]');
+          var svg = stage && stage.querySelector('[data-bxi-svg]');
+          var load = window.bxiUntie;
+          if (!stage || !track || !svg || !load) return abort();
+          var patch = stage.querySelector('[data-bxi-patch]');
+          var hint = stage.querySelector('[data-bxi-hint]');
+          var skip = stage.querySelector('[data-bxi-skip]');
+
+          try {
+          var clamp01 = function (v) {
+            return Math.min(1, Math.max(0, v));
+          };
+          var W = 0;
+          var H = 0;
+          var start = 0; // scroll position where the hero pins
+          var distance = 1; // scroll length of the intro
+          var shown = -1; // progress on screen
+          var open = false; // the jacket is fully open and the curtain is hidden
+          var ended = false; // put away for the rest of this page view
+          var belt = null; // the drawing, once its file and GSAP are here
+          var state = { p: 0 }; // what ScrollTrigger moves: the progress to draw
+          var tween = null;
+          var trigger = null;
+          var giveUp = 0;
+          // A reload or a return through history restores the scroll position
+          // just after load; that jump is shown as it is, not played through.
+          var navType = (performance.getEntriesByType('navigation')[0] || {}).type;
+          var restoring = navType === 'reload' || navType === 'back_forward';
+
+          function measure() {
+            // The header's bar, not the whole header: the open phone menu
+            // must not push the hero down.
+            var header = document.querySelector('body > header');
+            var top = 0;
+            if (header) {
+              var bar = header.firstElementChild || header;
+              top = Math.round(bar.getBoundingClientRect().height + header.offsetHeight - header.clientHeight);
+            }
+            root.style.setProperty('--bxi-top', top + 'px');
+            var box = svg.getBoundingClientRect();
+            W = Math.round(box.width);
+            H = Math.round(box.height);
+            distance = parseFloat(getComputedStyle(track, '::after').height) || window.innerHeight * 1.5;
+            // The hero lets go at start + distance.
+            start = track.getBoundingClientRect().top + window.scrollY - top;
+          }
+
+          // The belt is off a little before the hero lets go, so the drawing
+          // has room to catch up with a fast scroll while the hero is still pinned.
+          function reach() {
+            return Math.max(1, (start + distance) * 0.88);
+          }
+          function target() {
+            var end = reach();
+            return window.scrollY >= end - 1 ? 1 : clamp01(window.scrollY / end);
+          }
+
+          function setOpen(value) {
+            if (value === open) return;
+            open = value;
+            stage.toggleAttribute('data-bxi-done', value);
+            if (!value) return;
+            uncover();
+            // The Skip button has just gone: do not leave focus on it.
+            if (stage.contains(document.activeElement)) {
+              var main = document.getElementById('main');
+              if (main) main.focus({ preventScroll: true });
+            }
+          }
+
+          function paint(p) {
+            if (!W || !H) return;
+            var s = belt.render(W, H, p);
+            if (patch) {
+              var size = Math.round(Math.min(Math.max(Math.min(W, H) * 0.2, 104), 190));
+              var px = W * (W > H ? 0.24 : 0.27) - size / 2 + s.underX;
+              var py = s.by * 0.46 - size * 0.3;
+              patch.style.width = size + 'px';
+              patch.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
+            }
+            if (hint) hint.style.opacity = String(1 - clamp01((p - 0.015) / 0.04));
+            if (skip) {
+              // Gone before the jacket opens, so it never sits on the header.
+              var fade = 1 - clamp01((p - 0.5) / 0.08);
+              skip.style.opacity = String(fade);
+              skip.style.visibility = fade ? 'visible' : 'hidden';
+            }
+            // An announcement bar above the header shows over the top of the
+            // curtain until it scrolls away; the Skip button sits below it.
+            var bar = Math.max(0, Math.round(start - window.scrollY));
+            if (bar !== paint.bar) {
+              paint.bar = bar;
+              stage.style.setProperty('--bxi-bar', bar + 'px');
+            }
+            // Once the jacket is opening, clicks in the gap go to the page
+            // underneath; the cloth itself still takes them (.bxi-cloth).
+            stage.style.pointerEvents = p > 0.66 ? 'none' : '';
+            // The video plays only while some of the hero can be seen.
+            if (p > 0.2) uncover();
+            else if (p < 0.08) cover();
+            stage.setAttribute('data-bxi-drawn', '');
+          }
+
+          // Put on screen whatever progress ScrollTrigger has reached. Called
+          // from its tween on every step, so it runs once a frame while the
+          // drawing is catching up and not at all while it is at rest.
+          function sync(again) {
+            if (ended || !belt) return;
+            try {
+              var p = state.p;
+              if (p >= 1) {
+                shown = p;
+                return setOpen(true);
+              }
+              if (p !== shown || again) paint(p);
+              shown = p;
+              setOpen(false);
+            } catch (e) {
+              endNow();
+            }
+          }
+
+          // Go straight to where the scroll position is, with no catching up
+          // to play.
+          function jump() {
+            if (!trigger) return;
+            window.ScrollTrigger.update();
+            var catchUp = trigger.getTween();
+            if (catchUp) catchUp.pause();
+            tween.totalProgress(trigger.progress);
+            sync();
+          }
+
+          // Put the intro away for the rest of this page view: hide the
+          // curtain and take out the scroll length it added, without moving
+          // what is on screen. `remember` marks the history entry, so a
+          // reload or a return to it comes back without the intro.
+          function putAway(remember) {
+            if (ended) return;
+            ended = true;
+            clearTimeout(giveUp);
+            window.removeEventListener('scroll', onScroll);
+            window.removeEventListener('resize', onResize);
+            window.removeEventListener('load', onResize);
+            window.removeEventListener('hashchange', endNow);
+            document.removeEventListener('keydown', onKey);
+            try {
+              // The trigger takes its catching-up tween with it.
+              if (trigger) trigger.kill();
+              if (tween) tween.kill();
+              trigger = tween = null;
+              // Nothing else on the site uses ScrollTrigger: with no trigger
+              // left, its scroll listeners and timer are switched off too.
+              // (ScrollTrigger.enable() switches them back on.)
+              var ST = window.ScrollTrigger;
+              if (ST && !ST.getAll().length) ST.disable();
+            } catch (e) {}
+            stage.setAttribute('data-bxi-done', '');
+            uncover();
+            try {
+              measure();
+            } catch (e) {}
+            var y = window.scrollY;
+            var cut = Math.min(distance, Math.max(0, y - start));
+            root.classList.remove('bxi-on');
+            if (remember) {
+              try {
+                history.replaceState(Object.assign({}, history.state, { bxiOff: 1 }), '');
+              } catch (e) {}
+            }
+            if (cut > 0) window.scrollTo({ top: y - cut, behavior: 'instant' });
+          }
+          function endNow() {
+            putAway(true);
+          }
+          // GSAP or the drawing did not load, or could not start: the
+          // ordinary page for this view, and another try on the next.
+          function fail() {
+            putAway(false);
+          }
+
+          function onScroll() {
+            if (!trigger) return;
+            // A restored scroll position, or far down the page: no catching
+            // up to play.
+            var far = window.scrollY - (start + distance) > window.innerHeight;
+            if ((restoring && performance.now() < 1500) || (far && state.p < 1)) jump();
+          }
+
+          function onResize() {
+            measure();
+            if (!trigger) return;
+            // The scroll range may have changed with the screen.
+            trigger.refresh();
+            sync(true);
+          }
+
+          function onKey(event) {
+            // Nothing behind the curtain may hold keyboard focus, and the
+            // curtain would come back over a focused element on the way up:
+            // keyboard navigation puts the intro away. So does Escape while
+            // the curtain is showing.
+            if (event.key === 'Tab' || (event.key === 'Escape' && !open)) endNow();
+          }
+
+          // GSAP and the drawing are here: draw the first frame at once and
+          // hand the scroll to ScrollTrigger.
+          function begin() {
+            if (ended || belt) return;
+            clearTimeout(giveUp);
+            try {
+              var gsap = window.gsap;
+              var ST = window.ScrollTrigger;
+              if (load.failed || !gsap || !ST || typeof window.createBelt !== 'function') return fail();
+              gsap.registerPlugin(ST);
+              belt = window.createBelt(svg, {
+                gsap: gsap,
+                ScrollTrigger: ST,
+                MotionPathPlugin: window.MotionPathPlugin,
+                CustomEase: window.CustomEase,
+                MorphSVGPlugin: window.MorphSVGPlugin,
+              });
+              measure();
+              // Progress follows the scroll position from the top of the page
+              // to reach(), as BeltIntro's does, and is complete a pixel
+              // short of it (target() above).
+              tween = gsap.to(state, {
+                p: 1,
+                duration: 1,
+                paused: true,
+                ease: function (s) {
+                  var end = reach();
+                  return s * end >= end - 1 ? 1 : s;
+                },
+                onUpdate: sync,
+              });
+              trigger = ST.create({
+                animation: tween,
+                start: 0,
+                end: reach,
+                scrub: SCRUB,
+                // A refresh sets the progress without telling the tween.
+                onRefresh: function () {
+                  sync();
+                },
+              });
+              // First frame: wherever the page is, with nothing to play.
+              jump();
+            } catch (e) {
+              fail();
+            }
+          }
+
+          window.addEventListener('scroll', onScroll, { passive: true });
+          window.addEventListener('resize', onResize);
+          window.addEventListener('load', onResize);
+          // A link to a section of the page, such as "Skip to content".
+          window.addEventListener('hashchange', endNow);
+          document.addEventListener('keydown', onKey);
+          if (skip) {
+            skip.addEventListener('click', function () {
+              measure();
+              window.scrollTo({ top: Math.ceil(reach()) + 1, behavior: 'smooth' });
+            });
+          }
+
+          measure();
+          if (load.failed) fail();
+          else if (!load.left) begin();
+          else {
+            load.ready = begin;
+            giveUp = setTimeout(fail, GIVE_UP_MS);
+          }
+          } catch (e) {
+            abort();
+          }
+        })();
+      </script>
+    </Fragment>
+  ) : (
+    <slot />
+  )
+}
