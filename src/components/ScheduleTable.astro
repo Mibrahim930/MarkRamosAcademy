@@ -46,10 +46,12 @@ const today = academyParts(now).weekday;
 const todayIndex = days.indexOf(today);
 const bookingFor = bookable ? classBookings(classes, now) : () => undefined;
 
+// The owner's wording for the filter buttons (comment mode, 2026-12-10).
+const filterLabels: Record<string, string> = { adults: 'Adult Gi BJJ', kids: 'Kids Class', 'no-gi': 'No-Gi BJJ' };
 // Only offer a filter for programs that currently have classes on the timetable.
 const filters = [
   { id: 'all', label: 'All classes' },
-  ...programs.filter((p) => classes.some((c) => c.program === p.slug)).map((p) => ({ id: p.slug, label: p.name })),
+  ...programs.filter((p) => classes.some((c) => c.program === p.slug)).map((p) => ({ id: p.slug, label: filterLabels[p.slug] ?? p.name })),
 ];
 // First names for the "?coach=" notice ("Showing Darwin's classes").
 const coachNames = Object.fromEntries(coaches.map((c) => [c.slug, c.firstName]));

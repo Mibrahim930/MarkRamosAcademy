@@ -1,4 +1,4 @@
-# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 17:40 UTC)
+# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 18:00 UTC)
 
 Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
 out of date, see "Docs" below). This file is the state of the work that was under way when the
@@ -30,7 +30,7 @@ look over and give your final say, then coordinate the agents to complete the ta
 | Support agent B: the four Google reviews | Done 16:14 UTC; lead looked at the pictures, not yet shown to the owner in the built site |
 | Lead's own review of the result | Done about 17:40 UTC, see "Lead review" just below this table |
 | Owner's follow-ups (section 5) | Partly applied: see the table in section 5 |
-| Deploy | NOT deployed. The live preview is pinned to commit `31de28a` or earlier (before any polish work) |
+| Deploy | DEPLOYED about 17:55 UTC and verified live; see "Deployed" below |
 
 ### Lead review (about 17:40 UTC)
 
@@ -61,9 +61,28 @@ section on phones has tall blank areas while it is pinned (by design of the scro
 owner asked to keep it); "Read more on Google" goes to a Maps search until the owner sends the
 listing link; drop-in mat fee unanswered.
 
-**NOT DEPLOYED. Next step: show the owner the pictures, get his go-ahead, then deploy the head of
-the branch with the Railway MCP (`connect-service-source`, pinned commit) and verify live. Check
-first that Railway's start command is `npm start` (the app must run through `server.mjs`).**
+Railway has no start-command override, so it runs `npm start` (`server.mjs`).
+
+### Deployed (about 17:55 UTC) and the owner's nine comments
+
+The owner said "Mark teaches Saturday, push it live". Saturday 11:30am now shows Mark
+(`coachFor()`). The polished site was deployed to the live preview with the Railway MCP, pinned to
+the branch head, and checked live: every route 200 (`/drop-in/` 301, `/nope/` 404), health ok,
+security headers present, 7 pages opened at phone size with 0 errors, 0 broken images, 0 sideways
+scroll.
+
+The owner had left 9 notes through comment mode (read with `/api/review?key=`), written against
+the pre-polish site:
+
+| Note | Where | Status |
+|---|---|---|
+| "Adult GI BJJ", "NO-GI BJJ", "Kids Class" | schedule filter buttons | Done: `filterLabels` in `ScheduleTable.astro` (filter buttons only; program names elsewhere unchanged) |
+| Have another filter labeled "Holiday Schedule" | schedule filters | OPEN: asked the owner what it should show (there is no holiday timetable data) |
+| Remove "opened the academy the following January," | Mark's bio | Done (`coaches.ts`) |
+| Can we display some real 5 star reviews here | home reviews | Done earlier (four Google reviews) |
+| Remove the barefoot/sandals sentence; add "preferably" before "without zips or pockets" | FAQ "What should I wear" | Done (`faqs.ts`, `firstVisit.ts` `wear` and `oneLine`, so emails and the first-class page match). The separate "What to bring" list on `/first-class/` still has a sandals line; asked the owner |
+| "I'd remove this section" (class hours block) | `/first-class/` | Already gone in the polished page |
+| "Remove this as the logo is there" ("MARK RAMOS ACADEMY" wordmark) | footer | Already gone in the new footer |
 
 **Section 11 at the end of this file is the running log: one detailed entry per agent, updated
 each time an agent finishes.** Every agent's complete report in its own words is in

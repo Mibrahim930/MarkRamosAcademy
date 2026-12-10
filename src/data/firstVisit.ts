@@ -14,7 +14,7 @@ export const arriveEarlyMinutes = 15;
 export const arriveLine = `Arrive ${arriveEarlyMinutes} minutes early so a coach can show you around and get you settled.`;
 
 /** What to wear, as a list item (no full stop). */
-export const wear = 'A T-shirt or rash guard, and shorts or leggings without zips or pockets';
+export const wear = 'A T-shirt or rash guard, and shorts or leggings, preferably without zips or pockets';
 
 /** The full "What to bring" list for /first-class/. */
 export const bringList = [
@@ -35,7 +35,7 @@ export const checklist = [
 ] as const;
 
 /** One line for tight spaces: the calendar invite description, the email preheader. */
-export const oneLine = `Arrive ${arriveEarlyMinutes} minutes early. Wear a T-shirt and shorts or leggings without zips or pockets, and bring water.`;
+export const oneLine = `Arrive ${arriveEarlyMinutes} minutes early. Wear a T-shirt and shorts or leggings, preferably without zips or pockets, and bring water.`;
 
 /** The home page "Show up" step: the short, friendly version. */
 export const showUpStep = `Arrive ${arriveEarlyMinutes} minutes early in a T-shirt and shorts. We will take it from there.`;

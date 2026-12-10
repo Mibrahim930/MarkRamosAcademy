@@ -23,7 +23,7 @@ export const faqs: Faq[] = [
   {
     q: 'What should I wear to my first class?',
     // Built from firstVisit.ts so it always matches /first-class/ and the emails.
-    a: `${wear}. If you already own a gi, bring it. If you do not, we have a loaner gi you can borrow. We train barefoot on the mats, so bring sandals or slides for walking around off them.`,
+    a: `${wear}. If you already own a gi, bring it. If you do not, we have a loaner gi you can borrow.`,
   },
   {
     q: 'What does the free week include?',
