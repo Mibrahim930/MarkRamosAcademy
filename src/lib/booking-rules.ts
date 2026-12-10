@@ -59,6 +59,13 @@ export const FIELD_MESSAGES = {
   childAge: `Enter an age from ${CHILD_AGE.min} to ${CHILD_AGE.max}.`,
 } as const;
 
+/** What the free week includes, beside the booking form and on the confirmation page. */
+export const FREE_WEEK_PERKS = [
+  'Seven days of classes for your program',
+  'A coach to welcome you and guide your first class',
+  'No payment details and no contract',
+] as const;
+
 /** The summary above the submit button when some details are wrong. */
 export const fixFieldsMessage = (count: number) =>
   count === 1 ? 'Please fix the highlighted field.' : `Please fix the ${count} highlighted fields.`;
