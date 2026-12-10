@@ -1,4 +1,4 @@
-# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 18:00 UTC)
+# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 18:15 UTC)
 
 Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
 out of date, see "Docs" below). This file is the state of the work that was under way when the
@@ -77,12 +77,29 @@ the pre-polish site:
 | Note | Where | Status |
 |---|---|---|
 | "Adult GI BJJ", "NO-GI BJJ", "Kids Class" | schedule filter buttons | Done: `filterLabels` in `ScheduleTable.astro` (filter buttons only; program names elsewhere unchanged) |
-| Have another filter labeled "Holiday Schedule" | schedule filters | OPEN: asked the owner what it should show (there is no holiday timetable data) |
+| Have another filter labeled "Holiday Schedule" | schedule filters | Done: see "Owner's follow-up" below |
 | Remove "opened the academy the following January," | Mark's bio | Done (`coaches.ts`) |
 | Can we display some real 5 star reviews here | home reviews | Done earlier (four Google reviews) |
-| Remove the barefoot/sandals sentence; add "preferably" before "without zips or pockets" | FAQ "What should I wear" | Done (`faqs.ts`, `firstVisit.ts` `wear` and `oneLine`, so emails and the first-class page match). The separate "What to bring" list on `/first-class/` still has a sandals line; asked the owner |
+| Remove the barefoot/sandals sentence; add "preferably" before "without zips or pockets" | FAQ "What should I wear" | Done (`faqs.ts`, `firstVisit.ts` `wear` and `oneLine`, so emails and the first-class page match). Sandals line in "What to bring" also removed |
 | "I'd remove this section" (class hours block) | `/first-class/` | Already gone in the polished page |
 | "Remove this as the logo is there" ("MARK RAMOS ACADEMY" wordmark) | footer | Already gone in the new footer |
+
+### Owner's follow-up (about 18:15 UTC), applied and deployed
+
+Owner's words: "yes remove the sandals and change the names everywhere, just created the holiday
+schedule filter and have it say no updates currently, whenever a holiday comes up we will add
+updates. Don't mention matt fees."
+
+- Sandals removed from `bringList` and `checklist` in `firstVisit.ts` (first class page, booking
+  page, emails).
+- Program names changed in `programs.ts`, so everywhere: "Adult Gi BJJ", "Kids Class",
+  "No-Gi BJJ" (slugs and URLs unchanged). The generic phrase "No-Gi grappling" stays in two
+  descriptions (`programs/index.astro` meta, `coaches.astro` knowsAbout); it is not a program name.
+- "Holiday Schedule" button next to the schedule filters (`ScheduleTable.astro`) opens a note
+  under them. Text comes from `site.holidayUpdates` in `site.ts`: add one short line per update
+  there; while empty it says "No updates currently." The timetable itself does not change. (A
+  later improvement: let the owner edit these lines in the admin pages.)
+- Mat fee: `site.dropIn.fee` and its row in `VisitingSection.astro` removed. Never mention fees.
 
 **Section 11 at the end of this file is the running log: one detailed entry per agent, updated
 each time an agent finishes.** Every agent's complete report in its own words is in

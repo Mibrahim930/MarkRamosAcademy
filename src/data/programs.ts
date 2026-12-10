@@ -23,7 +23,7 @@ export interface Program {
 export const programs: Program[] = [
   {
     slug: 'adults',
-    name: 'Adult Jiu-Jitsu',
+    name: 'Adult Gi BJJ',
     short: 'Gi classes for every level, from first day to black belt.',
     audience: 'Ages 14 and up. No experience needed.',
     intro: headCoachCopy.adultsIntro,
@@ -42,7 +42,7 @@ export const programs: Program[] = [
   },
   {
     slug: 'kids',
-    name: 'Kids Jiu-Jitsu',
+    name: 'Kids Class',
     short: 'Confidence, discipline and real self-defense, taught through play.',
     // No age range: the owner is not sure of it (2026-12-10), so the site
     // states none. The coach credit that used to be here comes from
@@ -65,7 +65,7 @@ export const programs: Program[] = [
   },
   {
     slug: 'no-gi',
-    name: 'No-Gi Grappling',
+    name: 'No-Gi BJJ',
     short: 'Fast, sweat-soaked submission grappling without the kimono.',
     audience: 'Ages 14 and up. Open to all levels.',
     intro: headCoachCopy.noGiIntro,

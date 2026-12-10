@@ -36,7 +36,6 @@ const points = [
 // The "Before you come" card shows only the answers the owner has given, and
 // stays hidden while there are none.
 const policyRows = [
-  { label: 'Mat fee', value: site.dropIn.fee },
   { label: 'Waiver', value: site.dropIn.waiver },
 ].filter((r): r is { label: string; value: string } => Boolean(r.value));
 

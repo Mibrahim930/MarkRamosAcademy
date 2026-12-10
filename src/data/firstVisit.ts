@@ -20,7 +20,6 @@ export const wear = 'A T-shirt or rash guard, and shorts or leggings, preferably
 export const bringList = [
   wear,
   'A water bottle',
-  'Sandals or slides for walking off the mats',
   'Trimmed fingernails and toenails, and no jewelry',
 ] as const;
 
@@ -31,7 +30,7 @@ export const bringList = [
 export const checklist = [
   arriveLine,
   `Wear ${wear[0].toLowerCase()}${wear.slice(1)}.`,
-  'Bring a water bottle, and sandals or slides for walking off the mats.',
+  'Bring a water bottle.',
 ] as const;
 
 /** One line for tight spaces: the calendar invite description, the email preheader. */

@@ -32,11 +32,15 @@ export const site = {
    * Owner to confirm: fill in either answer and its row appears; while both
    * are empty the "Before you come" card stays hidden.
    */
-  // Waiver: owner, 2026-12-10 ("you will sign before your first class"). Fee: not answered.
-  dropIn: { fee: undefined, waiver: 'You will sign a waiver before your first class.' } as {
-    fee?: string;
-    waiver?: string;
-  },
+  // Waiver: owner, 2026-12-10 ("you will sign before your first class").
+  // Mat fees are not mentioned anywhere on the site (owner, 2026-12-10).
+  dropIn: { waiver: 'You will sign a waiver before your first class.' } as { waiver?: string },
+  /**
+   * Holiday schedule updates, shown when a visitor presses "Holiday Schedule"
+   * on the timetable. One short line each, e.g. 'Closed Thursday, December 24.'
+   * While the list is empty the panel says "No updates currently."
+   */
+  holidayUpdates: [] as string[],
   founded: 2012,
   trialOffer: 'One week free',
   // TODO: confirm with the owner's Google Business Profile before launch.

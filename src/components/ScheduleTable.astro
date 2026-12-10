@@ -22,6 +22,7 @@
 // the whole week shows, still with working booking links.
 import { days, dayNames, classesOn, formatTimeRange } from '../data/schedule';
 import { programs } from '../data/programs';
+import { site } from '../data/site';
 import { coachFor, coaches } from '../data/coaches';
 import { getSchedule } from '../server/content';
 import { classBookings, relativeDay, slotHref } from '../server/classLinks';
@@ -46,12 +47,10 @@ const today = academyParts(now).weekday;
 const todayIndex = days.indexOf(today);
 const bookingFor = bookable ? classBookings(classes, now) : () => undefined;
 
-// The owner's wording for the filter buttons (comment mode, 2026-12-10).
-const filterLabels: Record<string, string> = { adults: 'Adult Gi BJJ', kids: 'Kids Class', 'no-gi': 'No-Gi BJJ' };
 // Only offer a filter for programs that currently have classes on the timetable.
 const filters = [
   { id: 'all', label: 'All classes' },
-  ...programs.filter((p) => classes.some((c) => c.program === p.slug)).map((p) => ({ id: p.slug, label: filterLabels[p.slug] ?? p.name })),
+  ...programs.filter((p) => classes.some((c) => c.program === p.slug)).map((p) => ({ id: p.slug, label: p.name })),
 ];
 // First names for the "?coach=" notice ("Showing Darwin's classes").
 const coachNames = Object.fromEntries(coaches.map((c) => [c.slug, c.firstName]));
@@ -90,6 +89,30 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
           {f.label}
         </button>
       ))
+    }
+    <button type="button" class="chip" aria-expanded="false" aria-controls="holiday-schedule" data-holiday-toggle>
+      Holiday Schedule
+    </button>
+  </div>
+  <div
+    id="holiday-schedule"
+    class="mb-4 border-l-4 border-brand bg-surface px-4 py-3"
+    role="region"
+    aria-label="Holiday schedule"
+    data-holiday-panel
+    hidden
+  >
+    <p class="font-semibold">Holiday schedule</p>
+    {
+      site.holidayUpdates.length > 0 ? (
+        <ul class="mt-1 list-disc pl-5 text-muted">
+          {site.holidayUpdates.map((u) => (
+            <li>{u}</li>
+          ))}
+        </ul>
+      ) : (
+        <p class="mt-1 text-muted">No updates currently.</p>
+      )
     }
   </div>
   <p class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold" data-coach-note hidden>
@@ -315,6 +338,15 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
           program === 'all' ? `Showing all ${total} ${noun} this week.` : `Showing ${total} ${label} ${noun} this week.`;
       }
     };
+
+    // "Holiday Schedule" opens a note under the filters; the timetable stays as it is.
+    const holidayToggle = root.querySelector<HTMLButtonElement>('[data-holiday-toggle]');
+    const holidayPanel = root.querySelector<HTMLElement>('[data-holiday-panel]');
+    holidayToggle?.addEventListener('click', () => {
+      if (!holidayPanel) return;
+      holidayPanel.hidden = !holidayPanel.hidden;
+      holidayToggle.setAttribute('aria-expanded', String(!holidayPanel.hidden));
+    });
 
     for (const chip of chips) {
       chip.addEventListener('click', () => {
