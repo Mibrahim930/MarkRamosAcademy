@@ -85,7 +85,7 @@
     }
 
     function api(method, body) {
-      return fetch('/api/review/' + (method === 'GET' ? '?path=' + encodeURIComponent(path) : ''), {
+      return fetch('/api/review' + (method === 'GET' ? '?path=' + encodeURIComponent(path) : ''), {
         method: method,
         headers: body ? { 'content-type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined,
