@@ -110,6 +110,14 @@ export const config = {
   get beltIntro() {
     return env('BELT_INTRO') !== 'false';
   },
+  /**
+   * "film" plays the belt of the intro from generated frames (a trial, see
+   * BeltIntroFilm.astro). Anything else draws it as before. /?intro=film
+   * shows the trial on any setting.
+   */
+  get beltIntroStyle() {
+    return env('BELT_INTRO_STYLE') === 'film' ? 'film' : 'drawn';
+  },
   /** The colour-theme switcher (preview only) is shown unless this is exactly "false". */
   get showThemeSwitcher() {
     return env('SHOW_THEME_SWITCHER') !== 'false';

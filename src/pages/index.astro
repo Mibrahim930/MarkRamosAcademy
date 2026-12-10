@@ -14,6 +14,7 @@ import Reviews from '../components/Reviews.astro';
 import LineageSection from '../components/LineageSection.astro';
 import VideoHero from '../components/examples/VideoHero.astro';
 import BeltIntro from '../components/BeltIntro.astro';
+import BeltIntroFilm from '../components/BeltIntroFilm.astro';
 import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
 import MapEmbed from '../components/MapEmbed.astro';
@@ -35,6 +36,9 @@ import { showUpStep } from '../data/firstVisit';
 import { photoSizes } from '../lib/photo-sizes';
 
 const interactive = config.siteVariant === 'interactive';
+// The belt intro as drawn, or the trial that plays the belt from generated frames.
+const Intro =
+  config.beltIntroStyle === 'film' || Astro.url.searchParams.get('intro') === 'film' ? BeltIntroFilm : BeltIntro;
 
 const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ';
 const heroLede =
@@ -61,11 +65,11 @@ const stripPhotos = interactive
   <!-- Hero -->
   {
     interactive && (
-      <BeltIntro enabled={config.beltIntro}>
+      <Intro enabled={config.beltIntro}>
       <VideoHero headingLevel="h1" eyebrow={heroEyebrow} title={site.tagline} lede={heroLede}>
         <RatingLink />
       </VideoHero>
-      </BeltIntro>
+      </Intro>
     )
   }
   <section class="on-hero bg-hero text-hero-ink">
