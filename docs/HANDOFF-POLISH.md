@@ -1,4 +1,4 @@
-# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 18:15 UTC)
+# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 18:35 UTC)
 
 Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
 out of date, see "Docs" below). This file is the state of the work that was under way when the
@@ -100,6 +100,18 @@ updates. Don't mention matt fees."
   there; while empty it says "No updates currently." The timetable itself does not change. (A
   later improvement: let the owner edit these lines in the admin pages.)
 - Mat fee: `site.dropIn.fee` and its row in `VisitingSection.astro` removed. Never mention fees.
+
+### Owner's iPhone report (about 18:35 UTC): video not playing, values strip not scrolling
+
+The owner's iPhone screenshot showed the hero poster instead of the reel, and the values strip
+standing still. Both were changes the home agent made:
+- Values strip: the agent had made it static below 48rem. Now it scrolls on phones again
+  (`ValuesMarquee.astro`; static only for reduced motion). The Pause button shows on phones too.
+- Hero video: the agent had made it pick the AV1 file when `canPlayType` says "probably". It
+  played in Chromium; on the owner's iPhone only the poster showed. Cause not proven (no Safari
+  here); AV1 is the only change to playback on iPhone, so `VideoHero.astro` now always uses the
+  H.264 file, as before the polish. `public/video/mra-reel.av1.v1.mp4` is unused. Do not switch
+  AV1 back on without a real iPhone test. WAITING for the owner to confirm the video plays again.
 
 **Section 11 at the end of this file is the running log: one detailed entry per agent, updated
 each time an agent finishes.** Every agent's complete report in its own words is in

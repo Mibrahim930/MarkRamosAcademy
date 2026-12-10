@@ -61,14 +61,10 @@ const loop = [...values, ...values, ...values, ...values];
     text-transform: uppercase;
   }
 
-  /* Still strip: one set of values, wrapped and centred. (global.css
-     already stops the motion for reduced motion; phones stop it here.) */
-  @media (width < 48rem) {
-    .vmq .vmq-track {
-      animation: none;
-    }
-  }
-  @media (width < 48rem), (prefers-reduced-motion: reduce) {
+  /* Still strip, for reduced motion only: one set of values, wrapped and
+     centred. On phones the strip scrolls like everywhere else (the owner asked
+     for it back, 2026-12-10). */
+  @media (prefers-reduced-motion: reduce) {
     .vmq .vmq-track {
       flex: 1;
       flex-wrap: wrap;

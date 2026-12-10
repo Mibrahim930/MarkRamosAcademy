@@ -259,7 +259,12 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     const start = () => {
       if (!loaded) {
         const { vxhSrc, vxhSrcAv1 } = video.dataset;
-        const src = vxhSrcAv1 && video.canPlayType(AV1) === 'probably' ? vxhSrcAv1 : vxhSrc;
+        // H.264 only for now: with the AV1 file the reel stopped playing on the
+        // owner's iPhone (Safari said it could play it, then showed only the
+        // poster). Do not switch AV1 back on without testing on a real iPhone.
+        void vxhSrcAv1;
+        void AV1;
+        const src = vxhSrc;
         if (!src) return;
         video.src = src;
         loaded = true;
