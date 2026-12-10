@@ -39,8 +39,8 @@ export const photos: Record<string, Photo> = {
   },
   'Portrait of Darwin': {
     src: coachDarwin,
-    alt: 'Darwin on top of the podium in a Mark Ramos Academy rash guard, wearing a gold medal',
-    position: 'center 20%',
+    alt: 'Darwin on the top step of the podium at the IBJJF New Jersey Fall International Open 2025, wearing a gold medal',
+    position: 'center 12%',
   },
   'Adult gi class drilling': {
     src: teamGi,
