@@ -37,3 +37,5 @@ Not answered yet: mat fee for drop-in visitors; which nearby towns to name; Judo
 
 Applied by the lead in `src/data/faqs.ts`: loaner gi line in the "What should I wear" answer; "covers both of you" in the free-week answer; two new questions (changing rooms, waiver).
 STILL TO APPLY after the integration agent finishes (its files are in flux): `/free-week/` "Both of us" note at `free-week.astro:189` should say the free week covers both; check `coaches.ts`/`coachFor()` never puts Mark on a morning class and the Open Mat shows no coach; first-class page and chat assistant knowledge should mention the loaner gi, changing rooms and waiver; drop-in section: waiver line.
+
+- (about 17:50 UTC) "Mark teaches Saturday": the Saturday 11:30am class now shows Mark (`coachFor()` in `coaches.ts`). Owner also said "push it live".

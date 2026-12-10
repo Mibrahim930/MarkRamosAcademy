@@ -140,16 +140,15 @@ const EVENING = '16:00';
  * Who teaches a class. A class can name its coach (ClassSlot.coach);
  * otherwise the academy's standing arrangement applies (owner, 2026-12-10):
  * Katherina teaches the kids classes, Darwin the weekday morning classes and
- * Mark the evening classes only. The Open Mat is run by different people, and
- * nobody has said who takes a daytime weekend class, so those return
- * undefined and no coach is shown.
+ * Mark the evening classes and the Saturday class. The Open Mat is run by
+ * different people, so it returns undefined and no coach is shown.
  */
 export function coachFor(c: Pick<ClassSlot, 'day' | 'start' | 'program' | 'trial' | 'coach'>): Coach | undefined {
   if (c.coach) return getCoach(c.coach);
   if (c.program === 'kids') return getCoach('katherina-conti');
   if (!c.trial) return undefined;
   if (weekdays.includes(c.day) && c.start < '12:00') return getCoach('darwin');
-  if (c.start >= EVENING) return headCoach;
+  if (c.start >= EVENING || c.day === 'Sat') return headCoach;
   return undefined;
 }
 
