@@ -5,7 +5,7 @@ until the user says to pick this up again.** His words: "what you generated isn'
 belt just fuses open and doesn't actually untie. Save it and don't generate anything else, we
 will revisit this."
 
-Nothing here is on `main` or on the live preview (`web`). The production intro,
+None of the trial's code is on `main` or on the live preview (`web`); on `main` there is only this note. Paths below are on the branch `claude/hopeful-shannon-5wfuuf`. The production intro,
 `src/components/BeltIntro.astro`, was never touched.
 
 ## What the user asked for
