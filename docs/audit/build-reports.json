@@ -369,5 +369,158 @@
   ],
   "notesForOthers": "NEW FILES (I created them; they are not in anyone's owned list):\n- src/server/classLinks.ts: classBookings(classes, now) returns c => {href, date, when} | undefined. Also slotHref(slot), whoFor(program) and freeWeekHrefFor(program) ('/free-week/?who=child|adult').\n- src/lib/schedule-display.ts: audienceTag, splitClassName, programEyebrow, usualStyle.\n- src/components/ui/Timeline.astro: steps [{when?, title, text}].\n\nBOOKING ENGINEER: links are /free-week/?who=adult|child&slot=YYYY-MM-DDTHH:MM, where the slot value matches the radio value `${date}T${start}` exactly. Program heroes send only ?who=. Today on 4540 nothing is preselected yet.\n\nHOME PAGE (index.astro) OWNER: ScheduleTable keeps working with no props. It now has pressable bookable classes, Monday-first columns on desktop, today-first order below lg, and controls hidden without JS. For the 'Next classes' phone list from research-phone-schedule-today-first, use <ScheduleTable phoneView=\"next\" />. Below md it shows the next 6 bookable classes plus a 'See the full week' button, and hides the grid and chips. The existing 'Open the full schedule' link then repeats that button on phones; consider md-only for it.\n\nDESIGN ENGINEER (global.css): the .photo-box.photo-flow rule is now unused anywhere and can be deleted. The sticky day picker uses z-(--z-raise) so it sits over the pressable class boxes. If you would rather have a named --z-sticky token, add it and I will switch.\n\nDATA ENGINEER:\n- Add `programs?: ProgramSlug[]` to Faq and tag 'Is jiu-jitsu safe for my child?' with ['kids']. [slug].astro already renders tagged entries with FAQPage JSON-LD.\n- Add `ages?: string` to Program, left unused until the owner gives the range.\n- Consider moving the kids first-class steps (in [slug].astro frontmatter, built from firstVisit and programs data) into firstVisit.ts.\n\nFIRST-CLASS OWNER: ui/Timeline.astro is the same markup as the /first-class/ 'What happens' list. Switch to <Timeline steps={timeline} class=\"mt-8\" /> to drop the duplicate.\n\nCHATWIDGET OWNER: if you expose a way to open the chat (for example window.mraOpenChat() or a [data-open-chat] button hook), program pages with no class times could offer 'Ask in the chat'.\n\nCOACHES PAGE OWNER: ?coach=<slug> now works on /schedule/. It filters to that coach's classes and shows 'Showing Darwin's classes.' with a 'Show all classes' button. Each class row also says 'with {firstName}'. /programs/<slug>/ 'Taught by' links to /coaches/#<slug>, so the articles need id={coach.slug}.",
   "unverified": "I did not run npm run build or astro check, so there was no type check. The free-week preselection end to end is not checked: that form does not read the parameters yet. I did not test touch devices or a real screen reader; I checked aria and sr-only text in the DOM, and axe reports zero violations on /schedule/ (plus ?program=kids and ?coach=darwin), /programs/, adults, kids and judo at 390 and 1440. Themes other than the default were not screenshotted. I did not look at 820 for the program pages (only /schedule/ and /programs/ at 820). Reduced motion relies on the global pressable rules; I did not emulate it."
+ },
+ "build:home": {
+  "done": [
+   {
+    "id": "pages-a-hero-pause-overlap",
+    "what": "VideoHero.astro: the 'Pause video' button now sits in the hero's top-right corner at every size, so the chat launcher and phone bar never cover it. I went further than the proposal, which only moved it on phones. At 1440x900 the button at the foot of the hero also passed under the launcher while scrolling, and up top it is in view as soon as the hero is. Both pause buttons now share one glyph component (src/components/home/PlayPauseIcon.astro, driven by a data-paused attribute) and the same uppercase bordered style. Pause control, reduced-motion, Save-Data and data-bxi-covered behaviour are unchanged. Also, as the server engineer asked of the VideoHero owner (standards-08): the AV1 reel (mra-reel.av1.v1.mp4) loads when canPlayType says 'probably', and the player falls back to H.264 once if AV1 fails. Autoplay is skipped on slow-2g/2g/3g connections, the same way it already is for Save-Data. Raw hex values are gone (local --vxh-bg/--vxh-ink, since the footage is dark in every theme). Buttons get a white press-shadow on the dark video. The focus ring is :global, so the slotted rating link gets it too. Buttons go full width below 40rem."
+   },
+   {
+    "id": "interaction-08",
+    "what": "New src/components/home/ValuesMarquee.astro (markup, styles and script moved out of index.astro). The Pause button is now the first item at the left edge, not an absolute overlay on the right, so the launcher never covers it. It has the shared pause/play glyph, uppercase label, .tap and .inset-focus (the strip clips anything outside it), and keeps aria-pressed as the keep-list asks. Below 48rem, and with reduced motion, the strip stands still: one set of the six values, wrapped and centred, no toggle. That leaves the phone hero with one pause control. Screen-reader text lists the values once (they were all aria-hidden before)."
+   },
+   {
+    "id": "pages-a-home-length-schedule",
+    "what": "New src/components/home/NextClasses.astro replaces the full <ScheduleTable/> on the home page. It is rendered on the server for every request from upcomingSlots(getSchedule().classes, now), the same slots the booking form offers, and shows the next 4. Each item is an a.card.card-link box: Today/Tomorrow/'Mon, Dec 14', time range (formatTimeRange), class name, 'Kids' or 'Adults and teens' \u00b7 style \u00b7 'with <coachFor().firstName>', and 'Book this class' with a .card-arrow. On phones it is a compact row with only the arrow showing; 'Book this class' stays as screen-reader text. Links follow the booking format /free-week/?who=adult|child&slot=YYYY-MM-DDTHH:MM. I checked end to end: clicking the first box opens free-week with who=child and the slot already chosen. It has an empty state, and 'See the full week' (.btn-outline) sits under it. Classes less than an hour away and the Open Mat are left out on purpose, so every box can be booked. Phone page height went from 18,183 to 15,366 px, tablet from 18,693 to 16,532."
+   },
+   {
+    "id": "pages-a-home-programs-grid",
+    "what": "Program cards are now 'card card-link flex h-full flex-col', with a .card-arrow (Icon arrow-right), photo= ids and sizes=photoSizes.programCard. The 'Not sure where to start?' tile is a card-link, spans sm:col-span-2 lg:col-span-1 so the tablet grid closes evenly, and its button sits at the bottom with mt-auto in place of justify-between. Below 640px each card is a row: a 112px-wide photo that stretches to the row's height, with tighter text. About 150-180px per card instead of about 420px."
+   },
+   {
+    "id": "pages-a-stats-strip",
+    "what": "Figures come from [...headCoach.headline, {figure: site.founded, label: 'Academy founded'}]. I chose the audit's label over the data engineer's 'Teaching in New Jersey since' because it reads the right way round and matches coaches.ts (opened January 2012). Cells use 'flex-col-reverse justify-end', so every figure lines up at the top. Padding now follows the page column: pr-4, max-lg:even:pl-4, lg:px-6 lg:first:pl-0. The first figure now starts on the 176px content edge at 1440, as every heading does."
+   },
+   {
+    "id": "pages-a-map-card",
+    "what": "MapEmbed.astro is still click-to-load. The placeholder is now a drawn street grid made from the theme ink (decoration only, no map data), with a centred pin (Icon) and one 'Show interactive map' button (btn-outline on bg), plus a one-line privacy note at the foot of the box, joined to the button with aria-describedby. I removed the repeated address and the duplicate 'Open in Google Maps' button. The default size is 'min-h-72 sm:aspect-[4/3]', so content can no longer spill out. The box has a 2px ink border. The home page drops its 4:3 override. /contact/ still passes its own class and looks right. Clicking loads the iframe and moves focus to it (checked). Home 'Get directions' is now an ExternalLink."
+   },
+   {
+    "id": "pages-a-lineage-length",
+    "what": "LineageScroll.astro: each person now takes 55svh of scroll (section height 6,034 to 4,414 px at 1440, 7,742 to 5,618 at 820, 5,634 to 4,115 at 390). 100px wheel steps still land on all 6 people at all three sizes (measured). The .lxs-num kicker is hidden in the sticky mode and kept in the no-JS list. The story column is align-items: start, so it starts level with the name. Also: --belt-* tokens in place of the raw hex values, the stage's top padding reads var(--header-h) (the 640px media query is gone), transitions use the motion tokens, and the media query is written as (width >= 64rem). This also applies on /coaches/, which uses the same component."
+   },
+   {
+    "id": "pages-a-button-groups-phone",
+    "what": "Done in my files. The home button pairs (photo hero, three steps, next classes, find us) use one shared class string, 'flex flex-wrap gap-3 max-sm:*:w-full': side by side where they fit, one full-width button per row below 640px. Single buttons (Meet the coaches, First class guide, Read the reviews, the tile button) are full width on phones, and the VideoHero buttons go full width below 40rem. global.css (.btn-row, white-space: nowrap on .btn), CtaBand and the program pages belong to other engineers; see notesForOthers. The footer label was already changed to cta.freeWeek by the data engineer and fits at 1440."
+   },
+   {
+    "id": "research-reviews-above-lineage",
+    "what": "<Reviews/> now comes straight after the head-coach section, before the lineage. Reviews has id=\"reviews\". Both heroes' rating lines are a link to #reviews (new src/components/home/RatingLink.astro, so the markup is written once). Reviews.astro: 'Read the reviews' is an ExternalLink; the boxes are informational .card with a brand top rule and no hover; and they now carry the visible label 'What members mention most, in our words', so the summaries can't be read as quotes. Nothing new was invented. The component has a typed, empty `quotes` array that renders <figure><blockquote> with stars, the member's name (first name and last initial) and a role line once the owner sends real quotes. To keep the bands alternating, Reviews is now on the page background. Lineage pin and --lxs-foot were checked after the move. Found and worked around a BeltIntro behaviour; see notesForOthers."
+   },
+   {
+    "id": "research-inside-the-academy-gallery",
+    "what": "New src/components/home/PhotoStrip.astro, placed after Programs as 'Inside the academy' (eyebrow 'The room'). It is a scroll-snap row that bleeds to the screen edge while its first tile lines up with the page content. Tiles are 80vw on phones and 360px from sm, 4:3. It uses PhotoSlot with real photos only, picking ones the page does not already show: team-with-kids, nogi-rolling, plus rashguard-back in the interactive variant, where that photo is not the hero. The visible caption is the photo's alt text, hidden from screen readers so it isn't read twice. The last tile is an on-hero card-link ExternalLink, 'See more on Instagram'. From lg there are Back/Next .tap buttons with aria-controls that scroll by one tile and disable at either end. The row takes keyboard focus (tabindex=0, role=region, aria-label). Smooth scrolling only without reduced motion."
+   },
+   {
+    "id": "organisation (handover items in my files)",
+    "what": "index.astro: headCoach instead of coaches[0]; rankLine; BeltBar (from headCoach.belt and stripes) in place of the legacy empty div.belt; InfoBulletList for honors; InfoAddress; showUpStep; cta.freeWeek, freeWeekHref and firstClassGuide; photo= ids with photoSizes; ExternalLink; site.tagline as both hero headlines (the photo hero highlights its last two words); head coach moved to md:grid-cols-2 with a 4:3 photo on phones and 4:5 from md; --lxs-foot media query written as (width < 48rem). Lineage.astro: reads lineage.ts and nextLink (it had its own copy of the facts), draws belts with BeltBar size lg, and its button reads 'Book my free week' (was 'Start free'). The BeltIntro wrapper and its props are untouched."
+   }
+  ],
+  "skipped": [
+   {
+    "id": "interaction-17",
+    "why": "The lead said to skip it: the owner wants things solid, and a scroll reveal can be added later if he asks."
+   },
+   {
+    "id": "pages-a-home-programs-grid (part 3: Judo photo)",
+    "why": "Needs the owner. The Judo card's empty-mats photo is set in programs.ts (data engineer's file), and no real Judo photo exists. Reusing another program's photo would repeat it in the same grid. Question for the owner: can you send a photo of a Judo class or throw practice? (Also still open, HANDOFF item 9: keep the Judo and Competition programs at all, given they have no classes on the timetable?)"
+   },
+   {
+    "id": "pages-a-map-card (static map image)",
+    "why": "Needs the owner. A pre-rendered OpenStreetMap picture needs a tile export (no network route was set up for it) and an attribution decision, and the audit notes the owner may prefer no image. I drew a street grid as decoration instead. Question for the owner: do you want a real map picture (OpenStreetMap, with credit) in place of the drawn grid?"
+   },
+   {
+    "id": "research-reviews-above-lineage (quotes, review URL)",
+    "why": "Needs the owner. Real quotes need the owner's permission and text (HANDOFF item 10), and pointing 'Read the reviews' at the Google review list (plus a 'Members: leave a review' writereview link) needs the Google Business Profile place ID. Questions: can you send 3 Google reviews we may quote (first name + last initial, and whether they are a parent or a member since a year)? What is the Google Business Profile place ID? Is 5.0 still the rating?"
+   }
+  ],
+  "filesChanged": [
+   "/home/user/MarkRamosAcademy/src/pages/index.astro",
+   "/home/user/MarkRamosAcademy/src/components/examples/VideoHero.astro",
+   "/home/user/MarkRamosAcademy/src/components/examples/LineageScroll.astro",
+   "/home/user/MarkRamosAcademy/src/components/Lineage.astro",
+   "/home/user/MarkRamosAcademy/src/components/Reviews.astro",
+   "/home/user/MarkRamosAcademy/src/components/MapEmbed.astro",
+   "/home/user/MarkRamosAcademy/src/components/home/NextClasses.astro",
+   "/home/user/MarkRamosAcademy/src/components/home/ValuesMarquee.astro",
+   "/home/user/MarkRamosAcademy/src/components/home/PlayPauseIcon.astro",
+   "/home/user/MarkRamosAcademy/src/components/home/PhotoStrip.astro",
+   "/home/user/MarkRamosAcademy/src/components/home/RatingLink.astro"
+  ],
+  "notesForOthers": "BELTINTRO (owner-directed, lead please pass on): when an in-page # link is clicked while the intro is active, endNow() (hashchange) does an instant scrollTo(y - cut), and that cancels the browser's smooth scroll to the target. The page then lands near the top, not on the section. Measured: a mouse click on the hero's rating link ended at scrollY 128 with #reviews still 5,214px below. Keyboard use was fine, because Tab had already ended the intro. I worked around it only for my link: RatingLink.astro adds a one-time hashchange listener that runs after BeltIntro's and calls scrollIntoView on #reviews. The real fix belongs in BeltIntro: after endNow(), scroll to document.getElementById(location.hash.slice(1)). Then my workaround can be deleted.\n\nDESIGN ENGINEER (global.css):\n(1) Please add a shared .btn-row: flex, wrap, gap .75rem, and below 40rem each .btn becomes full width (flex 1 1 100%). Also add white-space: nowrap to .btn. index.astro uses the class string 'flex flex-wrap gap-3 max-sm:*:w-full' (const btnRow, marked TODO) until then. CtaBand.astro:20, programs/[slug].astro:26 and programs/index.astro:30 should use .btn-row; CtaBand's pair is still ragged on phones.\n(2) The global reduced-motion rule '.marquee [data-marquee-toggle]{display:none}' sits in a layer, so a component's own unlayered display rule beats it. ValuesMarquee hides its toggle itself for reduced motion. Worth knowing for any other component that styles [data-marquee-toggle].\n(3) A 'pause'/'play' pair in ui/Icon.astro could replace home/PlayPauseIcon.astro later. It is in home/ only because I may not edit ui/.\n\nDATA ENGINEER (photo-sizes.ts):\n(a) index.astro's head-coach section is now md:grid-cols-2, so halfColumn's min-width should become 768px (its comment says so). Measure at 820: about 370px.\n(b) Below 640px programCard is now a 112px thumbnail (the row layout), so its last value should be about 112px, not 100vw. As it is, phones download the 1200w file.\n(c) Please add stripTile: '(min-width: 640px) 360px, 80vw' for home/PhotoStrip.astro. It is a local const there, marked TODO.\n(d) programs.ts judo photo ('mats') is the weakest image. Swap it if the owner sends a better one.\n\nBOOKING ENGINEER: home links are /free-week/?who=child|adult&slot=YYYY-MM-DDTHH:MM, built from upcomingSlots. Kids classes give who=child, everything else who=adult. I checked that the slot is preselected.\n\nLEAD: home section order is now hero, values strip, credentials, programs, Inside the academy, three steps, next classes, head coach, reviews, lineage, FAQ, find us, CTA. Same-colour neighbours are separated by border-t lines (strip, lineage, FAQ). MapEmbed's default class changed to 'min-h-72 sm:aspect-[4/3]', and it no longer shows the address or an 'Open in Google Maps' button, because both pages that use it (home, /contact/) show those next to it. /contact/ was checked at 1440. LineageScroll's shorter track also applies on /coaches/. The lead's snapshot commit d152daf already contains most of my files. Only the last LineageScroll media-query tweak (min-width: 1024px written as width >= 64rem) is uncommitted.",
+  "unverified": "I could not see the standard variant (SITE_VARIANT not 'interactive'): the dev server runs interactive and I may not restart it. That leaves unseen in a browser: the photo hero (tagline highlight, button row, RatingLink), the static Lineage.astro (BeltBar, lineage.ts data, and whether the full-width 'Book my free week' button wraps to two lines in its 1/6 column at lg), and the two-photo strip. They compile, because the dev server compiles the whole file, but they were not rendered. Not tested in real Safari/iOS or Firefox. The AV1 choice and the slow-connection rule were only exercised in Chromium (it picked AV1); the H.264 fallback path after an AV1 error was not triggered. The tick-by-tick wheel test was synthetic Playwright wheel events, not real trackpad momentum. axe was run on the home page only (0 violations in classic, sky and electric at 390 and 1440), not on /contact/ or /coaches/, which also use my changed components. I looked at /contact/ only at 1440 for the new map placeholder. The theme switcher (preview only) covers the hero rating line on phones; it is removed at launch."
+ },
+ "build:booking": {
+  "done": [
+   {
+    "id": "pages-b-form-errors",
+    "what": "Wrong fields on /free-week/ now show a brand-red border plus a 4px bar down the left edge, so colour is not the only cue. This lives in a scoped <style> in free-week.astro because I do not own global.css. On steps 1 and 2, every option box gets the error border (data-invalid on the [data-choices] group). The step 3 summary now counts the problems ('Please fix the highlighted field.' / 'Please fix the 4 highlighted fields.'). Fixing a field clears its error straight away, and the count updates as each one is fixed. Server field errors get the same look. Checked on the dev server: computed border rgb(221,0,0) and an inset 4px shadow."
+   },
+   {
+    "id": "interaction-05",
+    "what": "Done as part of pages-b-form-errors: the inset left bar from interaction-05 plus the red border. The chat form's [aria-invalid] rule was changed to the same inset 4px bar so both booking forms look alike. The rule is scoped to the page, not added to global.css (not my file)."
+   },
+   {
+    "id": "interaction-06",
+    "what": "Steps 1 and 2 now show only the message under the question. #err-who and #err-slot carry role=alert so they are still announced. The [data-error] summary is used only on step 3 and for server errors, so the 409/503 path is unchanged. The chat form had the same double message on stage 1; it now shows only the field messages there (who/slot errors role=alert)."
+   },
+   {
+    "id": "pages-b-slot-labels",
+    "what": "Added classLabel() in src/lib/booking-rules.ts. It adds the style only when the name does not already say it, matching whole words only ('No-Gi (All Levels)', 'BJJ (All Levels) \u00b7 Gi', 'Kids Class \u00b7 Gi'). Step 2 boxes are now two lines: the time range with an en dash in tabular figures, then the label. The confirmation page uses classLabel too. bookingForm.ts sends a new `label` field that the chat's class list and its 'your first class' box use; the chat falls back to the name for older payloads."
+   },
+   {
+    "id": "pages-b-form-flow",
+    "what": "(a) On phones, step 2's Back / Continue row becomes a sticky bar at the bottom of the screen, 4rem high with an ink top rule. It shows the chosen day and start time ('Tomorrow 6:30pm', or 'Pick a class') between the buttons. It is pinned only on step 2, the long list, so it never sits over the step 3 keyboard. The page raises scroll-padding-bottom while it is pinned, and the chat launcher lifts over it (ChatWidget). #err-slot moved above the list so Continue-with-nothing shows its message next to the class it focuses. (b) Step 3 opens with a 'Your first class' box (label, day, time) and a Change button that goes back to step 2. (c) The legends are now uppercase Anton: computed uppercase, 48px, 0.01em. (d) For 'Both of us', step 2 shows: 'One booking is one class. Kids classes are for your child; the other classes are for you.' This is factual wording only; the owner question is under skipped. Also: day headings are h2 (axe heading-order), scroll-mt-28 dropped, and option labels, maxlengths and the age range come from shared constants."
+   },
+   {
+    "id": "pages-b-form-nodb",
+    "what": "free-week.astro checks hasDb(). Without a database it shows a 'Book by phone' card in place of the progress bar and form: 'Online booking is paused right now. Call us and we will book your first class.', a btn-primary tel: link, a schedule link and the same sidebar. The hero line says 'Call us to choose your first class.' Any server message containing the phone number now shows that number as a tel: link (setMessage reads data-phone-display / data-phone-href from the form; define:vars was not used because it would make the script inline, which CSP would flag)."
+   },
+   {
+    "id": "pages-b-booking-page",
+    "what": "(a) A 'Google Calendar' button (ExternalLink, opens Google's event form). Its UTC times come from booking.startsAt and academyToUtc(classDate, classEnd): a 7pm ET class shows as 20261224T000000Z. The manage link is left out of the event on purpose, so the private token is not sent to Google; the details say to use the confirmation email instead. The .ics button is renamed 'Apple / Outlook (.ics)'. Both sit under a heading 'Add it to your calendar'. 'What to expect' became a 'Read the first class guide' text link (cta.firstClassGuide). (b) 'Before you come' uses InfoBulletList with arriveLine, then program.bring or checklist.slice(1). (c) The past state says 'Your free week ended on \u2026 Ready to keep training? Call us or come by to talk about membership.' once the week is over, worked out in academy time. (d) 'Keep my booking' is now btn-primary and comes first; 'Yes, cancel it' is btn-outline in text-brand-text. The confirm box gets a brand left border. Focus behaviour is unchanged. (e) Upcoming bookings get a 'What you get' card and MapEmbed in the sidebar. Also: US spelling ('canceled', 'Canceling\u2026', 'afterward'), title-case <title> ('You're Booked', 'Booking Canceled'), fullAddress, and ExternalLink for directions. Tested keep, cancel and the canceled state."
+   },
+   {
+    "id": "interaction-15",
+    "what": "The legends use font-display, font-normal, text-4xl / sm:text-5xl, leading-[0.98] and tracking-[0.01em], and take uppercase from .field legend. The normal-case!/tracking-normal! overrides are gone, and the classes live once in a stepTitle constant. I did not add the legend to the global h1-h3 rule (global.css is not mine)."
+   },
+   {
+    "id": "interaction-12",
+    "what": "ChatWidget (styles only): the panel now has the hard 6px 6px 0 ink shadow; the phone sheet still has none. The launcher stays round: it rises 2px on hover (hover devices only), scales to 0.92 when pressed, and does neither under reduced motion. .mrc-ask, .mrc-link-row and .mrc-tab tint to ink 12% when pressed; .mrc-chip goes to an ink 80% fill. Tap highlight is off and touch-action is manipulation. Also from the design engineer's notes: z-index uses var(--z-chat-launcher) / var(--z-chat-panel), and the media queries and matchMedia use (width < 48rem)."
+   },
+   {
+    "id": "organisation-booking-rules-shared",
+    "what": "Created src/lib/booking-rules.ts (type-only imports, safe in the browser). It holds CHILD_AGE, NAME_MAX, EMAIL_MAX, PHONE_MAX, PHONE_DIGITS, PHONE_CHARS, isPhoneWellFormed, suitsAudience, whoForProgram, FIELD_MESSAGES (age message built from CHILD_AGE), fixFieldsMessage, SLOT_PARAM, slotValue, classLabel and FREE_WEEK_PERKS. These users now import it: the free-week markup and script, the ChatWidget template (maxlength, min/max, cta labels, EXPERIENCE_OPTIONS) and its script (FIELD_MESSAGES, isPhoneWellFormed, suitsAudience, fixFieldsMessage, all through one import line), bookingForm.ts (suitsAudience, classLabel, z.enum(WHO)), and book.ts (fixFieldsMessage). Checked the rendered messages: empty, bad phone and age 2 give the same text on both forms."
+   },
+   {
+    "id": "lead-note: ?who= / ?slot= links",
+    "what": "/free-week/ reads ?who=adult|child|both and ?slot=YYYY-MM-DDTHH:MM on the server, so the form opens on the right step with no flash of step 1. Valid who: opens on step 2, already filtered. A slot that is open and suits: that class is checked and the form opens on step 3 with the 'Your first class' box and Change. who is inferred from the program when missing. A slot for the wrong audience: step 2 with 'Kids classes are for children only. Pick another class below.' A slot that has gone or never existed: step 2 (or step 1 without who) with the notice 'That class is no longer open to book. Pick another below.'. The notice hides once a class is picked. Two matching classes at the same time are left for the visitor to choose. Garbage parameters are ignored. On a 409 'class gone' from /api/book, that class is taken off the list. Tested: adult, child and both bookings end to end (all reached /booking/<token>/?new=1), a bad phone and age 2 on step 3, empty step 1/2/3, a preselected slot, a stale slot with and without who, Change, and keep/cancel on the confirmation page. axe on /free-week/ (plain, stale, preselected) and the booking page with the cancel box open, at 390 and 1440: 0 violations after the h2 fix."
+   },
+   {
+    "id": "book.ts server helpers",
+    "what": "book.ts now imports json, fail, callUs and bodyTooLarge from server/http.ts and its local copies are gone. bodyTooLarge(request, MAX_BODY_BYTES) runs before request.text(). The owner alert spells 'recognize'."
+   }
+  ],
+  "skipped": [
+   {
+    "id": "pages-b-form-flow (d) wording",
+    "why": "Question for the owner: when 'Both of us' book, the booking holds one class. Does the free week cover both people, and should the other person book their own first class, or just come to any class that week? I used only factual wording ('One booking is one class. Kids classes are for your child; the other classes are for you.') and did not promise anything about the second person."
+   },
+   {
+    "id": "pages-b-booking-page (c) copy",
+    "why": "'Call us or come by to talk about membership' follows the decision that memberships are handled in person. The owner may want different wording."
+   }
+  ],
+  "filesChanged": [
+   "/home/user/MarkRamosAcademy/src/lib/booking-rules.ts",
+   "/home/user/MarkRamosAcademy/src/pages/free-week.astro",
+   "/home/user/MarkRamosAcademy/src/pages/booking/[token].astro",
+   "/home/user/MarkRamosAcademy/src/pages/api/book.ts",
+   "/home/user/MarkRamosAcademy/src/server/bookingForm.ts",
+   "/home/user/MarkRamosAcademy/src/components/ChatWidget.astro"
+  ],
+  "notesForOthers": "STILL DUPLICATED (organisation-booking-rules-shared): (1) src/server/validation.ts still has its own literals: 60 max, the 3/17 age range, the phone regex with 10-15 digits, and messages such as 'Enter an age from 3 to 17.'. Its owner should build them from CHILD_AGE, NAME_MAX, EMAIL_MAX, PHONE_MAX, PHONE_CHARS, isPhoneWellFormed and FIELD_MESSAGES in src/lib/booking-rules.ts. (2) src/server/slots.ts still defines suitsAudience. Its owner should replace it with `export { suitsAudience } from '../lib/booking-rules'`; findSlot/upcomingSlots then use the shared one. bookingForm.ts already imports it from booking-rules. (3) The chat script keeps its own `type Who` and `WHO` array and the stage logic; I did not touch them, to avoid restructuring.\nThemeSwitcher owner (design engineer, preview only): on /free-week/ step 2 on phones, the theme switcher (bottom-3, because the page has hideMobileBar) covers the Back button of the new pinned bar. Please lift it when `body:has([data-booking-bar][data-pinned])` matches, the same way ChatWidget now does (bottom-20).\nglobal.css owner: the [aria-invalid] field style lives scoped in free-week.astro and as :global in ChatWidget. If you want one rule in global.css (`.field :is(input,select)[aria-invalid='true'] { border-color: var(--brand-text); box-shadow: inset 4px 0 0 var(--brand-text); }`), tell me and I will drop both local copies. The pinned bar uses z-index var(--z-raise); there is no dedicated sticky-bar token.\nclassLabel() and FREE_WEEK_PERKS live in src/lib/booking-rules.ts. emailTemplates.ts, ics.ts and the admin views should use classLabel({name, style}) so every label matches. The data owner can move FREE_WEEK_PERKS into src/data if they prefer copy to live there.\nFormSlot (bookingForm.ts, /api/slots, chat 'form' event) now has a `label` field.\n/free-week/ reads ?who= and ?slot= exactly as classLinks.ts and NextClasses.astro build them; no change is needed on their side.\nOn the dev server I made three test bookings (mra-adult/child/both-<stamp>@example.com); the adult one was then canceled.",
+  "unverified": "No type check: `astro check` needs @astrojs/check, which is not installed, and I was not allowed to install it. The pages compiled and ran on the dev server with no page errors. The no-database 'Book by phone' view was not rendered, because the dev server has a database. Not tested: a real iPhone or iOS keyboard with the sticky bar; Turnstile; the Google Calendar link opening in a real Google account. The DST conversion uses academyToUtc, and I checked one EST date only. Six themes were not checked one by one; the new styles use only tokens. The chat's in-conversation form from an assistant reply was not tested, only the form opened from the Home tab."
  }
 }

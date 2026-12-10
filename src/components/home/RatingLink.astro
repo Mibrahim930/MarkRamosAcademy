@@ -1,13 +1,15 @@
 ---
-// The hero's "★★★★★ Rated 5.0 on Google" line, as a link down to the reviews
-// section (Reviews.astro, #reviews). Used by both home page heroes.
-import { site } from '../../data/site';
+// The hero's "★★★★★ Five-star reviews on Google" line, as a link down to the
+// reviews section (Reviews.astro, #reviews). Used by both home page heroes.
+// It claims only what the reviews shown there say (each is five stars), not
+// an overall rating or a count, which the owner has not confirmed.
+import { reviewSource } from '../../data/reviews';
 ---
 
 <p class="mt-6 text-sm font-semibold uppercase tracking-widest">
   <a href="#reviews" class="inline-flex min-h-11 flex-wrap items-center gap-x-3 no-underline" data-rating-link>
     <span aria-hidden="true">★★★★★</span>
-    <span class="link">Rated {site.rating.value} on {site.rating.source}</span>
+    <span class="link">Five-star reviews on {reviewSource}</span>
   </a>
 </p>
 

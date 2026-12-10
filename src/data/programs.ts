@@ -44,9 +44,9 @@ export const programs: Program[] = [
     slug: 'kids',
     name: 'Kids Jiu-Jitsu',
     short: 'Confidence, discipline and real self-defense, taught through play.',
-    // Owner to confirm the age range; then write it here like the others
-    // ("Ages 4 to 13. No experience needed."). The coach credit that used to
-    // be here comes from coachesFor('kids').
+    // No age range: the owner is not sure of it (2026-12-10), so the site
+    // states none. The coach credit that used to be here comes from
+    // coachesFor('kids').
     audience: 'For kids. No experience needed.',
     intro:
       'Kids learn to move, to listen, and to stay calm under pressure. They also learn jiu-jitsu that works, in a room where effort earns respect.',

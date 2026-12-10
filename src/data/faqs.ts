@@ -5,7 +5,8 @@ export interface Faq {
   a: string;
 }
 
-// TODO: owner to confirm loaner gi availability, minimum ages and changing facilities.
+// TODO: owner to confirm loaner gi availability and changing facilities.
+// State no kids age range anywhere: the owner is not sure of it (2026-12-10).
 export const faqs: Faq[] = [
   {
     q: 'I have never trained before. Can I still come?',

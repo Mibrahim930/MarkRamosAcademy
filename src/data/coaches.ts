@@ -6,9 +6,11 @@
 // Confirmed by the academy: Mark is a 4-stripe black belt and teaches the
 // adult classes; Katherina Conti is a brown belt and teaches the kids classes;
 // Darwin is a purple belt and teaches the morning classes (HANDOFF section 2).
+// Darwin's bio is the owner's own description (owner answers, 2026-12-10),
+// and the owner asked for no list of his results, so his `honors` stays empty.
 // Not yet confirmed (HANDOFF section 6): several of Mark's titles, his Judo
-// black belt, the bios' background details, Darwin's surname and results.
-// Their wording stays exactly as it is until the owner confirms it.
+// black belt and the bios' background details. Their wording stays exactly as
+// it is until the owner confirms it.
 // TODO: confirm the academy's team affiliation.
 import type { PhotoId } from './photos';
 import type { ProgramSlug } from './programs';
@@ -104,7 +106,7 @@ export const coaches: Coach[] = (
       photo: 'coach-katherina-conti',
     },
     {
-      // TODO: confirm Darwin's surname and any other results to list.
+      // No surname given by the owner, so the site uses his first name only.
       slug: 'darwin',
       name: 'Darwin',
       firstName: 'Darwin',
@@ -113,13 +115,13 @@ export const coaches: Coach[] = (
       belt: 'purple',
       stripes: 0,
       rankLine: 'Purple belt',
+      // The owner's words, nothing added: no placements, years or titles.
       bio: [
-        'Darwin is a purple belt who trains and competes under Professor Mark Ramos, and passes that knowledge on to the next group of students coming up through the academy.',
-        'He teaches the morning classes, gi and no-gi, for students who train before work or around a shift.',
+        'Darwin is a very active competitor, winning at some of the biggest tournaments in the world, such as IBJJF Worlds, the ADCC Trials and the Pans, as well as local tournaments.',
       ],
-      // Owner to confirm: his podium photo shows the IBJJF New Jersey Fall
-      // International Open 2025 (see photos.ts).
-      honors: ['Gold, Jiu Jitsu World League New Jersey Open (2024)'],
+      // The owner asked for no list of results (2026-12-10). Empty renders
+      // nothing on /coaches/ and leaves him out of the chat's honours line.
+      honors: [],
       teaches: ['adults', 'no-gi'],
       photo: 'coach-darwin',
     },

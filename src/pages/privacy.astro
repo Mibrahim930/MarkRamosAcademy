@@ -4,7 +4,7 @@
 // update it (and lastUpdated) whenever the site starts collecting anything new.
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
-import { site } from '../data/site';
+import { site, fullAddress } from '../data/site';
 
 const lastUpdated = new Date('2026-12-09T12:00:00Z');
 const lastUpdatedLabel = lastUpdated.toLocaleDateString('en-US', {
@@ -13,6 +13,21 @@ const lastUpdatedLabel = lastUpdated.toLocaleDateString('en-US', {
   year: 'numeric',
   timeZone: 'America/New_York',
 });
+// The section titles, in order: each is a jump link in "On this page" and
+// the heading of its section (id = key), so the two never drift apart.
+const sections = {
+  who: 'Who we are',
+  collect: 'What we collect',
+  chat: 'The chat assistant',
+  children: 'Children',
+  use: 'How we use it',
+  services: 'Services that help us run the site',
+  cookies: 'Cookies and tracking',
+  retention: 'How long we keep it',
+  choices: 'Your choices',
+  safety: 'Keeping it safe',
+  changes: 'Changes to this policy',
+} as const;
 const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy request')}`;
 ---
 
@@ -23,170 +38,187 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
 >
   <PageHero eyebrow="Privacy" title="Privacy policy" intro="What we collect when you book a class, why, and how to ask us to delete it." />
 
-  <section class="section">
-    <div class="wrap max-w-3xl space-y-12 [&_h2]:text-4xl [&_h2]:sm:text-5xl [&_li]:mt-2 [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:pl-6">
-      <p class="mt-0! text-muted">
-        Last updated <time datetime={lastUpdated.toISOString().slice(0, 10)}>{lastUpdatedLabel}</time>
-      </p>
-
-      <div>
-        <h2>Who we are</h2>
-        <p>
-          This website belongs to {site.name}, a martial arts academy at
-          {`${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`}. When this policy says "we" or "us", it means the academy. If you have a question about
-          your information, email <a class="link break-all" href={mailto}>{site.email}</a> or call
-          <a class="link" href={site.phone.href}>{site.phone.display}</a>.
+  <div class="section">
+    <div class="wrap lg:grid lg:grid-cols-[14rem_1fr] lg:gap-16">
+      <div class="lg:col-start-1">
+        <p class="text-sm text-muted">
+          Last updated <time datetime={lastUpdated.toISOString().slice(0, 10)}>{lastUpdatedLabel}</time>
         </p>
+        {/* Sticky beside the policy on wide screens, a two-column list above it on smaller ones. */}
+        <nav aria-labelledby="privacy-toc" class="mt-6 border-t-2 border-ink pt-4 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
+          <h2 id="privacy-toc" class="eyebrow font-sans text-muted">On this page</h2>
+          <ol class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-1">
+            {
+              Object.entries(sections).map(([id, title]) => (
+                <li>
+                  <a class="link" href={`#${id}`}>{title}</a>
+                </li>
+              ))
+            }
+          </ol>
+        </nav>
       </div>
 
-      <div>
-        <h2>What we collect</h2>
-        <p>You can read every page of this site without telling us who you are. We only ask for personal details when you book a free trial class. The booking form asks for:</p>
-        <ul>
-          <li>your first and last name</li>
-          <li>your email address and mobile phone number</li>
-          <li>who is training (you, your child, or both of you)</li>
-          <li>if you are booking for a child, the child's first name and age</li>
-          <li>your experience level</li>
-          <li>the class you choose, and its date and time</li>
-        </ul>
-        <p>
-          When you send the form, our server also sees your internet (IP) address for a short time so it can block
-          repeated automated bookings. We do not store it with your booking.
-        </p>
-      </div>
+      <div class="mt-12 max-w-3xl space-y-10 lg:col-start-2 lg:mt-0 [&_li]:mt-2 [&_p]:mt-4 [&_section>h2]:text-3xl [&_section>h2]:sm:text-4xl [&_section_ul]:mt-4 [&_section_ul]:list-disc [&_section_ul]:pl-6">
+        <section id="who">
+          <h2>{sections.who}</h2>
+          <p>
+            This website belongs to {site.name}, a martial arts academy at
+            {fullAddress}. When this policy says "we" or "us", it means the academy. If you have a question about
+            your information, email <a class="link [overflow-wrap:anywhere]" href={mailto}>{site.email}</a> or call
+            <a class="link whitespace-nowrap" href={site.phone.href}>{site.phone.display}</a>.
+          </p>
+        </section>
 
-      <div>
-        <h2>The chat assistant</h2>
-        <p>
-          The chat button in the corner of each page opens an AI assistant, provided through Claude, a service run by
-          Anthropic. It is not a member of our team, and it can get things wrong, so please call us to confirm anything
-          important.
-        </p>
-        <p>
-          To write each reply, the questions you type and the assistant's earlier answers in that conversation are sent
-          to Anthropic. We do not store your conversations on our server or keep a log of what you write. The
-          conversation is kept only in your own browser tab, so it is still there when you move between pages, and it is
-          cleared when you close the tab or choose "Start over".
-        </p>
-        <p>
-          The assistant does not need your name, contact details or anything about your health, so please do not type
-          private or health details into it. To ask about an injury or a medical condition, call us.
-        </p>
-        <p>
-          When you ask to book, the chat can show the free-week booking form inside the conversation. That form works
-          exactly like the one on the free week page: what you type into it is sent straight to us to make your booking,
-          is handled as described in "What we collect" above, and is never sent to the AI assistant or to Anthropic.
-          The assistant only learns whether the form was opened, closed or used to book, and which class was booked, so
-          it can answer follow-up questions. Your details are not kept in the saved conversation in your browser tab;
-          only a short summary of the booked class is. The link to see or cancel your booking is in your confirmation
-          email.
-        </p>
-        <p>
-          To stop the chat being misused, our server counts how many messages each internet (IP) address sends. Those
-          counts are held only in the server's memory, for no more than a day, and are never saved with your messages or
-          anywhere else.
-        </p>
-      </div>
+        <section id="collect">
+          <h2>{sections.collect}</h2>
+          <p>You can read every page of this site without telling us who you are. We only ask for personal details when you book a free trial class. The booking form asks for:</p>
+          <ul>
+            <li>your first and last name</li>
+            <li>your email address and mobile phone number</li>
+            <li>who is training (you, your child, or both of you)</li>
+            <li>if you are booking for a child, the child's first name and age</li>
+            <li>your experience level</li>
+            <li>the class you choose, and its date and time</li>
+          </ul>
+          <p>
+            When you send the form, our server also sees your internet (IP) address for a short time so it can block
+            repeated automated bookings. We do not store it with your booking.
+          </p>
+        </section>
 
-      <div>
-        <h2>Children</h2>
-        <p>
-          We collect information about children only from a parent or guardian. Anyone under 18 must be booked by a
-          parent or guardian, and for a child we ask only for a first name and age, so a coach can place them in the
-          right class. If you believe a child has given us their details directly, contact us and we will delete them.
-        </p>
-      </div>
+        <section id="chat">
+          <h2>{sections.chat}</h2>
+          <p>
+            The chat button in the corner of each page opens an AI assistant, provided through Claude, a service run by
+            Anthropic. It is not a member of our team, and it can get things wrong, so please call us to confirm anything
+            important.
+          </p>
+          <p>
+            To write each reply, the questions you type and the assistant's earlier answers in that conversation are sent
+            to Anthropic. We do not store your conversations on our server or keep a log of what you write. The
+            conversation is kept only in your own browser tab, so it is still there when you move between pages, and it is
+            cleared when you close the tab or choose "Start over".
+          </p>
+          <p>
+            The assistant does not need your name, contact details or anything about your health, so please do not type
+            private or health details into it. To ask about an injury or a medical condition, call us.
+          </p>
+          <p>
+            When you ask to book, the chat can show the free-week booking form inside the conversation. That form works
+            exactly like the one on the free week page: what you type into it is sent straight to us to make your booking,
+            is handled as described in "What we collect" above, and is never sent to the AI assistant or to Anthropic.
+            The assistant only learns whether the form was opened, closed or used to book, and which class was booked, so
+            it can answer follow-up questions. Your details are not kept in the saved conversation in your browser tab;
+            only a short summary of the booked class is. The link to see or cancel your booking is in your confirmation
+            email.
+          </p>
+          <p>
+            To stop the chat being misused, our server counts how many messages each internet (IP) address sends. Those
+            counts are held only in the server's memory, for no more than a day, and are never saved with your messages or
+            anywhere else.
+          </p>
+        </section>
 
-      <div>
-        <h2>How we use it</h2>
-        <p>We use your details only to run your trial booking:</p>
-        <ul>
-          <li>to confirm your booking and send you a calendar invite</li>
-          <li>to remind you about your class the day before</li>
-          <li>to follow up once after your class to see how it went</li>
-          <li>so our coaches know who to expect and can call you if a class changes</li>
-        </ul>
-        <p>
-          We do not sell your information, share it for advertising, or add you to a marketing list. You can cancel
-          your booking at any time using the link in your confirmation email.
-        </p>
-      </div>
+        <section id="children">
+          <h2>{sections.children}</h2>
+          <p>
+            We collect information about children only from a parent or guardian. Anyone under 18 must be booked by a
+            parent or guardian, and for a child we ask only for a first name and age, so a coach can place them in the
+            right class. If you believe a child has given us their details directly, contact us and we will delete them.
+          </p>
+        </section>
 
-      <div>
-        <h2>Services that help us run the site</h2>
-        <p>A few companies handle information on our behalf. They may only use it to provide their service to us.</p>
-        <ul>
-          <li>
-            <strong>Hosting and database.</strong> The site runs on a hosting provider, and bookings are stored in a hosted
-            database run by a specialist provider.
-          </li>
-          <li>
-            <strong>Email.</strong> Booking confirmations, reminders and our own booking alerts are sent through an email
-            delivery provider. It processes the details included in those emails: your name, email address and phone
-            number, your child's first name and age when you give them, your experience level, and the class you
-            booked.
-          </li>
-          <li>
-            <strong>Spam protection.</strong> The booking form may use Cloudflare Turnstile to check that a person, not a
-            program, is sending it. Cloudflare's own privacy policy covers that check.
-          </li>
-          <li>
-            <strong>Chat assistant.</strong> Anthropic receives what you type into the chat and the conversation so far,
-            and uses it to generate the assistant's replies under its own commercial terms and privacy policy.
-          </li>
-          <li>
-            <strong>Google Maps.</strong> Our contact and home pages can show a Google map. The map only loads when you
-            choose to show it. Once it loads, Google may set cookies and collect information under its own privacy
-            policy.
-          </li>
-        </ul>
-      </div>
+        <section id="use">
+          <h2>{sections.use}</h2>
+          <p>We use your details only to run your trial booking:</p>
+          <ul>
+            <li>to confirm your booking and send you a calendar invite</li>
+            <li>to remind you about your class the day before</li>
+            <li>to follow up once after your class to see how it went</li>
+            <li>so our coaches know who to expect and can call you if a class changes</li>
+          </ul>
+          <p>
+            We do not sell your information, share it for advertising, or add you to a marketing list. You can cancel
+            your booking at any time using the link in your confirmation email.
+          </p>
+        </section>
 
-      <div>
-        <h2>Cookies and tracking</h2>
-        <p>
-          We do not use advertising trackers, analytics cookies or social media pixels. Your browser may remember the
-          colour scheme you picked on this site; that setting stays on your device and is never sent to us. If you use the
-          chat assistant, your browser keeps that conversation for the current tab only, as described above.
-        </p>
-      </div>
+        <section id="services">
+          <h2>{sections.services}</h2>
+          <p>A few companies handle information on our behalf. They may only use it to provide their service to us.</p>
+          <ul>
+            <li>
+              <strong>Hosting and database.</strong> The site runs on a hosting provider, and bookings are stored in a hosted
+              database run by a specialist provider.
+            </li>
+            <li>
+              <strong>Email.</strong> Booking confirmations, reminders and our own booking alerts are sent through an email
+              delivery provider. It processes the details included in those emails: your name, email address and phone
+              number, your child's first name and age when you give them, your experience level, and the class you
+              booked.
+            </li>
+            <li>
+              <strong>Spam protection.</strong> The booking form may use Cloudflare Turnstile to check that a person, not a
+              program, is sending it. Cloudflare's own privacy policy covers that check.
+            </li>
+            <li>
+              <strong>Chat assistant.</strong> Anthropic receives what you type into the chat and the conversation so far,
+              and uses it to generate the assistant's replies under its own commercial terms and privacy policy.
+            </li>
+            <li>
+              <strong>Google Maps.</strong> Our contact and home pages can show a Google map. The map only loads when you
+              choose to show it. Once it loads, Google may set cookies and collect information under its own privacy
+              policy.
+            </li>
+          </ul>
+        </section>
 
-      <div>
-        <h2>How long we keep it</h2>
-        <p>
-          We keep each trial booking record for up to 24 months after the class it was for, so we can recognise
-          returning visitors and answer questions about past visits. After that it is deleted automatically, and your
-          details are removed from our log of the emails we sent about it. If you ask us to delete your details sooner, we will.
-        </p>
-      </div>
+        <section id="cookies">
+          <h2>{sections.cookies}</h2>
+          <p>
+            We do not use advertising trackers, analytics cookies or social media pixels. Your browser may remember the
+            color scheme you picked on this site; that setting stays on your device and is never sent to us. If you use the
+            chat assistant, your browser keeps that conversation for the current tab only, as described above.
+          </p>
+        </section>
 
-      <div>
-        <h2>Your choices</h2>
-        <p>
-          You can ask us to show you the details we hold about you, correct them, or delete them. Email
-          <a class="link break-all" href={mailto}>{site.email}</a> from the address you booked with, or call
-          <a class="link" href={site.phone.href}>{site.phone.display}</a>. We will reply within 30 days. Deleting your
-          details cancels any upcoming booking.
-        </p>
-      </div>
+        <section id="retention">
+          <h2>{sections.retention}</h2>
+          <p>
+            We keep each trial booking record for up to 24 months after the class it was for, so we can recognize
+            returning visitors and answer questions about past visits. After that it is deleted automatically, and your
+            details are removed from our log of the emails we sent about it. If you ask us to delete your details sooner, we will.
+          </p>
+        </section>
 
-      <div>
-        <h2>Keeping it safe</h2>
-        <p>
-          Your details travel over an encrypted connection, and only academy staff can see bookings, through a
-          password-protected area. No system is perfectly secure, but we collect as little as we can and keep it only
-          as long as we need it.
-        </p>
-      </div>
+        <section id="choices">
+          <h2>{sections.choices}</h2>
+          <p>
+            You can ask us to show you the details we hold about you, correct them, or delete them. Email
+            <a class="link [overflow-wrap:anywhere]" href={mailto}>{site.email}</a> from the address you booked with, or call
+            <a class="link whitespace-nowrap" href={site.phone.href}>{site.phone.display}</a>. We will reply within 30 days. Deleting your
+            details cancels any upcoming booking.
+          </p>
+        </section>
 
-      <div>
-        <h2>Changes to this policy</h2>
-        <p>
-          If we change how we use your information, we will update this page and the date at the top. If a change
-          affects a booking you already made, we will tell you by email first.
-        </p>
+        <section id="safety">
+          <h2>{sections.safety}</h2>
+          <p>
+            Your details travel over an encrypted connection, and only academy staff can see bookings, through a
+            password-protected area. No system is perfectly secure, but we collect as little as we can and keep it only
+            as long as we need it.
+          </p>
+        </section>
+
+        <section id="changes">
+          <h2>{sections.changes}</h2>
+          <p>
+            If we change how we use your information, we will update this page and the date at the top. If a change
+            affects a booking you already made, we will tell you by email first.
+          </p>
+        </section>
       </div>
     </div>
-  </section>
+  </div>
 </Base>

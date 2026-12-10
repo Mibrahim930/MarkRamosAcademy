@@ -49,9 +49,9 @@ export const photos = {
   },
   'coach-darwin': {
     src: coachDarwin,
-    // The event is the one on the banner in the photo. Owner to confirm it
-    // against Darwin's listed result in coaches.ts (see HANDOFF section 6).
-    alt: 'Darwin on the top step of the podium at the IBJJF New Jersey Fall International Open 2025, wearing a gold medal',
+    // The owner does not want Darwin's results listed, so the alt names no
+    // event, year or medal.
+    alt: 'Darwin on the top step of a competition podium',
     position: 'center 12%',
   },
   'team-gi': {

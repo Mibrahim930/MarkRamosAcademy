@@ -1,4 +1,4 @@
-# Handoff: site polish in progress (written 2026-12-10, about 15:50 UTC)
+# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 16:10 UTC)
 
 Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
 out of date, see "Docs" below). This file is the state of the work that was under way when the
@@ -22,39 +22,61 @@ look over and give your final say, then coordinate the agents to complete the ta
 | Lead's decisions on the findings | Done. See section 4 |
 | Build stage 1, foundations (design system, data, server) | Done by agents, NOT reviewed, NOT built |
 | Build stage 2, pages: programs and schedule | Done by agent, not reviewed |
-| Build stage 2, pages: home | Was still running when this was written |
-| Build stage 2, pages: booking | Was still running when this was written |
-| Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | NOT STARTED |
-| Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | NOT STARTED |
+| Build stage 2, pages: home | Done by agent (about 15:52 UTC), not reviewed |
+| Build stage 2, pages: booking | Done by agent (about 16:05 UTC), not reviewed |
+| Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | RUNNING (started about 15:50 UTC) |
+| Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | NOT STARTED (starts by itself when the info agent ends, if the workflow run is still alive) |
+| Support agent A: owner's data answers + favicon.ico | Done 16:00 UTC, not reviewed |
+| Support agent B: the four Google reviews | RUNNING |
 | Lead's own review of the result | Not done |
-| Owner's follow-ups (section 5) | Not applied |
-| Deploy | NOT deployed. The live preview is pinned to commit `f70597b` (before any polish work) |
+| Owner's follow-ups (section 5) | Partly applied: see the table in section 5 |
+| Deploy | NOT deployed. The live preview is pinned to commit `31de28a` or earlier (before any polish work) |
 
-The reports of the agents that finished are in `docs/audit/build-reports.json` (what each did,
-what it skipped and why, its notes for the others, and what it could not verify). The exact
-briefs every agent was given, including the two stages that have not run, are in
-`docs/audit/build-workflow.js`. A new session cannot resume that workflow run; use the briefs
-in that file to start the remaining agents (or do the work directly).
+**Section 11 at the end of this file is the running log: one detailed entry per agent, updated
+each time an agent finishes.** Every agent's complete report in its own words is in
+`docs/audit/agent-reports.md` (JSON in `docs/audit/build-reports.json`); the two support agents'
+reports are in `docs/audit/support-reports.md`. The exact briefs every build agent was given,
+including the stages that have not run, are in `docs/audit/build-workflow.js`. A new session
+cannot resume that workflow run; use the briefs in that file to start the remaining agents (or
+do the work directly).
 
 **The working tree has NEVER been built since the polish work began.** The agents were not
-allowed to build. Expect compile errors and loose ends between files. The commits named "Site
+allowed to build (they checked their pages on a shared `astro dev` server, port 4540, which
+compiles each page on request). Expect loose ends between files. The commits named "Site
 polish: work in progress snapshot" are raw agent output pushed only because a hook requires
 uncommitted work to be pushed; none is a reviewed state.
 
-### If the home or booking agent was cut off
+### If the info agent or the integration agent was cut off
 
-Check `git status` and `git log` for what landed. Their files:
-- home: `src/pages/index.astro`, `src/components/examples/VideoHero.astro`,
-  `src/components/examples/LineageScroll.astro`, `src/components/Lineage.astro`,
-  `src/components/Reviews.astro`, `src/components/MapEmbed.astro`, `src/components/home/*`
-- booking: `src/pages/free-week.astro`, `src/pages/booking/[token].astro`, `src/pages/api/book.ts`,
-  `src/server/bookingForm.ts`, `src/components/ChatWidget.astro` (styling and labels only),
-  `src/lib/booking-rules.ts`
+Check `git status` and `git log` for what landed. The info agent's files: `src/pages/coaches.astro`,
+`first-class.astro`, `contact.astro`, `drop-in.astro`, `privacy.astro`, `404.astro`,
+`examples.astro`, `src/components/coach/*`. Its finding ids and brief, and the integration
+agent's brief, are in `docs/audit/build-workflow.js`.
 
-Their assigned finding ids are in `docs/audit/build-workflow.js`. The booking agent's key job
-besides the form faults: `/free-week/` must read `?who=adult|child|both` and
-`?slot=YYYY-MM-DDTHH:MM` (the slot value equals the radio value `${date}T${start}`), because the
-schedule, program pages and the home page now link to it that way.
+### Open cross-agent items the integration step must close (collected from the reports)
+
+- `src/server/validation.ts` still has its own copies of the name/phone/age limits and messages;
+  build them from `src/lib/booking-rules.ts`. `src/server/slots.ts` still defines its own
+  `suitsAudience`; re-export the shared one.
+- `emailTemplates.ts`, `ics.ts` and the admin views should use `classLabel({name, style})` from
+  `booking-rules.ts` so class labels match everywhere.
+- `global.css`: add `.btn-row` and `white-space: nowrap` on `.btn` (home uses a local class
+  string marked TODO; `CtaBand.astro`, `programs/[slug].astro`, `programs/index.astro` should use
+  it); decide whether the `[aria-invalid]` field style moves to `global.css` (now scoped in
+  `free-week.astro` and `:global` in `ChatWidget.astro`).
+- `src/lib/photo-sizes`: `halfColumn` min-width to 768px; `programCard` phone value about 112px;
+  add `stripTile: '(min-width: 640px) 360px, 80vw'` (local const in `home/PhotoStrip.astro`).
+- `ThemeSwitcher` (preview only) covers the Back button of the new pinned bar on `/free-week/`
+  step 2 on phones; lift it when `body:has([data-booking-bar][data-pinned])`.
+- BeltIntro (frozen, owner-directed; ask before touching): clicking an in-page `#` link while
+  the intro is active lands near the top, not on the target. `RatingLink.astro` carries a
+  workaround for `#reviews` only. Real fix is in BeltIntro `endNow()`: scroll to the hash target.
+- Child age 3 to 17 in the booking form conflicts with "state no kids age range" (see
+  `docs/audit/support-reports.md`, open item 2).
+- Standard variant (`SITE_VARIANT` not `interactive`) of the home page was never rendered.
+- No type check has been run by anyone (`@astrojs/check` is not installed).
+- Three test bookings (`mra-adult/child/both-<stamp>@example.com`) exist in the LOCAL test
+  database only.
 
 ## 3. What to do next, in order
 
@@ -103,12 +125,21 @@ Deliberately NOT done, and why:
   Playwright smoke test).
 - Enforcing the Content-Security-Policy: report-only for now, because several components use
   inline scripts. The server agent listed what must change to enforce it (in build-reports).
-- A proper `favicon.ico` and a new `og.png`: nobody owned `public/`; still to do (standards-12,
-  interaction-16c). The share image should follow the theme once chosen.
-- The hero video re-encode: see the server agent's report for what it did and what markup
-  change in `VideoHero.astro` it still needs (standards-08).
+- `favicon.ico`: done by support agent A (`public/favicon.ico`). `og.png` exists at 1200x630 and looks right; a new share image should follow the theme once chosen.
+- The hero video: the server agent made the AV1 file; the home agent wired it into `VideoHero.astro` (AV1 when supported, one fallback to H.264, no autoplay on slow connections). Only tried in Chromium.
 
-## 5. The owner's answers (2026-12-10), NOT yet applied
+## 5. The owner's answers (2026-12-10)
+
+Status of each answer (updated 16:10 UTC):
+
+| Answer | Status |
+|---|---|
+| 1. No kids age range | Data and copy: done (support agent A). Booking form's 3 to 17 age rule: OPEN |
+| 2. Darwin: no accomplishments, short bio | Done in `coaches.ts` (support agent A); photo alt fixed by the lead. Not yet seen by the owner |
+| 3. No parking mention | Checked: none anywhere |
+| 4. Combine drop-in into the free week page | NOT STARTED (waits for the info agent, which is editing `drop-in.astro`; `free-week.astro` is now free) |
+| 5. Four Google reviews, full names, trimmed | Support agent B running |
+| 6. Keep lineage, video and colour switcher | Kept (nothing to do) |
 
 Full text, including the four Google reviews transcribed exactly: `docs/audit/owner-answers.md`.
 
@@ -208,3 +239,360 @@ to save usage, so that version has only the lead's own review behind it.
 intro's last three rewrites (section 7), comment mode, the polish work, the new start command
 (`node ./server.mjs`), the new data fields and helpers, and the owner's answers. The audit's
 findings `organisation-docs-stale`, `standards-10` and `pages-b-launch-doc` list specifics.
+
+<!-- AGENT-LOG-START (generated; rerun scratchpad handoff/log.py or edit by hand) -->
+## 11. Agent log (updated 2026-12-10 16:00 UTC)
+
+One entry per agent, added as each finishes. Each agent's complete report, item by item in its own words, is in `docs/audit/agent-reports.md` (JSON: `docs/audit/build-reports.json`). Below: what it finished (ids match `docs/audit/findings.json`), every file it changed, what it left for the owner, its notes for other agents, and what it could not verify. None of this has been built or reviewed by the lead unless section 2 says so.
+
+### Design system (`build:design`): finished
+
+**Finished items:** `interaction-01`, `pages-b-pressable-states`, `interaction-02`, `pages-a-pressable-cards`, `research-pressable-cards-system`, `interaction-03`, `interaction-04`, `interaction-07`, `standards-04`, `interaction-10`, `interaction-11`, `interaction-13`, `pages-b-mobile-menu`, `pages-b-footer`, `pages-a-footer-details`, `interaction-14`, `interaction-16`, `standards-12`, `organisation-style-tokens`, `organisation-belt-rendering`
+
+**Files changed:** `src/styles/global.css`, `src/components/Header.astro`, `src/components/Footer.astro`, `src/components/Faq.astro`, `src/components/ThemeSwitcher.astro`, `src/layouts/Base.astro`, `src/components/ui/Icon.astro`, `src/components/ui/ExternalLink.astro`, `src/components/ui/BeltBar.astro`
+
+**Skipped / waiting on the owner:**
+
+- `research-cta-verb-labels`: It conflicts with the brief, which says the tight header button and the phone bar read 'Free week' and every other button reads 'Book my free week'. So the header and phone bar keep 'Free week' / 'Call us'. Every other free-week button in my files now reads 'Book my free week' (the footer's 'Start your free week' changed, and the phone menu's button uses it). If the owner wants a verb on the header ('Book free week'), that is his call.
+- `standards-12 (favicon.ico)`: public/ is not one of my files. Someone who owns public/ needs to generate a 16/32px favicon.ico from public/favicon.svg. site.webmanifest declares theme_color #0b0b0b while the header is white in classic; set it to the chosen theme's --bg once the owner picks a theme.
+- `interaction-16 (c) og.png`: public/og.png is not one of my files, and redoing it is a design job that needs the owner's chosen theme and photo.
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+PRESSABLE SYSTEM (global.css, documented in the comment at the top of the 'Pressable boxes' section). Pick ONE per control:
+- .btn (+ .btn-primary / .btn-outline): buttons, already pressable. On .on-hero and .on-dark bands, .btn-primary uses the accent colour.
+- .pressable: behaviour only (rise, press, sink), for a non-card box with its own colours.
+- .card-link: a whole box that is ONE link. Put it on the <a>. It brings a 2px ink border, a 6px rise, a pointer cursor and no underline; keep .card if you want the surface background. Optional children: <span class="card-arrow" aria-hidden="true">...</span> nudges right on hover and focus, and a PhotoSlot photo zooms slightly. A <span class="btn ..."> inside an a.card-link is decoration and rides with the card. Home program cards: replace 'card group flex ...' with 'card card-link flex h-full flex-col', and replace the arrow span's 'inline-block transition-transform group-hover:translate-x-1.5' with 'card-arrow'. 'Not sure where to start?' tile: add 'card-link' (it keeps on-hero bg-hero; its block stays page ink).
+- .card-link + .stretched-link: for a card with a main link AND another control (the /programs/ articles). Put class="card card-link" on the <article> and class="stretched-link" on the h2's <a>. Every other a, button, input, select, textarea, label or summary inside is lifted above the cover automatically: no z-10 needed. The card draws the focus ring and rises when the main link has focus.
+- .tap: small non-moving controls (icon buttons, toggles, rows). Hover and press tint with the text colour, so it works on any band. The marquee Pause/Play button in index.astro should get 'tap cursor-pointer'. .chip and .choice already behave this way (hover and press tint, ring on the whole .choice box, disabled style): do not add .tap to them.
+- .inset-focus: for controls flush with the screen edge; the ring is drawn inside and the box does not move.
+- Informational boxes (.card alone) must have no hover.
+
+SHARED COMPONENTS in src/components/ui/:
+- Icon.astro name='arrow-right|external|plus|chevron-right|phone|pin' (size from class, default 1em, aria-hidden).
+- ExternalLink.astro: <ExternalLink href={...} class="link">Label</ExternalLink> for EVERY target=_blank link; it adds the icon and '(opens in a new tab)' for screen readers. Still to convert: index.astro, Reviews.astro, MapEmbed.astro, contact.astro.
+- BeltBar.astro: <BeltBar rank="black" stripes={4} class="mt-5 max-w-sm" />; rank is white|blue|purple|brown|black, size is sm|md|lg (lg = 18px, like Lineage). coaches.astro should drive it from coach.belt (brown and purple, no stripes, replacing the bg-[#6b4226] / bg-[#6b2fa0] / bg-[#111] branches). index.astro:194 and Lineage.astro's .lineage-belt should switch to it; the legacy empty <div class='belt'> still draws Mark's belt until then. Logo.astro and the examples (LineageScroll, LineageExplore, LineageCards) can use var(--belt-red) / var(--belt-black) instead of #c8102e / #111.
+
+TOKENS:
+- Layers: --z-raise, --z-header, --z-mobile-bar, --z-preview, --z-chat-launcher (55), --z-menu (58), --z-chat-panel (60), --z-intro (70), --z-skip (100). The ChatWidget owner should use z-index: var(--z-chat-launcher) and var(--z-chat-panel) in place of 55 and 60, and replace max-width: 767.98px with (width < 48rem). In markup write z-(--z-header).
+- Breakpoint: phone = below 48rem. Write md: in markup, @media (width < 48rem) in CSS and matchMedia('(width < 48rem)') in JS (index.astro:280, coaches.astro:117, examples.astro:172 and the examples' 768px queries should change).
+- Motion: --dur-fast, --dur, --dur-slow, --ease-out. Also --lift, --lift-card, --sink, --header-h (sticky header height; scroll-padding and the phone menu read it), --select / --select-ink, and the dark-line colour (border-dark-line).
+
+PAGE OWNERS:
+- free-week.astro:70 can drop scroll-mt-28: html scroll-padding-top plus the focus handler in Base.astro now keep fields clear of the header.
+- The phone bar now has data-quick-actions and sits right after <Header/> in the page.
+- The header gets data-site-header and data-open while the phone menu is open, and html gets data-scroll-lock.
+- window.mraSyncThemeColor() updates the theme-color meta; call it if anything else changes the theme.
+- Anyone who opens a full-screen layer should avoid putting inert on the header while the phone menu is open.
+
+**Could not verify:**
+
+- I could not check a real iPhone or Safari. Touch was checked only with Playwright's hasTouch/isMobile emulation in Chromium. That covers sticky hover and the menu; the iOS :active fix (the touchstart listener) and theme-color in Safari's bar are untested.
+- The smooth FAQ opening needs ::details-content, which Firefox and Safari may not support; they fall back to opening instantly, and I did not test them.
+- axe: 0 violations on /, /first-class/, /coaches/ (390 with the phone menu open) and /contact/, in all six themes at 390 and 1440. I did not run it on every route or at 820.
+- The tab walk found zero covered focus stops on 5 routes at 390, 820 and 1440, but it only tests the centre point of each element.
+- Focus and hover screenshots were looked at for the CTA band (all six themes), footer and FAQ (classic, electric, harbor), and the injected test cards (classic, electric). Sky, citrus and burgundy were not looked at on light pages.
+- The legacy .belt on coaches and home now draws fixed black instead of the theme's ink; I did not take a screenshot of it on those pages.
+- I did not run a production build, as instructed.
+
+### Data and content (`build:data`): finished
+
+**Finished items:** `organisation-kids-audience-field`, `organisation-coach-facts-source`, `organisation-first-visit-copy`, `organisation-photo-keys`, `organisation-copy-consistency`, `organisation-type-duplication`, `pages-b-copy-us-english`, `research-class-hours-split`, `standards-09`, `pages-a-photo-sizes`, `standards-13`, `pages-b-coaches-photos`, `pages-a-head-coach-tablet`, `research-connect-coaches-programs-classes`
+
+**Files changed:** `src/data/coaches.ts`, `src/data/programs.ts`, `src/data/schedule.ts`, `src/data/site.ts`, `src/data/lineage.ts`, `src/data/faqs.ts`, `src/data/photos.ts`, `src/data/firstVisit.ts`, `src/assets/photos/coach-mark-ramos.jpg`, `src/components/PhotoSlot.astro`, `src/components/ContactLines.astro`, `src/components/ui/InfoBulletList.astro`, `src/components/ui/InfoAddress.astro`, `src/components/ui/InfoClassHours.astro`, `src/lib/contracts.ts`, `src/lib/photo-sizes.ts`
+
+**Skipped / waiting on the owner:**
+
+- `organisation-kids-audience-field (age range)`: Owner question: what age range do the kids classes cover (the booking form accepts 3 to 17, and adult programs say 14 and up), and are the kids split into age groups? Until then the kids eyebrow reads 'For kids. No experience needed.'
+- `research-connect-coaches-programs-classes (confirmation)`: Owner question (HANDOFF open item 8): does Mark also teach the weekday morning classes, does Darwin teach both Tuesday gi and Friday no-gi mornings, who teaches Saturday 11:30am BJJ (the rule gives Mark), and who runs the Sunday Open Mat (the rule gives no coach)? The helpers follow the recorded decision. The audit advises not showing coach names publicly until the owner confirms.
+- `organisation-photo-keys (Darwin facts)`: Owner question: Darwin's podium photo banner says IBJJF New Jersey Fall International Open 2025, but his listed honor is 'Gold, Jiu Jitsu World League New Jersey Open (2024)'. Which results are right, should both be listed, and what is his surname? Both texts are unchanged.
+- `standards-09 (which hours Google shows)`: Owner question: should Google show class blocks (what the data now produces), or staffed open hours? I also chose to merge classes 60 minutes or less apart (Monday and Thursday show 4:30–7:30pm). That is the `gap` argument of hoursFrom if the owner wants the exact class times.
+- `organisation-coach-facts-source (wording)`: The unverified honors and claims stay exactly as worded, as instructed. They now all live in coaches.ts (honors, bio, headline, headCoachCopy) for the owner's correction.
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+Data is ready. No page shows anything different yet, apart from these: the kids eyebrow, the 'colored', 'practice' and 'traveled' spellings, the FAQ wear answer, and Mark's new photo crop.
+
+DEPRECATED but still working (move off them, then they can be deleted):
+- Coach.honours: use Coach.honors.
+- PhotoSlot `label=`: use `photo="<id>"`.
+- legacyPhotoLabels in photos.ts.
+- hoursFrom()[].opens and .closes: use .blocks.
+
+PHOTOS (any page with PhotoSlot):
+- Use `<PhotoSlot photo="..." sizes={photoSizes.X} />` with `import { photoSizes } from '../lib/photo-sizes'`. Ids:
+  - index hero: rashguard-back
+  - first-class: team-with-kids
+  - drop-in: nogi-rolling
+  - coaches and programs: keep passing coach.photo or p.photo
+- Presets:
+  - index program grid (index.astro ~119): programCard
+  - programs/index.astro:26: programRow
+  - programs/[slug].astro:56: programAside
+  - coaches.astro:44 and first-class.astro:73: narrowColumn
+  - index head coach (~190) and drop-in.astro:57: halfColumn. If index moves the head-coach section to md:grid-cols-2, change halfColumn's min-width to 768px in photo-sizes.ts, or tell me.
+- coaches.astro (pages-b-coaches-photos): every photo should sit in the 0.8fr column. Swap the template on odd rows: `i % 2 === 1 ? 'lg:grid-cols-[1.2fr_0.8fr]' : 'lg:grid-cols-[0.8fr_1.2fr]'`.
+- Head-coach tablet: the new crop already frames Mark well at 4:3, so 'md:grid-cols-2' plus aspect-[4/5] from md is optional polish.
+
+COACH FACTS (index.astro, coaches.astro):
+- index.astro:22-27: `const credentials = [...headCoach.headline!, { figure: String(site.founded), label: 'Teaching in New Jersey since' }]`.
+- index.astro:195 and coaches.astro:50-75: render `coach.rankLine`.
+- Belt bar: `coach.belt` and `coach.stripes` (feeds BeltBar if the belt workstream builds it).
+- Honors lists (index.astro:197-206, coaches.astro:83-90): `<InfoBulletList items={coach.honors} columns />` from src/components/ui/InfoBulletList.astro.
+- coaches.astro:29 meta description: `description={headCoachCopy.coachesPageDescription}`.
+- coaches.astro:22 JSON-LD award: `head.honors`.
+- coaches.astro:82 heading: 'Competition honours' becomes 'Competition honors'.
+- Hero h1 (index.astro ~44 and ~59) is site.tagline with highlight spans. Keep it in step with headCoachCopy.tagline.
+- Use `import { headCoach } from '../data/coaches'` instead of coaches[0].
+
+CONNECT COACHES / PROGRAMS / CLASSES (research-connect):
+- coaches.astro: put `id={coach.slug}` on each <article>. Add 'Teaches' using `classesTaughtBy((await getSchedule()).classes, coach.slug)`, each row shown as `${dayNames[c.day]} ${formatTimeRange(c.start, c.end)} ${c.name}`. Add a button `See ${coach.firstName}'s classes` linking to coachScheduleHref(coach.slug).
+- ScheduleTable.astro:110: also read `?coach=` and filter rows where `coachFor(c)?.slug === preset`. For each row, add the muted line `with ${coachFor(c)?.firstName}` (skip when undefined).
+- programs/[slug].astro aside: add 'Taught by' from `coachesFor(program.slug)`, showing title, name and rankLine, linking to coachHref(c.slug). This replaces the old kids audience credit.
+- server/chat.ts: add the coach to each schedule line via coachFor(c), and 'Teaches: …' per coach.
+- Owner confirmation is still pending; see skipped.
+
+HOURS (footer, contact page, Base.astro):
+- Footer.astro:37-46 and contact.astro:41-50: replace the <dl> with `<InfoClassHours short ddClass="dark-muted" />` (footer) and `<InfoClassHours dtClass="font-semibold" />` (contact) from src/components/ui/InfoClassHours.astro. Drop their hoursFrom/getSchedule imports. Rename both headings to `cta.classTimes` ('Class times').
+- Base.astro (standards-09):
+  - line 16: `import { openingHoursSpecification } from '../data/schedule';`
+  - line 40: `const schedule = await getSchedule();`
+  - lines 69-76: `openingHoursSpecification: openingHoursSpecification(schedule.classes),`
+  - dayNames is then unused there.
+
+ADDRESS (organisation-repeated-markup):
+- Two-line address (index ~246, contact ~60, Footer ~27): `<InfoAddress />`.
+- One-line address (ChatWidget:24, server/chat.ts:98, emailTemplates.ts:68, MapEmbed:18, privacy:36, booking/[token]:21): `fullAddress` from site.ts.
+
+FIRST VISIT (organisation-first-visit-copy):
+- index.astro:30: showUpStep.
+- first-class.astro:36-41: bringList, with InfoBulletList; the timeline 'when' can use `${arriveEarlyMinutes} minutes before`.
+- booking/[token].astro:98-99: arriveLine. The fallback becomes checklist.slice(1).join(' ').
+- emailTemplates.ts:94 and 286-288: arriveLine and checklist.
+- ics.ts:80: oneLine.
+- Check the dry-run email output afterwards.
+
+CTA LABELS AND COPY CONSISTENCY:
+- Use `cta.freeWeek` for every 'Book my free week'. Footer.astro:20 'Start your free week', Lineage.astro:47 'Start free' and the chat form title 'Book your free week' all become cta.freeWeek.
+- Header button and phone bar: cta.freeWeekShort and cta.call.
+- First-class eyebrow, buttons and breadcrumb: cta.firstClassGuide.
+- Time ranges: formatTimeRange(start, end) gives '6:30pm – 7:30pm' (tables: ScheduleTable:55, programs/[slug]:74, BookingCard:45, admin/schedule:219). formatTimeRange(start, end, 'words') gives '6:30pm to 7:30pm' (free-week:108, bookingForm.ts:63, emailTemplates.ts:65, booking/[token]:19, chat.ts:128).
+- Still to do in pages:
+  - schedule.astro:11 meta description promises Judo and competition training, which are not on the timetable.
+  - admin/schedule.astro:52 and 275-287 still say 'sample'; it should be 'built-in timetable'.
+  - Footer.astro:17 should use site.name.
+  - Title-case rule for <title> elements.
+
+TYPES (organisation-type-duplication):
+- server/types.ts:5-6: `export type { Who, Experience } from '../lib/contracts'`. Type Slot.style and Booking.style as Style (cast at the DB row mapper).
+- validation.ts:24 and :46, and bookingForm.ts:70: z.enum(WHO) and z.enum(EXPERIENCE).
+- admin/schedule.astro:27: z.enum(STYLES). programs.ts now exports programSlugs for its line 15.
+- free-week.astro:169-171 and ChatWidget.astro:296-298: render the options from EXPERIENCE_OPTIONS.
+
+US SPELLING (pages-b-copy-us-english), visible strings still in other files:
+- first-class.astro:23 'practise' and :40 'jewellery' (gone if it switches to bringList).
+- drop-in.astro:37 'Travelling'.
+- privacy.astro:150 and :158 'recognise' and 'colour'.
+- coaches.astro:82 'honours'.
+- 'Cancelled' and 'Cancelling' in booking/[token].astro, emailTemplates.ts and api/booking/[token]/cancel.ts (display text only; the DB status value stays 'cancelled').
+- ThemeSwitcher 'Colours:' label (preview-only).
+
+DOCS: docs/HANDOFF.md section 4 and LAUNCH.md still describe photos.ts as a 'label → image map' with striped placeholders. Whoever owns the docs should update that.
+
+**Could not verify:**
+
+Pages do not use InfoClassHours, InfoAddress, InfoBulletList, the photoSizes presets or the coach helpers yet. I checked the components by rendering them through the Astro container API on the dev Vite config, not on a real page. I checked the data helpers by bundling them with esbuild and printing their output. Running `npx esbuild` downloaded esbuild 0.28.2 into the npx cache; package.json and node_modules are untouched. I could not run `astro check`, because typescript and @astrojs/check are not installed, so the new types (PhotoId, Style, CoachSlug, the satisfies clauses) are not machine-checked. All 15 public routes return 200 on :4540 and no placeholder is rendered. No axe run was needed: PhotoSlot's markup is unchanged for existing photos. While I was adding PhotoSlot's new import, the dev server could not load it and pages with photos returned 500 for about a minute; touching the file fixed it. The full-page look of the Mark crop at 1024 to 1280, and on a real iPhone, was not checked.
+
+### Server and performance (`build:server`): finished
+
+**Finished items:** `standards-01`, `standards-02`, `standards-03`, `standards-05`, `standards-06`, `standards-07`, `standards-08`, `organisation-api-boundaries`
+
+**Files changed:** `server.mjs`, `package.json`, `package-lock.json`, `astro.config.mjs`, `src/middleware.ts`, `src/server/policy.mjs`, `src/server/nodeListener.mjs`, `src/server/canonical.ts`, `src/server/images.ts`, `src/server/http.ts`, `src/server/schemas.ts`, `src/server/content.ts`, `src/server/db.ts`, `src/pages/api/csp-report.ts`, `src/pages/api/slots.ts`, `src/pages/api/health.ts`, `src/pages/api/cron/run.ts`, `src/pages/api/booking/[token]/cancel.ts`, `public/video/mra-reel.av1.v1.mp4`
+
+**Skipped / waiting on the owner:**
+
+- `organisation-api-boundaries (b)`: Adding try/catch to src/pages/api/review.ts: I was told never to touch that file.
+- `organisation-api-boundaries (a) remainder`: book.ts, chat.ts and server/chat.ts are not mine. Their json/fail/callUs/contactLine copies still need replacing, see notes.
+- `standards-05 (c) page part`: The noindex prop on Base.astro and the 404.astro description belong to other engineers. The header side (X-Robots-Tag noindex on every 404) is done.
+- `standards-08 (1)(2) markup`: The <source> elements and the effectiveType skip in VideoHero.astro belong to another engineer. The AV1 file is ready; a 480p H.264 version was not made because it is visibly lower quality.
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+START COMMAND: package.json `start` is now `node ./server.mjs`. It needs dist/ (from npm run build) and reads src/server/nodeListener.mjs and src/server/policy.mjs at runtime, both of which are in any checkout. `compression` is now a dependency, so it is installed by npm ci on Railway. `npm start` after `npm run build` on a fresh checkout should work but has NOT been run (I was not allowed to build). `npm run preview` is unchanged. Known limitation: the exported adapter handler builds its fallback request origin with the config port (4321) rather than the runtime PORT. That only matters for Host headers that are not in allowedDomains.
+
+INTEGRATOR CHECKS after `npm run build`:
+1. `node /tmp/claude-0/s/211289017676/scratchpad/build/server/check-listener.mjs` (no build or DB needed)
+2. `PORT=4399 HOST=127.0.0.1 npm start` (or `PORT=4399 HOST=127.0.0.1 node server.mjs`)
+3. `bash /tmp/claude-0/s/211289017676/scratchpad/build/server/check-production.sh http://127.0.0.1:4399`
+check-production.sh covers: br/gzip on HTML, CSS, JS and JSON; immutable /_astro; security headers on static files; CSP headers; HSTS via X-Forwarded-Proto; video and og cache lifetimes, with no cache lifetime on a /video 404; video Range 206 and no compression; slash and Wix redirects; 404 noindex; every emitted /_image returns 200, while oversized, avif and q= requests return 400; a 300 KB chunked body is refused; the chat response is not compressed.
+Also check by eye that chat replies still stream token by token in production.
+
+FOR book.ts OWNER: import { json, fail, callUs, bodyTooLarge } from '../../server/http' and delete the local copies. Before request.text(), add `const tooLarge = bodyTooLarge(request, MAX_BODY_BYTES); if (tooLarge) return tooLarge;`. The adapter now caps every body at 128 KB, so the 10 KB check no longer buffers unbounded input.
+
+FOR chat.ts / server/chat.ts OWNER: use json and contactLine from src/server/http.ts. Its NO_FORM_REPLY can use callUs.
+
+FOR admin pages OWNER: import ClassInput from src/server/schemas.ts in admin/schedule.astro, and AnnouncementInput (plus ANNOUNCEMENT_MAX) in admin/announcement.astro, instead of their local copies. content.ts now validates stored rows with the same schemas, so the copies must not drift.
+
+FOR review.ts (owner): its handlers have no try/catch (organisation-api-boundaries b).
+
+FOR Base.astro / 404.astro OWNER (standards-05c): add a `noindex` prop. When it is true, render <meta name=robots content=noindex> and omit the canonical tag. Pass it from 404.astro along with its own description. The X-Robots-Tag noindex header is already sent on every 404.
+
+FOR [slug].astro and booking/[token].astro: they use Astro.rewrite('/404'). canonical.ts exempts /404, so no change is needed.
+
+FOR VideoHero.astro OWNER (standards-08): put `<source src="/video/mra-reel.av1.v1.mp4" type='video/mp4; codecs="av01.0.05M.08"'>` before the existing H.264 source. It is 3.5 MB vs 5.5 MB at the same 720x1280 quality. Browsers without AV1 (older iPhones) skip it and fall back to H.264. Also consider skipping autoplay when navigator.connection?.effectiveType is slow-2g, 2g or 3g. If the H.264 file is renamed to mra-reel.v1.mp4, the server caches it for a year (any *.vN.* under /video/ is treated as immutable); unversioned names get one day.
+
+IMAGES: when a component asks <Image>/getImage for a new width, add it to RENDER_WIDTHS in src/server/images.ts, or /_image returns 400 (logged as `[image] refused`). Only WebP output is allowed. Photos must live in src/assets.
+
+CSP ENFORCEMENT (what must change first): the inline scripts in production HTML, measured on 4520, are:
+- Base.astro theme bootstrap (every page)
+- the hero 'decided before layout' classic script (home)
+- BeltIntro's 43 KB classic script (home)
+- the Astro-inlined module scripts: Header menu, VideoHero, ScheduleTable, LineageScroll, MapEmbed, ThemeSwitcher, marquee
+JSON-LD is not executed and needs no change. Options: enable Astro's security.csp (it hashes the scripts it renders and emits a <meta> policy; keep our header for frame-ancestors and report-uri), or move each script to an external module. style= attributes (29 on home) keep 'unsafe-inline' for style-src. Turnstile and the Google map iframe are already allowed. Then copy contentSecurityPolicy into the enforced header in src/server/policy.mjs. Watch the `[csp]` lines in the Railway log for a few days first.
+
+HANDOFF.md should mention: server.mjs is the start entry; the /api/csp-report endpoint; RENDER_WIDTHS; ALLOW_INDEXING=true now also redirects markramosacademy.com and *.up.railway.app to www (not /api/*), so set up the bare domain on Railway as a second domain as LAUNCH.md says, and it will 301.
+
+**Could not verify:**
+
+Nothing that only exists in production was run, because I could not build or start servers: compression and static-file headers in the real dist, the adapter's chunked-body limit, the in-memory /_image cache, and the /_astro href matching in the build (it matched in dev, and the hashed names on 4520 have the shape the glob metadata produces). Those are covered by check-production.sh, which has not been run. I could not see the dev server's console, so the `[csp]` and `[image]` log lines were not seen there. The CSP endpoint answered 204. The content.ts fallback was tested only with a fake database, not by breaking the local test DB, because direct DB access was denied. Turnstile under the report-only policy was not tested (it is not configured locally). AV1 playback was checked only in Chromium, not on Safari or iOS devices.
+
+### Programs and schedule pages (`build:programs`): finished
+
+**Finished items:** `pages-a-programs-index-uneven`, `pages-a-program-hero`, `pages-a-program-classtimes`, `pages-a-schedule-phone`, `pages-a-schedule-desktop`, `pages-a-schedule-copy`, `research-bookable-schedule`, `interaction-09`, `research-phone-schedule-today-first`, `research-kids-page-for-parents`, `standards-11`
+
+**Files changed:** `src/components/ScheduleTable.astro`, `src/pages/schedule.astro`, `src/pages/programs/index.astro`, `src/pages/programs/[slug].astro`, `src/server/classLinks.ts (new)`, `src/lib/schedule-display.ts (new)`, `src/components/ui/Timeline.astro (new)`
+
+**Skipped / waiting on the owner:**
+
+- `research-kids-page-for-parents (ages)`: Owner question: what age range do the kids classes take, and are they split into age groups (for example 4–6 and 7–13)? No age is shown until he answers. The data engineer should add an optional `ages?: string` to Program and leave it unused until then.
+- `research-kids-page-for-parents (parent FAQ answers)`: Owner question: answers to parent FAQs such as the minimum starting age, a shy child and loaner gear. Only the existing 'Is jiu-jitsu safe for my child?' entry can be tagged now.
+- `research-bookable-schedule part 3 / interaction-09 part 2`: The free-week.astro form reading ?who and ?slot belongs to the booking engineer. Today on 4540 the links land on /free-week/ with nothing preselected, so the booking still works but the visitor has to choose again.
+- `pages-a-program-classtimes ('Ask in the chat' button)`: ChatWidget has no public way to open it (no hook or event), so I did not add a dead button. See notes.
+- `pages-a-program-hero (programs.ts eyebrow split)`: programs.ts is not mine. I build the parallel eyebrow from `audience` with programEyebrow(), which needs no data change.
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+NEW FILES (I created them; they are not in anyone's owned list):
+- src/server/classLinks.ts: classBookings(classes, now) returns c => {href, date, when} | undefined. Also slotHref(slot), whoFor(program) and freeWeekHrefFor(program) ('/free-week/?who=child|adult').
+- src/lib/schedule-display.ts: audienceTag, splitClassName, programEyebrow, usualStyle.
+- src/components/ui/Timeline.astro: steps [{when?, title, text}].
+
+BOOKING ENGINEER: links are /free-week/?who=adult|child&slot=YYYY-MM-DDTHH:MM, where the slot value matches the radio value `${date}T${start}` exactly. Program heroes send only ?who=. Today on 4540 nothing is preselected yet.
+
+HOME PAGE (index.astro) OWNER: ScheduleTable keeps working with no props. It now has pressable bookable classes, Monday-first columns on desktop, today-first order below lg, and controls hidden without JS. For the 'Next classes' phone list from research-phone-schedule-today-first, use <ScheduleTable phoneView="next" />. Below md it shows the next 6 bookable classes plus a 'See the full week' button, and hides the grid and chips. The existing 'Open the full schedule' link then repeats that button on phones; consider md-only for it.
+
+DESIGN ENGINEER (global.css): the .photo-box.photo-flow rule is now unused anywhere and can be deleted. The sticky day picker uses z-(--z-raise) so it sits over the pressable class boxes. If you would rather have a named --z-sticky token, add it and I will switch.
+
+DATA ENGINEER:
+- Add `programs?: ProgramSlug[]` to Faq and tag 'Is jiu-jitsu safe for my child?' with ['kids']. [slug].astro already renders tagged entries with FAQPage JSON-LD.
+- Add `ages?: string` to Program, left unused until the owner gives the range.
+- Consider moving the kids first-class steps (in [slug].astro frontmatter, built from firstVisit and programs data) into firstVisit.ts.
+
+FIRST-CLASS OWNER: ui/Timeline.astro is the same markup as the /first-class/ 'What happens' list. Switch to <Timeline steps={timeline} class="mt-8" /> to drop the duplicate.
+
+CHATWIDGET OWNER: if you expose a way to open the chat (for example window.mraOpenChat() or a [data-open-chat] button hook), program pages with no class times could offer 'Ask in the chat'.
+
+COACHES PAGE OWNER: ?coach=<slug> now works on /schedule/. It filters to that coach's classes and shows 'Showing Darwin's classes.' with a 'Show all classes' button. Each class row also says 'with {firstName}'. /programs/<slug>/ 'Taught by' links to /coaches/#<slug>, so the articles need id={coach.slug}.
+
+**Could not verify:**
+
+I did not run npm run build or astro check, so there was no type check. The free-week preselection end to end is not checked: that form does not read the parameters yet. I did not test touch devices or a real screen reader; I checked aria and sr-only text in the DOM, and axe reports zero violations on /schedule/ (plus ?program=kids and ?coach=darwin), /programs/, adults, kids and judo at 390 and 1440. Themes other than the default were not screenshotted. I did not look at 820 for the program pages (only /schedule/ and /programs/ at 820). Reduced motion relies on the global pressable rules; I did not emulate it.
+
+### Home page (`build:home`): finished
+
+**Finished items:** `pages-a-hero-pause-overlap`, `interaction-08`, `pages-a-home-length-schedule`, `pages-a-home-programs-grid`, `pages-a-stats-strip`, `pages-a-map-card`, `pages-a-lineage-length`, `pages-a-button-groups-phone`, `research-reviews-above-lineage`, `research-inside-the-academy-gallery`, `organisation (handover items in my files)`
+
+**Files changed:** `src/pages/index.astro`, `src/components/examples/VideoHero.astro`, `src/components/examples/LineageScroll.astro`, `src/components/Lineage.astro`, `src/components/Reviews.astro`, `src/components/MapEmbed.astro`, `src/components/home/NextClasses.astro`, `src/components/home/ValuesMarquee.astro`, `src/components/home/PlayPauseIcon.astro`, `src/components/home/PhotoStrip.astro`, `src/components/home/RatingLink.astro`
+
+**Skipped / waiting on the owner:**
+
+- `interaction-17`: The lead said to skip it: the owner wants things solid, and a scroll reveal can be added later if he asks.
+- `pages-a-home-programs-grid (part 3: Judo photo)`: Needs the owner. The Judo card's empty-mats photo is set in programs.ts (data engineer's file), and no real Judo photo exists. Reusing another program's photo would repeat it in the same grid. Question for the owner: can you send a photo of a Judo class or throw practice? (Also still open, HANDOFF item 9: keep the Judo and Competition programs at all, given they have no classes on the timetable?)
+- `pages-a-map-card (static map image)`: Needs the owner. A pre-rendered OpenStreetMap picture needs a tile export (no network route was set up for it) and an attribution decision, and the audit notes the owner may prefer no image. I drew a street grid as decoration instead. Question for the owner: do you want a real map picture (OpenStreetMap, with credit) in place of the drawn grid?
+- `research-reviews-above-lineage (quotes, review URL)`: Needs the owner. Real quotes need the owner's permission and text (HANDOFF item 10), and pointing 'Read the reviews' at the Google review list (plus a 'Members: leave a review' writereview link) needs the Google Business Profile place ID. Questions: can you send 3 Google reviews we may quote (first name + last initial, and whether they are a parent or a member since a year)? What is the Google Business Profile place ID? Is 5.0 still the rating?
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+BELTINTRO (owner-directed, lead please pass on): when an in-page # link is clicked while the intro is active, endNow() (hashchange) does an instant scrollTo(y - cut), and that cancels the browser's smooth scroll to the target. The page then lands near the top, not on the section. Measured: a mouse click on the hero's rating link ended at scrollY 128 with #reviews still 5,214px below. Keyboard use was fine, because Tab had already ended the intro. I worked around it only for my link: RatingLink.astro adds a one-time hashchange listener that runs after BeltIntro's and calls scrollIntoView on #reviews. The real fix belongs in BeltIntro: after endNow(), scroll to document.getElementById(location.hash.slice(1)). Then my workaround can be deleted.
+
+DESIGN ENGINEER (global.css):
+(1) Please add a shared .btn-row: flex, wrap, gap .75rem, and below 40rem each .btn becomes full width (flex 1 1 100%). Also add white-space: nowrap to .btn. index.astro uses the class string 'flex flex-wrap gap-3 max-sm:*:w-full' (const btnRow, marked TODO) until then. CtaBand.astro:20, programs/[slug].astro:26 and programs/index.astro:30 should use .btn-row; CtaBand's pair is still ragged on phones.
+(2) The global reduced-motion rule '.marquee [data-marquee-toggle]{display:none}' sits in a layer, so a component's own unlayered display rule beats it. ValuesMarquee hides its toggle itself for reduced motion. Worth knowing for any other component that styles [data-marquee-toggle].
+(3) A 'pause'/'play' pair in ui/Icon.astro could replace home/PlayPauseIcon.astro later. It is in home/ only because I may not edit ui/.
+
+DATA ENGINEER (photo-sizes.ts):
+(a) index.astro's head-coach section is now md:grid-cols-2, so halfColumn's min-width should become 768px (its comment says so). Measure at 820: about 370px.
+(b) Below 640px programCard is now a 112px thumbnail (the row layout), so its last value should be about 112px, not 100vw. As it is, phones download the 1200w file.
+(c) Please add stripTile: '(min-width: 640px) 360px, 80vw' for home/PhotoStrip.astro. It is a local const there, marked TODO.
+(d) programs.ts judo photo ('mats') is the weakest image. Swap it if the owner sends a better one.
+
+BOOKING ENGINEER: home links are /free-week/?who=child|adult&slot=YYYY-MM-DDTHH:MM, built from upcomingSlots. Kids classes give who=child, everything else who=adult. I checked that the slot is preselected.
+
+LEAD: home section order is now hero, values strip, credentials, programs, Inside the academy, three steps, next classes, head coach, reviews, lineage, FAQ, find us, CTA. Same-colour neighbours are separated by border-t lines (strip, lineage, FAQ). MapEmbed's default class changed to 'min-h-72 sm:aspect-[4/3]', and it no longer shows the address or an 'Open in Google Maps' button, because both pages that use it (home, /contact/) show those next to it. /contact/ was checked at 1440. LineageScroll's shorter track also applies on /coaches/. The lead's snapshot commit d152daf already contains most of my files. Only the last LineageScroll media-query tweak (min-width: 1024px written as width >= 64rem) is uncommitted.
+
+**Could not verify:**
+
+I could not see the standard variant (SITE_VARIANT not 'interactive'): the dev server runs interactive and I may not restart it. That leaves unseen in a browser: the photo hero (tagline highlight, button row, RatingLink), the static Lineage.astro (BeltBar, lineage.ts data, and whether the full-width 'Book my free week' button wraps to two lines in its 1/6 column at lg), and the two-photo strip. They compile, because the dev server compiles the whole file, but they were not rendered. Not tested in real Safari/iOS or Firefox. The AV1 choice and the slow-connection rule were only exercised in Chromium (it picked AV1); the H.264 fallback path after an AV1 error was not triggered. The tick-by-tick wheel test was synthetic Playwright wheel events, not real trackpad momentum. axe was run on the home page only (0 violations in classic, sky and electric at 390 and 1440), not on /contact/ or /coaches/, which also use my changed components. I looked at /contact/ only at 1440 for the new map placeholder. The theme switcher (preview only) covers the hero rating line on phones; it is removed at launch.
+
+### Booking (`build:booking`): finished
+
+**Finished items:** `pages-b-form-errors`, `interaction-05`, `interaction-06`, `pages-b-slot-labels`, `pages-b-form-flow`, `pages-b-form-nodb`, `pages-b-booking-page`, `interaction-15`, `interaction-12`, `organisation-booking-rules-shared`, `lead-note: ?who= / ?slot= links`, `book.ts server helpers`
+
+**Files changed:** `src/lib/booking-rules.ts`, `src/pages/free-week.astro`, `src/pages/booking/[token].astro`, `src/pages/api/book.ts`, `src/server/bookingForm.ts`, `src/components/ChatWidget.astro`
+
+**Skipped / waiting on the owner:**
+
+- `pages-b-form-flow (d) wording`: Question for the owner: when 'Both of us' book, the booking holds one class. Does the free week cover both people, and should the other person book their own first class, or just come to any class that week? I used only factual wording ('One booking is one class. Kids classes are for your child; the other classes are for you.') and did not promise anything about the second person.
+- `pages-b-booking-page (c) copy`: 'Call us or come by to talk about membership' follows the decision that memberships are handled in person. The owner may want different wording.
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+STILL DUPLICATED (organisation-booking-rules-shared): (1) src/server/validation.ts still has its own literals: 60 max, the 3/17 age range, the phone regex with 10-15 digits, and messages such as 'Enter an age from 3 to 17.'. Its owner should build them from CHILD_AGE, NAME_MAX, EMAIL_MAX, PHONE_MAX, PHONE_CHARS, isPhoneWellFormed and FIELD_MESSAGES in src/lib/booking-rules.ts. (2) src/server/slots.ts still defines suitsAudience. Its owner should replace it with `export { suitsAudience } from '../lib/booking-rules'`; findSlot/upcomingSlots then use the shared one. bookingForm.ts already imports it from booking-rules. (3) The chat script keeps its own `type Who` and `WHO` array and the stage logic; I did not touch them, to avoid restructuring.
+ThemeSwitcher owner (design engineer, preview only): on /free-week/ step 2 on phones, the theme switcher (bottom-3, because the page has hideMobileBar) covers the Back button of the new pinned bar. Please lift it when `body:has([data-booking-bar][data-pinned])` matches, the same way ChatWidget now does (bottom-20).
+global.css owner: the [aria-invalid] field style lives scoped in free-week.astro and as :global in ChatWidget. If you want one rule in global.css (`.field :is(input,select)[aria-invalid='true'] { border-color: var(--brand-text); box-shadow: inset 4px 0 0 var(--brand-text); }`), tell me and I will drop both local copies. The pinned bar uses z-index var(--z-raise); there is no dedicated sticky-bar token.
+classLabel() and FREE_WEEK_PERKS live in src/lib/booking-rules.ts. emailTemplates.ts, ics.ts and the admin views should use classLabel({name, style}) so every label matches. The data owner can move FREE_WEEK_PERKS into src/data if they prefer copy to live there.
+FormSlot (bookingForm.ts, /api/slots, chat 'form' event) now has a `label` field.
+/free-week/ reads ?who= and ?slot= exactly as classLinks.ts and NextClasses.astro build them; no change is needed on their side.
+On the dev server I made three test bookings (mra-adult/child/both-<stamp>@example.com); the adult one was then canceled.
+
+**Could not verify:**
+
+No type check: `astro check` needs @astrojs/check, which is not installed, and I was not allowed to install it. The pages compiled and ran on the dev server with no page errors. The no-database 'Book by phone' view was not rendered, because the dev server has a database. Not tested: a real iPhone or iOS keyboard with the sticky bar; Turnstile; the Google Calendar link opening in a real Google account. The DST conversion uses academyToUtc, and I checked one EST date only. Six themes were not checked one by one; the new styles use only tokens. The chat's in-conversation form from an assistant reply was not tested, only the form opened from the Home tab.
+
+### Info pages (`build:info`): NOT FINISHED
+
+### Integration (`integrate`): NOT FINISHED
+
+### Support agents (started 15:58 UTC to take unowned work)
+
+Two extra Opus agents were started at 15:58 UTC, at the owner's request, on work no build agent owned.
+
+#### Support agent A: owner's data answers and icons — finished 16:00 UTC
+
+Files changed:
+- `src/data/coaches.ts`: Darwin's `honors` is now `[]` (the field and the `Coach` type are unchanged). His bio is one paragraph in the owner's words only: "Darwin is a very active competitor, winning at some of the biggest tournaments in the world, such as IBJJF Worlds, the ADCC Trials and the Pans, as well as local tournaments." The old bio's "purple belt" and "teaches the morning classes" were dropped from the bio; both still show through his rank line and role. Stale header comment and podium-photo comment updated; a note says the owner gave no surname.
+- `src/data/programs.ts`: only the kids program comment (it used "Ages 4 to 13" as a fill-in example; now says the site states no age range). Visible text was already "For kids. No experience needed."
+- `src/data/faqs.ts`: "minimum ages" removed from the TODO; note added to state no kids age range.
+- `public/favicon.ico` (new, 960 bytes): 16/32/48 px PNG-in-ICO made from `favicon.svg` with sharp from existing `node_modules`. Script (scratchpad, not kept): `support/icons/make-ico.mjs`.
+- `site.ts`, `firstVisit.ts`, `site.webmanifest`: checked, no change needed.
+
+Checked by the agent:
+- `src/pages/coaches.astro:84` wraps the "Competition honors" heading in `coach.honors.length > 0`; on the dev server the heading appears once (Mark's) and "World League" is gone.
+- `src/server/chat.ts:152` adds the honours line only when the list is non-empty, so the chat assistant gets the new bio and no results. The /coaches/ JSON-LD `award` uses Mark's honours only.
+- No parking or entrance mention anywhere in `src` or `public` (`first-class.astro:21` "A coach will meet you at the door" is a welcome, left as is).
+- Icons: `og.png` 1200x630, `apple-touch-icon.png` 180, `icon-192.png`, `icon-512.png` correct and look right; `site.webmanifest` valid and its icons exist; `Base.astro:110-112` links svg icon, apple-touch icon and manifest; `og:image` set with sizes.
+
+Left open by the agent, with the lead's action:
+1. `src/data/photos.ts` Darwin alt text named the event, year and gold medal. FIXED by the lead after the report: alt is now "Darwin on the top step of a competition podium".
+2. STILL OPEN: the booking form accepts a child's age from 3 to 17 only (`src/lib/booking-rules.ts:13` `CHILD_AGE = { min: 3, max: 17 }`, message at `:59`, `src/server/validation.ts:63-66` "Enter an age from 3 to 17.", min/max on the age field in `ChatWidget.astro:292` and `free-week.astro`). That is a stated kids range, which the owner said he is not sure of, and it overlaps the adult "Ages 14 and up". Needs a decision: keep as a loose sanity check with a neutral message ("Enter the child's age."), or ask the owner for the real range. Booking logic; do it after the booking agent's files are settled.
+3. OPTIONAL: add `<link rel="icon" href="/favicon.ico" sizes="32x32" />` just before `Base.astro:110`. Browsers fetch `/favicon.ico` on their own, so not required.
+4. Cosmetic: the red on `og.png`'s belt bar is slightly darker than the icon red (#e10600).
+
+Not verified by the agent: no `astro check`/`tsc`; chat replies not tested live (only read the code path).
+
+#### Support agent B: the four Google reviews — STILL RUNNING at the time of this update
+
+Brief: new `src/data/reviews.ts`; rework `src/components/Reviews.astro`; all four reviews (Wilbert Batista, Mina Ibrahim, Dayana Jovel, Jansel Zamora; full names; whole sentences only, no word changed) on the home page; Dayana Jovel's on the kids program page. May edit only: `src/data/reviews.ts`, `src/components/Reviews.astro`, `src/components/home/RatingLink.astro`, the reviews section of `src/pages/index.astro`, the kids program page.
+
+
+<!-- AGENT-LOG-END -->
