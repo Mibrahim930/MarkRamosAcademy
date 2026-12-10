@@ -1,0 +1,171 @@
+---
+// "Inside the academy": a row of real photos of the room and the people in
+// it, so a nervous beginner can see the mats and the size of the group
+// before they come. It swipes on phones (scroll snap), and from lg up has
+// Back / Next buttons that move one photo at a time; the row itself can also
+// be scrolled with the keyboard (it takes focus). The last tile leads to the
+// academy's Instagram for more.
+//
+// Pass only photos the page does not already show, so the strip adds
+// something. The originals are 768 to 1024 px wide; the tiles are drawn no
+// wider than 360 px, so they are never blown up past their size.
+import PhotoSlot from '../PhotoSlot.astro';
+import ExternalLink from '../ui/ExternalLink.astro';
+import Icon from '../ui/Icon.astro';
+import { getPhoto, type PhotoId } from '../../data/photos';
+import { site } from '../../data/site';
+
+interface Props {
+  photos: PhotoId[];
+}
+const { photos } = Astro.props;
+// The caption is the photo's own description; screen readers already hear
+// it as the image's alt text, so the visible copy is hidden from them.
+const tiles = photos.map((id) => ({ id, caption: getPhoto(id)!.alt }));
+
+// The width each tile is drawn at: 80% of the screen on phones, 360 px from sm.
+// TODO(data): move to src/lib/photo-sizes.ts as `stripTile`.
+const tileSizes = '(min-width: 640px) 360px, 80vw';
+
+const uid = `strip-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section class="section border-t border-line" aria-labelledby={`${uid}-title`} data-strip>
+  <div class="wrap">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="eyebrow text-muted">The room</p>
+        <h2 id={`${uid}-title`} class="mt-3 text-5xl sm:text-7xl">Inside the academy</h2>
+      </div>
+      <div class="hidden gap-2 lg:flex">
+        <button type="button" class="strip-step tap" aria-controls={`${uid}-row`} data-strip-prev>
+          <Icon name="arrow-right" class="h-5 w-5 rotate-180" />
+          <span class="sr-only">Previous photo</span>
+        </button>
+        <button type="button" class="strip-step tap" aria-controls={`${uid}-row`} data-strip-next>
+          <Icon name="arrow-right" class="h-5 w-5" />
+          <span class="sr-only">Next photo</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id={`${uid}-row`}
+    class="strip-row mt-8"
+    tabindex="0"
+    role="region"
+    aria-label="Photos from inside the academy"
+    data-strip-row
+  >
+    <ul class="strip-list">
+      {
+        tiles.map((t) => (
+          <li class="strip-tile">
+            <figure class="m-0">
+              <PhotoSlot photo={t.id} class="aspect-[4/3] border-2 border-ink" sizes={tileSizes} />
+              <figcaption class="mt-3 text-sm text-muted" aria-hidden="true">
+                {t.caption}
+              </figcaption>
+            </figure>
+          </li>
+        ))
+      }
+      <li class="strip-tile">
+        <ExternalLink
+          href={site.social.instagram}
+          class="card-link on-hero flex aspect-[4/3] flex-col justify-between bg-hero p-6 text-hero-ink"
+        >
+          <span class="block">
+            <span class="eyebrow hero-muted block">Instagram</span>
+            <span class="mt-3 block font-display text-4xl leading-none uppercase">See more on Instagram</span>
+          </span>
+        </ExternalLink>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .strip-step {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border: 2px solid var(--ink);
+  }
+  .strip-step:disabled {
+    cursor: default;
+    border-style: dashed;
+    color: var(--muted);
+    border-color: var(--muted);
+    background-image: none;
+  }
+
+  /* The row bleeds to the screen edge but its first tile lines up with the
+     page's content column (.wrap: max-w-6xl, px-5 / sm:px-8). */
+  .strip-row {
+    --strip-inset: max(1.25rem, (100vw - 72rem) / 2 + 1.25rem);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--strip-inset);
+    scrollbar-width: thin;
+    /* Room for the focus ring and the Instagram tile's raised block. */
+    padding-block: 0.5rem 1.5rem;
+  }
+  @media (width >= 40rem) {
+    .strip-row {
+      --strip-inset: max(2rem, (100vw - 72rem) / 2 + 2rem);
+    }
+  }
+  .strip-row:focus-visible {
+    outline-offset: -3px;
+  }
+  .strip-list {
+    display: flex;
+    gap: 1rem;
+    width: max-content;
+    padding-inline: var(--strip-inset);
+  }
+  .strip-tile {
+    width: 80vw;
+    scroll-snap-align: start;
+  }
+  @media (width >= 40rem) {
+    .strip-tile {
+      width: 360px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .strip-row {
+      scroll-behavior: smooth;
+    }
+  }
+</style>
+
+<script>
+  // Back / Next move the row by one tile and switch off at either end.
+  for (const strip of document.querySelectorAll<HTMLElement>('[data-strip]')) {
+    const row = strip.querySelector<HTMLElement>('[data-strip-row]');
+    const prev = strip.querySelector<HTMLButtonElement>('[data-strip-prev]');
+    const next = strip.querySelector<HTMLButtonElement>('[data-strip-next]');
+    if (!row || !prev || !next) continue;
+
+    const step = () => {
+      const tile = row.querySelector<HTMLElement>('li');
+      const gap = parseFloat(getComputedStyle(tile?.parentElement ?? row).columnGap) || 0;
+      return (tile?.offsetWidth ?? row.clientWidth) + gap;
+    };
+    const update = () => {
+      const max = row.scrollWidth - row.clientWidth;
+      prev.disabled = row.scrollLeft <= 1;
+      next.disabled = row.scrollLeft >= max - 1;
+    };
+    prev.addEventListener('click', () => row.scrollBy({ left: -step() }));
+    next.addEventListener('click', () => row.scrollBy({ left: step() }));
+    row.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  }
+</script>

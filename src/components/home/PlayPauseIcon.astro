@@ -1,0 +1,32 @@
+---
+// The pause / play glyph shared by the home page's two pause buttons (the
+// hero video and the values strip), so both read as the same kind of control.
+// It shows "pause" (two bars) until an ancestor carries data-paused, then
+// "play" (a triangle). The shape, not a colour, shows the state.
+// Decorative: the button's own text names the action.
+---
+
+<span class="ppi" aria-hidden="true">
+  <svg class="ppi-pause" viewBox="0 0 12 14" focusable="false"><path d="M0 0h4v14H0zM8 0h4v14H8z" /></svg>
+  <svg class="ppi-play" viewBox="0 0 12 14" focusable="false"><path d="M1 0l11 7-11 7z" /></svg>
+</span>
+
+<style>
+  .ppi {
+    display: inline-grid;
+    flex: none;
+  }
+  .ppi svg {
+    grid-area: 1 / 1;
+    width: 12px;
+    height: 14px;
+    fill: currentColor;
+  }
+  .ppi-play,
+  :global([data-paused]) .ppi-pause {
+    display: none;
+  }
+  :global([data-paused]) .ppi-play {
+    display: block;
+  }
+</style>

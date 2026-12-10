@@ -1,0 +1,32 @@
+---
+// A numbered run of steps on a brand-colored rail: a small eyebrow ("15
+// minutes before"), an Anton title and a line of text per step. The look of
+// the /first-class/ "What happens" list, so the kids page's "Your child's
+// first class" matches it. Informational: nothing here is pressable.
+//
+//   <Timeline steps={[{ when: 'Start of class', title: 'Warm up', text: '...' }]} />
+interface Step {
+  /** Small label above the title; the step number is used when left out. */
+  when?: string;
+  title: string;
+  text: string;
+}
+interface Props {
+  steps: Step[];
+  class?: string;
+}
+const { steps, class: className } = Astro.props;
+---
+
+<ol class:list={['border-l-4 border-brand', className]}>
+  {
+    steps.map((step, i) => (
+      <li class="relative pb-8 pl-6 last:pb-0">
+        <span class="absolute -left-[10px] top-1.5 h-4 w-4 bg-brand" aria-hidden="true" />
+        <p class="eyebrow text-muted">{step.when ?? `Step ${i + 1}`}</p>
+        <h3 class="mt-1 text-3xl">{step.title}</h3>
+        <p class="mt-2 text-muted">{step.text}</p>
+      </li>
+    ))
+  }
+</ol>

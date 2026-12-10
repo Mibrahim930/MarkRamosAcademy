@@ -1,9 +1,26 @@
 ---
+// The home page's social proof: the Google rating, then what members say.
+// The hero's rating line links here (#reviews).
+//
+// Until the owner supplies real quotes (with permission), the boxes are
+// summaries of what members mention most in public reviews, worded by us
+// and labelled as such: never present them as quotations. When quotes
+// arrive, fill `quotes` below; each renders as a <figure> with the quote,
+// the member's first name and last initial, and who they are.
+import ExternalLink from './ui/ExternalLink.astro';
 import { site } from '../data/site';
 
-// What members mention most in public reviews. These are summaries, not
-// quotations. Swap in real quotes (with permission) from the academy's
-// Google reviews when available; see docs/LAUNCH.md.
+interface Quote {
+  quote: string;
+  /** First name and last initial: "Maria S." */
+  name: string;
+  /** "Parent of a kids student", "Member since 2019". */
+  role: string;
+}
+
+// Empty until the owner sends real reviews (HANDOFF open item 10).
+const quotes: Quote[] = [];
+
 const themes = [
   {
     title: 'Coaching that knows its craft',
@@ -20,28 +37,57 @@ const themes = [
 ];
 ---
 
-<section class="section bg-surface">
+<section id="reviews" class="section" aria-labelledby="reviews-title">
   <div class="wrap">
     <div class="flex flex-wrap items-end justify-between gap-6">
       <div>
         <p class="eyebrow text-muted">What members say</p>
-        <h2 class="mt-3 text-5xl sm:text-6xl">Rated {site.rating.value} on {site.rating.source}</h2>
+        <h2 id="reviews-title" class="mt-3 text-5xl sm:text-6xl">Rated {site.rating.value} on {site.rating.source}</h2>
+        <p class="mt-4 text-2xl leading-none tracking-widest text-brand-text">
+          <span aria-hidden="true">★★★★★</span>
+          <span class="sr-only">{site.rating.value} out of 5 stars</span>
+        </p>
       </div>
-      <a class="btn btn-outline" href={site.mapsUrl} target="_blank" rel="noopener">Read the reviews</a>
+      <ExternalLink href={site.mapsUrl} class="btn btn-outline max-sm:w-full">Read the reviews</ExternalLink>
     </div>
-    <p class="mt-4 text-2xl tracking-widest">
-      <span aria-hidden="true">★★★★★</span>
-      <span class="sr-only">{site.rating.value} out of 5 stars</span>
-    </p>
-    <ul class="mt-8 grid gap-4 md:grid-cols-3">
-      {
-        themes.map((t) => (
-          <li class="border border-line bg-bg p-6">
-            <h3 class="text-2xl">{t.title}</h3>
-            <p class="mt-3 text-muted">{t.text}</p>
-          </li>
-        ))
-      }
-    </ul>
+
+    {
+      quotes.length ? (
+        <ul class="mt-10 grid gap-4 md:grid-cols-3">
+          {quotes.map((q) => (
+            <li class="card flex">
+              <figure class="flex flex-col p-6">
+                <p class="tracking-widest text-brand-text" aria-hidden="true">
+                  ★★★★★
+                </p>
+                <blockquote class="mt-3 flex-1 text-lg">
+                  <p>“{q.quote}”</p>
+                </blockquote>
+                <figcaption class="mt-5 border-t border-line pt-4">
+                  <span class="block font-semibold">{q.name}</span>
+                  <span class="block text-sm text-muted">
+                    {q.role} · on {site.rating.source}
+                  </span>
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <p class="mt-10 text-sm font-semibold uppercase tracking-widest text-muted">
+            What members mention most, in our words
+          </p>
+          <ul class="mt-4 grid gap-4 md:grid-cols-3">
+            {themes.map((t) => (
+              <li class="card border-t-4 border-t-brand p-6">
+                <h3 class="text-2xl">{t.title}</h3>
+                <p class="mt-3 text-muted">{t.text}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
   </div>
 </section>

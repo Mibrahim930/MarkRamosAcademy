@@ -13,9 +13,10 @@
 // to its class list when a slot has gone (a page left open past class time).
 import type { ProgramSlug } from '../data/programs';
 import { cta } from '../data/site';
-import { dayNames, formatTime, type ClassSlot } from '../data/schedule';
+import { dayNames, type ClassSlot } from '../data/schedule';
 import { upcomingSlots } from './slots';
 import { academyParts, addDays, weekdayOf } from './time';
+import type { Slot } from './types';
 
 /** The free-week form's "who" answer for a program. */
 export const whoFor = (program: ProgramSlug) => (program === 'kids' ? 'child' : 'adult');
@@ -23,12 +24,17 @@ export const whoFor = (program: ProgramSlug) => (program === 'kids' ? 'child' : 
 /** /free-week/ with "who" preselected: the program pages' main button. */
 export const freeWeekHrefFor = (program: ProgramSlug) => `${cta.freeWeekHref}?who=${whoFor(program)}`;
 
+/** The booking link for one bookable date of a class. */
+export const slotHref = (s: Pick<Slot, 'program' | 'date' | 'start'>) =>
+  `${cta.freeWeekHref}?who=${whoFor(s.program)}&slot=${s.date}T${s.start}`;
+
 export interface ClassBooking {
   href: string;
   /** The date booked, 'YYYY-MM-DD' in academy time. */
   date: string;
-  /** "Book Kids Class, Thursday December 17, 4:30pm, as your free first class". */
-  label: string;
+  /** "Thursday, December 17": which week's class the link books, for screen
+   *  readers (the timetable itself only shows weekdays). */
+  when: string;
 }
 
 const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
@@ -45,9 +51,9 @@ export function classBookings(classes: ClassSlot[], now: Date = new Date()) {
     const key = `${weekdayOf(s.date)}|${s.start}|${s.name}`;
     if (next.has(key)) continue; // slots come soonest first
     next.set(key, {
-      href: `${cta.freeWeekHref}?who=${whoFor(s.program)}&slot=${s.date}T${s.start}`,
+      href: slotHref(s),
       date: s.date,
-      label: `Book ${s.name}, ${dayNames[weekdayOf(s.date)]} ${monthDay(s.date)}, ${formatTime(s.start)}, as your free first class`,
+      when: `${dayNames[weekdayOf(s.date)]}, ${monthDay(s.date)}`,
     });
   }
   return (c: Pick<ClassSlot, 'day' | 'start' | 'name' | 'trial'>): ClassBooking | undefined =>

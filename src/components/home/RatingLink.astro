@@ -1,0 +1,13 @@
+---
+// The hero's "★★★★★ Rated 5.0 on Google" line, as a link down to the reviews
+// section (Reviews.astro, #reviews). Used by both home page heroes. The
+// belt intro puts its curtain away when an in-page # link is followed.
+import { site } from '../../data/site';
+---
+
+<p class="mt-6 text-sm font-semibold uppercase tracking-widest">
+  <a href="#reviews" class="inline-flex min-h-11 flex-wrap items-center gap-x-3 no-underline">
+    <span aria-hidden="true">★★★★★</span>
+    <span class="link">Rated {site.rating.value} on {site.rating.source}</span>
+  </a>
+</p>
