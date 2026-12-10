@@ -1,4 +1,4 @@
-# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 16:10 UTC)
+# Handoff: site polish in progress (written 2026-12-10 15:50 UTC, last updated 16:16 UTC)
 
 Read this first, then `docs/HANDOFF.md` (the long-standing project handoff; parts of it are now
 out of date, see "Docs" below). This file is the state of the work that was under way when the
@@ -24,10 +24,10 @@ look over and give your final say, then coordinate the agents to complete the ta
 | Build stage 2, pages: programs and schedule | Done by agent, not reviewed |
 | Build stage 2, pages: home | Done by agent (about 15:52 UTC), not reviewed |
 | Build stage 2, pages: booking | Done by agent (about 16:05 UTC), not reviewed |
-| Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | RUNNING (started about 15:50 UTC) |
-| Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | NOT STARTED (starts by itself when the info agent ends, if the workflow run is still alive) |
+| Build stage 2, pages: info pages (coaches, first-class, contact, drop-in, privacy, 404, examples) | Done by agent (about 16:15 UTC), not reviewed |
+| Build stage 3, integration (build it, screenshot every page, fix clashes, regression checks) | RUNNING (started about 16:15 UTC) |
 | Support agent A: owner's data answers + favicon.ico | Done 16:00 UTC, not reviewed |
-| Support agent B: the four Google reviews | RUNNING |
+| Support agent B: the four Google reviews | Done 16:14 UTC; lead looked at the pictures, not yet shown to the owner in the built site |
 | Lead's own review of the result | Not done |
 | Owner's follow-ups (section 5) | Partly applied: see the table in section 5 |
 | Deploy | NOT deployed. The live preview is pinned to commit `31de28a` or earlier (before any polish work) |
@@ -46,7 +46,7 @@ compiles each page on request). Expect loose ends between files. The commits nam
 polish: work in progress snapshot" are raw agent output pushed only because a hook requires
 uncommitted work to be pushed; none is a reviewed state.
 
-### If the info agent or the integration agent was cut off
+### If the integration agent was cut off
 
 Check `git status` and `git log` for what landed. The info agent's files: `src/pages/coaches.astro`,
 `first-class.astro`, `contact.astro`, `drop-in.astro`, `privacy.astro`, `404.astro`,
@@ -138,7 +138,7 @@ Status of each answer (updated 16:10 UTC):
 | 2. Darwin: no accomplishments, short bio | Done in `coaches.ts` (support agent A); photo alt fixed by the lead. Not yet seen by the owner |
 | 3. No parking mention | Checked: none anywhere |
 | 4. Combine drop-in into the free week page | NOT STARTED (waits for the info agent, which is editing `drop-in.astro`; `free-week.astro` is now free) |
-| 5. Four Google reviews, full names, trimmed | Support agent B running |
+| 5. Four Google reviews, full names, trimmed | Done (home page, and Dayana Jovel's on the kids page). Exact text in `docs/audit/support-reports.md` |
 | 6. Keep lineage, video and colour switcher | Kept (nothing to do) |
 
 Full text, including the four Google reviews transcribed exactly: `docs/audit/owner-answers.md`.
@@ -241,7 +241,7 @@ intro's last three rewrites (section 7), comment mode, the polish work, the new 
 findings `organisation-docs-stale`, `standards-10` and `pages-b-launch-doc` list specifics.
 
 <!-- AGENT-LOG-START (generated; rerun scratchpad handoff/log.py or edit by hand) -->
-## 11. Agent log (updated 2026-12-10 16:00 UTC)
+## 11. Agent log (updated 2026-12-10 16:01 UTC)
 
 One entry per agent, added as each finishes. Each agent's complete report, item by item in its own words, is in `docs/audit/agent-reports.md` (JSON: `docs/audit/build-reports.json`). Below: what it finished (ids match `docs/audit/findings.json`), every file it changed, what it left for the owner, its notes for other agents, and what it could not verify. None of this has been built or reviewed by the lead unless section 2 says so.
 
@@ -559,7 +559,43 @@ On the dev server I made three test bookings (mra-adult/child/both-<stamp>@examp
 
 No type check: `astro check` needs @astrojs/check, which is not installed, and I was not allowed to install it. The pages compiled and ran on the dev server with no page errors. The no-database 'Book by phone' view was not rendered, because the dev server has a database. Not tested: a real iPhone or iOS keyboard with the sticky bar; Turnstile; the Google Calendar link opening in a real Google account. The DST conversion uses academyToUtc, and I checked one EST date only. Six themes were not checked one by one; the new styles use only tokens. The chat's in-conversation form from an assistant reply was not tested, only the form opened from the Home tab.
 
-### Info pages (`build:info`): NOT FINISHED
+### Info pages (`build:info`): finished
+
+**Finished items:** `pages-b-coaches-photos`, `research-connect-coaches-programs-classes`, `pages-b-contact`, `pages-b-dropin`, `research-dropin-practical`, `pages-b-404`, `pages-b-privacy`, `pages-b-first-class`, `pages-b-examples`, `standards-14`, `organisation-repeated-markup`, `research-getting-here`
+
+**Files changed:** `src/pages/coaches.astro`, `src/pages/contact.astro`, `src/pages/first-class.astro`, `src/pages/drop-in.astro`, `src/pages/404.astro`, `src/pages/privacy.astro`, `src/pages/examples.astro`, `src/components/coach/ClassRows.astro`
+
+**Skipped / waiting on the owner:**
+
+- `research-faq-gaps`: faqs.ts is not my file, and every answer needs the owner. Questions for the owner: (1) Is a loaner gi available? (2) Are there changing rooms and showers? (3) Is there a waiver, and when is it signed? (4) Can parents watch? This one is answered already, inside the kids safety FAQ. (5) Do women train here? (6) Does membership need a contract? (7) What happens if someone misses their booked first class? (8) Minimum age: the owner said 'not sure, state no age range', so leave it out. Data owner: optionally add `topic` and `home: true` fields to Faq; /first-class/ can then group the questions.
+- `research-dropin-practical (fee/waiver content)`: Questions for the owner: Is there a mat fee for visitors, or none, or 'ask at the desk' (it is a price, so check it against the no-prices decision)? Is there a waiver (sign on arrival, or a link)? Can visitors join the Sunday Open Mat, and which adult classes are open to them? Any gi colour or patch rules? The page shows the answers as soon as visitPolicy in drop-in.astro (or site.ts) is filled in.
+- `research-getting-here (nearby towns, storefront photo)`: Which nearby towns to name needs the owner (still an open question). A storefront photo also needs the owner. Parking and entrance: the owner said do not mention them.
+- `research-connect (who teaches which class)`: Shipped using coachFor()'s rule (Katherina kids, Darwin weekday mornings, Mark the rest), which matches HANDOFF section 2. Still for the owner: does Mark also teach mornings, and who runs the Sunday Open Mat? (Today the Open Mat shows on no coach.)
+- `pages-b-first-class (photo)`: Needs the owner: a photo of a coach welcoming one new adult student. I used team-with-kids, as the data engineer mapped it. kids-class shows a coach with one child, which fits 'welcomed' better but would read as a kids page.
+- `pages-b-examples (gate behind a flag)`: Not my files: config.ts / middleware.ts. The lead said keep it working; it stays reachable but noindexed and clearly marked. Recommended to the config owner: a SHOW_EXAMPLES flag (default false) with `if (!config.showExamples) return Astro.rewrite('/404')`.
+- `pages-b-contact (lowercase email)`: site.ts is the data engineer's. Setting site.email to 'markramosacademy@gmail.com' is a one-line change there.
+
+**Notes for the other agents (not all acted on; the integration agent must go through them):**
+
+OWNER ANSWERS (docs/HANDOFF-POLISH.md section 5) that touch my pages but need other files:
+- Darwin (coaches.ts, data owner): set honors to [] and replace his bio with the owner's sentence: "Darwin is a very active competitor and winning in some of the biggest tournaments in the world, like IBJJF Worlds, ADCC Trials, Pans, and other local tournaments." coaches.astro already hides 'Competition honors' when the list is empty.
+- Combine drop-in into free week: needs free-week.astro (booking owner), a /drop-in/ -> /free-week/ redirect (astro.config.mjs), the footer 'Drop-in visitors' link, sitemap.xml.ts, and any other links. drop-in.astro is ready to lift: the numbered 'How to visit' list, the 'Adult class times' card from getSchedule(), and the optional visitPolicy {fee?, waiver?} card. Its header comment records the decision. Once the redirect exists, delete drop-in.astro.
+
+FOR Base.astro OWNER (standards-05c): 404.astro now passes a description. Once Base has a `noindex` prop, add `noindex` to <Base> in 404.astro and examples.astro (examples already sends X-Robots-Tag).
+
+FOR site.ts OWNER: (1) site.email in lowercase. (2) Move 'About 12 miles from Manhattan, close to Routes 17, 46 and 80.' into site.ts (e.g. site.gettingHere). It is duplicated in contact.astro (const gettingHere, with a TODO) and in the drop-in hero intro. (3) A home for the drop-in policy (site.dropIn?: { fee?: string; waiver?: string }) to replace visitPolicy in drop-in.astro.
+
+FOR programs/[slug].astro OWNER: src/components/coach/ClassRows.astro renders the same pressable class rows as the program page's 'Class times' box (props: classes, showCoach, columns). The program page could use it instead of its inline copy; the lead may prefer to move it to src/components/ui/.
+
+FOR config/middleware OWNER: optional SHOW_EXAMPLES gate for /examples/ (see skipped). robots.txt could also Disallow /examples/ once ALLOW_INDEXING=true.
+
+PRE-EXISTING a11y: axe reports label-content-name-mismatch (best-practice, WCAG 2.5.3) on LineageExplore's Back/Next buttons (data-lxe-prev/next) on /examples/. It is identical on the pre-work build at 4520 and is in a component I do not own. Every other page I touched has zero axe violations at 390 and 1440.
+
+Footer: InfoClassHours and the cta.classTimes heading are not adopted yet. The footer still shows the old first-to-last hours (e.g. Tue 9:30am - 8:30pm), while /contact/ now shows the split blocks, so the two disagree until the footer is switched.
+
+**Could not verify:**
+
+I did not run `npm run build` or a type check (not allowed). Pages compile and render in the dev server (all 200; 404 for /nope/), but TypeScript strictness was not checked: in particular the narrowing on policyRows and `class:list` passed to PhotoSlot. I did not check Safari or a real iPhone (the container-unit sizing on the contact tiles has the same no-cqi fallback risk as ContactLines, but no @supports fallback; on old browsers the value simply stays 1.75rem and could overflow a very narrow tile). Screens at 820 were checked for coaches, contact and drop-in only. 1440 and 390 were checked for every page. I did not test all six themes; only token classes are used. I checked keyboard focus only through axe and the shared classes, not by tabbing through each page. ClassRows booking links depend on the live date: they were correct at test time.
 
 ### Integration (`integrate`): NOT FINISHED
 
@@ -590,9 +626,29 @@ Left open by the agent, with the lead's action:
 
 Not verified by the agent: no `astro check`/`tsc`; chat replies not tested live (only read the code path).
 
-#### Support agent B: the four Google reviews — STILL RUNNING at the time of this update
+#### Support agent B: the four Google reviews — finished 16:14 UTC; the lead looked at the phone and desktop pictures (classic theme) and they are clean
 
-Brief: new `src/data/reviews.ts`; rework `src/components/Reviews.astro`; all four reviews (Wilbert Batista, Mina Ibrahim, Dayana Jovel, Jansel Zamora; full names; whole sentences only, no word changed) on the home page; Dayana Jovel's on the kids program page. May edit only: `src/data/reviews.ts`, `src/components/Reviews.astro`, `src/components/home/RatingLink.astro`, the reviews section of `src/pages/index.astro`, the kids program page.
+Files changed:
+- `src/data/reviews.ts` (new): the single typed source. Each review: `id`, `name`, `stars: 5`, `quote` (whole sentences, original order), optional `context`. Exports `reviewSource = 'Google'` and `reviewsById()`.
+- `src/components/Reviews.astro` (rewritten; the home agent's "What members mention most, in our words" summary boxes are gone). Two variants: `section` (default; home page `#reviews`: eyebrow "Google reviews", heading "What members say", "Read more on Google" outline button, four cards, one column on phones, 2x2 on desktop) and `quote` (one card with a brand left border, for the kids page). Each review is a `figure` with stars plus sr-only "Rated 5 out of 5 stars", a `blockquote`, and a `figcaption` with the name and "Google review" ("Parent of a student" added for Dayana, taken from "My son" in her review). Uses only `.card`, `.btn btn-outline`, `.eyebrow`, `font-display` and theme tokens.
+- `src/components/home/RatingLink.astro`: the hero line "Rated 5.0 on Google" (from `site.rating`, which carries a "TODO: confirm" note) now reads "★★★★★ Five-star reviews on Google".
+- `src/pages/programs/[slug].astro`: import plus `<Reviews variant="quote" ids={['dayana-jovel']} class="mt-8 bg-bg" />` in the kids-only "For parents / Your child's first class" band, between the intro line and the "Book my free week" button.
+- `src/pages/index.astro`: no change (already renders `<Reviews />`).
+
+Exact text shown (whole sentences cut, no word changed; a script confirmed each sentence is an exact substring of `docs/audit/owner-answers.md`):
+- Wilbert Batista: "Training at Mark Ramos Academy has been an amazing experience. The instructors are knowledgeable, supportive, and truly care about helping everyone improve. Whether you’re a beginner or experienced, this is a great place to train."
+- Mina Ibrahim: "I wish I can give this gym more than 5 stars, honestly the best experience I’ve had at any MMA gym. Coach Mark is extremely helpful with developing students that are new to the sport while also maintaining development for more experienced athletes. He goes above and beyond with staying after class to share any knowledge and showing up to all his students competitions to help out in any way."
+- Dayana Jovel: "My son has been going to Marks Ramos Academy since day one and it has been phenomenal. At marks you have to earn those promotional belts. Teaches the kids discipline and patience."
+- Jansel Zamora: "I just want to say this is not your regular bjj gym it’s a family. Out of the 2 1/2 years that i’ve been at MRA my experiences have been nothing short of stellar. The best decision Ive ever made."
+
+Checked by the agent: `tsc --strict` on `reviews.ts`; Playwright against the dev server at 390x844 and 1280x800 on `/#reviews` and `/programs/kids/`: 200, no console or page errors, 4 figures / 4 blockquotes / 4 star labels on home, no sideways scroll; screenshots in all six themes looked at. Screenshots (scratchpad, ephemeral): `support/reviews/home-390-<theme>.png`, `home-1280-classic.png`, `kids-390-<theme>.png`, `kids-1280-<theme>.png`.
+
+Open, for the owner or the lead:
+1. "Read more on Google" links to `site.mapsUrl` (a Google Maps search for the gym), because `site.ts` has no direct reviews URL. Better: the Google Business Profile link, if the owner can send it.
+2. The owner has not yet seen the trimmed quotes or the new hero line "Five-star reviews on Google". Two reviews keep the reviewer's own slips ("Marks Ramos Academy", "At marks", "Ive"); the owner said not to change words, so they stay unless he says otherwise.
+3. `site.rating` (5.0, count 34, unconfirmed) is no longer shown anywhere; still in `site.ts`. Check JSON-LD does not emit it as an aggregateRating without confirmation.
+4. Cosmetic: at 390px "2 1/2" can break across lines; on desktop the shorter card has empty space above the name. CLS not measured (plain server-rendered text).
+5. Only the interactive hero variant was seen with the new rating line.
 
 
 <!-- AGENT-LOG-END -->

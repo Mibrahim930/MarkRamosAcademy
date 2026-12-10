@@ -25,6 +25,26 @@ Left open by the agent, with the lead's action:
 
 Not verified by the agent: no `astro check`/`tsc`; chat replies not tested live (only read the code path).
 
-#### Support agent B: the four Google reviews — STILL RUNNING at the time of this update
+#### Support agent B: the four Google reviews — finished 16:14 UTC; the lead looked at the phone and desktop pictures (classic theme) and they are clean
 
-Brief: new `src/data/reviews.ts`; rework `src/components/Reviews.astro`; all four reviews (Wilbert Batista, Mina Ibrahim, Dayana Jovel, Jansel Zamora; full names; whole sentences only, no word changed) on the home page; Dayana Jovel's on the kids program page. May edit only: `src/data/reviews.ts`, `src/components/Reviews.astro`, `src/components/home/RatingLink.astro`, the reviews section of `src/pages/index.astro`, the kids program page.
+Files changed:
+- `src/data/reviews.ts` (new): the single typed source. Each review: `id`, `name`, `stars: 5`, `quote` (whole sentences, original order), optional `context`. Exports `reviewSource = 'Google'` and `reviewsById()`.
+- `src/components/Reviews.astro` (rewritten; the home agent's "What members mention most, in our words" summary boxes are gone). Two variants: `section` (default; home page `#reviews`: eyebrow "Google reviews", heading "What members say", "Read more on Google" outline button, four cards, one column on phones, 2x2 on desktop) and `quote` (one card with a brand left border, for the kids page). Each review is a `figure` with stars plus sr-only "Rated 5 out of 5 stars", a `blockquote`, and a `figcaption` with the name and "Google review" ("Parent of a student" added for Dayana, taken from "My son" in her review). Uses only `.card`, `.btn btn-outline`, `.eyebrow`, `font-display` and theme tokens.
+- `src/components/home/RatingLink.astro`: the hero line "Rated 5.0 on Google" (from `site.rating`, which carries a "TODO: confirm" note) now reads "★★★★★ Five-star reviews on Google".
+- `src/pages/programs/[slug].astro`: import plus `<Reviews variant="quote" ids={['dayana-jovel']} class="mt-8 bg-bg" />` in the kids-only "For parents / Your child's first class" band, between the intro line and the "Book my free week" button.
+- `src/pages/index.astro`: no change (already renders `<Reviews />`).
+
+Exact text shown (whole sentences cut, no word changed; a script confirmed each sentence is an exact substring of `docs/audit/owner-answers.md`):
+- Wilbert Batista: "Training at Mark Ramos Academy has been an amazing experience. The instructors are knowledgeable, supportive, and truly care about helping everyone improve. Whether you’re a beginner or experienced, this is a great place to train."
+- Mina Ibrahim: "I wish I can give this gym more than 5 stars, honestly the best experience I’ve had at any MMA gym. Coach Mark is extremely helpful with developing students that are new to the sport while also maintaining development for more experienced athletes. He goes above and beyond with staying after class to share any knowledge and showing up to all his students competitions to help out in any way."
+- Dayana Jovel: "My son has been going to Marks Ramos Academy since day one and it has been phenomenal. At marks you have to earn those promotional belts. Teaches the kids discipline and patience."
+- Jansel Zamora: "I just want to say this is not your regular bjj gym it’s a family. Out of the 2 1/2 years that i’ve been at MRA my experiences have been nothing short of stellar. The best decision Ive ever made."
+
+Checked by the agent: `tsc --strict` on `reviews.ts`; Playwright against the dev server at 390x844 and 1280x800 on `/#reviews` and `/programs/kids/`: 200, no console or page errors, 4 figures / 4 blockquotes / 4 star labels on home, no sideways scroll; screenshots in all six themes looked at. Screenshots (scratchpad, ephemeral): `support/reviews/home-390-<theme>.png`, `home-1280-classic.png`, `kids-390-<theme>.png`, `kids-1280-<theme>.png`.
+
+Open, for the owner or the lead:
+1. "Read more on Google" links to `site.mapsUrl` (a Google Maps search for the gym), because `site.ts` has no direct reviews URL. Better: the Google Business Profile link, if the owner can send it.
+2. The owner has not yet seen the trimmed quotes or the new hero line "Five-star reviews on Google". Two reviews keep the reviewer's own slips ("Marks Ramos Academy", "At marks", "Ive"); the owner said not to change words, so they stay unless he says otherwise.
+3. `site.rating` (5.0, count 34, unconfirmed) is no longer shown anywhere; still in `site.ts`. Check JSON-LD does not emit it as an aggregateRating without confirmation.
+4. Cosmetic: at 390px "2 1/2" can break across lines; on desktop the shorter card has empty space above the name. CLS not measured (plain server-rendered text).
+5. Only the interactive hero variant was seen with the new rating line.
