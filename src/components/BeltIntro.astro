@@ -153,21 +153,18 @@ const { enabled = true } = Astro.props;
               const overWeave = el('path', { fill: 'url(#bxi-weave)' }, over);
               const collarStitch = [0, 1, 2, 3].map(() => el('path', { fill: 'none', stroke: GI_STITCH, 'stroke-width': 1.5 }, over));
 
-              // The belt, following how a belt is really tied, and always whole: the
-              // middle goes across the stomach (w1), and each end is one continuous strap
-              // from the edge of the screen to its tip. Nothing is ever swapped, cut or
-              // faded; the knot is only those two straps crossing over and under.
+              // The belt is always whole: the middle goes across the stomach (w1), and
+              // each end is one continuous strap from the edge of the screen to its tip.
+              // Nothing is ever swapped or faded. A part goes out of sight only where a
+              // strap's own end passes it, where a fold slides off, or behind something.
               //
-              // The plain end (P) comes round from the left lying on the belt, turns
-              // down across the front, goes under both layers at the bottom edge and up
-              // behind the belt, folds forward over the top edge, runs across the front
-              // and in under the wrap, and comes out below it as the tail on the left.
-              // The bar end (Q, the wearer's left, the viewer's right) comes round from
-              // the right, turns down at the middle, doubles back up the front as the
-              // upright wrap that grips P, and hangs out below as the tail on the right.
-              //
-              // A strap is drawn in several pieces only because parts of it lie at
-              // different depths (behind the belt, on it, on top of the knot).
+              // The plain end (P) comes round from the left lying on the belt, rises
+              // into the knot as its upper-left fold, goes in under the wrap, turns, and
+              // comes out below as the tail on the left. The bar end (Q, the wearer's
+              // left, the viewer's right) comes round from the right, doubles back up
+              // the front as the upright wrap that grips P, and hangs out below as the
+              // tail on the right. (The tuck under both layers of the belt sits inside
+              // the knot, where it cannot be seen.)
               const beltG = el('g', {});
               const layers = [
                 // [width factor, px adjust, colour, dash]
@@ -190,17 +187,51 @@ const { enabled = true } = Astro.props;
                 });
                 const bar = el('path', { fill: 'none', stroke: RED, 'stroke-linejoin': 'round' }, g);
                 const marks = el('path', { fill: 'none', stroke: '#fff', 'stroke-linejoin': 'round' }, g);
-                return { g, shadow, strokes, bar, marks };
+                // The edge line across a strap's end (the sides get theirs from the strokes).
+                const ends = el('path', { fill: 'none', stroke: BELT_EDGE }, g);
+                return { g, shadow, strokes, bar, marks, ends };
               }
-              // Back to front: P behind the belt; the middle of the belt; P and Q lying
-              // on it; P's tail; P across the front of the knot; Q's wrap over it all.
+              // Back to front: the middle of the belt; Q lying on it; P lying on it and
+              // rising into the knot; the two tails; Q's wrap.
               const pieces = {};
-              ['pBack', 'w1', 'p0', 'q', 'pT', 'pFold', 'wrap'].forEach((k) => (pieces[k] = makePiece()));
-              // The rolled edge a thick belt shows where it is folded back on itself.
-              const foldEdges = [0, 1].map(() => [
-                el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-linecap': 'round' }, beltG),
-                el('path', { fill: 'none', stroke: BELT, 'stroke-linecap': 'round' }, beltG),
-              ]);
+              ['w1', 'qRun', 'p0', 'qT', 'pT', 'band'].forEach((k) => (pieces[k] = makePiece()));
+
+              // Tied, the knot is drawn as the three folds a tied belt shows, each a
+              // stretch of one of the two straps pulled tight: the puffy fold at the
+              // upper left (P rising into the knot), the strap at the lower left (P
+              // leaving it, on its way to the tail), and the upright band on the right
+              // (Q's wrap). Each is a filled outline with a stitched strap clipped to it
+              // and its edge line on top. When the knot loosens, each outline relaxes
+              // into the plain stretch of strap it stands for (see "The knot" in
+              // render()); from then on the straps themselves are drawn.
+              const knotG = el('g', {}, beltG);
+              const NAMES = ['fold', 'rise', 'wrap'];
+              const ruler = el('path', {}, defs); // only ever measured, never shown
+              const knotShadows = NAMES.map(() => el('path', { fill: '#000', 'fill-opacity': 0.2 }, knotG));
+              const knotParts = NAMES.map((name) => {
+                const clip = el('path', {}, el('clipPath', { id: 'bxi-knot-' + name }, defs));
+                const g = el('g', {}, knotG);
+                const body = el('path', { fill: BELT, stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+                const inner = el('g', { 'clip-path': 'url(#bxi-knot-' + name + ')' }, g);
+                const piece = makePiece(inner, true);
+                // The shade the fold in front casts into the crease.
+                const shade = name === 'wrap' ? null : el('path', { fill: '#000' }, inner);
+                const hollow = name === 'fold' ? el('path', { fill: '#000' }, inner) : null;
+                const rim = el('path', { fill: 'none', stroke: BELT_EDGE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, g);
+                return { g, clip, body, inner, piece, shade, hollow, rim };
+              });
+              let knotT = 0; // the belt width the outlines were last measured for
+              let knotArt = null; // the tight outlines and strap centrelines, as points
+              // Outlines in units of the belt's width, about the belt's centre, traced
+              // from a photograph of a tied belt. All run clockwise.
+              const KNOT = {
+                fold: 'M-1 -0.52Q-1.01 -0.6 -0.95 -0.635L-0.34 -0.85Q-0.22 -0.905 -0.16 -0.86L-0.075 -0.7L0.25 -0.6L0.25 0L-0.3 0.3L-0.55 0.11C-0.84 -0.14 -0.97 -0.38 -1 -0.52Z',
+                rise: 'M0.3 -0.4L0.35 0L0.35 0.8L0.1 0.87L0.03 0.94Q-0.03 0.965 -0.12 0.885C-0.35 0.74 -0.7 0.64 -0.97 0.535Q-1.045 0.51 -1.02 0.47L-0.825 0.135Q-0.8 0.055 -0.72 0.06Q-0.4 0.09 0.04 -0.225Z',
+                wrap: 'M-0.075 -0.7C0.15 -0.7 0.45 -0.665 0.66 -0.63Q0.72 -0.59 0.8 -0.46C0.93 -0.28 1.02 -0.08 1.035 0.17C1.05 0.32 1.02 0.43 0.93 0.485C0.72 0.6 0.5 0.74 0.31 0.87Q0.2 0.945 0.115 0.885Q0.215 0.8 0.21 0.57C0.19 0.3 0.11 -0.02 0.04 -0.225C0 -0.35 -0.05 -0.55 -0.075 -0.7Z',
+                hollow: 'M0 -0.5L0.12 -0.45L0.12 -0.1L-0.33 0.1Q-0.44 -0.05 -0.36 -0.2C-0.3 -0.36 -0.15 -0.43 0 -0.5Z',
+                // The strap each fold is cut from: [centreline, width].
+                straps: [['M-1.35 0.036L0.39 -0.578', 1], ['M0.69 0L0.366 0.23Q-0.245 0.667 -0.772 0.618L-1.37 0.562', 1.12], ['M0.26 -0.9Q0.68 -0.1 0.6 1', 0.92]],
+              };
 
               // A centreline traced from a start point and heading through:
               //   { len }           a straight run;
@@ -335,6 +366,77 @@ const { enabled = true } = Astro.props;
                 set(piece.marks, 'd', md); set(piece.marks, 'stroke-width', f(t));
               }
 
+              // Draw the stretch s0..s1 of a strap whose tip is at sEnd. withBar puts
+              // the rank bar wherever that stretch holds it.
+              function drawRange(piece, line, s0, s1, sEnd, t, withBar, edges) {
+                const e = Math.min(s1, sEnd);
+                strokePiece(piece, e - s0 > 0.5 ? slice(line, s0, e) : '', t);
+                let bd = '', md = '';
+                if (withBar && e - s0 > 0.5) {
+                  const b0 = Math.max(s0, sEnd - 2.8 * t), b1 = Math.min(e, sEnd - 0.5 * t);
+                  if (b1 - b0 > 0.5) bd = slice(line, b0, b1);
+                  const mark = (m, w) => { if (sEnd - m * t - w / 2 >= s0 && sEnd - m * t + w / 2 <= e) md += stripe(line, sEnd - m * t, w); };
+                  mark(0.56, 0.12 * t); mark(2.74, 0.12 * t);
+                  [1.2, 1.5, 1.8, 2.1].forEach((m) => mark(m, 0.15 * t));
+                }
+                set(piece.bar, 'd', bd); set(piece.bar, 'stroke-width', f(t));
+                set(piece.marks, 'd', md); set(piece.marks, 'stroke-width', f(t));
+                // An edge line across the strap where it ends in view: at its tip, and
+                // (edges) at either end of the stretch where that is a fold.
+                let ed = '';
+                if (e - s0 > 1.5) {
+                  if (sEnd <= s1) ed += stripe(line, e - 0.75, 1.5);
+                  if (edges) { ed += stripe(line, s0 + 0.75, 1.5); if (sEnd > s1) ed += stripe(line, e - 0.75, 1.5); }
+                }
+                set(piece.ends, 'd', ed); set(piece.ends, 'stroke-width', f(t - 1));
+              }
+
+              // n points spaced evenly along a path given as path data.
+              function sample(d, n, closed) {
+                ruler.setAttribute('d', d);
+                const L = ruler.getTotalLength(), out = [];
+                for (let i = 0; i < n; i++) {
+                  const q = ruler.getPointAtLength((L * i) / (closed ? n : n - 1));
+                  out.push([q.x, q.y]);
+                }
+                return out;
+              }
+              // n points round the outline of a straight stretch of strap from a to b.
+              function strapOutline(a, b, w, n) {
+                const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+                const nx = (-dy / L) * (w / 2), ny = (dx / L) * (w / 2);
+                const c = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]];
+                const per = 2 * (L + w), out = [];
+                for (let i = 0; i < n; i++) {
+                  let s = (per * i) / n, k = 0;
+                  const side = [L, w, L, w];
+                  while (s > side[k]) { s -= side[k]; k++; }
+                  const p0 = c[k], p1 = c[(k + 1) % 4], u = s / side[k];
+                  out.push([p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u]);
+                }
+                return out;
+              }
+              // The second outline, started and wound so that each of its points lies
+              // as near as possible to the same-numbered point of the first.
+              function matched(A, B) {
+                const n = A.length;
+                let best = null, bestD = Infinity;
+                for (let dir = 1; dir >= -1; dir -= 2) {
+                  for (let k = 0; k < n; k++) {
+                    let d = 0;
+                    for (let i = 0; i < n && d < bestD; i++) {
+                      const q = B[(((k + dir * i) % n) + n) % n];
+                      d += (A[i][0] - q[0]) * (A[i][0] - q[0]) + (A[i][1] - q[1]) * (A[i][1] - q[1]);
+                    }
+                    if (d < bestD) { bestD = d; best = [k, dir]; }
+                  }
+                }
+                return A.map((_, i) => B[(((best[0] + best[1] * i) % n) + n) % n]);
+              }
+              const between = (A, B, m) => A.map((v, i) => [v[0] + (B[i][0] - v[0]) * m, v[1] + (B[i][1] - v[1]) * m]);
+              const closedPath = (P) => 'M' + P.map((v) => f(v[0]) + ' ' + f(v[1])).join('L') + 'Z';
+              const openPath = (P) => 'M' + P.map((v) => f(v[0]) + ' ' + f(v[1])).join('L');
+
               function render(W, H, p) {
                 set(svg, 'viewBox', '0 0 ' + W + ' ' + H);
                 const t = Math.round(clamp(Math.min(W, H) * 0.085, 44, 86));
@@ -345,25 +447,22 @@ const { enabled = true } = Astro.props;
                 const by = Math.max(H * 0.3, Math.min(H * 0.48, H - HINT - 0.75 * t - 3.8 * t * SIN));
                 const TAIL = clamp((H - HINT - by - 0.75 * t) / SIN, 2.9 * t, 4.6 * t);
 
-                // Scrolling unties the belt the way it was tied, in reverse: each end
-                // travels back along its own path. The belt behaves like cloth while it
-                // does: ends hang and swing, the lower part of a moving end trails
-                // behind, and the belt sags as it goes slack.
-                //   A  the tails relax, and the plain end is drawn back through the
-                //      knot: its tail slides up in under the wrap, its tip comes out on
-                //      the other side and back over the top edge, down behind the belt,
-                //      out from under it at the bottom, up round the turn and away along
-                //      the belt to the left;
-                //   B  with nothing left inside it, the wrap lets go: its top fold slides
-                //      down the front and the bar end drops by that much, swings a
-                //      little past straight down and settles;
-                //   C  the bar end is drawn back round the waist the way it came, its
-                //      hanging tail trailing behind it;
+                // Scrolling unties the belt the way it was tied, in reverse. The only
+                // things that ever move are the belt itself and the square end of a strap
+                // travelling along its own path.
+                //   A  the knot loosens: its three folds relax into the plain stretches
+                //      of strap they are, and the tails droop;
+                //   B  the plain end is drawn back through the knot: its tail slides up
+                //      and in under the wrap, its tip comes out on the other side, back
+                //      down to the belt, and away along the belt to the left;
+                //   C  the bar end follows the same way on its side: its tail slides up
+                //      and in behind the wrap, its tip comes over the top and down the
+                //      front (the wrap itself), and away along the belt to the right;
                 //   D  the belt sags, drops, and the jacket opens.
                 const relax = easeInOut(seg(p, 0.01, 0.12));
-                const C = seg(p, 0.44, 0.64);
-                const D = easeIn(seg(p, 0.57, 0.86));
-                const open = easeSine(seg(p, 0.66, 0.97));
+                const loosen = easeInOut(seg(p, 0.004, 0.055));
+                const D = easeIn(seg(p, 0.5, 0.82));
+                const open = easeSine(seg(p, 0.62, 0.97));
                 step = Math.max(6, t * 0.16);
 
                 // Jacket
@@ -399,13 +498,12 @@ const { enabled = true } = Astro.props;
                 // The lapel's shadow goes with the lapel, and is gone before a gap shows.
                 const overX = open * (W - xb + 24);
                 const underX = -open * (xu + 24);
-                set(seamG, 'opacity', f(1 - seg(p, 0.66, 0.71)));
+                set(seamG, 'opacity', f(1 - seg(p, 0.62, 0.67)));
                 set(seamG, 'transform', `translate(${f(overX - underX)} 0)`);
                 set(over, 'transform', `translate(${f(overX)} 0)`);
                 set(under, 'transform', `translate(${f(underX)} 0)`);
 
                 const r = 0.5 * t;
-                const xe = kx - 0.55 * t; // where the plain end turns down across the front and goes under
                 const deg = (d) => rad(d);
                 // How fast an eased move is going (0 at rest, 1 at its quickest): a
                 // dragged end trails by this much.
@@ -414,7 +512,7 @@ const { enabled = true } = Astro.props;
                 // The belt goes slack once the knot is undone: it dips in the middle,
                 // the outer layers a little more than the one against the jacket.
                 // (In whole steps, so the long belt paths are not rewritten every frame.)
-                const slack = Math.round((t * 0.32 * easeInOut(seg(p, 0.2, 0.66))) / 1.3) * 1.3;
+                const slack = Math.round((t * 0.32 * easeInOut(seg(p, 0.2, 0.55))) / 1.3) * 1.3;
                 const half = W / 2 + 2 * t;
                 const dip = (x, s) => s * Math.max(0, 1 - ((x - kx) / half) * ((x - kx) / half));
                 const yw = (x) => by + dip(x, slack);
@@ -427,76 +525,95 @@ const { enabled = true } = Astro.props;
                 strokePiece(pieces.w1, slice(w1, 0, w1.total), t);
                 set(pieces.w1.g, 'transform', `translate(0 ${f(D * (H - by + 2 * t))}) rotate(${f(D * -7)} ${f(kx)} ${f(by)})`);
 
-                // P, the plain end: one centreline, start to tip.
-                const yb = yw(xe);
-                const tSwing = (u) => 122 - 18 * easeInOut(clamp(u, 0, 1));
-                const ta = seg(p, 0.03, 0.16);
-                const onBelt = trace(-9 * t, yo(-9 * t), 0, [
-                  { along: yo, to: xe - r },
-                  { turn: deg(90), r },
-                ]);
-                const down = yb + 0.5 * t - onBelt.pts[onBelt.pts.length - 1][1]; // on down to the belt's bottom edge
-                const behind = trace(xe, yb + 0.5 * t, deg(270), [
-                  { len: 0.86 * t }, // up behind the belt
-                  { turn: deg(123), r: 0.2 * t }, // forward over its top edge
-                  { len: 0.93 * t }, // across the front
-                  { len: 0.3 * t }, // in under the wrap
-                ]);
-                const tailP = trace(kx + 0.4 * t, yw(kx) + 0.2 * t, deg(tSwing(ta)), [
-                  { len: 0.35 * t },
-                  { hang: TAIL, to: deg(90 + 0.45 * (tSwing(ta - 0.2) - 90)), k: (0.3 * relax) / t },
-                ]);
-                const P = measure(onBelt.pts.concat([[xe, yb + 0.5 * t]], behind.pts, tailP.pts));
-                const sElbow = onBelt.total - (Math.PI / 2) * r; // where the turn down begins
-                const sUnder = onBelt.total + down; // the bottom edge: from here it is behind the belt
-                const sOver = sUnder + 0.86 * t + (deg(123) * 0.2 * t) / 2; // the top of the fold: in front again
-                const sIn = sUnder + behind.total - 0.3 * t; // goes in under the wrap
-                const sOut = P.total - tailP.total; // comes out below it
-                // Where the tip is: all of it at first, then drawn back the way it came.
-                // (Quick through the stretches where it cannot be seen.)
-                const sTip = along(p, [
-                  [0.03, P.total], [0.19, sOut], [0.2, sIn], [0.245, sOver], [0.265, sUnder],
-                  [0.31, sElbow], [0.45, 8 * t], [0.47, 0],
-                ]);
-                const part = (piece, s0, s1) => strokePiece(piece, slice(P, s0, Math.min(s1, sTip)), t);
-                part(pieces.p0, 0, sUnder);
-                part(pieces.pBack, sUnder, sOver + 2);
-                part(pieces.pFold, sOver, sIn + 0.3 * t);
-                part(pieces.pT, sOut, P.total);
+                const KX = kx, KY = yw(kx) + 0.05 * t; // the knot's own origin
+                const K = (x, y) => [KX + x * t, KY + y * t];
 
-                // Q, the bar end. It comes along the belt from the right and turns down
-                // at the middle; tied, it doubles back up the front as the wrap and its
-                // tail comes out below to the right. It can only droop until the plain
-                // end is out of the knot. Then the wrap's top fold slides down the front
-                // and off, the tail drops by that length, swings a little past straight
-                // down and settles, its lower part following late. In C the point it
-                // hangs from is drawn away to the right and the tail trails after it.
-                const cq = seg(C, 0, 1);
-                const let_go = easeInOut(seg(p, 0.21, 0.29));
-                const uq = Math.max(0, (p - 0.215) / 0.16);
-                const qSwing = (u) => 90 - 32 * Math.exp(-3 * Math.max(0, u)) * Math.cos(4.2 * Math.max(0, u));
-                // While it hangs it keeps swaying a little, less and less.
-                const sway = (v) => (v < 0.31 ? 0 : 2.5 * Math.sin((v - 0.31) * 52) * seg(v, 0.31, 0.34) * (1 - 0.7 * seg(v, 0.34, 0.47)));
-                const qRoot = qSwing(uq) + sway(p) + 40 * speed(cq);
-                const qTip = 90 + 0.5 * (qSwing(uq - 0.35) - 90) + 1.2 * sway(p - 0.02) + 26 * speed(cq - 0.14);
-                const WRAP = 1.5 * t;
-                const qx = kx + 0.7 * t + (W + 6 * t - kx) * easeInOut(cq);
-                const q = trace(W + 9 * t, yo(W + 9 * t), Math.PI, [
-                  { along: yo, to: qx },
-                  { turn: deg(qRoot) - Math.PI, r: t * 0.42 },
-                  { len: 0.1 * t },
-                  { hang: TAIL + WRAP * let_go, to: deg(qTip), k: (0.3 * relax) / t },
+                // P, the plain end: one centreline, start to tip. Along the belt from
+                // the left, up into the knot, (out of sight under the wrap,) and down
+                // the tail. The tail droops as the knot loosens and swings in a little
+                // as it is drawn up.
+                const pHead = 122 - 14 * easeInOut(seg(p, 0.05, 0.17));
+                const pRun = trace(-9 * t, yo(-9 * t), 0, [{ along: yo, to: KX - 0.85 * t }]);
+                const pUp = K(0.05, -0.45); // in under the wrap
+                const pOut = K(-0.085, -0.024); // out below it
+                const pTail = trace(pOut[0], pOut[1], deg(pHead), [
+                  { len: 0.85 * t },
+                  { hang: TAIL, to: deg(90 + 0.45 * (pHead - 90)), k: (0.3 * relax) / t },
                 ]);
-                drawPiece(pieces.q, q, q.total, t, true);
-                const wrapLeft = WRAP * (1 - let_go);
-                const wrap = trace(kx + 0.55 * t, yw(kx) + 0.9 * t, deg(263), [{ len: wrapLeft }]);
-                strokePiece(pieces.wrap, slice(wrap, 0, wrapLeft), t);
-                const wEnd = wrap.pts[wrap.pts.length - 1], wx = Math.cos(deg(353)) * 0.47 * t, wy = Math.sin(deg(353)) * 0.47 * t;
-                [wrap.pts[0], wEnd].forEach((c, i) => {
-                  const d = wrapLeft > 0.14 * t ? `M${f(c[0] - wx)} ${f(c[1] - wy)}L${f(c[0] + wx)} ${f(c[1] + wy)}` : '';
-                  set(foldEdges[i][0], 'd', d); set(foldEdges[i][0], 'stroke-width', f(t * 0.15));
-                  set(foldEdges[i][1], 'd', d); set(foldEdges[i][1], 'stroke-width', f(Math.max(1, t * 0.15 - 2.5)));
-                });
+                const P = measure(pRun.pts.concat([pUp], pTail.pts));
+                const sRise = pRun.total; // where it leaves the belt
+                const sIn = sRise + Math.hypot(pUp[0] - pRun.pts[pRun.pts.length - 1][0], pUp[1] - pRun.pts[pRun.pts.length - 1][1]);
+                const sOut = P.total - pTail.total;
+                const pTip = along(p, [[0.055, P.total], [0.18, sOut], [0.19, sIn], [0.235, sRise], [0.4, 8 * t], [0.42, 0]]);
+
+                // Q, the bar end, the same on its side: along the belt from the right,
+                // (down behind the knot,) up the front as the wrap, (over the top and
+                // down behind,) and out as the tail.
+                const qHead = 58 + 14 * easeInOut(seg(p, 0.15, 0.28));
+                const qRunL = trace(W + 9 * t, yo(W + 9 * t), Math.PI, [{ along: yo, to: KX + 0.3 * t }]);
+                const bandFoot = K(0.06, 0.85), bandTop = K(-0.06, -0.6);
+                const qOut = K(0.079, 0.0986);
+                const qTail = trace(qOut[0], qOut[1], deg(qHead), [
+                  { len: 0.6 * t },
+                  { hang: TAIL, to: deg(90 + 0.45 * (qHead - 90)), k: (0.3 * relax) / t },
+                ]);
+                const Q = measure(qRunL.pts.concat([bandFoot, bandTop], qTail.pts));
+                const sFoot = Q.len[qRunL.pts.length], sTop = Q.len[qRunL.pts.length + 1];
+                const sQOut = Q.total - qTail.total;
+                const qTip = along(p, [[0.15, Q.total], [0.285, sQOut], [0.295, sTop], [0.34, sFoot], [0.35, qRunL.total], [0.5, 8 * t], [0.52, 0]]);
+
+                // Loose, every stretch is drawn as the plain strap it is. Tight (and
+                // while loosening) the three stretches inside the knot are drawn by its
+                // folds instead, below.
+                const loose = loosen >= 1;
+                drawRange(pieces.qRun, Q, 0, qRunL.total, qTip, t, true);
+                drawRange(pieces.p0, P, 0, loose ? sIn : sRise, pTip, t, false);
+                drawRange(pieces.qT, Q, sQOut, Q.total, qTip, t, true);
+                drawRange(pieces.pT, P, sOut, P.total, pTip, t, false);
+                drawRange(pieces.band, Q, sFoot, loose ? sTop : sFoot, qTip, t, true, true);
+
+                // The knot. Each fold's outline, and the strap drawn inside it, relaxes
+                // from its tight shape into the plain stretch of strap it stands for.
+                if (loose) {
+                  set(knotG, 'display', 'none');
+                } else {
+                  set(knotG, 'display', 'inline');
+                  if (knotT !== t) {
+                    knotT = t;
+                    const sc = (d) => d.replace(/-?\d*\.?\d+/g, (n) => f(n * t));
+                    knotArt = NAMES.map((name, i) => ({ outline: sample(sc(KNOT[name]), 120, true), strap: sample(sc(KNOT.straps[i][0]), 12, false) }));
+                    knotParts.forEach((k) => {
+                      if (k.shade) { k.shade.setAttribute('d', sc(KNOT.wrap)); k.shade.setAttribute('transform', 'translate(' + f(-t * 0.055) + ' ' + f(t * 0.02) + ')'); }
+                      if (k.hollow) k.hollow.setAttribute('d', sc(KNOT.hollow));
+                    });
+                  }
+                  set(knotG, 'transform', `translate(${f(KX)} ${f(KY)})`);
+                  // The plain stretches, in the knot's own coordinates: [from, to].
+                  const local = (v) => [v[0] - KX, v[1] - KY];
+                  const riseEnd = pTail.pts[1];
+                  const plain = [
+                    [local(pRun.pts[pRun.pts.length - 1]), local(pUp)],
+                    [local(pOut), local([pOut[0] + (riseEnd[0] - pOut[0]) * 1.6, pOut[1] + (riseEnd[1] - pOut[1]) * 1.6])],
+                    [local(bandFoot), local(bandTop)],
+                  ];
+                  knotParts.forEach((k, i) => {
+                    const [a, b] = plain[i];
+                    const shape = closedPath(between(knotArt[i].outline, matched(knotArt[i].outline, strapOutline(a, b, t, 120)), loosen));
+                    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ex = ((b[0] - a[0]) / L) * 0.4 * t, ey = ((b[1] - a[1]) / L) * 0.4 * t;
+                    let line = [];
+                    for (let j = 0; j < 12; j++) line.push([a[0] - ex + ((b[0] - a[0] + 2 * ex) * j) / 11, a[1] - ey + ((b[1] - a[1] + 2 * ey) * j) / 11]);
+                    const first = knotArt[i].strap[0], last = knotArt[i].strap[11];
+                    const same = Math.hypot(first[0] - line[0][0], first[1] - line[0][1]) + Math.hypot(last[0] - line[11][0], last[1] - line[11][1]);
+                    const flip = Math.hypot(first[0] - line[11][0], first[1] - line[11][1]) + Math.hypot(last[0] - line[0][0], last[1] - line[0][1]);
+                    if (flip < same) line = line.reverse();
+                    set(knotShadows[i], 'd', shape);
+                    set(knotShadows[i], 'transform', 'translate(0 ' + f(t * 0.1) + ')');
+                    set(k.body, 'd', shape); set(k.rim, 'd', shape); set(k.clip, 'd', shape);
+                    strokePiece(k.piece, openPath(between(knotArt[i].strap, line, loosen)), t * (KNOT.straps[i][1] + (1 - KNOT.straps[i][1]) * loosen));
+                    if (k.shade) set(k.shade, 'fill-opacity', (0.75 * (1 - loosen)).toFixed(3));
+                    if (k.hollow) set(k.hollow, 'fill-opacity', (0.75 * (1 - loosen)).toFixed(3));
+                  });
+                }
                 return { underX, t, by, kx };
               }
 
