@@ -180,27 +180,13 @@ for (const set of ['p', 'l']) {
             if (canvas.style.display !== (show ? 'block' : 'none')) canvas.style.display = show ? 'block' : 'none';
             if (!show) return on;
             var at = ((p - FILM_REST) / (FILM_END - FILM_REST)) * (film.n - 1);
-            var i = Math.min(film.n - 1, Math.floor(at));
-            var mix = at - i;
-            var key = i + ':' + Math.round(mix * 20) + ':' + canvas.width + ':' + canvas.height;
+            // The nearest frame, whole: mixing two frames showed the belt twice.
+            var i = Math.min(film.n - 1, Math.round(at));
+            var key = i + ':' + canvas.width + ':' + canvas.height;
             if (key === drawFilm.key) return true;
             drawFilm.key = key;
-            var x = offX * dpr, y = offY * dpr, w = W0 * sc * dpr, h = H0 * sc * dpr;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            // Two neighbouring frames are mixed, so a slow scroll does not step.
-            ctx.globalAlpha = 1;
-            if (mix > 0.05 && i + 1 < film.n) {
-              // Added together, the two shares make a whole: the belt stays solid.
-              ctx.globalAlpha = 1 - mix;
-              ctx.drawImage(film.imgs[i], x, y, w, h);
-              ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = mix;
-              ctx.drawImage(film.imgs[i + 1], x, y, w, h);
-              ctx.globalCompositeOperation = 'source-over';
-              ctx.globalAlpha = 1;
-            } else {
-              ctx.drawImage(film.imgs[i], x, y, w, h);
-            }
+            ctx.drawImage(film.imgs[i], offX * dpr, offY * dpr, W0 * sc * dpr, H0 * sc * dpr);
             return true;
           }
 

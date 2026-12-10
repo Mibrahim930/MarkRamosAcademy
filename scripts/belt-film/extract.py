@@ -15,7 +15,7 @@ from PIL import Image
 video, out, W, H = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 N = int(sys.argv[5]) if len(sys.argv) > 5 else 96
 os.makedirs(out, exist_ok=True)
-raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', video, '-vf', f'scale={W}:{H}:flags=lanczos', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
+raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', video, '-vf', f'scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
 frames = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
 T = len(frames)
 plate = np.median(frames[-6:].astype(np.float32), axis=0)
