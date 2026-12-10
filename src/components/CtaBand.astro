@@ -1,5 +1,5 @@
 ---
-import { site } from '../data/site';
+import { site, cta } from '../data/site';
 
 interface Props {
   title?: string;
@@ -17,8 +17,8 @@ const {
       <h2 class="text-5xl sm:text-6xl">{title}</h2>
       <p class="hero-muted mt-4 max-w-xl text-lg">{text}</p>
     </div>
-    <div class="flex flex-wrap gap-3">
-      <a href="/free-week/" class="btn btn-primary">Book my free week</a>
+    <div class="btn-row">
+      <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
       <a href={site.phone.href} class="btn btn-outline">{site.phone.display}</a>
     </div>
   </div>

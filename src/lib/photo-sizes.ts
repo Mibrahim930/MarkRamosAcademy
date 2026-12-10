@@ -8,8 +8,9 @@ export const photoSizes = {
   /** Fallback: full width below lg, about half the page from lg up. */
   default: '(min-width: 1024px) 560px, 100vw',
 
-  /** Home program cards: 3 columns from lg (348 px), 2 from sm, 1 on phones. */
-  programCard: '(min-width: 1024px) 350px, (min-width: 640px) 50vw, 100vw',
+  /** Home program cards: 3 columns from lg (348 px), 2 from sm; below sm a
+   *  row with a 112 px thumbnail. */
+  programCard: '(min-width: 1024px) 350px, (min-width: 640px) 50vw, 112px',
 
   /** /programs/ rows: photo beside text from md (375 px at 820, 541 px from 1280). */
   programRow: '(min-width: 1280px) 545px, (min-width: 768px) 47vw, 100vw',
@@ -21,10 +22,12 @@ export const photoSizes = {
    *  the first-class aside (363 px at 1024, 414 px from 1280). */
   narrowColumn: '(min-width: 1280px) 415px, (min-width: 1024px) 36vw, 100vw',
 
-  /** One of two equal columns from lg: home head-coach portrait and the
-   *  drop-in photo (458 px at 1024, 522 px from 1280). If a section moves to
-   *  two columns from md, change its min-width here to 768px. */
-  halfColumn: '(min-width: 1280px) 525px, (min-width: 1024px) 45vw, 100vw',
+  /** One of two equal columns from md: the home head-coach portrait (about
+   *  370 px at 820, 458 px at 1024, 522 px from 1280). */
+  halfColumn: '(min-width: 1280px) 525px, (min-width: 768px) 45vw, 100vw',
+
+  /** Home "Inside the academy" strip: 80% of the screen on phones, 360 px from sm. */
+  stripTile: '(min-width: 640px) 360px, 80vw',
 } as const;
 
 export type PhotoSizes = keyof typeof photoSizes;

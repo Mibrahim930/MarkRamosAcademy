@@ -410,6 +410,18 @@
     @apply inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-base font-semibold uppercase no-underline;
     letter-spacing: 0.08em;
     border: 2px solid transparent;
+    /* A label never breaks inside its box; .btn-row stacks the buttons instead. */
+    white-space: nowrap;
+  }
+  /* A row of buttons. Below 40rem each takes the full width, so a pair never
+     ends ragged on a phone. */
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  @media (width < 40rem) {
+    .btn-row > .btn { flex: 1 1 100%; }
   }
   .btn-primary { background: var(--brand); color: var(--brand-ink); }
   .btn-outline { border-color: currentColor; color: inherit; }
@@ -490,19 +502,13 @@
     line-height: 0.95;
   }
 
-  /* A photograph covering its box (PhotoSlot). .photo-flow puts it back in
-     the flow where the box should take the photo's own height. */
+  /* A photograph covering its box (PhotoSlot). */
   .photo-box > img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-  @media (width >= 48rem) {
-    .photo-box.photo-flow > img {
-      position: static;
-    }
   }
 
   .link {
@@ -578,18 +584,6 @@
   .belt-sm .belt-bar { width: 84px; gap: 10px; padding-left: 14px; }
   .belt-stripe { width: 6px; background: var(--belt-white); }
   .belt-sm .belt-stripe { width: 4px; }
-  /* Legacy markup (<div class="belt">, no children) still draws Mark's
-     4-stripe black belt. Remove once every page uses BeltBar. */
-  .belt:empty::after {
-    content: "";
-    margin-left: auto;
-    margin-right: 8%;
-    width: 120px;
-    background:
-      linear-gradient(90deg, transparent 0 20px, var(--belt-white) 20px 26px, transparent 26px 40px, var(--belt-white) 40px 46px, transparent 46px 60px, var(--belt-white) 60px 66px, transparent 66px 80px, var(--belt-white) 80px 86px, transparent 86px),
-      var(--belt-red);
-  }
-
   .marquee { position: relative; overflow: hidden; white-space: nowrap; }
   .marquee > div {
     display: inline-flex;
@@ -619,6 +613,13 @@
     color: var(--ink);
     border: 2px solid var(--ink);
     border-radius: 0;
+  }
+  /* A wrong field: brand-red border plus a bar down its left edge, so colour
+     is not the only cue. (The chat's form has its own copy, because its
+     scoped field styles would outrank this layer.) */
+  .field :is(input, select)[aria-invalid="true"] {
+    border-color: var(--brand-text);
+    box-shadow: inset 4px 0 0 var(--brand-text);
   }
   .choice {
     @apply flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 font-semibold;

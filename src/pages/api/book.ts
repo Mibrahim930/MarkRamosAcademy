@@ -12,7 +12,7 @@ import {
 } from '../../server/bookings';
 import { getSchedule } from '../../server/content';
 import { hasDb } from '../../server/db';
-import { bodyTooLarge, callUs, fail, json } from '../../server/http';
+import { callUs, fail, json, readText } from '../../server/http';
 import { sendBookingConfirmation, sendOwnerAlert, sendOwnerNotification } from '../../server/email';
 import { clientIp, RateLimiter } from '../../server/ratelimit';
 import { findSlot } from '../../server/slots';
@@ -77,12 +77,8 @@ export const POST: APIRoute = async (context) => {
   if (!request.headers.get('content-type')?.includes('application/json')) {
     return fail(415, 'Please submit the booking form from our website.');
   }
-  // Refuse an oversized body before reading it, then check what was read
-  // (a chunked request declares no length).
-  const tooLarge = bodyTooLarge(request, MAX_BODY_BYTES);
-  if (tooLarge) return tooLarge;
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return fail(413, 'That request was too large.');
+  const text = await readText(request, MAX_BODY_BYTES);
+  if (text instanceof Response) return text;
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(text);

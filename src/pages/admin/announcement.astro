@@ -1,41 +1,12 @@
 ---
-import { z } from 'zod';
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
 import { isSameOrigin } from '../../server/auth';
 import { getAnnouncement, saveContent } from '../../server/content';
 import { hasDb } from '../../server/db';
+import { ANNOUNCEMENT_MAX as MAX, AnnouncementInput } from '../../server/schemas';
 import type { Announcement } from '../../server/types';
-
-const MAX = 140;
-
-const isAllowedLink = (value: string) => {
-  if (value.startsWith('/')) return !value.startsWith('//') && !value.includes('\\') && !/\s/.test(value);
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
-};
-
-const AnnouncementInput = z
-  .object({
-    enabled: z.boolean(),
-    text: z.string().trim().max(MAX, `Keep the message to ${MAX} characters or fewer.`),
-    href: z
-      .string()
-      .trim()
-      .max(500, 'That link is too long.')
-      .refine((v) => v === '' || isAllowedLink(v), {
-        message: 'The link must start with / (a page on this website) or https://.',
-      }),
-  })
-  .refine((a) => !a.enabled || a.text.length > 0, {
-    message: 'Write a message before switching the bar on.',
-    path: ['text'],
-  });
 
 const db = hasDb();
 let errors: string[] = [];

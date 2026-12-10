@@ -35,8 +35,6 @@ export interface Coach {
   rankLine: string;
   bio: string[];
   honors: string[];
-  /** @deprecated Old spelling of `honors`; same array. */
-  honours: string[];
   /** Programs this coach teaches, lead coach of a program listed first in `coaches`. */
   teaches: ProgramSlug[];
   photo: PhotoId;
@@ -52,81 +50,76 @@ export const beltName: Record<Belt, string> = {
   none: '',
 };
 
-type CoachData = Omit<Coach, 'honours'>;
-const withAliases = (c: CoachData): Coach => ({ ...c, honours: c.honors });
-
-export const coaches: Coach[] = (
-  [
-    {
-      slug: 'mark-ramos',
-      name: 'Mark Ramos',
-      firstName: 'Mark',
-      title: 'Professor',
-      role: 'Head Instructor and Founder',
-      belt: 'black',
-      stripes: 4,
-      rankLine: '4-stripe black belt in Jiu-Jitsu · Black belt in Judo',
-      bio: [
-        'Born and raised in New Jersey, Mark Ramos holds black belts in both Brazilian Jiu-Jitsu and Judo under Edson Carvalho. He earned his jiu-jitsu black belt in 2011, opened the academy the following January, and today wears four stripes on that belt.',
-        'He built his name in no-gi competition, winning world titles on the way up through the colored belts and earning his place at ADCC through the North American Trials. He teaches the way he trained: details first, then pressure.',
-        'Mark teaches the adult classes himself, gi and no-gi, so every adult student learns directly from the head instructor.',
-      ],
-      // As listed on the academy's previous website; see HANDOFF section 6.
-      honors: [
-        '2x No-Gi World Champion',
-        '2x Pan American Champion',
-        '2x ADCC North American Trials Champion',
-        'American Nationals Champion',
-        '4x Pan No-Gi silver medalist',
-        'ADCC veteran',
-      ],
-      headline: [
-        { figure: '2x', label: 'No-Gi World Champion' },
-        { figure: '2x', label: 'Pan American Champion' },
-        { figure: '2x', label: 'ADCC Trials Champion' },
-      ],
-      teaches: ['adults', 'no-gi', 'judo', 'competition'],
-      photo: 'coach-mark-ramos',
-    },
-    {
-      slug: 'katherina-conti',
-      name: 'Katherina Conti',
-      firstName: 'Katherina',
-      // Owner to confirm whether a brown belt is titled Professor or Coach.
-      title: 'Professor',
-      role: 'Kids Classes',
-      belt: 'brown',
-      stripes: 0,
-      rankLine: 'Brown belt',
-      bio: [
-        'Katherina is a brown belt who began training in 2009 and came up through the same Carvalho lineage as the academy. She teaches the kids classes, where she is known for patience, high standards and classes kids ask to come back to.',
-      ],
-      honors: [],
-      teaches: ['kids'],
-      photo: 'coach-katherina-conti',
-    },
-    {
-      // No surname given by the owner, so the site uses his first name only.
-      slug: 'darwin',
-      name: 'Darwin',
-      firstName: 'Darwin',
-      title: 'Coach',
-      role: 'Morning Classes',
-      belt: 'purple',
-      stripes: 0,
-      rankLine: 'Purple belt',
-      // The owner's words, nothing added: no placements, years or titles.
-      bio: [
-        'Darwin is a very active competitor, winning at some of the biggest tournaments in the world, such as IBJJF Worlds, the ADCC Trials and the Pans, as well as local tournaments.',
-      ],
-      // The owner asked for no list of results (2026-12-10). Empty renders
-      // nothing on /coaches/ and leaves him out of the chat's honours line.
-      honors: [],
-      teaches: ['adults', 'no-gi'],
-      photo: 'coach-darwin',
-    },
-  ] satisfies CoachData[]
-).map(withAliases);
+export const coaches: Coach[] = [
+  {
+    slug: 'mark-ramos',
+    name: 'Mark Ramos',
+    firstName: 'Mark',
+    title: 'Professor',
+    role: 'Head Instructor and Founder',
+    belt: 'black',
+    stripes: 4,
+    rankLine: '4-stripe black belt in Jiu-Jitsu · Black belt in Judo',
+    bio: [
+      'Born and raised in New Jersey, Mark Ramos holds black belts in both Brazilian Jiu-Jitsu and Judo under Edson Carvalho. He earned his jiu-jitsu black belt in 2011, opened the academy the following January, and today wears four stripes on that belt.',
+      'He built his name in no-gi competition, winning world titles on the way up through the colored belts and earning his place at ADCC through the North American Trials. He teaches the way he trained: details first, then pressure.',
+      'Mark teaches the adult classes himself, gi and no-gi, so every adult student learns directly from the head instructor.',
+    ],
+    // As listed on the academy's previous website; see HANDOFF section 6.
+    honors: [
+      '2x No-Gi World Champion',
+      '2x Pan American Champion',
+      '2x ADCC North American Trials Champion',
+      'American Nationals Champion',
+      '4x Pan No-Gi silver medalist',
+      'ADCC veteran',
+    ],
+    headline: [
+      { figure: '2x', label: 'No-Gi World Champion' },
+      { figure: '2x', label: 'Pan American Champion' },
+      { figure: '2x', label: 'ADCC Trials Champion' },
+    ],
+    teaches: ['adults', 'no-gi', 'judo', 'competition'],
+    photo: 'coach-mark-ramos',
+  },
+  {
+    slug: 'katherina-conti',
+    name: 'Katherina Conti',
+    firstName: 'Katherina',
+    // Owner to confirm whether a brown belt is titled Professor or Coach.
+    title: 'Professor',
+    role: 'Kids Classes',
+    belt: 'brown',
+    stripes: 0,
+    rankLine: 'Brown belt',
+    bio: [
+      'Katherina is a brown belt who began training in 2009 and came up through the same Carvalho lineage as the academy. She teaches the kids classes, where she is known for patience, high standards and classes kids ask to come back to.',
+    ],
+    honors: [],
+    teaches: ['kids'],
+    photo: 'coach-katherina-conti',
+  },
+  {
+    // No surname given by the owner, so the site uses his first name only.
+    slug: 'darwin',
+    name: 'Darwin',
+    firstName: 'Darwin',
+    title: 'Coach',
+    role: 'Morning Classes',
+    belt: 'purple',
+    stripes: 0,
+    rankLine: 'Purple belt',
+    // The owner's words, nothing added: no placements, years or titles.
+    bio: [
+      'Darwin is a very active competitor, winning at some of the biggest tournaments in the world, such as IBJJF Worlds, the ADCC Trials and the Pans, as well as local tournaments.',
+    ],
+    // The owner asked for no list of results (2026-12-10). Empty renders
+    // nothing on /coaches/ and leaves him out of the chat's honors line.
+    honors: [],
+    teaches: ['adults', 'no-gi'],
+    photo: 'coach-darwin',
+  },
+];
 
 export const getCoach = (slug: string) => coaches.find((c) => c.slug === slug);
 export const headCoach = getCoach('mark-ramos')!;

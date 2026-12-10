@@ -26,7 +26,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   return withHeaders(await route(context, next), context.url);
 });
 
-const route: MiddlewareHandler = async (context, next) => {
+// Every branch answers with a Response (never void), so withHeaders can set headers on it.
+const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise<Response> => {
   const { request, url } = context;
   const path = url.pathname;
 

@@ -42,3 +42,19 @@ export function bodyTooLarge(request: Request, maxBytes: number): Response | nul
   }
   return null;
 }
+
+/**
+ * Reads a request body as text, or returns the 413 to send when it is too
+ * large. The declared length is checked first; a chunked body is cut off by
+ * the adapter's bodySizeLimit (astro.config.mjs), which makes the read throw,
+ * and is checked again after reading (dev has no adapter limit).
+ */
+export async function readText(request: Request, maxBytes: number): Promise<string | Response> {
+  const tooLarge = bodyTooLarge(request, maxBytes);
+  if (tooLarge) return tooLarge;
+  const text = await request.text().catch(() => null);
+  if (text === null || new TextEncoder().encode(text).byteLength > maxBytes) {
+    return fail(413, 'That request was too large.');
+  }
+  return text;
+}

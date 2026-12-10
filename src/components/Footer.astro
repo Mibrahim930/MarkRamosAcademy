@@ -2,16 +2,15 @@
 // Site footer on the dark band: Mark's belt as the top rule, then brand and
 // booking, visit details, class hours (worked out from the timetable) and
 // links. Links are padded to 44px rows like the rest of the site.
-import { site, nav } from '../data/site';
-import { hoursFrom, dayNames, formatTime } from '../data/schedule';
-import { getSchedule } from '../server/content';
+import { site, nav, cta } from '../data/site';
 import Logo from './Logo.astro';
 import ContactLines from './ContactLines.astro';
 import BeltBar from './ui/BeltBar.astro';
 import ExternalLink from './ui/ExternalLink.astro';
+import InfoAddress from './ui/InfoAddress.astro';
+import InfoClassHours from './ui/InfoClassHours.astro';
 
 const year = new Date().getFullYear();
-const hours = hoursFrom((await getSchedule()).classes);
 const footerLink = 'link inline-flex min-h-11 items-center';
 ---
 
@@ -25,15 +24,12 @@ const footerLink = 'link inline-flex min-h-11 items-center';
       <p class="dark-muted mt-5 max-w-xs">
         Brazilian Jiu-Jitsu, No-Gi and Judo in Lodi, New Jersey since {site.founded}.
       </p>
-      <a href="/free-week/" class="btn btn-primary mt-6 whitespace-nowrap">Book my free week</a>
+      <a href={cta.freeWeekHref} class="btn btn-primary mt-6">{cta.freeWeek}</a>
     </div>
 
     <div>
       <h2 class="eyebrow dark-muted font-sans">Visit</h2>
-      <address class="mt-3 not-italic">
-        {site.address.street}<br />
-        {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
-      </address>
+      <InfoAddress class="mt-3" />
       <p class="mt-1">
         <ExternalLink href={site.mapsUrl} class={footerLink}>Get directions</ExternalLink>
       </p>
@@ -44,19 +40,8 @@ const footerLink = 'link inline-flex min-h-11 items-center';
          dissolves (display: contents) into the footer's own grid. -->
     <div class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-10 sm:contents">
       <div>
-        <h2 class="eyebrow dark-muted font-sans">Class hours</h2>
-        <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          {
-            hours.map((h) => (
-              <>
-                <dt>{dayNames[h.day].slice(0, 3)}</dt>
-                <dd class="dark-muted">
-                  {h.opens && h.closes ? `${formatTime(h.opens)} – ${formatTime(h.closes)}` : 'Closed'}
-                </dd>
-              </>
-            ))
-          }
-        </dl>
+        <h2 class="eyebrow dark-muted font-sans">{cta.classTimes}</h2>
+        <InfoClassHours short ddClass="dark-muted" class="mt-3" />
       </div>
 
       <div>
@@ -71,7 +56,7 @@ const footerLink = 'link inline-flex min-h-11 items-center';
               </li>
             ))
           }
-          <li><a class={footerLink} href="/drop-in/">Drop-in visitors</a></li>
+          <li><a class={footerLink} href={`${cta.freeWeekHref}#visiting`}>Drop-in visitors</a></li>
           <li><ExternalLink class={footerLink} href={site.social.instagram}>Instagram</ExternalLink></li>
           <li><ExternalLink class={footerLink} href={site.social.facebook}>Facebook</ExternalLink></li>
         </ul>

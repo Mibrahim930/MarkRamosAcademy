@@ -1,42 +1,14 @@
 ---
-import { z } from 'zod';
 import Admin from '../../layouts/Admin.astro';
 import ClassFields from '../../components/admin/ClassFields.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
-import { classesOn, dayNames, days, formatTime, type ClassSlot } from '../../data/schedule';
+import { classesOn, dayNames, days, formatTime, formatTimeRange, type ClassSlot } from '../../data/schedule';
 import { programs } from '../../data/programs';
 import { isSameOrigin } from '../../server/auth';
 import { getSchedule, resetContent, saveContent } from '../../server/content';
 import { hasDb } from '../../server/db';
-
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-const programSlugs = programs.map((p) => p.slug) as [ClassSlot['program'], ...ClassSlot['program'][]];
-
-const ClassInput = z
-  .object({
-    day: z.enum(days, { error: 'Choose a day.' }),
-    start: z.string().regex(HHMM, 'Enter a start time.'),
-    end: z.string().regex(HHMM, 'Enter an end time.'),
-    name: z
-      .string()
-      .trim()
-      .min(1, 'Enter a class name.')
-      .max(60, 'Keep the class name to 60 characters or fewer.'),
-    program: z.enum(programSlugs, { error: 'Choose a program.' }),
-    style: z.enum(['Gi', 'No-Gi', 'Judo'], { error: 'Choose a style.' }),
-    trial: z.boolean(),
-  })
-  .refine((c) => c.end > c.start, {
-    message: 'The end time must be after the start time.',
-    path: ['end'],
-    // Check the times even when another field (say, the name) is invalid,
-    // so every problem is reported at once.
-    when: ({ value }) => {
-      const v = value as { start?: unknown; end?: unknown };
-      return typeof v.start === 'string' && typeof v.end === 'string' && HHMM.test(v.start) && HHMM.test(v.end);
-    },
-  });
+import { ClassInput } from '../../server/schemas';
 
 const classKey = (c: ClassSlot) => [c.day, c.start, c.end, c.name].join('|');
 const dayOrder = (c: ClassSlot) => days.indexOf(c.day);
@@ -49,7 +21,7 @@ const doneMessages: Record<string, string> = {
   deleted: 'Class deleted. It no longer shows on the public schedule.',
   real: 'Saved. The public schedule no longer says it is a sample.',
   sample: 'Saved. The public schedule now says it is a sample timetable.',
-  reset: 'The built-in sample timetable has been restored.',
+  reset: 'The built-in timetable has been restored.',
 };
 
 const db = hasDb();
@@ -216,7 +188,7 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
               const summary = (
                 <span class="flex flex-1 flex-wrap items-baseline gap-x-3">
                   <span class="font-semibold">
-                    {formatTime(c.start)}–{formatTime(c.end)}
+                    {formatTimeRange(c.start, c.end)}
                   </span>
                   <span>{c.name}</span>
                   <span class="text-sm text-muted">
@@ -272,19 +244,19 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
   {
     db && (
       <details class="card mt-10 p-4">
-        <summary class="disclose flex items-center font-semibold">Restore the built-in sample timetable</summary>
+        <summary class="disclose flex items-center font-semibold">Restore the built-in timetable</summary>
         <form method="post" class="mt-3">
           <input type="hidden" name="intent" value="reset" />
           <p class="text-sm">
-            This replaces every class above with the sample timetable the website started with, and marks it as a sample.
-            Your changes cannot be brought back afterwards.
+            This replaces every class above with the built-in timetable the website started with. Your changes cannot be
+            brought back afterwards.
           </p>
           <label class="admin-check mt-2">
             <input type="checkbox" name="confirm" value="yes" required />
-            Yes, I want to replace the schedule with the sample
+            Yes, I want to replace the schedule with the built-in timetable
           </label>
           <button type="submit" class="btn btn-outline mt-3">
-            Restore sample
+            Restore the built-in timetable
           </button>
         </form>
       </details>

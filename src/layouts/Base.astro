@@ -13,7 +13,7 @@ import ChatWidget from '../components/ChatWidget.astro';
 import ReviewMode from '../components/ReviewMode.astro';
 import { reviewing } from '../server/review';
 import { site, themes } from '../data/site';
-import { hoursFrom, dayNames } from '../data/schedule';
+import { openingHoursSpecification } from '../data/schedule';
 import { getSchedule, getAnnouncement } from '../server/content';
 import { config } from '../server/config';
 
@@ -30,14 +30,16 @@ interface Props {
   breadcrumbs?: Crumb[];
   /** Extra schema.org nodes for this page (added to the page's JSON-LD graph). */
   schema?: Record<string, unknown>[];
+  /** Pages that must never be indexed (404, /examples/): robots noindex and no canonical. */
+  noindex?: boolean;
 }
 
-const { title, description = site.description, hideMobileBar = false, breadcrumbs = [], schema = [] } = Astro.props;
+const { title, description = site.description, hideMobileBar = false, breadcrumbs = [], schema = [], noindex = false } = Astro.props;
 const abs = (path: string) => new URL(path, site.url).href;
 const canonical = abs(Astro.url.pathname);
 const shareImage = abs('/og.png');
 const themeIds = themes.map((t) => t.id);
-const hours = hoursFrom((await getSchedule()).classes);
+const schedule = await getSchedule();
 const announcement = await getAnnouncement();
 
 // 79 S Main St, Lodi NJ 07644, from the US Census Bureau geocoder
@@ -66,14 +68,9 @@ const business = {
   geo: { '@type': 'GeoCoordinates', ...geo },
   hasMap: site.mapsUrl,
   sameAs: [site.social.instagram, site.social.facebook],
-  openingHoursSpecification: hours
-    .filter((h) => h.opens && h.closes)
-    .map((h) => ({
-      '@type': 'OpeningHoursSpecification',
-      dayOfWeek: dayNames[h.day],
-      opens: h.opens,
-      closes: h.closes,
-    })),
+  // One entry per block of classes, so the gap between morning and evening
+  // classes is never shown as open.
+  openingHoursSpecification: openingHoursSpecification(schedule.classes),
 };
 
 const breadcrumbList = breadcrumbs.length
@@ -104,7 +101,7 @@ const inReview = reviewing(Astro);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
     <link rel="preload" href={antonLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={barlowLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -129,7 +126,7 @@ const inReview = reviewing(Astro);
     <meta name="twitter:image" content={shareImage} />
     <meta name="twitter:image:alt" content={`${site.name}: Brazilian Jiu-Jitsu in Lodi, NJ`} />
     {/* Search engines stay out until ALLOW_INDEXING=true is set at launch. */}
-    {!config.allowIndexing && <meta name="robots" content="noindex" />}
+    {(noindex || !config.allowIndexing) && <meta name="robots" content="noindex" />}
     <script is:inline define:vars={{ themeIds }}>
       // Apply the chosen colour theme before first paint (?theme=sky or last choice).
       (function () {

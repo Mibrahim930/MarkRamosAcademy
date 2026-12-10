@@ -4,7 +4,7 @@
 // of what would break if it were enforced. Nothing is stored. Rate-limited per
 // connection so a noisy page or a script cannot flood the log.
 import type { APIRoute } from 'astro';
-import { bodyTooLarge } from '../../server/http';
+import { readText } from '../../server/http';
 import { clientIp, RateLimiter } from '../../server/ratelimit';
 
 export const prerender = false;
@@ -43,17 +43,16 @@ const safeUrl = (value: string) => {
 const noContent = () => new Response(null, { status: 204 });
 
 export const POST: APIRoute = async (context) => {
-  const tooLarge = bodyTooLarge(context.request, MAX_BODY_BYTES);
-  if (tooLarge) return tooLarge;
-
   const ip = clientIp(context.request, () => context.clientAddress);
   const now = Date.now();
   if (perIp.retryAfter(ip, now)) return noContent();
   perIp.record(ip, now);
 
+  const text = await readText(context.request, MAX_BODY_BYTES);
+  if (text instanceof Response) return text;
   let payload: unknown;
   try {
-    payload = JSON.parse(await context.request.text());
+    payload = JSON.parse(text);
   } catch {
     return noContent();
   }

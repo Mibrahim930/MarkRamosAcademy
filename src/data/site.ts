@@ -18,13 +18,21 @@ export const site = {
   },
   // Confirmed by the owner on 2026-12-09.
   phone: { display: '(201) 450-6274', href: 'tel:+12014506274' },
-  email: 'Markramosacademy@gmail.com',
+  email: 'markramosacademy@gmail.com',
   social: {
     instagram: 'https://www.instagram.com/markramosacademy_legit/',
     facebook: 'https://www.facebook.com/MarkRamosJiuJitsu/',
   },
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Mark+Ramos+Academy+79+S+Main+St+Lodi+NJ+07644',
   mapsEmbed: 'https://www.google.com/maps?q=79+S+Main+St,+Lodi,+NJ+07644&output=embed',
+  /** Owner-confirmed. Shown on /contact/ and in the visitors' section of /free-week/. */
+  gettingHere: 'About 12 miles from Manhattan, close to Routes 17, 46 and 80.',
+  /**
+   * Drop-in policy for visitors from other academies (/free-week/#visiting).
+   * Owner to confirm: fill in either answer and its row appears; while both
+   * are empty the "Before you come" card stays hidden.
+   */
+  dropIn: { fee: undefined, waiver: undefined } as { fee?: string; waiver?: string },
   founded: 2012,
   trialOffer: 'One week free',
   // TODO: confirm with the owner's Google Business Profile before launch.

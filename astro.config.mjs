@@ -41,6 +41,8 @@ export default defineConfig({
   redirects: {
     '/our-schedule': '/schedule/',
     '/plans-pricing': '/free-week/',
+    // The visitors' page was folded into the free week page (owner, 2026-12-10).
+    '/drop-in': '/free-week/#visiting',
   },
   vite: { plugins: [tailwindcss()] },
 });

@@ -4,7 +4,7 @@
 // panel under the header (nav rows, drop-in link, book and call buttons).
 // The header's height is --header-h (global.css), which scroll-padding and
 // the menu panel also read, so the three always agree.
-import { site, nav } from '../data/site';
+import { site, nav, cta } from '../data/site';
 import Logo from './Logo.astro';
 import Icon from './ui/Icon.astro';
 
@@ -30,7 +30,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
           </a>
         ))
       }
-      <a href="/free-week/" class="btn btn-primary">Free week</a>
+      <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeekShort}</a>
     </nav>
 
     <button
@@ -71,16 +71,12 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
         }
       </ul>
       <p class="mt-4">
-        <a
-          href="/drop-in/"
-          aria-current={isCurrent('/drop-in/') ? 'page' : undefined}
-          class="link inline-flex min-h-11 items-center font-semibold"
-        >
+        <a href={`${cta.freeWeekHref}#visiting`} class="link inline-flex min-h-11 items-center font-semibold">
           Drop-in visitors
         </a>
       </p>
       <div class="mt-6 grid gap-3">
-        <a href="/free-week/" class="btn btn-primary w-full">Book my free week</a>
+        <a href={cta.freeWeekHref} class="btn btn-primary w-full">{cta.freeWeek}</a>
         <a href={site.phone.href} class="btn btn-outline w-full">
           <Icon name="phone" class="h-5 w-5" />
           Call {site.phone.display}

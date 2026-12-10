@@ -18,9 +18,7 @@ import { photoSizes } from '../lib/photo-sizes';
 
 interface Props {
   /** Which photo, by its file name in src/assets/photos. */
-  photo?: PhotoId;
-  /** @deprecated Old free-text key; use `photo`. Still resolved through legacyPhotoLabels. */
-  label?: string;
+  photo: PhotoId;
   class?: string;
   /** The `sizes` attribute: use a preset from src/lib/photo-sizes.ts. */
   sizes?: string;
@@ -30,14 +28,12 @@ interface Props {
   eager?: boolean;
 }
 const {
-  photo: id,
-  label,
+  photo: key,
   class: className = 'aspect-[4/3]',
   sizes = photoSizes.default,
   position,
   eager = false,
 } = Astro.props;
-const key = id ?? label ?? '';
 const photo = getPhoto(key);
 const objectPosition = position ?? photo?.position;
 

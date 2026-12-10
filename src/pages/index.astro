@@ -11,8 +11,7 @@
 import Base from '../layouts/Base.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
 import Reviews from '../components/Reviews.astro';
-import Lineage from '../components/Lineage.astro';
-import LineageScroll from '../components/examples/LineageScroll.astro';
+import LineageSection from '../components/LineageSection.astro';
 import VideoHero from '../components/examples/VideoHero.astro';
 import BeltIntro from '../components/BeltIntro.astro';
 import Faq from '../components/Faq.astro';
@@ -56,11 +55,6 @@ const steps = [
 const stripPhotos = interactive
   ? (['team-with-kids', 'nogi-rolling', 'rashguard-back'] as const)
   : (['team-with-kids', 'nogi-rolling'] as const);
-
-// A pair of buttons: side by side where they fit, one full-width button per
-// row on narrow phones, so a pair never stacks at two different widths.
-// TODO(design): replace with a shared .btn-row in global.css.
-const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
 ---
 
 <Base title={`Brazilian Jiu-Jitsu in Lodi, NJ | ${site.name}`}>
@@ -83,7 +77,7 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
           {taglineLead} {taglineHighlight.map((w) => <><span class="hl">{w}</span>{' '}</>)}
         </h1>
         <p class="hero-muted mt-6 max-w-xl text-lg sm:text-xl">{heroLede}</p>
-        <div class:list={['mt-8', btnRow]}>
+        <div class="mt-8 btn-row">
           <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
           <a href="/schedule/" class="btn btn-outline">See the schedule</a>
         </div>
@@ -172,7 +166,7 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
           ))
         }
       </ol>
-      <div class:list={['mt-8', btnRow]}>
+      <div class="mt-8 btn-row">
         <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
         <a href="/first-class/" class="btn btn-outline">What to expect</a>
       </div>
@@ -188,7 +182,7 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
       <div class="mt-8">
         <NextClasses />
       </div>
-      <div class:list={['mt-8', btnRow]}>
+      <div class="mt-8 btn-row">
         <a href="/schedule/" class="btn btn-outline">See the full week</a>
       </div>
     </div>
@@ -203,7 +197,7 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
         <h2 class="mt-3 text-5xl sm:text-7xl">{headCoach.title} {headCoach.name}</h2>
         {
           headCoach.belt !== 'none' && (
-            <BeltBar rank={headCoach.belt} stripes={headCoach.stripes as 0 | 1 | 2 | 3 | 4} class="mt-5 max-w-sm" />
+            <BeltBar rank={headCoach.belt} stripes={headCoach.stripes} class="mt-5 max-w-sm" />
           )
         }
         <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">{headCoach.rankLine}</p>
@@ -216,15 +210,7 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
 
   <Reviews />
 
-  {
-    interactive ? (
-      <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
-        <LineageScroll />
-      </div>
-    ) : (
-      <Lineage />
-    )
-  }
+  <LineageSection />
 
   <!-- FAQ -->
   <section class="section border-t border-line">
@@ -251,7 +237,7 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
         <p class="mt-4 text-xl">
           <a class="link" href={site.phone.href}>{site.phone.display}</a>
         </p>
-        <div class:list={['mt-6', btnRow]}>
+        <div class="mt-6 btn-row">
           <ExternalLink class="btn btn-primary" href={site.mapsUrl}>Get directions</ExternalLink>
           <a class="btn btn-outline" href="/contact/">Contact</a>
         </div>
@@ -262,20 +248,3 @@ const btnRow = 'flex flex-wrap gap-3 max-sm:*:w-full';
 
   <CtaBand />
 </Base>
-
-<style>
-  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
-     phones: the fixed "Free week / Call us" bar, and the colour switcher and
-     chat launcher that sit above it. */
-  @media (width < 48rem) {
-    .lineage-pin {
-      --lxs-foot: 4.5rem;
-    }
-    .lineage-pin[data-switcher='on'] {
-      --lxs-foot: 10.5rem;
-    }
-    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
-      --lxs-foot: 9rem;
-    }
-  }
-</style>

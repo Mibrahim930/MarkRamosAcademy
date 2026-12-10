@@ -4,13 +4,12 @@
 // what it reads back from the database, so a hand-edited or out-of-date row
 // can never reach the pages.
 import { z } from 'zod';
-import { programs } from '../data/programs';
+import { programSlugs } from '../data/programs';
 import { days, type ClassSlot } from '../data/schedule';
 import { STYLES } from '../lib/contracts';
 import type { Announcement } from './types';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-const programSlugs = programs.map((p) => p.slug) as [ClassSlot['program'], ...ClassSlot['program'][]];
 
 /** One class in the timetable. The messages are written for staff. */
 export const ClassInput = z
@@ -23,7 +22,7 @@ export const ClassInput = z
       .trim()
       .min(1, 'Enter a class name.')
       .max(60, 'Keep the class name to 60 characters or fewer.'),
-    program: z.enum(programSlugs, { error: 'Choose a program.' }),
+    program: z.enum(programSlugs as [ClassSlot['program'], ...ClassSlot['program'][]], { error: 'Choose a program.' }),
     style: z.enum(STYLES, { error: 'Choose a style.' }),
     trial: z.boolean(),
   })

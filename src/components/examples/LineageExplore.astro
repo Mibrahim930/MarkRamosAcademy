@@ -159,7 +159,7 @@ function relation(i: number): string {
   .lxe-fill {
     position: absolute;
     inset: 0;
-    background: #111;
+    background: var(--belt-black);
     transform: scaleX(var(--lxe-p, 0.8));
     transform-origin: left center;
     transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -185,8 +185,8 @@ function relation(i: number): string {
     display: block;
     width: 46px;
     height: 46px;
-    background: #111;
-    border: 2px solid #111;
+    background: var(--belt-black);
+    border: 2px solid var(--belt-black);
     transition: transform 0.2s;
   }
   /* The red bar on a black belt */
@@ -196,10 +196,10 @@ function relation(i: number): string {
     inset-block: -2px;
     left: 58%;
     width: 22%;
-    background: #c8102e;
+    background: var(--belt-red);
   }
-  .lxe-tab[data-lxe-belt='white'] .lxe-knot { background: #fff; }
-  .lxe-tab[data-lxe-belt='white'] .lxe-knot::before { background: #111; }
+  .lxe-tab[data-lxe-belt='white'] .lxe-knot { background: var(--belt-white); }
+  .lxe-tab[data-lxe-belt='white'] .lxe-knot::before { background: var(--belt-black); }
 
   /* Selection ring: a shape change, not only a colour change */
   .lxe-knot::after {
@@ -245,7 +245,7 @@ function relation(i: number): string {
     padding: 1.5rem;
     scroll-margin-top: 6rem;
   }
-  @media (min-width: 768px) {
+  @media (width >= 48rem) {
     .lxe-panel {
       grid-template-columns: 11rem 1fr;
       gap: 2.5rem;
@@ -259,7 +259,7 @@ function relation(i: number): string {
     margin-top: 1rem;
     height: 16px;
     max-width: 11rem;
-    border: 1px solid #111;
+    border: 1px solid var(--belt-black);
   }
   .lxe-belt::after {
     content: '';
@@ -268,10 +268,10 @@ function relation(i: number): string {
     right: 14%;
     width: 26%;
   }
-  .lxe-belt-black { background: #111; }
-  .lxe-belt-black::after { background: #c8102e; }
-  .lxe-belt-white { background: #fff; }
-  .lxe-belt-white::after { background: #111; }
+  .lxe-belt-black { background: var(--belt-black); }
+  .lxe-belt-black::after { background: var(--belt-red); }
+  .lxe-belt-white { background: var(--belt-white); }
+  .lxe-belt-white::after { background: var(--belt-black); }
   .lxe-beltlabel { margin-top: 0.5rem; }
   .lxe-rel { letter-spacing: 0.08em; color: var(--brand-text); }
 
@@ -391,8 +391,8 @@ function relation(i: number): string {
       const active = document.activeElement;
       prev!.disabled = atStart;
       next!.disabled = atEnd;
-      prev!.setAttribute('aria-label', atStart ? 'Previous' : `Previous: ${nameOf(current - 1)}`);
-      next!.setAttribute('aria-label', atEnd ? 'Next' : `Next: ${nameOf(current + 1)}`);
+      // No aria-label: the visible text ("Previous" over the name) is the
+      // button's name, so speech users can say what they see (WCAG 2.5.3).
       if (prevName) prevName.textContent = atStart ? '' : nameOf(current - 1);
       if (nextName) nextName.textContent = atEnd ? '' : nameOf(current + 1);
       // Never strand keyboard focus on a button that just became disabled.

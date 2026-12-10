@@ -5,11 +5,11 @@
 // class outside the free week (the Sunday Open Mat) stays a flat dashed row,
 // so a box only rises when it goes somewhere.
 //
-// It matches the "Class times" rows on the program pages, which build the
-// same row inline; the two can share this component.
+// Used by /coaches/ ("Teaches") and the program pages ("Class times").
 //
 //   <ClassRows classes={classesTaughtBy(classes, coach.slug)} columns />
-import Icon from '../ui/Icon.astro';
+//   <ClassRows classes={times} showCoach usualStyle={usualStyle(times)} />
+import Icon from './Icon.astro';
 import { coachFor } from '../../data/coaches';
 import { dayNames, formatTimeRange, type ClassSlot } from '../../data/schedule';
 import { classBookings } from '../../server/classLinks';
@@ -21,9 +21,12 @@ interface Props {
   showCoach?: boolean;
   /** Two columns from sm up, for longer lists. */
   columns?: boolean;
+  /** The list's usual style: a row names its style only when it differs
+   *  (the Sunday no-gi open mat on the adults page), not "Gi" on every row. */
+  usualStyle?: string;
   class?: string;
 }
-const { classes, showCoach = false, columns = false, class: className } = Astro.props;
+const { classes, showCoach = false, columns = false, usualStyle, class: className } = Astro.props;
 const bookingFor = classBookings(classes, new Date());
 ---
 
@@ -32,7 +35,9 @@ const bookingFor = classBookings(classes, new Date());
     classes.map((c) => {
       const booking = bookingFor(c);
       const coach = showCoach ? coachFor(c) : undefined;
-      const details = [c.name, coach && `with ${coach.firstName}`].filter(Boolean).join(' · ');
+      const details = [c.name, usualStyle && c.style !== usualStyle && c.style, coach && `with ${coach.firstName}`]
+        .filter(Boolean)
+        .join(' · ');
       const Box = booking ? 'a' : 'div';
       return (
         <li>
@@ -40,6 +45,7 @@ const bookingFor = classBookings(classes, new Date());
             href={booking?.href}
             class:list={[
               'flex h-full items-center gap-4 border-2 px-4 py-3',
+              // Outside the free week: flat on purpose, so only boxes that go somewhere rise.
               booking ? 'pressable border-ink bg-bg no-underline' : 'border-dashed border-line text-muted',
             ]}
           >

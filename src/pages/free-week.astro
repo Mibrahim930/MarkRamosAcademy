@@ -12,6 +12,7 @@
 import Base from '../layouts/Base.astro';
 import ContactLines from '../components/ContactLines.astro';
 import InfoBulletList from '../components/ui/InfoBulletList.astro';
+import VisitingSection from '../components/VisitingSection.astro';
 import { cta, site } from '../data/site';
 import { formatTimeRange } from '../data/schedule';
 import { EXPERIENCE, EXPERIENCE_OPTIONS, WHO, type Who } from '../lib/contracts';
@@ -346,7 +347,7 @@ const renderedAt = now.getTime();
             <div class="card border-l-8 border-l-brand p-6 sm:p-8">
               <h2 class="text-4xl sm:text-5xl">Book by phone</h2>
               <p class="mt-3 max-w-xl text-lg">Online booking is paused right now. Call us and we will book your first class.</p>
-              <div class="mt-6 flex flex-wrap gap-3">
+              <div class="mt-6 btn-row">
                 <a class="btn btn-primary" href={site.phone.href}>
                   Call {site.phone.display}
                 </a>
@@ -371,16 +372,11 @@ const renderedAt = now.getTime();
       </aside>
     </div>
   </section>
+  <VisitingSection />
   {turnstileSiteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </Base>
 
 <style>
-  /* A wrong field: brand-red border plus a bar down its left edge, so colour
-     is not the only cue. The chat's booking form uses the same look. */
-  .field :is(input, select)[aria-invalid='true'] {
-    border-color: var(--brand-text);
-    box-shadow: inset 4px 0 0 var(--brand-text);
-  }
   /* Steps 1 and 2: nothing chosen, so every option gets the error border. */
   [data-choices][data-invalid] :global(.choice) {
     border-color: var(--brand-text);

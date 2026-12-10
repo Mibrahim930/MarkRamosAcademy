@@ -1,12 +1,12 @@
 // The website chat assistant: the academy brief Claude answers from, and the
 // streaming call to the Claude API. The HTTP side lives in src/pages/api/chat.ts.
 import Anthropic from '@anthropic-ai/sdk';
-import { coaches } from '../data/coaches';
+import { beltName, classesTaughtBy, coachFor, coaches } from '../data/coaches';
 import { faqs } from '../data/faqs';
 import { lineage } from '../data/lineage';
 import { programs } from '../data/programs';
-import { site } from '../data/site';
-import { classesOn, dayNames, days, formatTime } from '../data/schedule';
+import { fullAddress, site } from '../data/site';
+import { classesOn, dayNames, days, formatTime, formatTimeRange } from '../data/schedule';
 import { config } from './config';
 import { getSchedule } from './content';
 import { openClassesNote } from './bookingForm';
@@ -95,7 +95,6 @@ function getClient(apiKey: string): Anthropic {
   return client;
 }
 
-const fullAddress = `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
 const programPath = (slug: string) => `/programs/${slug}/`;
 
 /**
@@ -125,7 +124,9 @@ Fill in only what the visitor has told you. Use who "adult" when the person trai
         // Say outright who each class is for: left to infer it, the model has
         // listed the kids class among the adult classes.
         const audience = c.program === 'kids' ? 'for children only' : 'for adults and teens';
-        return `${formatTime(c.start)} to ${formatTime(c.end)} ${c.name} (${audience}; ${c.style}, ${programName.get(c.program) ?? c.program}; ${booking})`;
+        const coach = coachFor(c);
+        const taughtBy = coach ? `; taught by ${coach.title} ${coach.name}` : '';
+        return `${formatTimeRange(c.start, c.end, 'words')} ${c.name} (${audience}; ${c.style}, ${programName.get(c.program) ?? c.program}${taughtBy}; ${booking})`;
       });
       return `${dayNames[day]}: ${items.join('; ')}.`;
     })
@@ -143,17 +144,20 @@ Fill in only what the visitor has told you. Use who "adult" when the person trai
     )
     .join('\n\n');
 
-  const beltName = { black: 'black belt', brown: 'brown belt', purple: 'purple belt', none: '' } as const;
   const coachList = coaches
-    .map((c) =>
-      [
+    .map((c) => {
+      const taught = classesTaughtBy(classes, c.slug).map(
+        (k) => `${dayNames[k.day]} ${formatTimeRange(k.start, k.end, 'words')} ${k.name}`,
+      );
+      return [
         `${c.title} ${c.name}, ${c.role}${c.belt === 'none' ? '' : `, ${beltName[c.belt]}`}.`,
         c.bio.join(' '),
-        c.honours.length ? `Honours: ${c.honours.join('; ')}.` : '',
+        c.honors.length ? `Honors: ${c.honors.join('; ')}.` : '',
+        taught.length ? `Teaches: ${taught.join('; ')}.` : '',
       ]
         .filter(Boolean)
-        .join('\n'),
-    )
+        .join('\n');
+    })
     .join('\n\n');
 
   const lineageLine = lineage
@@ -201,7 +205,7 @@ New students get their first week free. They choose who is training and pick a f
 
 ${canBook ? bookingInChat : bookingByPhone}
 
-Practitioners from other academies who want to visit for a class should get in touch first by phone or message so a coach is expecting them; details are on /drop-in/. The contact page is /contact/.
+Practitioners from other academies who want to visit for a class should get in touch first by phone or message so a coach is expecting them; details are in the "Visiting from another academy?" section at the foot of /free-week/. The contact page is /contact/.
 
 # Common questions
 
@@ -215,7 +219,7 @@ Some things are easy to get wrong, so stay away from them. Membership prices are
 
 You cannot change or cancel bookings: for that, point people to the link in their confirmation email, or the phone number. You never need anyone's personal details, so do not ask for names, emails, phone numbers, ages or anything about a child in the conversation, and if someone types them anyway, do not repeat them back.
 
-Keep replies short: usually two to four sentences, friendly and concrete, and end with a useful next step when there is one. The chat window shows plain text only, so write in plain sentences with no markdown, headings, bold text, lists or bullet symbols. You can mention pages on the site by their path, such as /schedule/, /free-week/, /first-class/, /coaches/, ${programPath('kids')}, /contact/ or /drop-in/, and the chat window turns them into links. Times are in the 12-hour form used above.
+Keep replies short: usually two to four sentences, friendly and concrete, and end with a useful next step when there is one. The chat window shows plain text only, so write in plain sentences with no markdown, headings, bold text, lists or bullet symbols. You can mention pages on the site by their path, such as /schedule/, /free-week/, /first-class/, /coaches/, ${programPath('kids')} or /contact/, and the chat window turns them into links. Times are in the 12-hour form used above.
 
 Reply in the language the visitor writes in.
 

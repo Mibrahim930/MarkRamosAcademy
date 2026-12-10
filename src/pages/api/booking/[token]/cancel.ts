@@ -24,7 +24,7 @@ export const POST: APIRoute = async ({ params, request, redirect }) => {
     if (!existing) return reply(404, { ok: false, error: 'We could not find that booking.' });
     if (existing.status === 'cancelled') return reply(200, { ok: true }, token);
     if (existing.status !== 'booked' || existing.startsAt.getTime() <= Date.now()) {
-      return reply(409, { ok: false, error: 'This class has already taken place, so it cannot be cancelled.' }, token);
+      return reply(409, { ok: false, error: 'This class has already taken place, so it cannot be canceled.' }, token);
     }
 
     const cancelled = await cancelBooking(token);
@@ -34,7 +34,7 @@ export const POST: APIRoute = async ({ params, request, redirect }) => {
     console.error('[cancel] cancellation failed:', err);
     return reply(500, {
       ok: false,
-      error: `Something went wrong and your booking was not cancelled. Please try again, or ${callUs}.`,
+      error: `Something went wrong and your booking was not canceled. Please try again, or ${callUs}.`,
     });
   }
 };

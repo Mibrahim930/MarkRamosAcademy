@@ -8,12 +8,10 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
 import CtaBand from '../components/CtaBand.astro';
-import Lineage from '../components/Lineage.astro';
-import LineageScroll from '../components/examples/LineageScroll.astro';
+import LineageSection from '../components/LineageSection.astro';
 import BeltBar from '../components/ui/BeltBar.astro';
 import InfoBulletList from '../components/ui/InfoBulletList.astro';
-import ClassRows from '../components/coach/ClassRows.astro';
-import { config } from '../server/config';
+import ClassRows from '../components/ui/ClassRows.astro';
 import { getSchedule } from '../server/content';
 import { site } from '../data/site';
 import { coaches, headCoach, headCoachCopy, classesTaughtBy, coachHref, coachScheduleHref } from '../data/coaches';
@@ -74,7 +72,7 @@ const headCoachData = {
                   {coach.title} {coach.name}
                 </h2>
                 {coach.belt !== 'none' && (
-                  <BeltBar rank={coach.belt} stripes={coach.stripes as 0 | 1 | 2 | 3 | 4} class="mt-5 max-w-sm" />
+                  <BeltBar rank={coach.belt} stripes={coach.stripes} class="mt-5 max-w-sm" />
                 )}
                 <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">{coach.rankLine}</p>
                 {coach.bio.map((para) => (
@@ -106,32 +104,7 @@ const headCoachData = {
     </div>
   </section>
 
-  {
-    config.siteVariant === 'interactive' ? (
-      <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
-        <LineageScroll />
-      </div>
-    ) : (
-      <Lineage />
-    )
-  }
+  <LineageSection />
 
   <CtaBand title="Come meet the coaches" />
 </Base>
-
-<style>
-  /* Space the pinned lineage stage keeps clear at the bottom of the screen on
-     phones: the fixed "Free week / Call us" bar, and the colour switcher and
-     chat launcher that sit above it. */
-  @media (width < 48rem) {
-    .lineage-pin {
-      --lxs-foot: 4.5rem;
-    }
-    .lineage-pin[data-switcher='on'] {
-      --lxs-foot: 10.5rem;
-    }
-    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
-      --lxs-foot: 9rem;
-    }
-  }
-</style>

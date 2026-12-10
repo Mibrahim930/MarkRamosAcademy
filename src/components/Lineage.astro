@@ -39,7 +39,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
           <p class="font-display text-2xl leading-none text-brand-text">{pad(lineage.length)}</p>
           <h3 class="mt-2 text-2xl sm:text-3xl">{nextLink.name}</h3>
           <p class="mt-2 text-sm text-muted">{nextLink.note}.</p>
-          <a href={cta.freeWeekHref} class="btn btn-primary mt-4 w-full px-3 text-sm text-balance">{cta.freeWeek}</a>
+          <a href={cta.freeWeekHref} class="btn btn-primary mt-4 w-full px-3 text-sm whitespace-normal text-balance">{cta.freeWeek}</a>
         </div>
       </li>
     </ol>

@@ -13,20 +13,18 @@
 // to its class list when a slot has gone (a page left open past class time).
 import type { ProgramSlug } from '../data/programs';
 import { cta } from '../data/site';
+import { slotValue, whoForProgram } from '../lib/booking-rules';
 import { dayNames, type ClassSlot } from '../data/schedule';
 import { upcomingSlots } from './slots';
 import { academyParts, addDays, weekdayOf } from './time';
 import type { Slot } from './types';
 
-/** The free-week form's "who" answer for a program. */
-export const whoFor = (program: ProgramSlug) => (program === 'kids' ? 'child' : 'adult');
-
 /** /free-week/ with "who" preselected: the program pages' main button. */
-export const freeWeekHrefFor = (program: ProgramSlug) => `${cta.freeWeekHref}?who=${whoFor(program)}`;
+export const freeWeekHrefFor = (program: ProgramSlug) => `${cta.freeWeekHref}?who=${whoForProgram(program)}`;
 
-/** The booking link for one bookable date of a class. */
+/** The booking link for one bookable date of a class (the same values the form's radios carry). */
 export const slotHref = (s: Pick<Slot, 'program' | 'date' | 'start'>) =>
-  `${cta.freeWeekHref}?who=${whoFor(s.program)}&slot=${s.date}T${s.start}`;
+  `${cta.freeWeekHref}?who=${whoForProgram(s.program)}&slot=${slotValue(s)}`;
 
 export interface ClassBooking {
   href: string;

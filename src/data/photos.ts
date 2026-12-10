@@ -89,27 +89,7 @@ export const photos = {
 
 export type PhotoId = keyof typeof photos;
 
-/**
- * @deprecated The labels pages used before photos were keyed by file name.
- * Kept so a page that still passes `label="Open mat with visitors"` keeps its
- * photo; switch it to `photo="nogi-rolling"` and this map can go.
- */
-export const legacyPhotoLabels: Record<string, PhotoId> = {
-  'Mark Ramos teaching class': 'rashguard-back',
-  'Portrait of Mark Ramos': 'coach-mark-ramos',
-  'Portrait of Katherina Conti': 'coach-katherina-conti',
-  'Portrait of Darwin': 'coach-darwin',
-  'Adult gi class drilling': 'team-gi',
-  'Kids class on the mats': 'kids-class',
-  'No-gi sparring round': 'team-nogi',
-  'Judo throw practice': 'mats',
-  'Competition team rounds': 'competition-podium',
-  'New student being welcomed': 'team-with-kids',
-  'Open mat with visitors': 'nogi-rolling',
-};
-
-/** Look a photo up by its id (or, for old call sites, its legacy label). */
+/** Look a photo up by its id. */
 export function getPhoto(key: string): (Photo & { id: PhotoId }) | undefined {
-  const id = (key in photos ? key : legacyPhotoLabels[key]) as PhotoId | undefined;
-  return id ? { id, ...photos[id] } : undefined;
+  return key in photos ? { id: key as PhotoId, ...photos[key as PhotoId] } : undefined;
 }

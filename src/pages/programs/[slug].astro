@@ -13,16 +13,17 @@ import CtaBand from '../../components/CtaBand.astro';
 import Reviews from '../../components/Reviews.astro';
 import Faq from '../../components/Faq.astro';
 import BeltBar from '../../components/ui/BeltBar.astro';
+import ClassRows from '../../components/ui/ClassRows.astro';
 import Icon from '../../components/ui/Icon.astro';
 import Timeline from '../../components/ui/Timeline.astro';
 import { site, cta } from '../../data/site';
-import { programs, getProgram, type ProgramSlug } from '../../data/programs';
-import { coachesFor, coachFor, coachHref } from '../../data/coaches';
-import { days, dayNames, formatTimeRange } from '../../data/schedule';
-import { faqs, type Faq as FaqEntry } from '../../data/faqs';
+import { programs, getProgram } from '../../data/programs';
+import { coachesFor, coachHref } from '../../data/coaches';
+import { days } from '../../data/schedule';
+import { faqs } from '../../data/faqs';
 import { arriveEarlyMinutes } from '../../data/firstVisit';
 import { getSchedule } from '../../server/content';
-import { classBookings, freeWeekHrefFor } from '../../server/classLinks';
+import { freeWeekHrefFor } from '../../server/classLinks';
 import { programEyebrow, usualStyle } from '../../lib/schedule-display';
 import { photoSizes } from '../../lib/photo-sizes';
 
@@ -30,7 +31,6 @@ const program = getProgram(Astro.params.slug ?? '');
 if (!program) return Astro.rewrite('/404');
 
 const { classes, isSample: scheduleIsSample } = await getSchedule();
-const bookingFor = classBookings(classes, new Date());
 const times = classes
   .filter((c) => c.program === program.slug)
   .sort((a, b) => days.indexOf(a.day) - days.indexOf(b.day) || a.start.localeCompare(b.start));
@@ -41,10 +41,8 @@ const teachers = coachesFor(program.slug);
 const others = programs.filter((p) => p.slug !== program.slug);
 const isKids = program.slug === 'kids';
 
-// FAQ entries can be tagged for a program (faqs.ts `programs`); the tag is
-// optional, so read it through this wider type until every entry has it.
-type ProgramFaq = FaqEntry & { programs?: readonly ProgramSlug[] };
-const programFaqs = (faqs as ProgramFaq[]).filter((f) => f.programs?.includes(program.slug));
+// FAQ entries tagged for this program (faqs.ts `programs`).
+const programFaqs = faqs.filter((f) => f.programs?.includes(program.slug));
 
 // The child's first visit, told only with what the site already says:
 // firstVisit.ts (arrival), the kids program (clothes, partners, parents) and
@@ -85,7 +83,7 @@ const kidsFirstClass = [
         <p class="eyebrow hero-muted">{programEyebrow(program)}</p>
         <h1 class="mt-3 text-6xl sm:text-7xl lg:text-8xl">{program.name}</h1>
         <p class="hero-muted mt-5 max-w-2xl text-lg sm:text-xl">{program.short}</p>
-        <div class="mt-8 flex flex-wrap gap-3">
+        <div class="mt-8 btn-row">
           <a href={freeWeekHrefFor(program.slug)} class="btn btn-primary">{cta.freeWeek}</a>
           {
             times.length > 0 ? (
@@ -124,40 +122,7 @@ const kidsFirstClass = [
             ) : (
               <>
                 <p class="mt-1 text-sm text-muted">Press a class to book it as your free first class.</p>
-                <ul class="mt-4 space-y-2">
-                  {times.map((c) => {
-                    const booking = bookingFor(c);
-                    const coach = coachFor(c);
-                    const Box = booking ? 'a' : 'div';
-                    const details = [c.name, c.style !== usual && c.style, coach && `with ${coach.firstName}`]
-                      .filter(Boolean)
-                      .join(' · ');
-                    return (
-                      <li>
-                        <Box
-                          href={booking?.href}
-                          class:list={[
-                            'flex items-center gap-4 border-2 px-4 py-3',
-                            booking
-                              ? 'pressable border-ink bg-bg no-underline'
-                              : 'border-dashed border-line text-muted', // outside the free week: flat on purpose
-                          ]}
-                        >
-                          {booking && <span class="sr-only">Book your free class on {booking.when}: </span>}
-                          <span class="min-w-0 flex-1">
-                            <span class="flex flex-wrap justify-between gap-x-3 font-semibold">
-                              <span>{dayNames[c.day]}</span>
-                              <span class="whitespace-nowrap">{formatTimeRange(c.start, c.end, 'compact')}</span>
-                            </span>
-                            <span class="block text-sm text-muted">{details}</span>
-                            {!booking && <span class="eyebrow mt-1 block text-xs">Not in the free week</span>}
-                          </span>
-                          {booking && <Icon name="arrow-right" class="h-5 w-5 text-brand-text" />}
-                        </Box>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <ClassRows classes={times} showCoach usualStyle={usual} class="mt-4" />
                 <a class="link mt-4 inline-block font-semibold" href={`/schedule/?program=${program.slug}`}>
                   See the full week
                 </a>
@@ -182,7 +147,7 @@ const kidsFirstClass = [
                         <span class="eyebrow block text-xs text-muted">{c.title}</span>
                         <span class="block font-display text-2xl uppercase leading-none">{c.name}</span>
                         {c.belt !== 'none' && (
-                          <BeltBar rank={c.belt} stripes={c.stripes as 0 | 1 | 2 | 3 | 4} size="sm" class="mt-2 max-w-40" />
+                          <BeltBar rank={c.belt} stripes={c.stripes} size="sm" class="mt-2 max-w-40" />
                         )}
                         <span class="mt-1 block text-sm text-muted">{c.rankLine}</span>
                       </span>

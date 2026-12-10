@@ -3,8 +3,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { site } from '../../data/site';
 import { isSameOrigin } from '../../server/auth';
+import { callUs, contactLine, json, readText } from '../../server/http';
 import { formPayload, openSlots, validatePrefill } from '../../server/bookingForm';
 import { describeChatError, isSpendLimitError, REFUSAL_REPLY, streamChatReply, type ChatTurn } from '../../server/chat';
 import { config } from '../../server/config';
@@ -39,15 +39,7 @@ const SITE_KEY = 'site';
 const SPEND_PAUSE_MS = 60 * 60 * 1000;
 let pausedUntil = 0;
 
-const contactLine = `call us on ${site.phone.display} or email ${site.email}`;
-
-const json = (status: number, body: object, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
-  });
-
-const NO_FORM_REPLY = `Online booking is not available right now. Please call us on ${site.phone.display} and we will book you in.`;
+const NO_FORM_REPLY = `Online booking is not available right now. Please ${callUs} and we will book you in.`;
 
 const offline = (error: string) => json(503, { error, offline: true });
 
@@ -136,8 +128,10 @@ export const POST: APIRoute = async (context) => {
     return offline(`The assistant has been busy today and is taking a break. Please ${contactLine}.`);
   }
 
-  const text = await request.text();
-  if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
+  // A body over the limit is almost always a very long conversation, so the
+  // message says so rather than "too large".
+  const text = await readText(request, MAX_BODY_BYTES);
+  if (text instanceof Response) {
     return json(400, { error: 'This conversation is getting long. Please start a new one.' });
   }
   let raw: unknown;

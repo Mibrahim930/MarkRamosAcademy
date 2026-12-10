@@ -124,20 +124,12 @@ export function blocksFrom(list: ClassSlot[], gap = BLOCK_GAP_MINUTES): ClassBlo
  * the contact page and the search-engine business data. This is the only
  * source of opening hours: there is no separate hours list to keep in step.
  *
- * Each day has `blocks` (the true hours, split around long gaps) and, for
- * older callers, `opens` / `closes` (first class to last class).
+ * Each day has `blocks`: the true hours, split around long gaps.
  */
 export const hoursFrom = (classes: ClassSlot[], gap = BLOCK_GAP_MINUTES) =>
   days.map((day) => {
     const blocks = blocksFrom(classesOn(classes, day), gap);
-    return {
-      day,
-      blocks,
-      /** @deprecated First start of the day; reads as open all day. Use `blocks`. */
-      opens: blocks[0]?.opens ?? null,
-      /** @deprecated Last end of the day. Use `blocks`. */
-      closes: blocks.at(-1)?.closes ?? null,
-    };
+    return { day, blocks };
   });
 
 export type DayHours = ReturnType<typeof hoursFrom>[number];

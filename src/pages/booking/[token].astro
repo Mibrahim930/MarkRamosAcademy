@@ -131,7 +131,7 @@ const copy = {
               <InfoBulletList items={beforeYouCome} class="mt-4" />
 
               <h2 class="mt-10 text-3xl">Add it to your calendar</h2>
-              <div class="mt-4 flex flex-wrap gap-3">
+              <div class="mt-4 btn-row">
                 <ExternalLink href={gcalHref} class="btn btn-outline">
                   Google Calendar
                 </ExternalLink>
@@ -161,7 +161,7 @@ const copy = {
                     </p>
                     {/* Keeping the booking is the safe, main choice; cancelling is
                         the outline button in the warning colour. */}
-                    <div class="mt-4 flex flex-wrap gap-3">
+                    <div class="mt-4 btn-row">
                       <button type="button" class="btn btn-primary" data-cancel-keep>
                         Keep my booking
                       </button>
@@ -179,7 +179,7 @@ const copy = {
 
         {
           state === 'cancelled' && (
-            <div class="mt-8 flex flex-wrap gap-3">
+            <div class="mt-8 btn-row">
               <a class="btn btn-primary" href={cta.freeWeekHref}>
                 Book another class
               </a>
@@ -192,7 +192,7 @@ const copy = {
 
         {
           state === 'past' && (
-            <div class="mt-8 flex flex-wrap gap-3">
+            <div class="mt-8 btn-row">
               <a class="btn btn-primary" href="/schedule/">
                 See the schedule
               </a>

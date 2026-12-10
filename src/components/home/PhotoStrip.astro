@@ -14,6 +14,7 @@ import ExternalLink from '../ui/ExternalLink.astro';
 import Icon from '../ui/Icon.astro';
 import { getPhoto, type PhotoId } from '../../data/photos';
 import { site } from '../../data/site';
+import { photoSizes } from '../../lib/photo-sizes';
 
 interface Props {
   photos: PhotoId[];
@@ -23,9 +24,6 @@ const { photos } = Astro.props;
 // it as the image's alt text, so the visible copy is hidden from them.
 const tiles = photos.map((id) => ({ id, caption: getPhoto(id)!.alt }));
 
-// The width each tile is drawn at: 80% of the screen on phones, 360 px from sm.
-// TODO(data): move to src/lib/photo-sizes.ts as `stripTile`.
-const tileSizes = '(min-width: 640px) 360px, 80vw';
 
 const uid = `strip-${Math.random().toString(36).slice(2, 8)}`;
 ---
@@ -63,7 +61,7 @@ const uid = `strip-${Math.random().toString(36).slice(2, 8)}`;
         tiles.map((t) => (
           <li class="strip-tile">
             <figure class="m-0">
-              <PhotoSlot photo={t.id} class="aspect-[4/3]" sizes={tileSizes} />
+              <PhotoSlot photo={t.id} class="aspect-[4/3]" sizes={photoSizes.stripTile} />
               <figcaption class="mt-3 text-sm text-muted" aria-hidden="true">
                 {t.caption}
               </figcaption>

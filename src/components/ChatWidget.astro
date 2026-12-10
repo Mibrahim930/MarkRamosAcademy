@@ -801,7 +801,9 @@ const suggestions = [
     min-height: 44px;
     font-size: 1rem; /* 16px keeps phones from zooming in on focus */
   }
-  /* Same look as /free-week/: red border plus a bar down the left edge. */
+  /* Same look as .field's wrong-field rule in global.css (red border plus a
+     bar down the left edge); repeated here because the chat's scoped field
+     styles outrank that layer. */
   .mrc-thread :global(.mrc-book [aria-invalid='true']) {
     border-color: var(--brand-text);
     box-shadow: inset 4px 0 0 var(--brand-text);
@@ -1196,10 +1198,10 @@ const suggestions = [
 
 <script>
   import { FIELD_MESSAGES, fixFieldsMessage, isPhoneWellFormed, suitsAudience } from '../lib/booking-rules';
+  import { WHO, type Who } from '../lib/contracts';
 
   type View = 'home' | 'messages' | 'help';
   type Kind = 'user' | 'assistant' | 'note' | 'form' | 'event';
-  type Who = 'adult' | 'child' | 'both';
   type FormStatus = 'open' | 'closed' | 'booked';
   interface Booked {
     /** "BJJ (All Levels)" */
@@ -1283,7 +1285,6 @@ const suggestions = [
   };
 
   const mobile = window.matchMedia('(width < 48rem)');
-  const WHO: Who[] = ['adult', 'child', 'both'];
 
   const isStr = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length <= max;
 
@@ -1361,7 +1362,7 @@ const suggestions = [
     if (!slots.length) return null;
     const p = (raw.prefill ?? {}) as Record<string, unknown>;
     const prefill: FormPayload['prefill'] = {};
-    if (WHO.includes(p.who as Who)) prefill.who = p.who as Who;
+    if ((WHO as readonly string[]).includes(p.who as string)) prefill.who = p.who as Who;
     const ps = p.slot as Record<string, unknown> | undefined;
     if (ps && slots.some((s) => s.date === ps.date && s.start === ps.start && s.name === ps.name)) {
       prefill.slot = { date: String(ps.date), start: String(ps.start), name: String(ps.name) };
@@ -1463,7 +1464,7 @@ const suggestions = [
   function makeLinker(digits: string, host: string, slugs: string[]): Linker {
     const [a, b, c] = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6)];
     const h = host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pages = 'schedule|free-week|first-class|coaches|contact|drop-in|privacy';
+    const pages = 'schedule|free-week|first-class|coaches|contact|privacy';
     const re = new RegExp(
       `(https://www\\.google\\.com/maps[^\\s<>"'\\]]*)` +
         `|((?:https?://(?:www\\.)?${h})?/(?:(?:${pages})/?|programs/(?:[a-z0-9-]+/?)?)(?![\\w/-]))` +

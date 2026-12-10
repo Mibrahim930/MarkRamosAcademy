@@ -57,15 +57,15 @@ const examples = [
     short: 'Video B',
     file: 'VideoLetters',
     title: 'Video B: montage inside the letters',
-    how: 'The montage plays only inside the big “Mark Ramos Academy” lettering, while the rest of the band stays a solid colour.',
+    how: 'The montage plays only inside the big “Mark Ramos Academy” lettering, while the rest of the band stays a solid color.',
     where: 'Would replace the top banner of the home page, or sit just above the footer.',
   },
   {
     id: 'video-c',
     short: 'Video C',
     file: 'VideoReveal',
-    title: 'Video C: colour comes back as you look',
-    how: 'The montage starts grey and comes into full colour as it reaches the middle of the screen, or when you point at it.',
+    title: 'Video C: color comes back as you look',
+    how: 'The montage starts grey and comes into full color as it reaches the middle of the screen, or when you point at it.',
     where: 'Would live part-way down the home page, next to the free week offer.',
   },
 ].map((e) => ({ ...e, Component: load(e.file) }));
@@ -74,6 +74,7 @@ const missing = examples.filter((e) => !e.Component);
 ---
 
 <Base
+  noindex
   title="Interactive Examples (Preview Only) | Mark Ramos Academy"
   description="Preview only: interactive design options for the owner to compare. Not part of the public site."
   hideMobileBar
@@ -93,7 +94,7 @@ const missing = examples.filter((e) => !e.Component);
         <a class="link" href="/?intro=1">Watch the belt intro</a>.
       </p>
       <p class="mt-4 text-muted">
-        The colour switcher in the corner still works here, so you can see every option in each colour set. This page is
+        The color switcher in the corner still works here, so you can see every option in each color set. This page is
         hidden from search engines and is not linked from the menu.
       </p>
       {
@@ -148,7 +149,7 @@ const missing = examples.filter((e) => !e.Component);
     <div class="wrap max-w-3xl">
       <h2 class="text-4xl sm:text-5xl">Which ones do you like?</h2>
       <p class="mt-4">
-        Pick one lineage option and one video option, or mix parts of them. Every option keeps working with the colour
+        Pick one lineage option and one video option, or mix parts of them. Every option keeps working with the color
         sets, on phones, for keyboard users and for people who turn off motion.
       </p>
       <p class="mt-6"><a class="link" href="#main">Back to the top</a></p>

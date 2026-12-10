@@ -13,9 +13,6 @@ import InfoAddress from '../components/ui/InfoAddress.astro';
 import InfoClassHours from '../components/ui/InfoClassHours.astro';
 import { site, cta, fullAddress } from '../data/site';
 
-// Owner-confirmed copy, also on /drop-in/. TODO: move to site.ts so both read it.
-const gettingHere = 'About 12 miles from Manhattan, close to Routes 17, 46 and 80.';
-
 const reach = [
   { label: 'Call', value: site.phone.display, href: site.phone.href },
   { label: 'Email', value: site.email, href: `mailto:${site.email}` },
@@ -27,7 +24,7 @@ const reach = [
   description={`Find ${site.name} at ${fullAddress}. Call ${site.phone.display} or get directions.`}
   breadcrumbs={[{ name: 'Contact', path: '/contact/' }]}
 >
-  <PageHero eyebrow="Contact" title="Come find us" intro={`${site.address.street}, ${site.address.city}, New Jersey. ${gettingHere}`} />
+  <PageHero eyebrow="Contact" title="Come find us" intro={`${site.address.street}, ${site.address.city}, New Jersey. ${site.gettingHere}`} />
 
   <section class="section">
     <div class="wrap grid gap-10 lg:grid-cols-2">
