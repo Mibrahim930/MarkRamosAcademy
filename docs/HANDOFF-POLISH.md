@@ -1,4 +1,4 @@
-# Handoff: site polish (written 2026-12-10 15:50 UTC, last full check against the whole conversation 18:45 UTC)
+# Handoff: site polish (written 2026-12-10 15:50 UTC, checked against the whole conversation and closed 18:50 UTC)
 
 Read section 0 first; it is the current state. Sections 1 to 11 are the record of how it got
 there, kept in the order things happened, so some early paragraphs describe states that have
@@ -12,23 +12,29 @@ https://web-production-9284c9e4.up.railway.app, deployed from branch
 `describe-service` for the one that is live and compare it with `git log -1`. Nothing is
 uncommitted or unpushed.
 
-### Waiting on the owner
+### The owner's last word (2026-12-10, about 18:50 UTC)
 
-1. **Does the hero video play on his iPhone again?** (Reported 17:57 UTC that it did not; fixed by
-   going back to H.264; not confirmed. If it still shows the photo: Low Power Mode blocks autoplay.)
-2. **Link to the gym's Google listing**, for the "Read more on Google" button (it goes to a Maps
+"Leave the site as is and finish the handoff, the video plays now."
+
+- **The site is to be left exactly as it is live.** Make no change to it until he asks for one.
+- **The hero video plays on his iPhone again** (H.264 only; confirmed by him). Keep AV1 off.
+- He was asked whether "2012 / Academy founded" (home figures strip), "since 2012" (footer) and
+  "founder of the academy in 2012" (lineage) should stay, given he had removed "opened the
+  academy the following January" from Mark's bio. His answer was "leave the site as is", so they
+  stay.
+- Live commit when he said this: `f1a969c` (plus later commits that change only this file).
+
+### Waiting on the owner (none of these blocks anything; do not chase unless he brings them up)
+
+1. **Link to the gym's Google listing**, for the "Read more on Google" button (it goes to a Maps
    search now). Asked three times, not answered.
-3. **Belt intro verdict.** He has never said whether the version live since commit `cf75a27` is
+2. **Belt intro verdict.** He has never said whether the version live since commit `cf75a27` is
    what he wants (section 7).
-4. **iPhone framing fix** (page zoomed out in Safari): never confirmed in words; his later
+3. **iPhone framing fix** (page zoomed out in Safari): never confirmed in words; his later
    screenshots show the right width.
-5. **Theme choice.** Six colour themes are still offered by the switcher; none chosen. Until then
+4. **Theme choice.** Six colour themes are still offered by the switcher; none chosen. Until then
    the switcher, both home variants and `/examples/` stay (section 5, answer 6).
-6. **"2012 / Academy founded"** on the home figures strip, "since 2012" in the footer and "founder
-   of the academy in 2012" in the lineage text: he asked to remove "opened the academy the
-   following January" from Mark's bio and gave no reason. If the reason is that the date is wrong,
-   these three need to go too. Not asked yet. ASK.
-7. From the agents' reports, never asked or never answered: which nearby towns to name; a Judo
+5. From the agents' reports, never asked or never answered: which nearby towns to name; a Judo
    photo (the Judo card shows empty mats) and whether to keep the Judo and Competition programs
    at all given they have no classes on the timetable; a first-class photo of a coach welcoming an
    adult; a storefront photo; whether Mark's listed honours are right (long-standing, see
@@ -180,7 +186,8 @@ standing still. Both were changes the home agent made:
   played in Chromium; on the owner's iPhone only the poster showed. Cause not proven (no Safari
   here); AV1 is the only change to playback on iPhone, so `VideoHero.astro` now always uses the
   H.264 file, as before the polish. `public/video/mra-reel.av1.v1.mp4` is unused. Do not switch
-  AV1 back on without a real iPhone test. WAITING for the owner to confirm the video plays again.
+  AV1 back on without a real iPhone test. The owner confirmed at about 18:50 UTC that the video
+  plays again.
   Deployed as commit `6c090cf` and checked live in Chromium at phone size (H.264 playing, strip
   moving).
 
