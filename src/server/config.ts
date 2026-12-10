@@ -21,6 +21,14 @@ export const config = {
   get databaseUrl() {
     return env('DATABASE_URL');
   },
+  /**
+   * Preview-only comment mode (see src/server/review.ts). Opening any page
+   * with ?review=<this key> turns it on for that browser. Unset = feature off.
+   * Remove before launch.
+   */
+  get reviewKey() {
+    return env('REVIEW_KEY');
+  },
   /** Public address of the site, used in emails and calendar invites. No trailing slash. */
   get siteUrl() {
     return (env('SITE_URL') ?? 'http://localhost:4321').replace(/\/$/, '');

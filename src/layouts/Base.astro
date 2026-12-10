@@ -10,6 +10,8 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ThemeSwitcher from '../components/ThemeSwitcher.astro';
 import ChatWidget from '../components/ChatWidget.astro';
+import ReviewMode from '../components/ReviewMode.astro';
+import { reviewing } from '../server/review';
 import { site, themes } from '../data/site';
 import { hoursFrom, dayNames } from '../data/schedule';
 import { getSchedule, getAnnouncement } from '../server/content';
@@ -90,6 +92,9 @@ const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [business, ...(breadcrumbList ? [breadcrumbList] : []), ...schema],
 };
+
+// Preview-only comment mode: on for a browser that opened ?review=<key>.
+const inReview = reviewing(Astro);
 ---
 
 <!doctype html>
@@ -182,6 +187,7 @@ const structuredData = {
     }
     {config.showThemeSwitcher && <ThemeSwitcher liftOnMobile={!hideMobileBar} />}
     {config.chatEnabled && <ChatWidget liftOnMobile={!hideMobileBar} />}
+    {inReview && <ReviewMode />}
   </body>
 </html>
 
