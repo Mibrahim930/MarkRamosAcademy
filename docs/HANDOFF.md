@@ -72,8 +72,8 @@ theme, which lineage option and which video option. Expect those answers next.
 ### Repo and branches
 
 - Local folder: `C:\Users\ibrah\MarkRamosAcademy` (Windows; Git Bash and PowerShell both available).
-- GitHub: https://github.com/Mibrahim930/MarkRamosAcademy, branch **`main`** (the
-  default branch since 2026-12-10; `feat/phase-1-site` was deleted, see `docs/HANDOFF-POLISH.md`
+- GitHub: https://github.com/Mibrahim930/MarkRamosAcademy, branch **`main`** (created
+  2026-12-10; `feat/phase-1-site` is stale and to be deleted, see `docs/HANDOFF-POLISH.md`
   section 0). The repo is **PUBLIC**: anything pushed is world-readable, so never commit keys.
 - Commits so far: `42fd635` (phase 1 pages and themes), `a11d55e` (booking, admin, chat, real
   content, interactive options), `7b2dd18` (chat effort medium + class audience labels).
