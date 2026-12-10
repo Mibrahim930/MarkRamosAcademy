@@ -7,4 +7,4 @@ dist/
 .DS_Store
 
 # Screen recordings made for review, not part of the site
-/belt-intro-*.mp4
+/belt-intro-*
