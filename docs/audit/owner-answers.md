@@ -22,3 +22,18 @@ I just want to say this is not your regular bjj gym it’s a family. You may hav
 
 6. Keep lineage style, video style and the colour switcher.
 5b. Reviews: use all four, FULL names, trimmed to strongest sentences without changing words.
+
+## Second set of answers (2026-12-10, about 16:25 UTC)
+
+Owner's words:
+- "Yes, there is a loaner gi"
+- "There are changings rooms" (showers: not answered; do not mention showers)
+- "YEs theres a waiver you will sign before your first class"
+- "Open matt is usually run by different people" (so name no coach for the Sunday Open Mat)
+- "Mark only teaches night classes" (so the coachFor() rule is right: Katherina kids, Darwin weekday mornings, Mark the evening classes; Mark must not be shown on any morning class)
+- "Yes the free week covers both" (when a parent and child book as "Both of us")
+
+Not answered yet: mat fee for drop-in visitors; which nearby towns to name; Judo photo; Google listing link.
+
+Applied by the lead in `src/data/faqs.ts`: loaner gi line in the "What should I wear" answer; "covers both of you" in the free-week answer; two new questions (changing rooms, waiver).
+STILL TO APPLY after the integration agent finishes (its files are in flux): `/free-week/` "Both of us" note at `free-week.astro:189` should say the free week covers both; check `coaches.ts`/`coachFor()` never puts Mark on a morning class and the Open Mat shows no coach; first-class page and chat assistant knowledge should mention the loaner gi, changing rooms and waiver; drop-in section: waiver line.

@@ -166,6 +166,13 @@ drop-in mat fee and waiver; which hours Google should show; whether Mark's honou
 (long-standing, see `docs/HANDOFF.md`); answers for the missing FAQs (loaner gis, showers,
 minimum age); nearby towns to name; whether the domain goes behind Cloudflare; a `main` branch.
 
+### Second set of owner answers (about 16:25 UTC)
+
+Loaner gi: yes. Changing rooms: yes. Waiver: yes, signed before the first class. Open Mat: run by
+different people (name no coach). Mark teaches night classes only. The free week covers both
+people when a parent and child book together. Exact words, what is applied (`faqs.ts`) and what
+is still to apply after integration: `docs/audit/owner-answers.md`, last section.
+
 ## 6. Comment mode (new, live on the preview)
 
 The owner asked for a way to leave comments on the site like in Claude's design tool. Built
