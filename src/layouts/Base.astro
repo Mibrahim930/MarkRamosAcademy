@@ -110,6 +110,8 @@ const inReview = reviewing(Astro);
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    {/* Browser bar colour on phones: filled in from the theme's --bg below. */}
+    <meta name="theme-color" data-theme-color />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content="en_US" />
@@ -137,6 +139,20 @@ const inReview = reviewing(Astro);
           else chosen = localStorage.getItem('mra-theme');
         } catch (e) {}
         if (chosen && themeIds.includes(chosen)) document.documentElement.dataset.theme = chosen;
+
+        // Match the phone browser's bar to the page (--bg of the theme). Read
+        // once the stylesheet has applied, and again by the theme switcher.
+        window.mraSyncThemeColor = function () {
+          var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+          var meta = document.querySelector('meta[data-theme-color]');
+          if (bg && meta) meta.setAttribute('content', bg);
+        };
+        document.addEventListener('DOMContentLoaded', window.mraSyncThemeColor);
+        window.addEventListener('load', window.mraSyncThemeColor);
+
+        // iOS Safari only applies :active (the press state of buttons and
+        // cards) when the page listens for touches.
+        document.addEventListener('touchstart', function () {}, { passive: true });
       })();
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
@@ -144,7 +160,7 @@ const inReview = reviewing(Astro);
   <body class:list={[!hideMobileBar && 'pb-16 md:pb-0']}>
     <a
       href="#main"
-      class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50"
+      class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--z-skip)"
       >Skip to content</a
     >
     {
@@ -165,31 +181,56 @@ const inReview = reviewing(Astro);
       )
     }
     <Header />
-    <main id="main" tabindex="-1" class="outline-none">
-      <slot />
-    </main>
-    <Footer />
-
+    {/* Phone quick actions. Fixed to the bottom of the screen, but placed
+        right after the header in the page so it is an early tab stop. */}
     {
       !hideMobileBar && (
         <nav
           aria-label="Quick actions"
-          class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 border-t-2 border-ink md:hidden"
+          class="fixed inset-x-0 bottom-0 z-(--z-mobile-bar) grid grid-cols-2 border-t-2 border-ink md:hidden"
+          data-quick-actions
         >
-          <a href="/free-week/" class="btn btn-primary min-h-16">
+          <a href="/free-week/" class="btn btn-primary inset-focus min-h-16">
             Free week
           </a>
-          <a href={site.phone.href} class="btn min-h-16 bg-ink text-bg">
+          <a href={site.phone.href} class="btn inset-focus min-h-16 bg-ink text-bg">
             Call us
           </a>
         </nav>
       )
     }
+    <main id="main" tabindex="-1" class="outline-none">
+      <slot />
+    </main>
+    <Footer />
+
     {config.showThemeSwitcher && <ThemeSwitcher liftOnMobile={!hideMobileBar} />}
     {config.chatEnabled && <ChatWidget liftOnMobile={!hideMobileBar} />}
     {inReview && <ReviewMode />}
   </body>
 </html>
+
+<script>
+  // Keyboard focus never lands behind the sticky header, the phone bar or the
+  // chat launcher. Chromium does not scroll for focus when the element is
+  // already inside the window, even if a fixed bar covers it, so scroll-padding
+  // alone is not enough. The clear area is read from html's scroll-padding
+  // (global.css), so CSS stays the one place that knows the bar sizes.
+  const fixedUi = '[data-site-header], [data-quick-actions], [data-mrc-root], [data-theme-switcher]';
+  document.addEventListener('focusin', (event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLElement) || !el.matches(':focus-visible') || el.closest(fixedUi)) return;
+    requestAnimationFrame(() => {
+      const css = getComputedStyle(document.documentElement);
+      const top = parseFloat(css.scrollPaddingTop) || 0;
+      const bottom = innerHeight - (parseFloat(css.scrollPaddingBottom) || 0);
+      const box = el.getBoundingClientRect();
+      if (box.height > bottom - top) return;
+      const by = box.bottom > bottom ? box.bottom - bottom : box.top < top ? box.top - top : 0;
+      if (by) window.scrollBy({ top: by, behavior: 'instant' });
+    });
+  });
+</script>
 
 <style is:global>
   /* Room under the footer's last row so the fixed chat launcher and theme

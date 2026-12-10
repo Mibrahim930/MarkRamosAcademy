@@ -1,3 +1,5 @@
+import { wear } from './firstVisit';
+
 export interface Faq {
   q: string;
   a: string;
@@ -15,7 +17,8 @@ export const faqs: Faq[] = [
   },
   {
     q: 'What should I wear to my first class?',
-    a: 'A T-shirt and athletic shorts or leggings without zips or pockets. If you already own a gi or a rash guard, bring it. We train barefoot on the mats, so bring sandals for walking around off them.',
+    // Built from firstVisit.ts so it always matches /first-class/ and the emails.
+    a: `${wear}. If you already own a gi, bring it. We train barefoot on the mats, so bring sandals or slides for walking around off them.`,
   },
   {
     q: 'What does the free week include?',

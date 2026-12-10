@@ -1,0 +1,18 @@
+---
+// A link that opens another site in a new tab. Says so twice: an external
+// icon after the label for sighted visitors, and "(opens in a new tab)" for
+// screen readers. Use it for every target=_blank link so they all match.
+import Icon from './Icon.astro';
+
+interface Props {
+  href: string;
+  class?: string;
+}
+const { href, class: className = 'link' } = Astro.props;
+---
+
+<a href={href} class={className} target="_blank" rel="noopener"
+  ><slot /><Icon name="external" class="ml-1 inline h-[0.85em] w-[0.85em] align-[-0.05em]" /><span class="sr-only">
+    (opens in a new tab)</span
+  ></a
+>

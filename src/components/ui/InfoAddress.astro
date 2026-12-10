@@ -1,0 +1,18 @@
+---
+// The academy's street address from site.ts, as two lines (street, then
+// town) or one line. Use this instead of assembling it from site.address.
+//
+//   <InfoAddress />              79 S Main St / Lodi, NJ 07644
+//   <InfoAddress oneLine />      79 S Main St, Lodi, NJ 07644
+import { addressLines, fullAddress } from '../../data/site';
+
+interface Props {
+  oneLine?: boolean;
+  class?: string;
+}
+const { oneLine = false, class: className } = Astro.props;
+---
+
+<address class:list={['not-italic', className]}>
+  {oneLine ? fullAddress : <>{addressLines[0]}<br />{addressLines[1]}</>}
+</address>

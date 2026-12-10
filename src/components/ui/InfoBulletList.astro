@@ -1,0 +1,25 @@
+---
+// A list with the site's square brand-colored bullets. One markup for every
+// such list (coach honors, what to bring, free-week perks) so they all match.
+//
+//   <InfoBulletList items={coach.honors} columns />
+//   <InfoBulletList items={bringList} class="mt-4" />
+interface Props {
+  items: readonly string[];
+  /** Two columns from sm up (short items such as honors). */
+  columns?: boolean;
+  class?: string;
+}
+const { items, columns = false, class: className } = Astro.props;
+---
+
+<ul class:list={[columns ? 'grid gap-x-6 gap-y-2 sm:grid-cols-2' : 'space-y-2.5', className]}>
+  {
+    items.map((item) => (
+      <li class="flex gap-2.5">
+        <span class="mt-2.5 h-2 w-2 shrink-0 bg-brand" aria-hidden="true" />
+        <span>{item}</span>
+      </li>
+    ))
+  }
+</ul>

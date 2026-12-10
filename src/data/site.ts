@@ -1,12 +1,14 @@
 // Single source of truth for the academy's public details.
 // Items marked TODO are unconfirmed and must be checked with the owner.
+// The tagline and description state Mark's record, so their wording lives
+// with his other claims in coaches.ts (headCoachCopy).
+import { headCoachCopy } from './coaches';
 
 export const site = {
   name: 'Mark Ramos Academy',
   shortName: 'MRA',
-  tagline: 'Train with a World Champion',
-  description:
-    'Brazilian Jiu-Jitsu, No-Gi and Judo for adults and kids in Lodi, New Jersey, taught by black belt and No-Gi World Champion Mark Ramos. Your first week is free.',
+  tagline: headCoachCopy.tagline,
+  description: headCoachCopy.siteDescription,
   url: 'https://www.markramosacademy.com',
   address: {
     street: '79 S Main St',
@@ -27,6 +29,29 @@ export const site = {
   trialOffer: 'One week free',
   // TODO: confirm with the owner's Google Business Profile before launch.
   rating: { value: '5.0', count: 34, source: 'Google' },
+} as const;
+
+/** The address on one line: "79 S Main St, Lodi, NJ 07644". */
+export const fullAddress = `${site.address.street}, ${site.address.city}, ${site.address.state} ${site.address.zip}`;
+/** The address as two lines, for blocks that break after the street. */
+export const addressLines = [
+  site.address.street,
+  `${site.address.city}, ${site.address.state} ${site.address.zip}`,
+] as const;
+
+/**
+ * Button and link labels that recur across the site. Use these rather than
+ * typing the words, so every free-week button says the same thing.
+ * freeWeekShort is only for the tight spots: the header button and the
+ * phone bar. Everywhere else, buttons say freeWeek.
+ */
+export const cta = {
+  freeWeek: 'Book my free week',
+  freeWeekShort: 'Free week',
+  freeWeekHref: '/free-week/',
+  call: 'Call us',
+  firstClassGuide: 'First class guide',
+  classTimes: 'Class times',
 } as const;
 
 export const nav = [

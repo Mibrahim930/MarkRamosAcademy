@@ -4,6 +4,7 @@
 import type { APIRoute } from 'astro';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { config } from '../../../server/config';
+import { json } from '../../../server/http';
 import { runDueJobs } from '../../../server/scheduler';
 
 export const prerender = false;
@@ -27,16 +28,10 @@ const handle: APIRoute = async ({ request }) => {
   if (!authorized(request)) return notFound();
   try {
     const report = await runDueJobs(new Date());
-    return new Response(JSON.stringify(report), {
-      status: 200,
-      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-    });
+    return json(200, report);
   } catch (err) {
     console.error('[cron] run failed:', err);
-    return new Response(JSON.stringify({ error: 'Run failed' }), {
-      status: 500,
-      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-    });
+    return json(500, { ok: false, error: 'Run failed' });
   }
 };
 

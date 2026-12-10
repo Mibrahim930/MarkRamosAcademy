@@ -1,13 +1,19 @@
 ---
+// Sticky site header. From md up: logo, the main nav and the "Free week"
+// button. On phones: logo and a Menu button that opens a full-height menu
+// panel under the header (nav rows, drop-in link, book and call buttons).
+// The header's height is --header-h (global.css), which scroll-padding and
+// the menu panel also read, so the three always agree.
 import { site, nav } from '../data/site';
 import Logo from './Logo.astro';
+import Icon from './ui/Icon.astro';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(href);
 ---
 
-<header class="sticky top-0 z-30 border-b border-line bg-bg">
-  <div class="wrap flex h-16 items-center justify-between gap-4 sm:h-20">
+<header class="site-header sticky top-0 z-(--z-header) border-b border-line bg-bg" data-site-header>
+  <div class="wrap flex h-(--header-h) items-center justify-between gap-4">
     <a href="/" class="flex min-h-11 shrink-0 items-center text-ink no-underline" aria-label={`${site.name} home`}>
       <Logo class="h-11 sm:h-[52px]" label="" />
     </a>
@@ -29,7 +35,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
 
     <button
       type="button"
-      class="btn btn-outline min-h-11 px-4 md:hidden"
+      class="btn btn-outline min-h-11 min-w-24 px-4 md:hidden"
       aria-expanded="false"
       aria-controls="mobile-menu"
       data-menu-button
@@ -38,40 +44,108 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
     </button>
   </div>
 
-  <nav id="mobile-menu" aria-label="Mobile" class="border-t border-line bg-bg md:hidden" hidden>
-    <ul class="wrap py-2">
-      {
-        nav.map((item) => (
-          <li class="border-b border-line last:border-0">
-            <a
-              href={item.href}
-              aria-current={isCurrent(item.href) ? 'page' : undefined}
-              class="flex min-h-14 items-center font-display text-2xl uppercase no-underline"
-            >
-              {item.label}
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+  <!-- Phone menu: fixed under the header to the bottom of the screen, so it
+       covers the page (which is locked from scrolling while it is open). -->
+  <nav
+    id="mobile-menu"
+    aria-label="Mobile"
+    class="fixed inset-x-0 bottom-0 top-(--header-h) overflow-y-auto overscroll-contain border-t border-line bg-bg md:hidden"
+    hidden
+    data-menu-panel
+  >
+    <div class="wrap pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-2">
+      <ul>
+        {
+          nav.map((item) => (
+            <li class="border-b border-line">
+              <a
+                href={item.href}
+                aria-current={isCurrent(item.href) ? 'page' : undefined}
+                class="tap -mx-5 flex min-h-14 items-center justify-between gap-4 px-5 font-display text-2xl uppercase no-underline sm:-mx-8 sm:px-8 aria-[current=page]:text-brand-text aria-[current=page]:shadow-[inset_6px_0_0_var(--brand-text)]"
+              >
+                {item.label}
+                <Icon name="arrow-right" class="h-5 w-5" />
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-4">
+        <a
+          href="/drop-in/"
+          aria-current={isCurrent('/drop-in/') ? 'page' : undefined}
+          class="link inline-flex min-h-11 items-center font-semibold"
+        >
+          Drop-in visitors
+        </a>
+      </p>
+      <div class="mt-6 grid gap-3">
+        <a href="/free-week/" class="btn btn-primary w-full">Book my free week</a>
+        <a href={site.phone.href} class="btn btn-outline w-full">
+          <Icon name="phone" class="h-5 w-5" />
+          Call {site.phone.display}
+        </a>
+      </div>
+    </div>
   </nav>
 </header>
 
+<style>
+  /* While the menu is open the header (and its panel) sits above the phone
+     bar and the chat launcher, which would otherwise float over the menu. */
+  .site-header[data-open] {
+    z-index: var(--z-menu);
+  }
+</style>
+
 <script>
-  const button = document.querySelector<HTMLButtonElement>('[data-menu-button]');
-  const menu = document.getElementById('mobile-menu');
-  if (button && menu) {
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  const button = header?.querySelector<HTMLButtonElement>('[data-menu-button]');
+  const menu = header?.querySelector<HTMLElement>('[data-menu-panel]');
+
+  if (header && button && menu) {
+    const root = document.documentElement;
+    // Everything on the page except the header, made inert while the menu
+    // covers it so Tab cannot wander into content hidden behind the panel.
+    let madeInert: Element[] = [];
+
     const setOpen = (open: boolean) => {
+      if (open === !menu.hidden) return;
+      if (open) {
+        // The header is not always at the top (an announcement can sit above
+        // it), so start the panel exactly where the header ends.
+        menu.style.top = `${header.getBoundingClientRect().bottom}px`;
+        madeInert = [...document.body.children].filter((el) => el !== header && !el.hasAttribute('inert'));
+        for (const el of madeInert) el.setAttribute('inert', '');
+      } else {
+        for (const el of madeInert) el.removeAttribute('inert');
+        madeInert = [];
+      }
       menu.hidden = !open;
+      header.toggleAttribute('data-open', open);
+      root.toggleAttribute('data-scroll-lock', open);
       button.setAttribute('aria-expanded', String(open));
       button.textContent = open ? 'Close' : 'Menu';
     };
+
     button.addEventListener('click', () => setOpen(menu.hidden));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !menu.hidden) {
         setOpen(false);
         button.focus();
       }
+    });
+    // A link to a section of the current page does not reload it: close first.
+    menu.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('a')) setOpen(false);
+    });
+    // The menu is phone-only: close it if the screen widens past the phone
+    // breakpoint, and when the page comes back from the back/forward cache.
+    matchMedia('(width >= 48rem)').addEventListener('change', (e) => {
+      if (e.matches) setOpen(false);
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) setOpen(false);
     });
   }
 </script>

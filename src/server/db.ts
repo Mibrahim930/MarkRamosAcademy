@@ -20,6 +20,23 @@ export function sql(): postgres.Sql {
   return client;
 }
 
+/** Thrown by withTimeout when the wait runs out. */
+export class TimeoutError extends Error {}
+
+/**
+ * Resolves with `work`, or rejects with a TimeoutError if it has not settled
+ * within `ms`. For reads that a page or health check waits on: a slow or unreachable
+ * database must not hold a response for the pool's 15 s connect timeout.
+ * The query itself keeps running; only the wait is cut short.
+ */
+export function withTimeout<T>(work: Promise<T>, ms: number, what = 'database query'): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimeoutError(`${what} took longer than ${ms} ms`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
 const SCHEMA = `
 create table if not exists bookings (
   id uuid primary key default gen_random_uuid(),

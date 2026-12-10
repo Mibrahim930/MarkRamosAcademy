@@ -15,6 +15,10 @@
 :root {
   --brand-text: var(--brand);
   --hero-focus: var(--accent);
+  /* Text selection. Most themes highlight in the accent colour; electric's
+     accent is its page colour, so it overrides these with the brand blue. */
+  --select: var(--accent);
+  --select-ink: var(--accent-ink);
 }
 :root,
 [data-theme="classic"] {
@@ -121,6 +125,61 @@
   /* Stated explicitly: the classic block also matches :root, so without this
      line the blue theme would inherit classic's red for brand-coloured text. */
   --brand-text: #002cfe;
+  --select: var(--brand);
+  --select-ink: var(--brand-ink);
+}
+
+/* ---------------------------------------------------------------
+   Theme-independent tokens.
+
+   Belt colours are the real belt colours, the same in every theme: a black
+   belt is black even where the theme's ink is navy. Draw belts with
+   ui/BeltBar.astro, never with these values directly in a page.
+
+   Layers: every z-index on the site comes from this list, so one place says
+   what sits above what. In markup write z-(--z-header); in component CSS
+   write z-index: var(--z-header). (Comment mode, a preview-only tool, keeps
+   its own 90-96 and sits under the skip link.)
+
+   Breakpoint: "phone" means narrower than 48rem, which is Tailwind's md.
+   Media queries cannot read custom properties, so write it the same way
+   everywhere: md: / max-md: in markup, @media (width < 48rem) or
+   (width >= 48rem) in CSS, matchMedia('(width < 48rem)') in scripts.
+
+   Motion: --dur-* and --ease-out time every state change (see the
+   pressable section below). --header-h is the sticky header's height, used
+   by the phone menu and by scroll-padding.
+---------------------------------------------------------------- */
+:root {
+  --belt-black: #111111;
+  --belt-red: #c8102e;
+  --belt-brown: #6b4226;
+  --belt-purple: #6b2fa0;
+  --belt-blue: #1f4fbf;
+  --belt-white: #ffffff;
+
+  --z-raise: 1;          /* a control lifted above a card's stretched link */
+  --z-header: 30;
+  --z-mobile-bar: 40;    /* phone "Free week / Call us" bar */
+  --z-preview: 50;       /* theme switcher, preview only */
+  --z-chat-launcher: 55;
+  --z-menu: 58;          /* the header while the phone menu is open: covers the bar and launcher */
+  --z-chat-panel: 60;
+  --z-intro: 70;         /* belt intro curtain (BeltIntro.astro, owner-directed) */
+  --z-skip: 100;         /* skip link: never covered */
+
+  --dur-fast: 80ms;
+  --dur: 160ms;
+  --dur-slow: 400ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lift: 4px;           /* how far a pressable box rises on hover and focus */
+  --lift-card: 6px;      /* cards are bigger, so they rise a little further */
+  --sink: 2px;           /* how far it sinks under a finger on touch screens */
+
+  --header-h: 4rem;
+}
+@media (width >= 40rem) {
+  :root { --header-h: 5rem; }
 }
 
 @theme inline {
@@ -138,6 +197,8 @@
   --color-hero-ink: var(--hero-ink);
   --color-dark: var(--dark);
   --color-dark-ink: var(--dark-ink);
+  /* Hairline rules on dark bands (footer dividers), from the band's own ink. */
+  --color-dark-line: color-mix(in oklab, var(--dark-ink) 18%, var(--dark));
   --font-display: "Anton", "Arial Narrow", Impact, sans-serif;
   --font-sans: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -146,6 +207,26 @@
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    /* Anchors and keyboard focus scroll into view clear of the sticky header
+       (top) and of the fixed chat launcher and phone bar (bottom). */
+    scroll-padding-top: calc(var(--header-h) + 1rem);
+    scroll-padding-bottom: 1rem;
+  }
+  html:has([data-mrc-root]) {
+    scroll-padding-bottom: 5.5rem; /* 56px launcher + 1rem inset + 1rem */
+  }
+  @media (width < 48rem) {
+    html:has([data-quick-actions]) {
+      scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); /* 64px bar + 1rem */
+    }
+    html:has([data-quick-actions]):has([data-mrc-root]) {
+      /* bar, then the launcher stacked 0.75rem above it */
+      scroll-padding-bottom: calc(9.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* Set by the phone menu while it is open, so the page under it does not scroll. */
+  html[data-scroll-lock] {
+    overflow: hidden;
   }
   /* Nothing may make the page wider than the screen: on a phone that zooms
      the whole page out. clip, not hidden, so sticky elements keep working. */
@@ -176,7 +257,18 @@
   }
   .on-hero :focus-visible { outline-color: var(--hero-focus); }
   .on-dark :focus-visible { outline-color: var(--accent); }
-  ::selection { background: var(--accent); color: var(--accent-ink); }
+  /* A filled button's ring must not be the button's own colour, or it reads
+     as a thicker border. Use the ink of the band the button sits on. */
+  .btn-primary:focus-visible { outline-color: var(--ink); }
+  .on-hero .btn-primary:focus-visible { outline-color: var(--hero-ink); }
+  .on-dark .btn-primary:focus-visible { outline-color: var(--dark-ink); }
+  /* For controls flush against the screen edge (the phone bar), where an
+     outside ring would be cut off: draw the ring inside, in the text colour. */
+  .inset-focus:focus-visible {
+    outline-color: currentColor;
+    outline-offset: -6px;
+  }
+  ::selection { background: var(--select); color: var(--select-ink); }
 }
 
 @layer components {
@@ -188,20 +280,205 @@
     letter-spacing: 0.18em;
   }
 
+  /* -------------------------------------------------------------
+     Pressable boxes: "boxes you can press into".
+
+     A pressable box is flat at rest. On hover (mouse only) and on keyboard
+     focus it rises up-left onto a hard square block of the band's ink; on
+     click it lands back into the block. On touch screens, where there is
+     no hover, it sinks 2px and tints under the finger instead, so a tap
+     never leaves a box stuck in its hover state. With reduced motion
+     nothing moves: the block still appears, so the feedback stays.
+
+     Pick ONE class per control:
+
+     .btn          Buttons and button-looking links. Add .btn-primary or
+                   .btn-outline. Already pressable.
+     .pressable    Any other box that should rise and press, if it is not a
+                   card (e.g. a tile with its own colours). Behaviour only:
+                   no border, padding or colour of its own.
+     .card-link    A whole box that is ONE link (program cards, tiles).
+                   2px ink border, rises further (--lift-card), pointer
+                   cursor. Put it on the <a>. Optional extras inside:
+                     .card-arrow  a trailing arrow that nudges right on hover
+                     .photo-box   (PhotoSlot) zooms its photo slightly
+                   A .btn inside an a.card-link is decoration (a <span>):
+                   it moves with the card, not on its own.
+     .card-link + .stretched-link
+                   A card that holds a main link AND a separate control
+                   (e.g. "Class times" button). Put .card-link on the
+                   container (<article>, <li>), .stretched-link on the main
+                   link: its ::after covers the card so the whole card
+                   clicks through to it. Every other link, button or input
+                   inside is lifted above the cover automatically and keeps
+                   working on its own. The card rises and shows the ring
+                   when the main link has focus.
+     .tap          Small controls that must not move: icon buttons, FAQ
+                   rows, menu rows, toggles. Hover tints the background
+                   with the text colour, a press tints it more, so it works
+                   on light, hero and dark bands alike. .chip and .choice
+                   already behave this way; do not add .tap to them.
+
+     .inset-focus  Add to a control flush with the screen edge (the phone
+                   bar): ring drawn inside, and the box does not move.
+
+     Informational boxes (.card on its own) have no hover at all, so a
+     hover always means "this goes somewhere".
+
+     Shared pieces in src/components/ui/: Icon (arrows, plus, external,
+     phone, pin), ExternalLink (every target=_blank link: icon plus
+     "opens in a new tab" for screen readers) and BeltBar (belts).
+
+     Shadow colour: --press-shadow, the ink of the band the box sits on.
+     It is set on the box itself from its ancestors (.on-hero, .on-dark),
+     so a tile that is itself .on-hero on a light page keeps the page ink.
+  ------------------------------------------------------------- */
+  .btn,
+  .pressable,
+  .card-link {
+    --press-shadow: var(--ink);
+    --_up: 0px;
+    --_down: 0px;
+    transform: translate(calc(var(--_up) * -1), calc(var(--_down) - var(--_up)));
+    box-shadow: var(--_up) var(--_up) 0 0 var(--press-shadow);
+    transition:
+      transform var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out),
+      background-color var(--dur),
+      color var(--dur),
+      border-color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  .on-hero :is(.btn, .pressable, .card-link) { --press-shadow: var(--hero-ink); }
+  .on-dark :is(.btn, .pressable, .card-link) { --press-shadow: var(--dark-ink); }
+
+  /* Rise: hover only where a real pointer can hover; focus everywhere. */
+  @media (hover: hover) {
+    :is(.btn, .pressable):hover { --_up: var(--lift); }
+    .card-link:hover { --_up: var(--lift-card); }
+  }
+  :is(.btn, .pressable):focus-visible { --_up: var(--lift); }
+  .card-link:is(:focus-visible, :has(.stretched-link:focus-visible)) { --_up: var(--lift-card); }
+  /* The ring goes round the raised box AND its block, not through the block. */
+  :is(.btn, .pressable, .card-link):not(.inset-focus):focus-visible,
+  .card-link:has(.stretched-link:focus-visible) {
+    outline-offset: calc(3px + var(--_up));
+  }
+
+  /* Press: land back on the block, quickly. */
+  :is(.btn, .pressable):active,
+  .card-link:not(:has(.stretched-link)):active,
+  .card-link:has(.stretched-link:active) {
+    --_up: 0px;
+    transition-duration: var(--dur-fast);
+  }
+  /* Touch: sink under the finger and tint with the text colour (an overlay,
+     so the fill stays and it shows on every fill, ink included). */
+  @media (hover: none) {
+    :is(.btn, .pressable):active,
+    .card-link:not(:has(.stretched-link)):active,
+    .card-link:has(.stretched-link:active) {
+      --_down: var(--sink);
+      background-image: linear-gradient(color-mix(in oklab, currentColor 16%, transparent) 0 0);
+    }
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled="true"],
+  .pressable:disabled,
+  .pressable[aria-disabled="true"] {
+    --_up: 0px;
+    --_down: 0px;
+    background-image: none;
+    cursor: not-allowed;
+  }
+  /* A .btn inside a whole-card link is a <span>: it rides with the card. */
+  a.card-link .btn {
+    --_up: 0px;
+    --_down: 0px;
+    background-image: none;
+  }
+  /* Controls flush with the screen edge do not move (the phone bar). */
+  .inset-focus {
+    --lift: 0px;
+    --sink: 0px;
+  }
+
   .btn {
     @apply inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-base font-semibold uppercase no-underline;
     letter-spacing: 0.08em;
     border: 2px solid transparent;
-    transition: transform 0.15s, background-color 0.15s, color 0.15s, border-color 0.15s;
   }
-  .btn:hover { transform: translateY(-2px); }
-  .btn:active { transform: translateY(0); }
   .btn-primary { background: var(--brand); color: var(--brand-ink); }
   .btn-outline { border-color: currentColor; color: inherit; }
-  .btn-outline:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  /* On the hero / call-to-action bands */
-  .on-hero .btn-primary { background: var(--accent); color: var(--accent-ink); }
-  .on-hero .btn-outline:hover { background: var(--hero-ink); color: var(--hero-bg); border-color: var(--hero-ink); }
+  /* On the hero / call-to-action bands and the dark footer */
+  :is(.on-hero, .on-dark) .btn-primary { background: var(--accent); color: var(--accent-ink); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .card-link {
+    position: relative;
+    border: 2px solid var(--ink);
+    color: inherit;
+    text-decoration: none;
+  }
+  .card-link .photo-box > img {
+    transition: transform var(--dur-slow) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .card-link:hover .photo-box > img { transform: scale(1.04); }
+  }
+  .card-arrow {
+    display: inline-block;
+    transition: translate var(--dur) var(--ease-out);
+  }
+  .card-link:is(:focus-visible, :has(.stretched-link:focus-visible)) .card-arrow { translate: 0.375rem 0; }
+  @media (hover: hover) {
+    .card-link:hover .card-arrow { translate: 0.375rem 0; }
+  }
+  /* Stretched link: the card draws the focus ring, the link's cover makes
+     the whole card clickable, and every other control sits above the cover. */
+  .card-link:has(.stretched-link:focus-visible) {
+    outline: 3px solid var(--brand-text);
+  }
+  .on-hero .card-link:has(.stretched-link:focus-visible) { outline-color: var(--hero-focus); }
+  .on-dark .card-link:has(.stretched-link:focus-visible) { outline-color: var(--accent); }
+  .stretched-link:focus-visible { outline: none; }
+  .stretched-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .card-link:has(.stretched-link) :is(a, button, input, select, textarea, label, summary):not(.stretched-link) {
+    position: relative;
+    z-index: var(--z-raise);
+  }
+
+  /* Non-moving controls: tint with the text colour (see the list above). */
+  .tap,
+  .chip,
+  .choice {
+    transition: background-color var(--dur), color var(--dur), border-color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .tap:hover,
+    .chip:hover,
+    .choice:hover {
+      background-image: linear-gradient(color-mix(in oklab, currentColor 9%, transparent) 0 0);
+    }
+  }
+  .tap:active,
+  .chip:active,
+  .choice:active {
+    background-image: linear-gradient(color-mix(in oklab, currentColor 18%, transparent) 0 0);
+  }
 
   /* Highlighter block behind a word in a headline */
   .hl {
@@ -213,11 +490,6 @@
     line-height: 0.95;
   }
 
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-
   /* A photograph covering its box (PhotoSlot). .photo-flow puts it back in
      the flow where the box should take the photo's own height. */
   .photo-box > img {
@@ -227,7 +499,7 @@
     height: 100%;
     object-fit: cover;
   }
-  @media (min-width: 48rem) {
+  @media (width >= 48rem) {
     .photo-box.photo-flow > img {
       position: static;
     }
@@ -276,20 +548,46 @@
     text-transform: uppercase;
   }
 
-  /* Belt motif: Mark Ramos's belt, a black belt with its red bar and four white stripes */
+  /* Belts, drawn by ui/BeltBar.astro: a belt in its real colour with its
+     rank bar (red on a black belt, black on the others) and white stripes.
+     The colours are fixed tokens, not theme colours. On hero and dark bands
+     a hairline in the band's text colour keeps a black belt visible. */
   .belt {
+    --belt: var(--belt-black);
+    --belt-bar: var(--belt-red);
     display: flex;
     height: 14px;
-    background: var(--ink);
+    background: var(--belt);
   }
-  .belt::after {
+  .belt-sm { height: 10px; }
+  .belt-lg { height: 18px; }
+  .belt-white { --belt: var(--belt-white); --belt-bar: var(--belt-black); box-shadow: inset 0 0 0 1px var(--belt-black); }
+  .belt-blue { --belt: var(--belt-blue); --belt-bar: var(--belt-black); }
+  .belt-purple { --belt: var(--belt-purple); --belt-bar: var(--belt-black); }
+  .belt-brown { --belt: var(--belt-brown); --belt-bar: var(--belt-black); }
+  :is(.on-hero, .on-dark) .belt { box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 35%, transparent); }
+  .belt-bar {
+    display: flex;
+    gap: 14px;
+    width: 120px;
+    margin-left: auto;
+    margin-right: 8%;
+    padding-left: 20px;
+    background: var(--belt-bar);
+  }
+  .belt-sm .belt-bar { width: 84px; gap: 10px; padding-left: 14px; }
+  .belt-stripe { width: 6px; background: var(--belt-white); }
+  .belt-sm .belt-stripe { width: 4px; }
+  /* Legacy markup (<div class="belt">, no children) still draws Mark's
+     4-stripe black belt. Remove once every page uses BeltBar. */
+  .belt:empty::after {
     content: "";
     margin-left: auto;
     margin-right: 8%;
     width: 120px;
     background:
-      linear-gradient(90deg, transparent 0 20px, #fff 20px 26px, transparent 26px 40px, #fff 40px 46px, transparent 46px 60px, #fff 60px 66px, transparent 66px 80px, #fff 80px 86px, transparent 86px),
-      #c8102e;
+      linear-gradient(90deg, transparent 0 20px, var(--belt-white) 20px 26px, transparent 26px 40px, var(--belt-white) 40px 46px, transparent 46px 60px, var(--belt-white) 60px 66px, transparent 66px 80px, var(--belt-white) 80px 86px, transparent 86px),
+      var(--belt-red);
   }
 
   .marquee { position: relative; overflow: hidden; white-space: nowrap; }
@@ -308,11 +606,11 @@
     @apply inline-flex min-h-11 items-center px-4 text-sm font-semibold uppercase;
     letter-spacing: 0.08em;
     border: 2px solid var(--ink);
-    background: transparent;
+    background-color: transparent;
     color: var(--ink);
-    cursor: pointer;
   }
-  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  /* background-color, not background, so the .tap tint still layers on top */
+  .chip[aria-pressed="true"] { background-color: var(--ink); color: var(--bg); }
 
   .field label, .field legend { @apply mb-1.5 block text-sm font-semibold uppercase; letter-spacing: 0.08em; }
   .field input, .field select {
@@ -325,10 +623,14 @@
   .choice {
     @apply flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 font-semibold;
     border: 2px solid var(--ink);
-    background: var(--bg);
+    background-color: var(--bg);
   }
-  .choice:has(input:checked) { background: var(--ink); color: var(--bg); }
+  .choice:has(input:checked) { background-color: var(--ink); color: var(--bg); }
   .choice input { accent-color: var(--brand); width: 1.1rem; height: 1.1rem; }
+  /* The whole box is the control the visitor sees, so it carries the ring. */
+  .choice:has(input:focus-visible) { outline: 3px solid var(--brand-text); outline-offset: 3px; }
+  .choice input:focus-visible { outline: none; }
+  .choice:has(input:disabled) { opacity: 0.5; cursor: not-allowed; background-image: none; }
   /* A .choice inside a .field keeps its card look: undo the .field label and
      .field input rules, which are more specific than plain .choice. */
   .field .choice {
@@ -345,10 +647,27 @@
   }
 }
 
+/* FAQ answers (native <details>) open smoothly where the browser can animate
+   to height: auto; elsewhere they open instantly, as before. */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size var(--dur) var(--ease-out),
+      content-visibility var(--dur) allow-discrete;
+  }
+  details[open]::details-content { block-size: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .marquee > div { animation: none; }
   .marquee [data-marquee-toggle] { display: none; }
-  .btn:hover { transform: none; }
+  /* Pressables keep their ink block but do not move. */
+  .btn, .pressable, .card-link { transform: none !important; }
+  .card-link .photo-box > img { transform: none !important; }
+  .card-arrow { translate: none !important; }
   * { transition-duration: 0.01ms !important; }
 }

@@ -1,24 +1,31 @@
 ---
+// Site footer on the dark band: Mark's belt as the top rule, then brand and
+// booking, visit details, class hours (worked out from the timetable) and
+// links. Links are padded to 44px rows like the rest of the site.
 import { site, nav } from '../data/site';
 import { hoursFrom, dayNames, formatTime } from '../data/schedule';
 import { getSchedule } from '../server/content';
 import Logo from './Logo.astro';
 import ContactLines from './ContactLines.astro';
+import BeltBar from './ui/BeltBar.astro';
+import ExternalLink from './ui/ExternalLink.astro';
 
 const year = new Date().getFullYear();
 const hours = hoursFrom((await getSchedule()).classes);
+const footerLink = 'link inline-flex min-h-11 items-center';
 ---
 
-<footer class="on-dark bg-dark text-dark-ink">
-  <div class="belt" aria-hidden="true"></div>
-  <div class="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_1fr_1fr]">
+<footer class="on-dark border-t border-dark-line bg-dark text-dark-ink">
+  <div class="wrap pt-12">
+    <BeltBar rank="black" stripes={4} />
+  </div>
+  <div class="wrap grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.25fr_1.3fr_1fr_0.85fr]">
     <div>
-      <Logo class="mb-5 h-20 text-dark-ink" label="" />
-      <p class="font-display text-3xl uppercase leading-none">Mark Ramos Academy</p>
-      <p class="dark-muted mt-3 max-w-xs">
+      <Logo class="h-20 text-dark-ink" label={site.name} />
+      <p class="dark-muted mt-5 max-w-xs">
         Brazilian Jiu-Jitsu, No-Gi and Judo in Lodi, New Jersey since {site.founded}.
       </p>
-      <a href="/free-week/" class="btn mt-5 bg-accent text-accent-ink">Start your free week</a>
+      <a href="/free-week/" class="btn btn-primary mt-6 whitespace-nowrap">Book my free week</a>
     </div>
 
     <div>
@@ -27,48 +34,54 @@ const hours = hoursFrom((await getSchedule()).classes);
         {site.address.street}<br />
         {`${site.address.city}, ${site.address.state} ${site.address.zip}`}
       </address>
-      <p class="mt-3">
-        <a class="link" href={site.mapsUrl} target="_blank" rel="noopener">Get directions</a>
+      <p class="mt-1">
+        <ExternalLink href={site.mapsUrl} class={footerLink}>Get directions</ExternalLink>
       </p>
       <ContactLines class="mt-3" labelClass="dark-muted" />
     </div>
 
-    <div>
-      <h2 class="eyebrow dark-muted font-sans">Class hours</h2>
-      <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        {
-          hours.map((h) => (
-            <>
-              <dt>{dayNames[h.day].slice(0, 3)}</dt>
-              <dd class="dark-muted">
-                {h.opens && h.closes ? `${formatTime(h.opens)} – ${formatTime(h.closes)}` : 'Closed'}
-              </dd>
-            </>
-          ))
-        }
-      </dl>
-    </div>
+    <!-- On phones, hours and links sit side by side; from sm up the wrapper
+         dissolves (display: contents) into the footer's own grid. -->
+    <div class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-10 sm:contents">
+      <div>
+        <h2 class="eyebrow dark-muted font-sans">Class hours</h2>
+        <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          {
+            hours.map((h) => (
+              <>
+                <dt>{dayNames[h.day].slice(0, 3)}</dt>
+                <dd class="dark-muted">
+                  {h.opens && h.closes ? `${formatTime(h.opens)} – ${formatTime(h.closes)}` : 'Closed'}
+                </dd>
+              </>
+            ))
+          }
+        </dl>
+      </div>
 
-    <div>
-      <h2 class="eyebrow dark-muted font-sans">Explore</h2>
-      <ul class="mt-3 space-y-1.5">
-        {
-          nav.map((item) => (
-            <li>
-              <a class="link inline-block py-0.5" href={item.href}>
-                {item.label}
-              </a>
-            </li>
-          ))
-        }
-        <li><a class="link inline-block py-0.5" href="/drop-in/">Drop-in visitors</a></li>
-        <li><a class="link inline-block py-0.5" href={site.social.instagram} target="_blank" rel="noopener">Instagram</a></li>
-        <li><a class="link inline-block py-0.5" href={site.social.facebook} target="_blank" rel="noopener">Facebook</a></li>
-      </ul>
+      <div>
+        <h2 class="eyebrow dark-muted font-sans">Explore</h2>
+        <ul class="mt-1.5">
+          {
+            nav.map((item) => (
+              <li>
+                <a class={footerLink} href={item.href}>
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+          <li><a class={footerLink} href="/drop-in/">Drop-in visitors</a></li>
+          <li><ExternalLink class={footerLink} href={site.social.instagram}>Instagram</ExternalLink></li>
+          <li><ExternalLink class={footerLink} href={site.social.facebook}>Facebook</ExternalLink></li>
+        </ul>
+      </div>
     </div>
   </div>
-  <div class="wrap dark-muted flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-white/15 py-5 text-sm">
-    <p>© {year} {site.name}. All rights reserved.</p>
-    <p><a class="link inline-block py-0.5" href="/privacy/">Privacy policy</a></p>
+  <div class="wrap" data-footer-base>
+    <div class="dark-muted flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-dark-line py-4 text-sm">
+      <p>© {year} {site.name}. All rights reserved.</p>
+      <p><a class={footerLink} href="/privacy/">Privacy policy</a></p>
+    </div>
   </div>
 </footer>

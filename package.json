@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "start": "node ./dist/server/entry.mjs",
+    "start": "node ./server.mjs",
     "check": "astro check"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "@fontsource/barlow": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
+    "compression": "^1.8.2",
     "postgres": "^4.3.0",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"

@@ -1,5 +1,7 @@
-// Real photographs, keyed by the label each <PhotoSlot> uses. A slot whose
-// label is not listed here falls back to the striped placeholder.
+// Every photograph on the site, keyed by its file name (without .jpg), so a
+// key says which picture it is. Pages and data refer to photos by this key
+// (PhotoId), never by a description: a typo then fails type checking instead
+// of showing an empty box.
 // Sources: the academy's previous website and its Instagram account.
 import type { ImageMetadata } from 'astro';
 import rashguardBack from '../assets/photos/rashguard-back.jpg';
@@ -17,60 +19,97 @@ import competitionPodium from '../assets/photos/competition-podium.jpg';
 export interface Photo {
   src: ImageMetadata;
   alt: string;
-  /** CSS object-position, for keeping the subject in frame when the slot crops the photo. */
+  /**
+   * CSS object-position, for keeping the subject in frame when a box crops the
+   * photo. One value has to suit every box the photo appears in, so check the
+   * phone (4:3) and desktop (4:5 or 16:10) crops after changing it.
+   */
   position?: string;
 }
 
-export const photos: Record<string, Photo> = {
-  'Mark Ramos teaching class': {
+export const photos = {
+  'rashguard-back': {
     src: rashguardBack,
     alt: 'A coach on the mats, seen from behind, wearing a Mark Ramos Academy rash guard',
     position: 'center 20%',
   },
-  'Portrait of Mark Ramos': {
+  // Cropped from the 1200 x 1600 original (Mark kneeling under the wall logo)
+  // to a 4:5 frame from the foot of the logo to his knees, so he fills the
+  // coach boxes. The full frame is in git history.
+  'coach-mark-ramos': {
     src: coachMark,
-    alt: 'Mark Ramos kneeling on the mats in a black gi beneath the academy logo',
-    position: 'center 35%',
+    alt: 'Mark Ramos kneeling on the mats in a black gi',
+    // 45% keeps his face and belt in a 4:3 box (phones, tablets).
+    position: 'center 45%',
   },
-  'Portrait of Katherina Conti': {
+  'coach-katherina-conti': {
     src: coachKatherina,
     alt: 'Katherina Conti kneeling on the mats in a black gi',
     position: 'center 30%',
   },
-  'Portrait of Darwin': {
+  'coach-darwin': {
     src: coachDarwin,
+    // The event is the one on the banner in the photo. Owner to confirm it
+    // against Darwin's listed result in coaches.ts (see HANDOFF section 6).
     alt: 'Darwin on the top step of the podium at the IBJJF New Jersey Fall International Open 2025, wearing a gold medal',
     position: 'center 12%',
   },
-  'Adult gi class drilling': {
+  'team-gi': {
     src: teamGi,
     alt: 'Students and coaches in their gis, gathered for a group photo after class',
   },
-  'Kids class on the mats': {
+  'kids-class': {
     src: kidsClass,
     alt: 'A coach helping a young student during kids class',
     position: 'center 65%',
   },
-  'No-gi sparring round': {
+  'team-nogi': {
     src: teamNogi,
     alt: 'The no-gi class gathered beneath the academy logo after training',
     position: 'center 60%',
   },
-  'Judo throw practice': {
+  mats: {
     src: mats,
     alt: 'The academy’s training mats',
   },
-  'Competition team rounds': {
+  'competition-podium': {
     src: competitionPodium,
     alt: 'An academy competitor on top of the podium at a Grappling Industries tournament',
     position: 'center 30%',
   },
-  'New student being welcomed': {
+  'team-with-kids': {
     src: teamWithKids,
     alt: 'Adults and children of the academy together on the mats',
   },
-  'Open mat with visitors': {
+  'nogi-rolling': {
     src: nogiRolling,
     alt: 'Two training partners grappling in academy rash guards',
   },
+} satisfies Record<string, Photo>;
+
+export type PhotoId = keyof typeof photos;
+
+/**
+ * @deprecated The labels pages used before photos were keyed by file name.
+ * Kept so a page that still passes `label="Open mat with visitors"` keeps its
+ * photo; switch it to `photo="nogi-rolling"` and this map can go.
+ */
+export const legacyPhotoLabels: Record<string, PhotoId> = {
+  'Mark Ramos teaching class': 'rashguard-back',
+  'Portrait of Mark Ramos': 'coach-mark-ramos',
+  'Portrait of Katherina Conti': 'coach-katherina-conti',
+  'Portrait of Darwin': 'coach-darwin',
+  'Adult gi class drilling': 'team-gi',
+  'Kids class on the mats': 'kids-class',
+  'No-gi sparring round': 'team-nogi',
+  'Judo throw practice': 'mats',
+  'Competition team rounds': 'competition-podium',
+  'New student being welcomed': 'team-with-kids',
+  'Open mat with visitors': 'nogi-rolling',
 };
+
+/** Look a photo up by its id (or, for old call sites, its legacy label). */
+export function getPhoto(key: string): (Photo & { id: PhotoId }) | undefined {
+  const id = (key in photos ? key : legacyPhotoLabels[key]) as PhotoId | undefined;
+  return id ? { id, ...photos[id] } : undefined;
+}
