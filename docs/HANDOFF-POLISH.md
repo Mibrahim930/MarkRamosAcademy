@@ -14,13 +14,11 @@ since passed (each says so). Then `docs/HANDOFF.md` for the long-standing projec
 - **Start every session from `main`.** A cloud session works on its own `claude/...` branch;
   when the user approves the work, merge it into `main`, deploy `main`, and delete the work
   branch. Pushing to `main` needs the user's yes.
-- **Still to do, by the user on github.com** (cloud sessions are not allowed to change
-  repository settings or delete branches): make `main` the default branch (Settings, General,
-  Default branch), then delete `feat/phase-1-site`, `claude/happy-hypatia-ws2d77` and
-  `claude/hopeful-shannon-5wfuuf` on the Branches page. The user asked for the old ones to be
-  deleted; all their commits are in `main`. Until then `feat/phase-1-site` is still the default
-  and is STALE: never start from it. Wherever this file or `docs/HANDOFF.md` names those
-  branches, read `main`.
+- `main` is the GitHub default branch, and the user deleted `feat/phase-1-site` and
+  `claude/happy-hypatia-ws2d77` (2026-12-10; all their commits are in `main`). Wherever this file
+  or `docs/HANDOFF.md` names them, read `main`. Cloud sessions cannot change repository settings
+  or delete branches, so ask the user to delete a finished `claude/...` branch on github.com;
+  `claude/hopeful-shannon-5wfuuf` is finished and can go.
 - Why: a session on 2026-12-10 was started from the stale `feat/phase-1-site` (then the default
   branch), read an out-of-date handoff, and nearly deployed day-old code over the polished
   preview. It checked `describe-service` first and stopped. Always check what is live before a
