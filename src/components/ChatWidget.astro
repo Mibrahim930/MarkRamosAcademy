@@ -1,6 +1,7 @@
 ---
 // Floating chat assistant: a round launcher in the corner of every public page
-// that opens a small messenger (Home, Messages, Help). Talks to /api/chat.
+// that opens a messenger (Home, Messages, Help) standing on the bottom edge of
+// the screen, sizable on a desktop. Talks to /api/chat.
 import { config } from '../server/config';
 import { hasDb } from '../server/db';
 import { cta, fullAddress, site } from '../data/site';
@@ -69,9 +70,15 @@ const suggestions = [
           <header class="mrc-band mrc-band-home">
             <div class="mrc-band-row">
               <p class="mrc-wordmark">Mark Ramos Academy</p>
-              <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
+              <div class="mrc-band-btns">
+                <button type="button" class="mrc-close mrc-size" aria-label="Make the chat bigger" title="Make the chat bigger" data-mrc-size>
+                  <svg class="mrc-size-grow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M13 4h7v7M20 4l-7 7M11 20H4v-7M4 20l7-7" /></svg>
+                  <svg class="mrc-size-shrink" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M20 11h-7V4M13 11l7-7M4 13h7v7M11 13l-7 7" /></svg>
+                </button>
+                <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </div>
             </div>
             <h2 class="mrc-greeting" tabindex="-1" data-mrc-heading>
               <span>Hi <span aria-hidden="true">👋</span></span>
@@ -111,6 +118,10 @@ const suggestions = [
           <header class="mrc-band mrc-band-bar">
             <h2 class="mrc-bar-title" tabindex="-1" data-mrc-heading>Messages</h2>
             <button type="button" class="mrc-text-btn" data-mrc-reset hidden>Start over</button>
+            <button type="button" class="mrc-close mrc-size" aria-label="Make the chat bigger" title="Make the chat bigger" data-mrc-size>
+              <svg class="mrc-size-grow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M13 4h7v7M20 4l-7 7M11 20H4v-7M4 20l7-7" /></svg>
+              <svg class="mrc-size-shrink" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M20 11h-7V4M13 11l7-7M4 13h7v7M11 13l-7 7" /></svg>
+            </button>
             <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -166,6 +177,10 @@ const suggestions = [
         <section id="mrc-view-help" class="mrc-view" role="tabpanel" aria-labelledby="mrc-tab-help" data-mrc-view="help" hidden>
           <header class="mrc-band mrc-band-bar">
             <h2 class="mrc-bar-title" tabindex="-1" data-mrc-heading>Help</h2>
+            <button type="button" class="mrc-close mrc-size" aria-label="Make the chat bigger" title="Make the chat bigger" data-mrc-size>
+              <svg class="mrc-size-grow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M13 4h7v7M20 4l-7 7M11 20H4v-7M4 20l7-7" /></svg>
+              <svg class="mrc-size-shrink" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M20 11h-7V4M13 11l7-7M4 13h7v7M11 13l-7 7" /></svg>
+            </button>
             <button type="button" class="mrc-close" aria-label="Close chat" data-mrc-close>
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
@@ -217,6 +232,15 @@ const suggestions = [
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.8" /><path d="M12 16.9v.1" /></svg>
             <span>Help</span>
           </button>
+        </div>
+
+        {/* Drag the top-left corner, or the top or left edge, to size the chat
+            (desktop only; anchored bottom-right, so it grows up and left). The
+            size button in each header is the keyboard way to do the same. */}
+        <div class="mrc-grip mrc-grip-top" aria-hidden="true" data-mrc-grip="top"></div>
+        <div class="mrc-grip mrc-grip-left" aria-hidden="true" data-mrc-grip="left"></div>
+        <div class="mrc-grip mrc-grip-corner" aria-hidden="true" data-mrc-grip="corner">
+          <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" focusable="false"><path d="M1.5 9.5l8-8M1.5 5.5l4-4" /></svg>
         </div>
       </div>
 
@@ -323,24 +347,16 @@ const suggestions = [
 }
 
 <style>
-  /* Right down in the corner (the owner asked for it as low as it goes):
-     0.75rem leaves room for the focus ring below it. */
   .mrc-root {
-    --mrc-b: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    --mrc-b: calc(1rem + env(safe-area-inset-bottom, 0px));
     --mrc-size: 56px;
   }
-  .mrc-root[data-mrc-small] {
-    --mrc-size: 40px;
-  }
-  /* Just above the phone bar (64px plus its 2px top border), or above the
-     Back / Continue bar that /free-week/ pins to the bottom of the screen in
-     its place (data-pinned). */
+  /* Above the phone bar, or above the Back / Continue bar that /free-week/
+     pins to the bottom of the screen in its place (data-pinned). */
   @media (width < 48rem) {
-    .mrc-lift {
-      --mrc-b: calc(66px + 0.5rem + env(safe-area-inset-bottom, 0px));
-    }
+    .mrc-lift,
     :global(body:has([data-booking-bar][data-pinned])) .mrc-root {
-      --mrc-b: calc(64px + 0.5rem + env(safe-area-inset-bottom, 0px));
+      --mrc-b: calc(64px + 0.75rem + env(safe-area-inset-bottom, 0px));
     }
   }
 
@@ -378,7 +394,9 @@ const suggestions = [
     cursor: pointer;
     transition:
       transform var(--dur) var(--ease-out),
-      background-color var(--dur);
+      background-color var(--dur),
+      opacity var(--dur),
+      visibility var(--dur);
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
@@ -408,48 +426,6 @@ const suggestions = [
       transform: none;
     }
   }
-  .mrc-root[data-mrc-small] .mrc-launcher svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  /* The shrink / grow control: a small square on the launcher's top-left
-     edge, hard-edged like the rest of the site. Hidden while the chat is open. */
-  .mrc-root :global(.mrc-resize) {
-    position: fixed;
-    right: calc(1rem + var(--mrc-size) * 0.707);
-    bottom: calc(var(--mrc-b) + var(--mrc-size) * 0.707);
-    z-index: var(--z-chat-launcher);
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 2px solid var(--ink);
-    background: var(--bg);
-    color: var(--ink);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-  }
-  .mrc-root :global(.mrc-resize:focus-visible) {
-    outline: 3px solid var(--ink);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 5px var(--bg);
-  }
-  @media (hover: hover) {
-    .mrc-root :global(.mrc-resize:hover) {
-      background: var(--ink);
-      color: var(--bg);
-    }
-  }
-  .mrc-root:not([data-mrc-small]) :global(.mrc-resize-plus) {
-    display: none;
-  }
-  .mrc-root[data-mrc-open] :global(.mrc-resize) {
-    display: none;
-  }
-
   .mrc-icon-open {
     display: none;
   }
@@ -459,17 +435,34 @@ const suggestions = [
   .mrc-root[data-mrc-open] .mrc-icon-open {
     display: block;
   }
+  /* The open chat sits over the launcher's corner and closes from its own
+     header, so the launcher steps aside until it closes. */
+  .mrc-root[data-mrc-open] .mrc-launcher {
+    display: none;
+  }
+  /* On a phone, step out of the way while a booking button on the page is
+     under the launcher (the free-week form's Continue / Book my free week).
+     See clearOfButtons in the script. */
+  .mrc-root[data-mrc-clear] .mrc-launcher {
+    visibility: hidden;
+    opacity: 0;
+  }
 
+  /* Open, the chat stands on the bottom edge of the screen in the right-hand
+     corner. Its size: the normal 380 x 640, the large one from the size
+     button in the header, or whatever the visitor dragged it to (--mrc-w and
+     --mrc-h, set by the script). Always kept inside the screen. */
   .mrc-panel {
+    --mrc-max-w: calc(100vw - 2rem);
+    --mrc-max-h: calc(100dvh - 1rem);
     position: fixed;
     right: 1rem;
-    bottom: calc(var(--mrc-b) + var(--mrc-size) + 0.75rem);
+    bottom: 0;
     z-index: var(--z-chat-panel);
     display: flex;
     flex-direction: column;
-    width: min(380px, calc(100vw - 2rem));
-    height: min(640px, calc(100vh - var(--mrc-b) - var(--mrc-size) - 1.75rem));
-    height: min(640px, calc(100dvh - var(--mrc-b) - var(--mrc-size) - 1.75rem));
+    width: clamp(320px, var(--mrc-w, 380px), var(--mrc-max-w));
+    height: clamp(min(420px, var(--mrc-max-h)), var(--mrc-h, 640px), var(--mrc-max-h));
     overflow: hidden;
     background: var(--bg);
     color: var(--ink);
@@ -478,7 +471,70 @@ const suggestions = [
     font-size: 1rem;
     line-height: 1.5;
   }
+  .mrc-root[data-mrc-large] .mrc-panel {
+    --mrc-w: 560px;
+    --mrc-h: 100dvh;
+  }
+  .mrc-panel.mrc-dragging {
+    user-select: none;
+  }
+
+  /* Size button: grow arrows at the normal size, shrink arrows otherwise. */
+  .mrc-band-btns {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .mrc-size-shrink,
+  .mrc-root[data-mrc-big] .mrc-size-grow {
+    display: none;
+  }
+  .mrc-root[data-mrc-big] .mrc-size-shrink {
+    display: block;
+  }
+
+  /* Drag handles on the top and left edges and the top-left corner. They sit
+     over the dark header band, so the corner mark takes the band's ink. */
+  .mrc-grip {
+    position: absolute;
+    z-index: 1;
+    touch-action: none;
+  }
+  .mrc-grip-top {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    cursor: ns-resize;
+  }
+  .mrc-grip-left {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 6px;
+    cursor: ew-resize;
+  }
+  .mrc-grip-corner {
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: start;
+    width: 18px;
+    height: 18px;
+    padding: 2px;
+    color: var(--hero-ink);
+    opacity: 0.6;
+    cursor: nwse-resize;
+  }
+  .mrc-grip-corner:hover,
+  .mrc-dragging .mrc-grip-corner {
+    opacity: 1;
+  }
+
   @media (width < 48rem) {
+    .mrc-size,
+    .mrc-grip {
+      display: none !important;
+    }
     .mrc-panel {
       inset: 0;
       width: 100%;
@@ -1281,12 +1337,14 @@ const suggestions = [
     status?: FormStatus;
     booked?: Booked;
   }
+  /** The open chat's size on a desktop: normal, large (the header's size
+   *  button) or dragged to a width and height in pixels. */
+  type Size = 'normal' | 'large' | { w: number; h: number };
   interface Saved {
     items: Item[];
     open: boolean;
     view: View;
-    /** The visitor shrank the launcher to the small round button. */
-    small: boolean;
+    size: Size;
   }
   interface Wire {
     role: 'user' | 'assistant';
@@ -1323,6 +1381,9 @@ const suggestions = [
   // bracketed booking notes (MAX_USER_CHARS in src/pages/api/chat.ts).
   const MAX_NOTE_CHARS = 280;
   const INPUT_MAX_HEIGHT = 112;
+  // Smallest size the chat can be dragged to on a desktop (the CSS keeps the
+  // largest inside the screen).
+  const SIZE_MIN = { w: 320, h: 420 };
   const VIEWS: View[] = ['home', 'messages', 'help'];
   const FORM_SHOWN_NOTE = '[The booking form was shown in the chat]';
   const FORM_LEAD_IN = 'Here is the booking form.';
@@ -1379,7 +1440,7 @@ const suggestions = [
   }
 
   function load(): Saved {
-    const fresh: Saved = { items: [], open: false, view: 'home', small: false };
+    const fresh: Saved = { items: [], open: false, view: 'home', size: 'normal' };
     try {
       const raw = sessionStorage.getItem(STORE_KEY);
       if (!raw) return fresh;
@@ -1389,11 +1450,22 @@ const suggestions = [
         items: items.filter((i: Item | null): i is Item => i !== null).slice(-MAX_ITEMS),
         open: data?.open === true,
         view: VIEWS.includes(data?.view) ? data.view : 'home',
-        small: data?.small === true,
+        size: readSize(data?.size),
       };
     } catch {
       return fresh;
     }
+  }
+
+  function readSize(value: unknown): Size {
+    if (value === 'large') return 'large';
+    const raw = value as Record<string, unknown> | null;
+    if (raw && typeof raw === 'object') {
+      const w = Number(raw.w);
+      const h = Number(raw.h);
+      if (w >= SIZE_MIN.w && w <= 4000 && h >= SIZE_MIN.h && h <= 4000) return { w: Math.round(w), h: Math.round(h) };
+    }
+    return 'normal';
   }
 
   /** Check the shape of a form payload from the server before drawing anything from it. */
@@ -2249,6 +2321,77 @@ const suggestions = [
       document.documentElement.classList.toggle('mrc-lock', modal);
     }
 
+    // Desktop size: the CSS reads data-mrc-large or --mrc-w / --mrc-h and keeps
+    // the chat inside the screen; phones always get the full-screen sheet.
+    const sizeBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-mrc-size]')];
+    function applySize() {
+      const size = state.size;
+      const custom = typeof size === 'object' ? size : null;
+      root.toggleAttribute('data-mrc-large', size === 'large');
+      if (custom) {
+        panel.style.setProperty('--mrc-w', `${custom.w}px`);
+        panel.style.setProperty('--mrc-h', `${custom.h}px`);
+      } else {
+        panel.style.removeProperty('--mrc-w');
+        panel.style.removeProperty('--mrc-h');
+      }
+      const big = size === 'large' || (custom !== null && (custom.w > 380 || custom.h > 640));
+      root.toggleAttribute('data-mrc-big', big);
+      const text = big ? 'Make the chat smaller' : 'Make the chat bigger';
+      for (const btn of sizeBtns) {
+        btn.setAttribute('aria-label', text);
+        btn.title = text;
+      }
+    }
+    for (const btn of sizeBtns) {
+      btn.addEventListener('click', () => {
+        const big = root.hasAttribute('data-mrc-big');
+        state.size = big ? 'normal' : 'large';
+        applySize();
+        persist();
+        announce(big ? 'The chat is back to its normal size.' : 'The chat is bigger.');
+      });
+    }
+
+    // Dragging the top edge, left edge or top-left corner. The chat stands in
+    // the bottom-right corner, so pulling up and left makes it bigger.
+    for (const grip of panel.querySelectorAll<HTMLElement>('[data-mrc-grip]')) {
+      const edge = grip.dataset.mrcGrip;
+      grip.addEventListener('pointerdown', (down) => {
+        if (down.button !== 0 || mobile.matches) return;
+        down.preventDefault();
+        const start = panel.getBoundingClientRect();
+        let size = { w: Math.round(start.width), h: Math.round(start.height) };
+        grip.setPointerCapture(down.pointerId);
+        panel.classList.add('mrc-dragging');
+        const move = (event: PointerEvent) => {
+          const maxW = window.innerWidth - 32;
+          const maxH = window.innerHeight - 16;
+          const w = edge === 'top' ? start.width : start.width + down.clientX - event.clientX;
+          const h = edge === 'left' ? start.height : start.height + down.clientY - event.clientY;
+          size = {
+            w: Math.round(Math.max(SIZE_MIN.w, Math.min(maxW, w))),
+            h: Math.round(Math.max(SIZE_MIN.h, Math.min(maxH, h))),
+          };
+          panel.style.setProperty('--mrc-w', `${size.w}px`);
+          panel.style.setProperty('--mrc-h', `${size.h}px`);
+        };
+        const end = () => {
+          grip.removeEventListener('pointermove', move);
+          grip.removeEventListener('pointerup', end);
+          grip.removeEventListener('pointercancel', end);
+          panel.classList.remove('mrc-dragging');
+          state.size = size;
+          applySize();
+          persist();
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', end);
+        grip.addEventListener('pointercancel', end);
+      });
+    }
+    applySize();
+
     function focusables(): HTMLElement[] {
       return [
         ...panel.querySelectorAll<HTMLElement>(
@@ -2628,29 +2771,52 @@ const suggestions = [
       }
     });
 
-    // A small square control on the launcher's corner shrinks it to a small
-    // round button and back (the owner asked for the choice); remembered with
-    // the rest of the chat state for the visit.
-    const resize = document.createElement('button');
-    resize.type = 'button';
-    resize.className = 'mrc-resize';
-    resize.innerHTML =
-      '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M2.5 6h7" /><path class="mrc-resize-plus" d="M6 2.5v7" /></svg>';
-    const applySize = () => {
-      root.toggleAttribute('data-mrc-small', state.small);
-      const text = state.small ? 'Make the chat button bigger' : 'Make the chat button smaller';
-      resize.setAttribute('aria-label', text);
-      resize.title = text;
-    };
-    resize.addEventListener('click', () => {
-      state.small = !state.small;
-      applySize();
-      save(state);
-    });
-    launcher.after(resize);
-    applySize();
-
+    clearOfButtons(root, launcher);
     if (state.open && !mobile.matches) ensure().open('none');
+  }
+
+  /**
+   * The free-week page's booking buttons (Continue, Book my free week) sit at
+   * the right of a phone screen, where the closed launcher floats. While one
+   * of them is under the launcher, the launcher steps aside (data-mrc-clear)
+   * and comes back as soon as the page scrolls on. When the page pins that
+   * bar to the bottom the launcher already sits above it, so nothing overlaps.
+   */
+  function clearOfButtons(root: HTMLElement, launcher: HTMLButtonElement) {
+    const bars = document.querySelectorAll<HTMLElement>('[data-booking-bar]');
+    if (bars.length === 0) return;
+    const gap = 8;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const l = launcher.getBoundingClientRect();
+      const covered =
+        !root.hasAttribute('data-mrc-open') &&
+        document.activeElement !== launcher &&
+        l.width > 0 &&
+        [...bars].some((bar) =>
+          [...bar.querySelectorAll<HTMLElement>('button, a[href]')].some((btn) => {
+            const r = btn.getBoundingClientRect();
+            return (
+              r.width > 0 &&
+              r.left < l.right + gap &&
+              r.right > l.left - gap &&
+              r.top < l.bottom + gap &&
+              r.bottom > l.top - gap
+            );
+          }),
+        );
+      root.toggleAttribute('data-mrc-clear', covered);
+    };
+    const queue = () => {
+      frame ||= requestAnimationFrame(check);
+    };
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+    const watch = new MutationObserver(queue);
+    for (const bar of bars) watch.observe(bar, { attributes: true, subtree: true, childList: true });
+    watch.observe(root, { attributes: true, attributeFilter: ['data-mrc-open'] });
+    queue();
   }
 
   const root = document.querySelector<HTMLElement>('[data-mrc-root]');
