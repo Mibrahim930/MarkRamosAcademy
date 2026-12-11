@@ -323,16 +323,24 @@ const suggestions = [
 }
 
 <style>
+  /* Right down in the corner (the owner asked for it as low as it goes):
+     0.75rem leaves room for the focus ring below it. */
   .mrc-root {
-    --mrc-b: calc(1rem + env(safe-area-inset-bottom, 0px));
+    --mrc-b: calc(0.75rem + env(safe-area-inset-bottom, 0px));
     --mrc-size: 56px;
   }
-  /* Above the phone bar, or above the Back / Continue bar that /free-week/
-     pins to the bottom of the screen in its place (data-pinned). */
+  .mrc-root[data-mrc-small] {
+    --mrc-size: 40px;
+  }
+  /* Just above the phone bar (64px plus its 2px top border), or above the
+     Back / Continue bar that /free-week/ pins to the bottom of the screen in
+     its place (data-pinned). */
   @media (width < 48rem) {
-    .mrc-lift,
+    .mrc-lift {
+      --mrc-b: calc(66px + 0.5rem + env(safe-area-inset-bottom, 0px));
+    }
     :global(body:has([data-booking-bar][data-pinned])) .mrc-root {
-      --mrc-b: calc(64px + 0.75rem + env(safe-area-inset-bottom, 0px));
+      --mrc-b: calc(64px + 0.5rem + env(safe-area-inset-bottom, 0px));
     }
   }
 
@@ -400,6 +408,48 @@ const suggestions = [
       transform: none;
     }
   }
+  .mrc-root[data-mrc-small] .mrc-launcher svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* The shrink / grow control: a small square on the launcher's top-left
+     edge, hard-edged like the rest of the site. Hidden while the chat is open. */
+  .mrc-root :global(.mrc-resize) {
+    position: fixed;
+    right: calc(1rem + var(--mrc-size) * 0.707);
+    bottom: calc(var(--mrc-b) + var(--mrc-size) * 0.707);
+    z-index: var(--z-chat-launcher);
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 2px solid var(--ink);
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .mrc-root :global(.mrc-resize:focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--bg);
+  }
+  @media (hover: hover) {
+    .mrc-root :global(.mrc-resize:hover) {
+      background: var(--ink);
+      color: var(--bg);
+    }
+  }
+  .mrc-root:not([data-mrc-small]) :global(.mrc-resize-plus) {
+    display: none;
+  }
+  .mrc-root[data-mrc-open] :global(.mrc-resize) {
+    display: none;
+  }
+
   .mrc-icon-open {
     display: none;
   }
@@ -1235,6 +1285,8 @@ const suggestions = [
     items: Item[];
     open: boolean;
     view: View;
+    /** The visitor shrank the launcher to the small round button. */
+    small: boolean;
   }
   interface Wire {
     role: 'user' | 'assistant';
@@ -1327,7 +1379,7 @@ const suggestions = [
   }
 
   function load(): Saved {
-    const fresh: Saved = { items: [], open: false, view: 'home' };
+    const fresh: Saved = { items: [], open: false, view: 'home', small: false };
     try {
       const raw = sessionStorage.getItem(STORE_KEY);
       if (!raw) return fresh;
@@ -1337,6 +1389,7 @@ const suggestions = [
         items: items.filter((i: Item | null): i is Item => i !== null).slice(-MAX_ITEMS),
         open: data?.open === true,
         view: VIEWS.includes(data?.view) ? data.view : 'home',
+        small: data?.small === true,
       };
     } catch {
       return fresh;
@@ -2574,6 +2627,28 @@ const suggestions = [
         chat.close(true);
       }
     });
+
+    // A small square control on the launcher's corner shrinks it to a small
+    // round button and back (the owner asked for the choice); remembered with
+    // the rest of the chat state for the visit.
+    const resize = document.createElement('button');
+    resize.type = 'button';
+    resize.className = 'mrc-resize';
+    resize.innerHTML =
+      '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M2.5 6h7" /><path class="mrc-resize-plus" d="M6 2.5v7" /></svg>';
+    const applySize = () => {
+      root.toggleAttribute('data-mrc-small', state.small);
+      const text = state.small ? 'Make the chat button bigger' : 'Make the chat button smaller';
+      resize.setAttribute('aria-label', text);
+      resize.title = text;
+    };
+    resize.addEventListener('click', () => {
+      state.small = !state.small;
+      applySize();
+      save(state);
+    });
+    launcher.after(resize);
+    applySize();
 
     if (state.open && !mobile.matches) ensure().open('none');
   }
