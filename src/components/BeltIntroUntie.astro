@@ -53,15 +53,22 @@ interface Props {
   length?: number;
   /**
    * How GSAP and the drawing reach the page. False (the default): as cached
-   * files, fetched alongside the stylesheets. True: written into the page.
-   * Measured in Chromium, first belt frame on a phone-sized screen, first
-   * visit / repeat visit, production (BeltIntro) given first:
-   *   "Fast 3G" (1.6 Mbit/s, 560 ms):  1.70 s / 0.77 s;  files 2.26 s / 0.76 s;  in the page 1.68 s / 1.06 s
-   *   "4G" (9 Mbit/s, 165 ms):         0.55 s / 0.29 s;  files 0.63 s / 0.32 s;  in the page 0.56 s / 0.30 s
-   * Files cost a first-time visitor on a slow connection about half a second
-   * of plain cloth before the belt appears (60 KB more to fetch before the
-   * first frame); in the page costs every visit 50 KB more HTML that no
-   * browser can cache, and three more inline scripts for the CSP to report.
+   * files; what the first frame needs (GSAP's core and the drawing) is
+   * fetched alongside the stylesheets, ScrollTrigger after it. True: those
+   * two are written into the page, and ScrollTrigger is still a file.
+   * Measured in Chromium on a phone-sized screen, compressed, over HTTP/2:
+   * time to the first belt frame on a first visit, production (BeltIntro),
+   * then files, then in the page:
+   *   "Fast 3G" (1.6 Mbit/s, 560 ms):  1.72 s;  2.19 s;  1.75 s
+   *   "4G" (9 Mbit/s, 165 ms):         0.54 s;  0.60 s;  0.56 s
+   * Over HTTP/1.1 files are later on a first visit (2.33 s and 0.68 s, against
+   * 1.51 s and 0.50 s: fonts and stylesheets take the browser's six
+   * connections first). On a repeat visit files are as early as production
+   * (0.71 s against 0.73 s; 0.30 s against 0.29 s).
+   * Files cost a first-time visitor that much plain cloth before the belt
+   * appears; in the page costs every visit 33 KB more compressed HTML (68 KB
+   * against 34 KB) that no browser can cache, and two more inline scripts for
+   * the report-only CSP to report.
    */
   inline?: boolean;
 }
@@ -69,18 +76,28 @@ const { enabled = true, length, inline = false } = Astro.props;
 
 // GSAP core and ScrollTrigger are always needed. The other plugins of the
 // lab's contract are sent only if the belt file names them outside a comment.
+// The order is the order they run in: what the drawing needs, the drawing,
+// then ScrollTrigger, so the first frame does not wait for ScrollTrigger
+// (unless the belt file uses it).
 const code = beltSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 const uses = (name: string) => new RegExp(`\\b${name}\\b`).test(code);
-const scripts = [
+const scrollTrigger = { url: scrollTriggerUrl, source: scrollTriggerSource };
+// What the first frame needs, in the order it runs.
+const first = [
   { url: gsapUrl, source: gsapSource },
-  { url: scrollTriggerUrl, source: scrollTriggerSource },
+  ...(uses('ScrollTrigger') ? [scrollTrigger] : []),
   ...(uses('MotionPathPlugin') ? [{ url: motionPathUrl, source: motionPathSource }] : []),
   ...(uses('CustomEase') ? [{ url: customEaseUrl, source: customEaseSource }] : []),
   ...(uses('MorphSVGPlugin') ? [{ url: morphSvgUrl, source: morphSvgSource }] : []),
   { url: beltUrl, source: beltSource },
 ];
-// The files the page fetches (none when they are written into the page).
-const files = inline ? [] : scripts.map((s) => s.url);
+// What can come after it: until ScrollTrigger is here the drawing follows the
+// scroll position directly, without the smoothing.
+const later = uses('ScrollTrigger') ? [] : [scrollTrigger];
+// The files the page runs, in order, and the ones it fetches ahead (only what
+// the first frame needs, so ScrollTrigger does not compete with them).
+const files = [...(inline ? [] : first), ...later].map((s) => s.url);
+const ahead = inline ? [] : first.map((s) => s.url);
 // ?intro=0 is the one "no intro" the server can see coming.
 const hint = Astro.url.searchParams.get('intro') !== '0';
 ---
@@ -92,7 +109,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
         /* Fetched as early as the stylesheets, though the script that asks
            for them (below) has to wait for those. Not for a visitor who
            prefers reduced motion, who gets no intro. */
-        hint && files.map((f) => <link rel="preload" as="script" href={f} media="(prefers-reduced-motion: no-preference)" />)
+        hint && ahead.map((f) => <link rel="preload" as="script" href={f} media="(prefers-reduced-motion: no-preference)" />)
       }
       <script is:inline define:vars={{ files }}>
         // Decided before the hero is laid out, so the page never jumps.
@@ -127,7 +144,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
             s.async = false;
             s.onload = function () {
               load.left--;
-              if (!load.left && load.ready) load.ready();
+              if (load.ready) load.ready();
             };
             s.onerror = function () {
               load.failed = true;
@@ -300,7 +317,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
         </button>
       </div>
 
-      {inline && scripts.map((s) => <script is:inline set:html={s.source.replace(/<\/script/gi, '<\\/script')} />)}
+      {inline && first.map((s) => <script is:inline set:html={s.source.replace(/<\/script/gi, '<\\/script')} />)}
       <script is:inline>
         (function () {
           var root = document.documentElement;
@@ -366,6 +383,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
           // just after load; that jump is shown as it is, not played through.
           var navType = (performance.getEntriesByType('navigation')[0] || {}).type;
           var restoring = navType === 'reload' || navType === 'back_forward';
+          var loaded = false; // the page has loaded (looked at only when restoring)
 
           function measure() {
             // The header's bar, not the whole header: the open phone menu
@@ -529,7 +547,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
           }
 
           function onScroll() {
-            if (!trigger) return;
+            if (!trigger) return first();
             // A restored scroll position, or far down the page: no catching
             // up to play.
             var far = window.scrollY - (start + distance) > window.innerHeight;
@@ -538,9 +556,11 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
 
           function onResize() {
             measure();
-            if (!trigger) return;
-            // The scroll range may have changed with the screen.
-            trigger.refresh();
+            if (!trigger) return first();
+            // The scroll range may have changed with the screen. (Not when a
+            // phone's address bar slides away: a refresh in the middle of a
+            // scroll would cut the smoothing short.)
+            if (Math.ceil(reach()) !== range) trigger.refresh();
             sync(true);
           }
 
@@ -552,24 +572,51 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
             if (event.key === 'Tab' || (event.key === 'Escape' && !open)) endNow();
           }
 
-          // GSAP and the drawing are here: draw the first frame at once and
-          // hand the scroll to ScrollTrigger.
+          // The picture for where the page is, straight from the scroll
+          // position: the first frame, before ScrollTrigger is here.
+          function first() {
+            if (ended || !belt || trigger) return;
+            try {
+              var p = progressAt(window.scrollY);
+              if (p < 1) paint(p);
+              shown = p;
+              setOpen(p >= 1);
+            } catch (e) {
+              endNow();
+            }
+          }
+
+          // Called as each file arrives (and once below). The first frame is
+          // drawn as soon as GSAP and the drawing are here; the scroll is
+          // handed to ScrollTrigger when that is.
           function begin() {
-            if (ended || belt) return;
-            clearTimeout(giveUp);
+            if (ended || trigger) return;
             try {
               var gsap = window.gsap;
               var ST = window.ScrollTrigger;
-              if (load.failed || !gsap || !ST || typeof window.createBelt !== 'function') return fail();
+              if (load.failed) return fail();
+              if (!belt) {
+                // Still on its way, unless every file has run without it.
+                if (!gsap || typeof window.createBelt !== 'function') return load.left ? undefined : fail();
+                belt = window.createBelt(svg, {
+                  gsap: gsap,
+                  ScrollTrigger: ST,
+                  MotionPathPlugin: window.MotionPathPlugin,
+                  CustomEase: window.CustomEase,
+                  MorphSVGPlugin: window.MorphSVGPlugin,
+                });
+                measure();
+                first();
+              }
+              if (!ST) return load.left ? undefined : fail();
+              clearTimeout(giveUp);
+              // On a reload or a return through history the browser puts
+              // the scroll position back while the page loads, and gives up
+              // if a script sets one first, which ScrollTrigger does when it
+              // measures. Until the page has loaded, first() shows where the
+              // page is.
+              if (restoring && !loaded) return;
               gsap.registerPlugin(ST);
-              belt = window.createBelt(svg, {
-                gsap: gsap,
-                ScrollTrigger: ST,
-                MotionPathPlugin: window.MotionPathPlugin,
-                CustomEase: window.CustomEase,
-                MorphSVGPlugin: window.MorphSVGPlugin,
-              });
-              measure();
               // ScrollTrigger follows the scroll position from the top of the
               // page to where the intro is complete (reach(), as in
               // BeltIntro), and its numeric scrub does the smoothing.
@@ -586,7 +633,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
                   sync();
                 },
               });
-              // First frame: wherever the page is, with nothing to play.
+              // Wherever the page is, with nothing to play.
               jump();
             } catch (e) {
               fail();
@@ -607,11 +654,24 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
           }
 
           measure();
+          if (restoring) {
+            var afterLoad = function () {
+              // Two frames on, the browser has finished with the scroll position.
+              requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                  loaded = true;
+                  begin();
+                });
+              });
+            };
+            if (document.readyState === 'complete') afterLoad();
+            else window.addEventListener('load', afterLoad, { once: true });
+          }
           if (load.failed) fail();
-          else if (!load.left) begin();
           else {
             load.ready = begin;
-            giveUp = setTimeout(fail, GIVE_UP_MS);
+            if (load.left) giveUp = setTimeout(fail, GIVE_UP_MS);
+            begin();
           }
           } catch (e) {
             abort();
