@@ -37,6 +37,10 @@ import { photoSizes } from '../lib/photo-sizes';
 
 const interactive = config.siteVariant === 'interactive';
 
+// Find us: the live Google map by default; ?map=picture shows the still map
+// picture instead, for the owner to compare (see MapEmbed).
+const mapMode = Astro.url.searchParams.get('map') === 'picture' ? 'picture' : 'live';
+
 const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ';
 const heroLede =
   'Classes for adults and kids at every level, taught by black belt Mark Ramos. No experience needed, and your first week is free.';
@@ -239,7 +243,7 @@ const steps = [
           <a class="btn btn-outline" href="/contact/">Contact</a>
         </div>
       </div>
-      <MapEmbed />
+      <MapEmbed mode={mapMode} />
     </div>
   </section>
 

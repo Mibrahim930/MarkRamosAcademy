@@ -1,26 +1,178 @@
 ---
-// The Google map, shown straight away (the owner asked for it not to need a
-// click, 2026-12-11). loading="lazy" keeps its several hundred kilobytes of
-// script off the first screen: the browser fetches it as the visitor scrolls
-// near it. Google may set its own cookies once it loads (see /privacy/). The
-// address and the directions link sit next to the map on every page that
-// uses it, so they are not repeated here.
+// The map beside the address. Two ways to show it:
 //
-// Give it a size with `class`: it needs a height (an aspect ratio or a
-// min-height). The default never lets the content outgrow the box on phones.
-import { site } from '../data/site';
+//   mode="live" (the default): the Google map, shown straight away (the
+//   owner asked for it not to need a click, 2026-12-11). loading="lazy" keeps
+//   its several hundred kilobytes of script off the first screen: the browser
+//   fetches it as the visitor scrolls near it. Google may set its own cookies
+//   once it loads (see /privacy/).
+//
+//   mode="picture": a still picture of the streets around the academy that
+//   opens Google Maps in a new tab when tapped. About 30 KB and no Google
+//   requests or cookies until the visitor taps. The owner is judging it on
+//   the home page with ?map=picture (2026-12-11); /contact/ and the booking
+//   page keep the live map.
+//
+// The picture is OpenStreetMap's standard map (zoom 17, tiles stitched
+// around 40.87082, -74.08806 and turned grey, 2x for sharp screens), so the
+// OpenStreetMap credit must stay on it. The academy sits at the exact centre
+// of the file, so the pin is drawn at 50% / 50% in the theme's brand colour
+// and the picture is cropped from its centre. The commit that added it says
+// how it was made.
+//
+// The address and the directions link sit next to the map on every page that
+// uses it, so they are not repeated here. Give it a size with `class`: it
+// needs a height (an aspect ratio or a min-height). The default never lets the
+// content outgrow the box on phones. Both modes fill the same box.
+import { Image } from 'astro:assets';
+import Icon from './ui/Icon.astro';
+import { site, fullAddress } from '../data/site';
+import streetMap from '../assets/map/lodi-street-map.webp';
 
 interface Props {
   class?: string;
+  mode?: 'live' | 'picture';
 }
-const { class: className = 'min-h-72 sm:aspect-[4/3]' } = Astro.props;
+const { class: className = 'min-h-72 sm:aspect-[4/3]', mode = 'live' } = Astro.props;
 ---
 
-<div class:list={['relative w-full overflow-hidden border-2 border-ink bg-surface', className]}>
-  <iframe
-    title={`Map showing ${site.name}`}
-    src={site.mapsEmbed}
-    loading="lazy"
-    referrerpolicy="no-referrer-when-downgrade"
-    class="absolute inset-0 h-full w-full border-0"></iframe>
-</div>
+{
+  mode === 'picture' ? (
+    <div class:list={['map-pic relative w-full overflow-hidden border-2 border-ink bg-bg', className]}>
+      <a
+        href={site.mapsUrl}
+        target="_blank"
+        rel="noopener"
+        class="map-pic-link group absolute inset-0 block focus-visible:outline-offset-[-6px]"
+      >
+        <Image
+          src={streetMap}
+          alt={`Street map of the blocks around ${site.name}, ${fullAddress}, with a pin on South Main Street`}
+          widths={[800, 1280]}
+          sizes="(min-width: 1024px) 560px, 100vw"
+          loading="lazy"
+          class="map-pic-img absolute inset-0 h-full w-full object-cover"
+        />
+        <span class="map-pin" aria-hidden="true">
+          <span class="map-pin-label">{site.name}</span>
+          <span class="map-pin-mark">
+            <Icon name="pin" class="h-6 w-6" />
+          </span>
+        </span>
+        <span class="map-pic-cta">
+          Open in Google Maps
+          <Icon name="external" class="ml-1 inline h-[0.85em] w-[0.85em] align-[-0.05em]" />
+          <span class="sr-only"> (opens in a new tab)</span>
+        </span>
+      </a>
+      <a class="map-pic-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
+        © OpenStreetMap contributors<span class="sr-only"> (opens in a new tab)</span>
+      </a>
+    </div>
+  ) : (
+    <div class:list={['relative w-full overflow-hidden border-2 border-ink bg-surface', className]}>
+      <iframe
+        title={`Map showing ${site.name}`}
+        src={site.mapsEmbed}
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"
+        class="absolute inset-0 h-full w-full border-0"
+      />
+    </div>
+  )
+}
+
+<style>
+  /* The grey picture is multiplied onto the page colour, so its white
+     streets take each theme's paper tone and the pin is the only colour. */
+  .map-pic-img {
+    mix-blend-mode: multiply;
+    transition: filter var(--dur, 150ms) ease-out;
+  }
+  .map-pic-link:hover .map-pic-img {
+    filter: brightness(0.96);
+  }
+
+  /* The pin's point is the academy: the box's centre (the picture is
+     centred on it). The label sits above the pin. */
+  .map-pin {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translate(-50%, -100%);
+    padding-bottom: 0.6rem;
+    pointer-events: none;
+  }
+  .map-pin-mark {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--brand);
+    color: var(--brand-ink);
+    border: 2px solid var(--ink);
+    position: relative;
+  }
+  .map-pin-mark::after {
+    /* The point: a small triangle from the square to the exact spot. */
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -0.6rem;
+    width: 0;
+    height: 0;
+    transform: translateX(-50%);
+    border-left: 0.45rem solid transparent;
+    border-right: 0.45rem solid transparent;
+    border-top: 0.55rem solid var(--ink);
+  }
+  .map-pin-label {
+    margin-bottom: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    background: var(--ink);
+    color: var(--bg);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* Says what tapping does; looks like the site's outline button. */
+  .map-pic-cta {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.45rem 0.75rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+  .map-pic-link:hover .map-pic-cta {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  /* The licence credit OpenStreetMap asks for, small, in the top corner
+     (the bottom one is taken by the button above, and on phones by the
+     chat launcher as the page scrolls past). */
+  .map-pic-credit {
+    position: absolute;
+    right: 0;
+    top: 0;
+    padding: 0.15rem 0.4rem;
+    background: color-mix(in oklab, var(--bg) 88%, transparent);
+    color: var(--ink);
+    font-size: 0.7rem;
+    line-height: 1.3;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+</style>
