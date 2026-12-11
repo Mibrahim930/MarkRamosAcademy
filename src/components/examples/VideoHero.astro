@@ -46,8 +46,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     <video
       class="vxh-video"
       data-vxh-video
-      data-vxh-src="/video/mra-reel.mp4"
-      data-vxh-src-av1="/video/mra-reel.av1.v1.mp4"
+      data-vxh-src="/video/mra-reel.v2.mp4"
       poster={posterSrc}
       muted
       loop
@@ -220,8 +219,6 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
 
 <script>
   type VxhConnection = { saveData?: boolean; effectiveType?: string };
-  // The smaller AV1 encode where the browser can decode it; H.264 otherwise.
-  const AV1 = 'video/mp4; codecs="av01.0.05M.08"';
 
   function vxhInit(root: HTMLElement) {
     if (root.dataset.vxhReady) return;
@@ -258,13 +255,10 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
 
     const start = () => {
       if (!loaded) {
-        const { vxhSrc, vxhSrcAv1 } = video.dataset;
-        // H.264 only for now: with the AV1 file the reel stopped playing on the
-        // owner's iPhone (Safari said it could play it, then showed only the
-        // poster). Do not switch AV1 back on without testing on a real iPhone.
-        void vxhSrcAv1;
-        void AV1;
-        const src = vxhSrc;
+        // H.264 only: an AV1 encode stopped playing on the owner's iPhone
+        // (Safari said it could play it, then showed only the poster). Do not
+        // add AV1 back without testing on a real iPhone.
+        const src = video.dataset.vxhSrc;
         if (!src) return;
         video.src = src;
         loaded = true;
@@ -295,13 +289,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
 
     video.addEventListener('playing', () => root.setAttribute('data-vxh-playing', ''));
     video.addEventListener('error', () => {
-      // An AV1 file the browser claimed but could not decode: try H.264 once.
-      const fallback = video.dataset.vxhSrc;
-      if (fallback && !video.currentSrc.endsWith(fallback)) {
-        video.src = fallback;
-        if (wantsPlay) sync();
-        return;
-      }
+      // The reel could not load or decode: keep the poster and hide the button.
       root.removeAttribute('data-vxh-playing');
       wantsPlay = false;
       setPressed(true);

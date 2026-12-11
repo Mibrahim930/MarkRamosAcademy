@@ -29,5 +29,3 @@ export const photoSizes = {
   /** Home "Inside the academy" strip: 80% of the screen on phones, 360 px from sm. */
   stripTile: '(min-width: 640px) 360px, 80vw',
 } as const;
-
-export type PhotoSizes = keyof typeof photoSizes;

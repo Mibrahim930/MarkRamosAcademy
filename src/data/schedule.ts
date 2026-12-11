@@ -134,10 +134,6 @@ export const hoursFrom = (classes: ClassSlot[], gap = BLOCK_GAP_MINUTES) =>
 
 export type DayHours = ReturnType<typeof hoursFrom>[number];
 
-/** A day's hours as one short line: "9:30–10:30am · 4:30–5:30pm", or "Closed". */
-export const formatDayHours = (h: DayHours) =>
-  h.blocks.length ? h.blocks.map((b) => formatTimeRange(b.opens, b.closes, 'compact')).join(' · ') : 'Closed';
-
 /**
  * schema.org openingHoursSpecification for the business JSON-LD: one entry
  * per block, so search engines never show the academy as open between the

@@ -10,8 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "start": "node ./server.mjs",
-    "check": "astro check"
+    "start": "node ./server.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

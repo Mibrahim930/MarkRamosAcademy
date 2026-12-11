@@ -17,10 +17,15 @@ export const MAX_REQUEST_BODY_BYTES = 128 * 1024;
  * Content-Security-Policy, sent as Content-Security-Policy-Report-Only for now.
  * The site still has inline scripts (theme bootstrap, component scripts marked
  * is:inline, JSON-LD) and style= attributes, so enforcing this today would
- * break the page. Browsers log each would-be violation to the console and POST
- * it to /api/csp-report, which writes one "[csp]" line to the server log. Once
- * a few days of real traffic show no reports from the site's own code, send
- * this value as Content-Security-Policy instead (replacing enforcedPolicy).
+ * break the page. Browsers log each would-be violation to the console.
+ *
+ * Reporting is switched off for now: the inline scripts made every page view
+ * POST 4 to 10 reports to /api/csp-report, all of them known. When the inline
+ * scripts are gone (or hashed) and the policy can be enforced, add
+ * 'report-uri /api/csp-report' back at the end of the list (the endpoint is
+ * still there and writes one "[csp]" line per report to the server log), watch
+ * a few days of real traffic, then send this value as Content-Security-Policy
+ * instead (replacing enforcedPolicy).
  *
  * External origins, and why each is here:
  *   https://challenges.cloudflare.com  Turnstile spam check (script and iframe)
@@ -41,7 +46,7 @@ export const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-  'report-uri /api/csp-report',
+  // 'report-uri /api/csp-report': restore when the policy is made enforceable (see above).
 ].join('; ');
 
 /**

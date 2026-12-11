@@ -6,7 +6,6 @@ import { headCoachCopy } from './coaches';
 
 export const site = {
   name: 'Mark Ramos Academy',
-  shortName: 'MRA',
   tagline: headCoachCopy.tagline,
   description: headCoachCopy.siteDescription,
   url: 'https://www.markramosacademy.com',
@@ -42,9 +41,6 @@ export const site = {
    */
   holidayUpdates: [] as string[],
   founded: 2012,
-  trialOffer: 'One week free',
-  // TODO: confirm with the owner's Google Business Profile before launch.
-  rating: { value: '5.0', count: 34, source: 'Google' },
 } as const;
 
 /** The address on one line: "79 S Main St, Lodi, NJ 07644". */
@@ -65,7 +61,6 @@ export const cta = {
   freeWeek: 'Book my free week',
   freeWeekShort: 'Free week',
   freeWeekHref: '/free-week/',
-  call: 'Call us',
   firstClassGuide: 'First class guide',
   classTimes: 'Class times',
 } as const;

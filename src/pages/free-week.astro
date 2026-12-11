@@ -251,12 +251,13 @@ const renderedAt = now.getTime();
                   </div>
                   <div class="mt-6 grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label for="firstName">First name</label>
+                      {/* "Your …" when booking for a child: these are the parent's details. */}
+                      <label for="firstName" data-name-label="first">{who === 'child' || who === 'both' ? 'Your first name' : 'First name'}</label>
                       <input id="firstName" name="firstName" autocomplete="given-name" maxlength={NAME_MAX} required aria-describedby="err-firstName" />
                       <p id="err-firstName" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="firstName" hidden />
                     </div>
                     <div>
-                      <label for="lastName">Last name</label>
+                      <label for="lastName" data-name-label="last">{who === 'child' || who === 'both' ? 'Your last name' : 'Last name'}</label>
                       <input id="lastName" name="lastName" autocomplete="family-name" maxlength={NAME_MAX} required aria-describedby="err-lastName" />
                       <p id="err-lastName" class="mt-1 text-sm font-semibold text-brand-text" data-field-error="lastName" hidden />
                     </div>
@@ -319,10 +320,7 @@ const renderedAt = now.getTime();
 
                   <p class="mt-6 text-sm text-muted">
                     We use your details only to confirm and remind you about your class. See our{' '}
-                    <a class="link" href="/privacy/">
-                      privacy policy
-                    </a>
-                    . A parent or guardian must book for anyone under 18.
+                    <a class="link" href="/privacy/">privacy policy</a>. A parent or guardian must book for anyone under 18.
                   </p>
                 </fieldset>
 
@@ -574,7 +572,20 @@ const renderedAt = now.getTime();
       const target =
         form!.querySelector<HTMLElement>(`[name="${name}"]:checked`) ??
         form!.querySelector<HTMLElement>(`[name="${name}"]:not(:disabled)`);
-      target?.focus();
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      // Scroll so the field's label shows too, not only the input: the
+      // browser would stop with the label under the sticky header.
+      const label = (target.id && form!.querySelector<HTMLElement>(`label[for="${target.id}"]`)) || target;
+      const css = getComputedStyle(document.documentElement);
+      const clearTop = parseFloat(css.scrollPaddingTop) || 0;
+      const clearBottom = innerHeight - (parseFloat(css.scrollPaddingBottom) || 0);
+      const head = label.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      let by = 0;
+      if (head.top < clearTop) by = head.top - clearTop;
+      else if (box.bottom > clearBottom) by = Math.min(box.bottom - clearBottom, head.top - clearTop);
+      if (by) window.scrollBy({ top: by, behavior: 'instant' });
     }
 
     function show(step: number, { focus = true } = {}) {
@@ -599,6 +610,10 @@ const renderedAt = now.getTime();
         for (const el of form!.querySelectorAll<HTMLElement>('[data-child-fields]')) {
           el.hidden = !child;
           el.querySelector('input')!.required = child;
+        }
+        for (const el of form!.querySelectorAll<HTMLElement>('[data-name-label]')) {
+          const part = el.dataset.nameLabel === 'first' ? 'first name' : 'last name';
+          el.textContent = child ? `Your ${part}` : part[0].toUpperCase() + part.slice(1);
         }
       }
       if (!focus) return;

@@ -86,7 +86,8 @@ theme, which lineage option and which video option. Expect those answers next.
   `raw\` (17 images from the Wix site, named by Wix media id), `ig\` (schedule post
   `schedule-2026-06.jpg` + `schedule-crop.png`, podium photos `comp-oct.jpg` and `comp-nov.jpg`,
   Darwin's `darwin-podium.jpg`, and `pair.jpg`), `video\` (`come-train.mp4` = the reel in use,
-  same size, 5,543,535 bytes, as `public/video/mra-reel.mp4`; `reel-never-dull-720.mp4`
+  same size, 5,543,535 bytes, as the old `public/video/mra-reel.mp4`, the source of today's
+  re-encoded `mra-reel.v2.mp4`; `reel-never-dull-720.mp4`
   = rejected), `contact.jpg` (contact sheet of the Wix photos), `logo-compare.png`.
 
 ### Secrets and settings
@@ -202,7 +203,9 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
   `PORT=4399 HOST=127.0.0.1 npm start` (reads `.env` itself). Images: `/_image` only serves the
   widths in `RENDER_WIDTHS` (`src/server/images.ts`) as WebP; a component that asks for a new
   width must add it there, or the request answers 400 (`[image] refused` in the log). CSP is
-  report-only: browsers post violations to `/api/csp-report`, logged as `[csp]` lines.
+  report-only, with reporting switched off for now (the inline scripts made every page view post
+  4 to 10 known reports); `src/server/policy.mjs` says how to restore `report-uri /api/csp-report`
+  when the policy is made enforceable.
   `ALLOW_INDEXING=true` also 301-redirects `markramosacademy.com` and `*.up.railway.app` to www
   (not `/api/*`), so add the bare domain on Railway as a second domain.
 - `astro.config.mjs`: `compressHTML: true` (Astro 7's default dropped spaces between text and
@@ -213,7 +216,7 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
 
 ### Layout of `src/`
 
-- `data/` — the content: `site.ts` (name, address, phone, email, socials, rating, theme list,
+- `data/` — the content: `site.ts` (name, address, phone, email, socials, theme list,
   nav), `schedule.ts` (built-in timetable + helpers), `programs.ts` (5 programs), `coaches.ts`
   (3 coaches), `faqs.ts`, `lineage.ts` (the lineage facts; feeds the three example lineages
   Scroll, Explore, Cards and the chat brief), `photos.ts` (photo id → image and alt text; `<PhotoSlot photo="id" sizes={photoSizes.X} />`,
@@ -221,8 +224,8 @@ were copied). Claude must not type or paste live API keys itself; the user adds 
   used by the first-class page, booking page, emails and invite), `reviews.ts` (the four Google
   reviews). Fixed value lists shared by forms and server: `src/lib/contracts.ts`; booking rules
   and messages: `src/lib/booking-rules.ts`.
-  The static `components/Lineage.astro` does **not** import `lineage.ts`: it keeps its own copy
-  of the names and notes at lines 5–11, so update both when you edit lineage facts.
+  The static `components/Lineage.astro` imports `lineage.ts` too (`lineage` and `nextLink`), so
+  `lineage.ts` is the one place to edit lineage facts.
 - `site.url` in `site.ts` (`https://www.markramosacademy.com`, also `site` in
   `astro.config.mjs`) is hard-coded and drives canonical URLs, `og:url` / `og:image`, JSON-LD
   `@id` / `url`, robots' `Sitemap:` line and sitemap `<loc>`s. The previews already declare
@@ -312,18 +315,22 @@ Pinned-lineage bottom clearance on phones is the `--lxs-foot` variable set in th
   Jersey Open (2024)", surname unknown).
 - **Lineage** (`src/data/lineage.ts`): Mitsuyo Maeda → Carlos Gracie → Carlson Gracie → Edson
   Carvalho → Mark Ramos → You (white belt). The "You" step's button says "Book my free week" in
-  `LineageScroll` (live) and "Start free" in the static `Lineage.astro`. Stories are Claude's
+  `LineageScroll` (live) and in the static `Lineage.astro` (both use `cta.freeWeek`). Stories are Claude's
   wording from well-documented facts; Mark should review them.
-- **Reviews section** shows "Rated 5.0 on Google" (34 reviews per a directory listing,
-  unverified) with three summarised themes, not real quotes.
+- **Reviews section** (`Reviews.astro`, from `src/data/reviews.ts`) shows four members' Google
+  reviews word for word, each five stars. The hero line (`home/RatingLink.astro`) says
+  "Five-star reviews on Google" and links to them. No overall rating or review count is shown
+  anywhere (the unconfirmed 5.0 / 34 figure was removed from `site.ts` on 2026-12-11).
 
 ### Examples page `/examples/` (noindex, not in menu or sitemap)
 
 Lineage A scroll (`LineageScroll`), Lineage B tap-a-knot tabs (`LineageExplore`), Lineage C
 flip cards (`LineageCards`), Video A full-screen hero (`VideoHero`), Video B video inside the
 letters (`VideoLetters`), Video C grey-until-you-look portrait frame (`VideoReveal`). Video file
-`public/video/mra-reel.mp4` = the "Come train with us" reel (DXptVG4oP_i), 720×1280, 28 s,
-5.5 MB, no audio. All have pause buttons and honour reduced motion and Save-Data.
+`public/video/mra-reel.v2.mp4` = the "Come train with us" reel (DXptVG4oP_i), 720×1280, 30 fps,
+28.6 s, no audio, H.264 High@4.0 with faststart, 2.5 MB (re-encoded 2026-12-11 from the 5.5 MB
+`mra-reel.mp4`, which was deleted; the `.v2` name is cached for a year, so a new reel needs a
+new name, `.v3`). All have pause buttons and honour reduced motion and Save-Data.
 
 ### Belt intro on the home page (added 2026-12-09)
 
