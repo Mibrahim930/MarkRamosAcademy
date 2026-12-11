@@ -1,14 +1,15 @@
 ---
 // Example A: full-screen montage hero. The academy's training reel plays
 // behind the content, greyed out and darkened, only while the section is on
-// screen. Without JavaScript, with reduced motion, or with Save-Data on, the
-// visitor sees a still photo with the same grey treatment instead.
+// screen. Without JavaScript, with reduced motion, with Save-Data on or on a
+// slow connection, the visitor sees a still photo with the same grey
+// treatment instead. There is no pause button: the owner asked for it to be
+// removed (2026-12-11), so reduced motion is the way to keep the reel still.
 //
 // Colours here are fixed, not themed: the footage is greyed and darkened in
 // every theme, so text, rings and button blocks are always white on black.
 import { getImage } from 'astro:assets';
 import teamNogi from '../../assets/photos/team-nogi.jpg';
-import PlayPauseIcon from '../ui/PlayPauseIcon.astro';
 import { cta } from '../../data/site';
 
 interface Props {
@@ -69,11 +70,6 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     </div>
     <slot />
   </div>
-
-  <button type="button" class="vxh-toggle" data-vxh-toggle data-paused hidden>
-    <PlayPauseIcon />
-    <span data-vxh-label>Play video</span>
-  </button>
 </section>
 
 <style>
@@ -175,35 +171,6 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     outline: 3px solid var(--vxh-ink);
   }
 
-  /* Top corner, at every size: it is in view as soon as the hero is, and
-     nothing fixed covers it (the chat launcher and the phone bar own the
-     bottom of the screen). */
-  .vxh-toggle {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 0.9rem;
-    border: 2px solid var(--vxh-ink);
-    background: color-mix(in srgb, var(--vxh-bg) 60%, transparent);
-    color: var(--vxh-ink);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background-color var(--dur), color var(--dur);
-  }
-  .vxh-toggle[hidden] { display: none; }
-  @media (hover: hover) {
-    .vxh-toggle:hover { background: var(--vxh-ink); color: var(--vxh-bg); }
-  }
-  .vxh-toggle[data-paused] { background: var(--vxh-ink); color: var(--vxh-bg); }
 
   @media (width < 48rem) {
     .vxh-content { padding-bottom: 3rem; }
@@ -228,9 +195,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     root.dataset.vxhReady = '1';
 
     const video = root.querySelector<HTMLVideoElement>('[data-vxh-video]');
-    const toggle = root.querySelector<HTMLButtonElement>('[data-vxh-toggle]');
-    const label = toggle?.querySelector<HTMLElement>('[data-vxh-label]');
-    if (!video || !toggle || !label) return;
+    if (!video) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const conn = (navigator as Navigator & { connection?: VxhConnection }).connection;
@@ -238,19 +203,12 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     // A 5 MB reel on a 3G-class connection would compete with the page itself.
     const slowLink = ['slow-2g', '2g', '3g'].includes(conn?.effectiveType ?? '');
 
-    // wantsPlay: the visitor's choice (or the default). Starts false when
-    // reduced motion, Save-Data or a slow connection is set, so only a
-    // deliberate press plays it.
+    // wantsPlay: whether the reel may play at all. False when reduced motion,
+    // Save-Data or a slow connection is set, and once the browser refuses
+    // autoplay or the file fails; the poster stays then.
     let wantsPlay = !reducedMotion.matches && !saveData && !slowLink;
     let onScreen = false;
     let loaded = false;
-
-    // The visible label names the action the button will take; no aria-pressed,
-    // because a changing label and a pressed state should not be combined.
-    const setPressed = (paused: boolean) => {
-      toggle.toggleAttribute('data-paused', paused);
-      label.textContent = paused ? 'Play video' : 'Pause video';
-    };
 
     const stop = () => {
       if (!video.paused) video.pause();
@@ -273,11 +231,10 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       if (attempt && typeof attempt.catch === 'function') {
         attempt.catch((err) => {
           // pause() while the first play() is pending rejects with AbortError;
-          // that is our own stop, not a refusal, so keep the visitor's choice.
+          // that is our own stop, not a refusal.
           if (err && err.name === 'AbortError') return;
-          // Autoplay refused by the browser: show the poster and offer Play.
+          // Autoplay refused by the browser: show the poster.
           wantsPlay = false;
-          setPressed(true);
           root.removeAttribute('data-vxh-playing');
         });
       }
@@ -290,7 +247,6 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     const sync = () => {
       if (wantsPlay && onScreen && !document.hidden && !covered()) start();
       else stop();
-      setPressed(!wantsPlay);
     };
 
     video.addEventListener('playing', () => root.setAttribute('data-vxh-playing', ''));
@@ -304,14 +260,6 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       }
       root.removeAttribute('data-vxh-playing');
       wantsPlay = false;
-      setPressed(true);
-      toggle.hidden = true;
-    });
-
-    toggle.addEventListener('click', () => {
-      wantsPlay = !wantsPlay;
-      if (!wantsPlay) root.removeAttribute('data-vxh-playing');
-      sync();
     });
 
     reducedMotion.addEventListener('change', (e) => {
@@ -334,9 +282,6 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       { threshold: 0.15 }
     );
     io.observe(root);
-
-    setPressed(!wantsPlay);
-    toggle.hidden = false;
   }
 
   document.querySelectorAll<HTMLElement>('[data-vxh-root]').forEach(vxhInit);

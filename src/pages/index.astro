@@ -3,11 +3,13 @@
 // owner's belt intro) and the scroll lineage; anything else uses the photo
 // hero and the static belt lineage. Everything between them is shared.
 //
-// Order: hero, values strip, credentials, programs, the room, three steps,
-// next classes, head coach, reviews, lineage, questions, find us, call to
-// action. Reviews sit before the lineage so the social proof comes early;
-// the full week is on /schedule/, so the home page shows only the next few
-// classes, each one bookable.
+// Order: hero, values strip, credentials, programs, three steps, next
+// classes, head coach, reviews, lineage, questions, find us, call to action.
+// Reviews sit before the lineage so the social proof comes early; the full
+// week is on /schedule/, so the home page shows only the next few days of
+// classes, each class bookable. The "Inside the academy" photo strip was
+// removed at the owner's request (2026-12-11); its Instagram link now sits
+// under Find us.
 import Base from '../layouts/Base.astro';
 import PhotoSlot from '../components/PhotoSlot.astro';
 import Reviews from '../components/Reviews.astro';
@@ -18,7 +20,6 @@ import Faq from '../components/Faq.astro';
 import CtaBand from '../components/CtaBand.astro';
 import MapEmbed from '../components/MapEmbed.astro';
 import NextClasses from '../components/home/NextClasses.astro';
-import PhotoStrip from '../components/home/PhotoStrip.astro';
 import RatingLink from '../components/home/RatingLink.astro';
 import ValuesMarquee from '../components/home/ValuesMarquee.astro';
 import BeltBar from '../components/ui/BeltBar.astro';
@@ -50,11 +51,6 @@ const steps = [
   { title: 'Show up', text: showUpStep },
   { title: 'Train for a week', text: 'Come to as many classes as you like for seven days, free.' },
 ];
-// Photos for "Inside the academy" that the page does not already show (the
-// rash guard shot is the photo hero's own picture in the standard variant).
-const stripPhotos = interactive
-  ? (['team-with-kids', 'nogi-rolling', 'rashguard-back'] as const)
-  : (['team-with-kids', 'nogi-rolling'] as const);
 ---
 
 <Base title={`Brazilian Jiu-Jitsu in Lodi, NJ | ${site.name}`}>
@@ -146,8 +142,6 @@ const stripPhotos = interactive
     </div>
   </section>
 
-  <PhotoStrip photos={[...stripPhotos]} />
-
   <!-- How to start -->
   <section class="section bg-surface">
     <div class="wrap">
@@ -236,6 +230,9 @@ const stripPhotos = interactive
         <InfoAddress class="mt-6 text-xl" />
         <p class="mt-4 text-xl">
           <a class="link" href={site.phone.href}>{site.phone.display}</a>
+        </p>
+        <p class="mt-4 text-xl">
+          <ExternalLink href={site.social.instagram}>See more on Instagram</ExternalLink>
         </p>
         <div class="mt-6 btn-row">
           <ExternalLink class="btn btn-primary" href={site.mapsUrl}>Get directions</ExternalLink>

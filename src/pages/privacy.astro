@@ -6,7 +6,7 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import { site, fullAddress } from '../data/site';
 
-const lastUpdated = new Date('2026-12-09T12:00:00Z');
+const lastUpdated = new Date('2026-12-11T12:00:00Z');
 const lastUpdatedLabel = lastUpdated.toLocaleDateString('en-US', {
   month: 'long',
   day: 'numeric',
@@ -167,9 +167,9 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
               and uses it to generate the assistant's replies under its own commercial terms and privacy policy.
             </li>
             <li>
-              <strong>Google Maps.</strong> Our contact and home pages can show a Google map. The map only loads when you
-              choose to show it. Once it loads, Google may set cookies and collect information under its own privacy
-              policy.
+              <strong>Google Maps.</strong> Our home and contact pages, and your booking page, show a Google map. It loads as
+              you scroll near it. Once it loads, Google may set cookies and collect information under its
+              own privacy policy.
             </li>
           </ul>
         </section>

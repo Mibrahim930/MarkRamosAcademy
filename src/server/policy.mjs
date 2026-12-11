@@ -24,7 +24,7 @@ export const MAX_REQUEST_BODY_BYTES = 128 * 1024;
  *
  * External origins, and why each is here:
  *   https://challenges.cloudflare.com  Turnstile spam check (script and iframe)
- *   https://www.google.com             the map on /contact/, loaded on click
+ *   https://www.google.com             the Google map (home, /contact/, booking page)
  */
 export const contentSecurityPolicy = [
   "default-src 'self'",

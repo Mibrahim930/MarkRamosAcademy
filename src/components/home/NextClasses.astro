@@ -1,13 +1,16 @@
 ---
-// The next few classes a visitor can try, for the home page. The full week
-// lives on /schedule/; this short list answers "when could I go?" and each
-// box books that exact class: /free-week/?who=...&slot=YYYY-MM-DDTHH:MM opens
-// the booking form with the class already chosen.
+// The next few days of classes a visitor can try, for the home page. The full
+// week lives on /schedule/; this short list answers "when could I go?". Each
+// box is one day (Today, Tomorrow, then the days after), with every class
+// that day stacked inside it, and each class books that exact class:
+// /free-week/?who=...&slot=YYYY-MM-DDTHH:MM opens the booking form with the
+// class already chosen.
 //
 // Rendered on the server for every request (the page is not cached), from the
 // same bookable slots the booking form offers (upcomingSlots), so a class
-// shown here can always be booked: classes less than an hour away and the
-// Sunday Open Mat (not open to free-week visitors) are left out on purpose.
+// shown here can always be booked: classes less than an hour away and classes
+// not open to free-week visitors are left out on purpose. A day whose classes
+// have all gone (late in the evening) does not get a box.
 import Icon from '../ui/Icon.astro';
 import { formatTimeRange } from '../../data/schedule';
 import { coachFor } from '../../data/coaches';
@@ -16,56 +19,70 @@ import { upcomingSlots } from '../../server/slots';
 import { slotHref } from '../../server/classLinks';
 import { audienceTag } from '../../lib/schedule-display';
 import { academyParts, addDays, weekdayOf } from '../../server/time';
+import type { Slot } from '../../server/types';
 
 interface Props {
-  /** How many classes to show. Four fills one row on desktop. */
-  count?: number;
+  /** How many days to show. Four fills one row on desktop. */
+  days?: number;
 }
-const { count = 4 } = Astro.props;
+const { days: dayCount = 4 } = Astro.props;
 
 const { classes } = await getSchedule();
 const now = new Date();
 const today = academyParts(now).date;
 const tomorrow = addDays(today, 1);
-const slots = upcomingSlots(classes, now).slice(0, count);
+
+// Slots come soonest first, so the days come out in order too.
+const byDate = new Map<string, Slot[]>();
+for (const s of upcomingSlots(classes, now)) {
+  if (!byDate.has(s.date) && byDate.size === dayCount) break;
+  byDate.set(s.date, [...(byDate.get(s.date) ?? []), s]);
+}
+const days = [...byDate];
 
 // "Today", "Tomorrow", else "Mon, Dec 14". Dates are academy-local
 // 'YYYY-MM-DD' strings, so they are formatted as UTC to avoid a day shift.
 const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dayLabel = (date: string) =>
   date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : dayFormat.format(new Date(`${date}T12:00:00Z`));
-
 ---
 
 {
-  slots.length ? (
+  days.length ? (
     <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-      {slots.map((s) => {
-        const coach = coachFor({ ...s, day: weekdayOf(s.date), trial: true });
-        return (
-          <li>
-            {/* Phones: a compact row with the arrow at its end. From sm: a box,
-                with "Book this class" at its foot. */}
-            <a href={slotHref(s)} class="card card-link flex h-full items-center gap-4 p-4 sm:flex-col sm:items-stretch sm:p-5">
-              <span class="flex min-w-0 flex-1 flex-col">
-                <span class="eyebrow text-brand-text">{dayLabel(s.date)}</span>
-                <span class="mt-2 font-display text-3xl leading-none uppercase">{formatTimeRange(s.start, s.end)}</span>
-                <span class="mt-3 text-lg font-semibold leading-snug">{s.name}</span>
-                <span class="mt-1 text-sm text-muted">
-                  {audienceTag(s.program)} · {s.style}
-                  {coach && <> · with {coach.firstName}</>}
-                </span>
-              </span>
-              <span class="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest sm:mt-auto sm:pt-5">
-                <span class="max-sm:sr-only">Book this class</span>
-                <span class="card-arrow" aria-hidden="true">
-                  <Icon name="arrow-right" class="h-6 w-6 sm:h-[1em] sm:w-[1em]" />
-                </span>
-              </span>
-            </a>
-          </li>
-        );
-      })}
+      {days.map(([date, slots]) => (
+        <li class="card">
+          <h3 class="eyebrow font-sans leading-normal px-4 pt-4 text-brand-text sm:px-5 sm:pt-5">{dayLabel(date)}</h3>
+          <ul class="mt-1">
+            {slots.map((s, i) => {
+              const coach = coachFor({ ...s, day: weekdayOf(s.date), trial: true });
+              return (
+                <li class:list={[i > 0 && 'border-t border-line']}>
+                  {/* Phones: a compact row with the arrow at its end. From sm:
+                      "Book this class" under the class. */}
+                  <a href={slotHref(s)} class="nc-class tap inset-focus flex items-center gap-4 p-4 sm:flex-col sm:items-stretch sm:p-5">
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="sr-only">{dayLabel(date)}, </span>
+                      <span class="font-display text-3xl leading-none uppercase">{formatTimeRange(s.start, s.end)}</span>
+                      <span class="mt-3 text-lg font-semibold leading-snug">{s.name}</span>
+                      <span class="mt-1 text-sm text-muted">
+                        {audienceTag(s.program)} · {s.style}
+                        {coach && <> · with {coach.firstName}</>}
+                      </span>
+                    </span>
+                    <span class="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest sm:mt-4">
+                      <span class="max-sm:sr-only">Book this class</span>
+                      <span class="card-arrow" aria-hidden="true">
+                        <Icon name="arrow-right" class="h-6 w-6 sm:h-[1em] sm:w-[1em]" />
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
     </ul>
   ) : (
     <p class="card p-5 text-muted">
@@ -73,3 +90,12 @@ const dayLabel = (date: string) =>
     </p>
   )
 }
+
+<style>
+  /* Each class is its own link inside the day's box: the row tints (.tap)
+     and its arrow nudges, so it is clear which class a click books. */
+  .nc-class:focus-visible .card-arrow { translate: 0.375rem 0; }
+  @media (hover: hover) {
+    .nc-class:hover .card-arrow { translate: 0.375rem 0; }
+  }
+</style>

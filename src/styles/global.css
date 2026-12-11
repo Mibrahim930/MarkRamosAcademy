@@ -592,9 +592,7 @@
     animation: marquee 32s linear infinite;
   }
   @keyframes marquee { to { transform: translateX(-50%); } }
-  .marquee:hover > div,
-  .marquee:focus-within > div,
-  .marquee[data-paused] > div { animation-play-state: paused; }
+  .marquee:hover > div { animation-play-state: paused; }
 
   .chip {
     @apply inline-flex min-h-11 items-center px-4 text-sm font-semibold uppercase;
@@ -665,7 +663,6 @@
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .marquee > div { animation: none; }
-  .marquee [data-marquee-toggle] { display: none; }
   /* Pressables keep their ink block but do not move. */
   .btn, .pressable, .card-link { transform: none !important; }
   .card-link .photo-box > img { transform: none !important; }
