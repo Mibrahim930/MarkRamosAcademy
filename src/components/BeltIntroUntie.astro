@@ -47,8 +47,8 @@ interface Props {
   /**
    * Scroll length of the intro in hundredths of the screen height. 150 (one
    * and a half screens) is what BeltIntro uses and the default here; a longer
-   * untie can be given more room, for example length={220}. It sets the CSS
-   * custom property --bxi-length on the track.
+   * untie can be given more room (the home page gives this one length={280}).
+   * It sets the CSS custom property --bxi-length on the track.
    */
   length?: number;
   /**
@@ -617,6 +617,11 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
               // page is.
               if (restoring && !loaded) return;
               gsap.registerPlugin(ST);
+              // A phone's address bar sliding away is a resize too. The scroll
+              // range here is in lvh and does not change with it, so
+              // ScrollTrigger need not measure again in the middle of a
+              // scroll; a real change of size is handled in onResize.
+              ST.config({ ignoreMobileResize: true });
               // ScrollTrigger follows the scroll position from the top of the
               // page to where the intro is complete (reach(), as in
               // BeltIntro), and its numeric scrub does the smoothing.

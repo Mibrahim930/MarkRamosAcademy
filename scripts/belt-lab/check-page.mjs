@@ -3,7 +3,11 @@
 // desktop (1440x900).
 //   npm run build
 //   SITE_VARIANT=interactive HOST=127.0.0.1 PORT=4610 node server.mjs &     (no database needed)
-//   node scripts/belt-lab/check-page.mjs --base http://127.0.0.1:4610 [--only rest,skip] [--vp 390x844]
+//   node scripts/belt-lab/check-page.mjs --base http://127.0.0.1:4610 [--only rest,skip] [--vp 390x844] [--length 150]
+// The new intro can be given more scroll than production's (the home page gives it 280 against
+// 150). Stops are therefore the same share of each page's own intro, and a state reads "intro 0.45"
+// or "past end by 200" instead of a scroll position. --length 150 rewrites the new page's length
+// as it is served, so both have the same: needed for the pixel comparison with the stand-in.
 // A line starting SAME means both pages gave the same answer; DIFF means they did not (the two
 // answers follow); NOTE is a measurement to read, not a pass or fail. Exit code 1 on any DIFF.
 //
@@ -16,12 +20,13 @@ import { chromium, sharp, args } from './lab.mjs';
 const a = args();
 const base = String(a.base || 'http://127.0.0.1:4610').replace(/\/$/, '');
 const only = a.only ? String(a.only).split(',') : null;
+const length = a.length ? Number(a.length) : null;
 const VPS = [
   { name: 'phone 390x844', w: 390, h: 844, touch: true },
   { name: 'desktop 1440x900', w: 1440, h: 900, touch: false },
 ].filter((v) => !a.vp || v.name.includes(String(a.vp)));
 const URLS = { prod: '/?intro=1', next: '/?intro=untie' };
-let diffs = 0;
+let diffs = 0, kept = 0;
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
@@ -52,12 +57,17 @@ function inPage() {
     const hero = document.querySelector('[data-vxh-root]');
     const up = stage ? getComputedStyle(stage).display !== 'none' : false;
     const at = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    const track = document.querySelector('[data-bxi-track]'), on = root.classList.contains('bxi-on');
+    const top = parseFloat(getComputedStyle(root).getPropertyValue('--bxi-top')) || 0;
+    const distance = on && track ? parseFloat(getComputedStyle(track, '::after').height) || 0 : 0;
+    const endY = track ? track.getBoundingClientRect().top + scrollY - top + distance : 0;
+    const where = !on ? 'y ' + Math.round(scrollY) : scrollY <= endY ? 'intro ' + (scrollY / (endY * 0.88)).toFixed(2) : 'past end by ' + Math.round(scrollY - endY);
     return {
-      y: Math.round(scrollY), on: root.classList.contains('bxi-on'), curtainUp: up,
+      at: where, on, curtainUp: up,
       drawn: !!stage && stage.hasAttribute('data-bxi-drawn'), done: !!stage && stage.hasAttribute('data-bxi-done'),
       covered: root.hasAttribute('data-bxi-covered'), clicksThrough: !!stage && stage.style.pointerEvents === 'none',
       middleIsCurtain: !!(stage && at && stage.contains(at)), heroTop: hero ? Math.round(hero.getBoundingClientRect().top) : null,
-      pageHeight: root.scrollHeight, off: !!(history.state && history.state.bxiOff), focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null,
+      pageHeightWithoutIntro: Math.round(root.scrollHeight - distance), off: !!(history.state && history.state.bxiOff), focus: document.activeElement ? document.activeElement.id || document.activeElement.tagName : null,
     };
   };
   window.__frames = null;
@@ -85,12 +95,23 @@ async function open(browser, vp, which, opts = {}) {
     }
   });
   await page.addInitScript(inPage);
+  if (which === 'next' && length) {
+    await page.route((u) => u.pathname === '/', async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, body: (await r.text()).replace(/--bxi-length:\d+/, '--bxi-length:' + length) });
+    });
+  }
   const url = base + (opts.path || URLS[which]);
   await page.goto(url, { waitUntil: 'load' });
   const P = {
     page, ctx, log, vp, url,
     state: () => page.evaluate('window.__state()'),
     sig: () => page.evaluate('window.__sig()'),
+    y: () => page.evaluate('Math.round(scrollY)'),
+    // A stop: up to 1 a share of the intro (1 = complete), above 1 that many thousand px past
+    // the point where the hero lets go.
+    async pos(k) { const end = await P.reach(); return Math.round(k <= 1 ? end * k : end / 0.88 + (k - 1) * 1000); },
+    async at(k) { await P.to(await P.pos(k)); },
     // Wait until the drawing has stopped changing.
     async settle(quiet = 350, max = 5000) {
       let last = null, since = Date.now();
@@ -117,10 +138,18 @@ async function open(browser, vp, which, opts = {}) {
         if (!document.getElementById('__novideo')) { const st = document.createElement('style'); st.id = '__novideo'; st.textContent = 'video{visibility:hidden!important}'; document.head.appendChild(st); }
         const s = document.querySelector('[data-bxi-svg]');
         if (s) { s.style.display = 'none'; s.getBoundingClientRect(); s.style.display = ''; }
+        // The hero looks different once its video has started, which happens at its own time too.
+        const hero = document.querySelector('[data-vxh-root]');
+        window.__wasPlaying = !!hero && hero.hasAttribute('data-vxh-playing');
+        if (window.__wasPlaying) hero.removeAttribute('data-vxh-playing');
       });
       await sleep(150);
       const png = await page.screenshot({ animations: 'disabled' });
-      await page.evaluate(() => { const st = document.getElementById('__novideo'); if (st) st.remove(); });
+      await page.evaluate(() => {
+        const st = document.getElementById('__novideo'); if (st) st.remove();
+        const hero = document.querySelector('[data-vxh-root]');
+        if (hero && window.__wasPlaying) hero.setAttribute('data-vxh-playing', '');
+      });
       return png;
     },
     frames: () => page.evaluate('window.__frames || []'),
@@ -135,6 +164,8 @@ async function pixelsDiffer(x, y) {
   if (p.length !== q.length) return -1;
   let n = 0;
   for (let i = 0; i < p.length; i += 4) if (p[i] !== q[i] || p[i + 1] !== q[i + 1] || p[i + 2] !== q[i + 2]) n++;
+  // --keep <folder>: the two pictures of every comparison that differs, to look at.
+  if (n && a.keep) { kept++; await sharp(x).toFile(`${a.keep}/differ-${kept}-a.png`); await sharp(y).toFile(`${a.keep}/differ-${kept}-b.png`); }
   return n;
 }
 
@@ -164,18 +195,16 @@ const scenarios = {
   async steps(browser, vp) {
     const [A, B] = [await open(browser, vp, 'prod'), await open(browser, vp, 'next')];
     const end = await A.reach();
-    report(vp.name, 'scroll position where the intro completes', Math.round(end), Math.round(await B.reach()));
+    report(vp.name, 'scroll position where the intro completes', Math.round(end), Math.round(await B.reach()), !length);
     const rest = [await A.sig(), await B.sig()];
     for (const k of [0.01, 0.03, 0.1, 0.2, 0.3, 0.45, 0.55, 0.6, 0.7, 0.85, 0.95, 1.0, 1.2]) {
-      const y = Math.round(end * k);
-      await A.to(y); await B.to(y);
+      await A.at(k); await B.at(k);
       const [sa, sb] = [await A.state(), await B.state()];
       report(vp.name, `down to ${Math.round(k * 100)}%: state`, sa, sb);
       report(vp.name, `down to ${Math.round(k * 100)}%: pixels that differ`, 0, await pixelsDiffer(await A.shot(), await B.shot()));
     }
     for (const k of [0.8, 0.5, 0.25, 0]) {
-      const y = Math.round(end * k);
-      await A.to(y); await B.to(y);
+      await A.at(k); await B.at(k);
       report(vp.name, `back up to ${Math.round(k * 100)}%: state`, await A.state(), await B.state());
       report(vp.name, `back up to ${Math.round(k * 100)}%: pixels that differ`, 0, await pixelsDiffer(await A.shot(), await B.shot()));
     }
@@ -225,7 +254,7 @@ const scenarios = {
       if (vp.touch) await P.page.tap('[data-bxi-skip]'); else await P.page.click('[data-bxi-skip]');
       await sleep(600); await P.settle(500, 8000);
       const s = await P.state();
-      out[which] = { state: s, landedPastEndBy: s.y - Math.ceil(end), motion: motion(await P.frames()), errors: P.log.errors };
+      out[which] = { state: s, landedPastEndBy: (await P.y()) - Math.ceil(end), motion: motion(await P.frames()), errors: P.log.errors };
       await P.close();
     }
     report(vp.name, 'after Skip', out.prod.state, out.next.state);
@@ -240,12 +269,12 @@ const scenarios = {
       const out = {};
       for (const which of ['prod', 'next']) {
         const P = await open(browser, vp, which);
-        await P.to(Math.round((await P.reach()) * where));
+        await P.at(where);
         const before = await P.state();
         await P.page.keyboard.press(key);
         await sleep(300); await P.settle();
         const after = await P.state();
-        out[which] = { before: { y: before.y, heroTop: before.heroTop }, after, heroMovedBy: after.heroTop - before.heroTop, pageShorterBy: before.pageHeight - after.pageHeight,
+        out[which] = { before: { at: before.at, heroTop: before.heroTop }, after, heroMovedBy: after.heroTop - before.heroTop, pageShorterByMoreThanTheIntro: before.pageHeightWithoutIntro - after.pageHeightWithoutIntro,
           gsapLeft: await P.page.evaluate(() => (window.ScrollTrigger ? { triggers: window.ScrollTrigger.getAll().length, tweens: window.gsap.globalTimeline.getChildren(true, true, true).length } : null)), errors: P.log.errors };
         if (which === 'next') out.gsapLeft = out[which].gsapLeft;
         delete out[which].gsapLeft;
@@ -259,10 +288,10 @@ const scenarios = {
     for (const which of ['prod', 'next']) {
       const P = await open(browser, vp, which);
       await P.to(300); await P.page.keyboard.press('Tab'); await sleep(200);
-      const y = (await P.state()).y;
+      const y = await P.y();
       await P.page.reload({ waitUntil: 'load' }); await sleep(600);
       const s = await P.state();
-      out[which] = { on: s.on, curtainUp: s.curtainUp, scrollKept: s.y === y, errors: P.log.errors };
+      out[which] = { on: s.on, curtainUp: s.curtainUp, scrollKept: (await P.y()) === y, errors: P.log.errors };
       await P.close();
     }
     report(vp.name, 'reload after Tab put the intro away', out.prod, out.next);
@@ -286,7 +315,7 @@ const scenarios = {
         const P = await open(browser, vp, which);
         const skipped = await run(P);
         const s = await P.state();
-        out[which] = skipped || { on: s.on, curtainUp: s.curtainUp, off: s.off, y: s.y, reviewsTop: await P.page.evaluate(() => { const r = document.getElementById('reviews'); return r ? Math.round(r.getBoundingClientRect().top) : null; }), errors: P.log.errors };
+        out[which] = skipped || { on: s.on, curtainUp: s.curtainUp, off: s.off, at: s.at, reviewsTop: await P.page.evaluate(() => { const r = document.getElementById('reviews'); return r ? Math.round(r.getBoundingClientRect().top) : null; }), errors: P.log.errors };
         await P.close();
       }
       report(vp.name, name, out.prod, out.next);
@@ -310,7 +339,7 @@ const scenarios = {
       const out = {};
       for (const which of ['prod', 'next']) {
         const P = await open(browser, vp, which);
-        const y = Math.round((await P.reach()) * where);
+        const y = await P.pos(where);
         await P.to(y); await sleep(300);
         const before = await P.shot();
         await P.page.evaluate(() => sessionStorage.setItem('__rec', '1'));
@@ -319,7 +348,7 @@ const scenarios = {
         await sleep(2200); await P.settle();
         const s = await P.state();
         const m = motion(await P.frames());
-        out[which] = { state: s, scrollRestored: Math.abs(s.y - y) <= 1, pixelsChangedByIt: await pixelsDiffer(before, await P.shot()), differentPicturesShown: m.pictures, framesWithCurtainUp: m.curtainFrames > 0 ? (m.curtainFrames === m.frames ? 'all' : 'some') : 'none', errors: P.log.errors };
+        out[which] = { state: s, scrollRestored: Math.abs((await P.y()) - y) <= 1, pixelsChangedByIt: await pixelsDiffer(before, await P.shot()), differentPicturesShown: m.pictures, framesWithCurtainUp: m.curtainFrames > 0 ? (m.curtainFrames === m.frames ? 'all' : 'some') : 'none', errors: P.log.errors };
         out[which + 'Raw'] = m;
         await P.close();
       }
@@ -335,7 +364,7 @@ const scenarios = {
       const P = await open(browser, vp, which);
       await sleep(800);
       await P.page.evaluate('window.__record()');
-      await P.page.evaluate(() => window.scrollTo({ top: 7000, behavior: 'instant' }));
+      await P.page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), await P.pos(7));
       await sleep(900); await P.settle();
       const down = motion(await P.frames());
       const s = await P.state();
@@ -356,7 +385,7 @@ const scenarios = {
       const P = await open(browser, vp, which, { reduce: true });
       await sleep(500);
       const s = await P.state();
-      out[which] = { on: s.on, curtainUp: s.curtainUp, covered: s.covered, pageHeight: s.pageHeight, gsapFetched: P.log.requests.some((u) => /gsap|ScrollTrigger|belt-untie/.test(u)), errors: P.log.errors };
+      out[which] = { on: s.on, curtainUp: s.curtainUp, covered: s.covered, pageHeight: s.pageHeightWithoutIntro, gsapFetched: P.log.requests.some((u) => /gsap|ScrollTrigger|belt-untie/.test(u)), errors: P.log.errors };
       await P.close();
     }
     report(vp.name, 'prefers-reduced-motion: no intro', out.prod, out.next);
@@ -378,22 +407,21 @@ const scenarios = {
       await A.settle(500); await B.settle(500);
       report(vp.name, label + ': state', await A.state(), await B.state());
       report(vp.name, label + ': pixels that differ', 0, await pixelsDiffer(await A.shot(), await B.shot()));
-      report(vp.name, label + ': scroll position where the intro completes', Math.round(await A.reach()), Math.round(await B.reach()));
+      report(vp.name, label + ': scroll position where the intro completes', Math.round(await A.reach()), Math.round(await B.reach()), !length);
     };
     for (const [w, h] of sizes) {
       await A.page.setViewportSize({ width: w, height: h }); await B.page.setViewportSize({ width: w, height: h });
       await sleep(500);
       await both(`at rest, screen now ${w}x${h}`);
     }
-    const y = Math.round((await A.reach()) * 0.4);
-    await A.to(y); await B.to(y);
+    const y = '40% of the intro';
+    await A.at(0.4); await B.at(0.4);
     for (const [w, h] of sizes) {
       await A.page.setViewportSize({ width: w, height: h }); await B.page.setViewportSize({ width: w, height: h });
       await sleep(500);
-      await both(`scrolled to ${y}px, screen now ${w}x${h}`);
+      await both(`scrolled to ${y}, screen now ${w}x${h}`);
     }
-    const end = Math.round((await A.reach()) + 60);
-    await A.to(end); await B.to(end);
+    await A.to(Math.round((await A.reach()) + 60)); await B.to(Math.round((await B.reach()) + 60));
     await both('then on to the end');
     await A.to(0); await B.to(0);
     await both('and back to the top');

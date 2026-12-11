@@ -43,6 +43,9 @@ const interactive = config.siteVariant === 'interactive';
 const introParam = Astro.url.searchParams.get('intro');
 const introStyle = introParam === 'film' || introParam === 'untie' ? introParam : config.beltIntroStyle;
 const Intro = introStyle === 'film' ? BeltIntroFilm : introStyle === 'untie' ? BeltIntroUntie : BeltIntro;
+// The rebuilt untie has more to show than production's and is given more scroll
+// (280 hundredths of the screen height against 150). The other two take no such prop.
+const introProps = introStyle === 'untie' ? { length: 280 } : {};
 
 const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Lodi, NJ';
 const heroLede =
@@ -69,7 +72,7 @@ const stripPhotos = interactive
   <!-- Hero -->
   {
     interactive && (
-      <Intro enabled={config.beltIntro}>
+      <Intro enabled={config.beltIntro} {...introProps}>
       <VideoHero headingLevel="h1" eyebrow={heroEyebrow} title={site.tagline} lede={heroLede}>
         <RatingLink />
       </VideoHero>
