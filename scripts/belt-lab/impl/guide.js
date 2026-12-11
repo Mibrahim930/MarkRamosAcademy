@@ -2,27 +2,32 @@
 //
 // THE STORY. Two end straps lie on the band (w1), each drawn whole, its fixed length laid
 // along a centreline rebuilt every frame from scalars on one GSAP timeline (time = p).
-//   A, the BAR strap (checker id Q): from the left along the band, up over a hump at the knot,
-//      down to the lower right as the bar tail.
-//   B, the PLAIN strap (id P): from the right along the band, down BEHIND A's tail to a fold
-//      (the foot), up the FRONT of A (the wrap), over the top, down BEHIND A, out lower left.
-//   So B goes under, over, under A: three crossings. Tied, the three puffy folds of the knot
-//   art stand for A's rise, B's wrap and B's tail root.
-// 0 - 0.14  LOOSEN. The folds ride on their stretches of strap as these ease apart, and relax
-//      into plain strap; the wrap stands up into a loop round A. The loop's length comes out
-//      of the plain tail, which slides up as the loop grows.
-// 0.12 - 0.25  PULL THROUGH. The loop is hooked upward and widens; the plain tail runs up
-//      behind A and the band, over the top of the loop: what the tail loses the loop gains.
-//      The tip passes behind A last and comes up clear on the far side (two crossings gone).
-// 0.25 - 0.37  FALL. Let go, B's free length falls over to the left in front of the band and
-//      swings in to hang from behind A's tail: one crossing left, the X, A in front.
-// 0.36 - 0.52  UNCROSS. A's tail swings left and B's right, passing each other (A in front all
-//      the way); each hangs from its own side, tips trailing, with a damped settle. The bar
-//      travels with A from lower right to hang at the left.
-// 0.44 - 0.76  the band slackens and the whole belt falls;  0.64 - 1  the jacket opens.
-// Stacking, back to front: band, B up to the foot (b1), B past the top of the loop (b3), A,
-// B's front stretch (b2). It changes twice, both times where B is clear of A: at P_OUT the
-// end that has come through joins the front stretch; at P_FLAT all of B goes behind A.
+// Nothing ever goes behind the band; a strap is out of sight only under the other strap.
+//   A, the BAR strap (checker id Q): from the left along the band, up over a hump at the
+//      knot, down to the lower right as the bar tail.
+//   B, the PLAIN strap (id P): from the right along the band into the knot, then one turn
+//      (a ring) round A: up behind A on the left, over the top, down the FRONT on the right
+//      (the wrap), under, and out to the lower left. A runs through the ring: over its
+//      left rim, under its lower right. Tied, the ring is folded flat inside the knot and
+//      the knot art's three folds stand for A's rise, B's wrap and B's way out.
+// 0 - 0.13  LOOSEN. The folds relax into their own stretches of strap while B's ring
+//      grows round the knot. The ring's length comes out of the plain tail, which slides
+//      up into it, and (about two belt widths) from the belt slipping in round the waist
+//      at the right edge. Both tails slacken toward hanging.
+// 0.12 - 0.25  PULL THROUGH. The ring (the bight) keeps growing up and to the left; the
+//      rest of the plain tail runs up through it and the tip comes round last, back over
+//      A's tail. A is tugged: its hump lifts and shifts left, its bar tail swings in.
+// 0.22 - 0.29  B's ring, free of A, slides off it along the band; A swings back.
+// 0.275 - 0.40  FALL. B, now in front, topples over to the left and down; a fold rolls
+//      along it to the tip, which comes down last. The belt slips back out round the waist.
+//      One crossing left, the X: A to the lower right, B over it to the lower left.
+// 0.38 - 0.55  HANG. The crossing slides up onto the band (the two ends overlap there, B
+//      in front) and both tails swing in to hang straight down, bar right of centre, plain
+//      left, with a settle. The bar never changes side.
+// 0.46 - 0.76  the band slackens, sags and falls, the tails trailing up and outward;
+// 0.64 - 1  the jacket opens.
+// Stacking, back to front: band, B up to the top of its ring, A, the rest of B. It
+// changes once, at P_FREE, when B's ring has slid clear of A: all of B goes in front.
 window.createBelt = function (svg, libs) {
 var render = (function () {
   const NS = 'http://www.w3.org/2000/svg';
@@ -69,17 +74,8 @@ var render = (function () {
   const collarStitch = [0, 1, 2, 3].map(() => el('path', { fill: 'none', stroke: GI_STITCH, 'stroke-width': 1.5 }, over));
 
   // The belt is always whole: the middle goes across the stomach (w1), and
-  // each end is one continuous strap from the edge of the screen to its tip.
-  // Nothing is ever swapped or faded. A part goes out of sight only where a
-  // strap's own end passes it, where a fold slides off, or behind something.
-  //
-  // The plain end (P) comes round from the left lying on the belt, rises
-  // into the knot as its upper-left fold, goes in under the wrap, turns, and
-  // comes out below as the tail on the left. The bar end (Q, the wearer's
-  // left, the viewer's right) comes round from the right, doubles back up
-  // the front as the upright wrap that grips P, and hangs out below as the
-  // tail on the right. (The tuck under both layers of the belt sits inside
-  // the knot, where it cannot be seen.)
+  // each end is one continuous strap from the edge of the screen to its tip
+  // (see THE STORY at the top). Nothing is ever swapped or faded.
   const beltG = el('g', {});
   const layers = [
     // [width factor, px adjust, colour, dash]
@@ -106,19 +102,22 @@ var render = (function () {
     const ends = el('path', { fill: 'none', stroke: BELT_EDGE }, g);
     return { g, shadow, strokes, bar, marks, ends };
   }
-  // Back to front: the middle of the belt; Q lying on it; P lying on it and
-  // rising into the knot; the two tails; Q's wrap.
+  // Back to front: the band; the plain strap's first part; (tied only: the two tails);
+  // the bar strap; the rest of the plain strap.
   const pieces = {};
-  ['w1', 'bLow', 'aLow', 'bTail', 'a', 'bHigh'].forEach((k) => (pieces[k] = makePiece()));
+  // Where one strap lies over the other, a soft shade on the lower one along the upper
+  // one's edges: a wider dark stroke under the upper strap, clipped to the lower.
+  const shadeEl = (id) => { const c = el('path', {}, el('clipPath', { id }, defs)); const p = el('path', { fill: 'none', stroke: '#000', 'stroke-opacity': 0.7, 'clip-path': 'url(#' + id + ')' }, beltG); return [c, p]; };
+  ['w1', 'bLow', 'aLow', 'bTail'].forEach((k) => (pieces[k] = makePiece()));
+  const shA = shadeEl('bxi-sa'); pieces.a = makePiece();
+  const shB = shadeEl('bxi-sb'); pieces.bHigh = makePiece();
 
   // Tied, the knot is drawn as the three folds a tied belt shows, each a
-  // stretch of one of the two straps pulled tight: the puffy fold at the
-  // upper left (P rising into the knot), the strap at the lower left (P
-  // leaving it, on its way to the tail), and the upright band on the right
-  // (Q's wrap). Each is a filled outline with a stitched strap clipped to it
-  // and its edge line on top. When the knot loosens, each outline relaxes
-  // into the plain stretch of strap it stands for (see "The knot" in
-  // render()); from then on the straps themselves are drawn.
+  // filled outline with a stitched strap clipped to it and its edge line on
+  // top: the puffy fold at the upper left (A rising into the knot), the strap
+  // at the lower left (B's way out to its tail) and the upright band on the
+  // right (B's wrap). As the knot loosens each outline rides on, and relaxes
+  // into, the stretch of strap it stands for (see "The knot" in render()).
   const knotG = el('g', {}, beltG);
   const NAMES = ['fold', 'rise', 'wrap'];
   const ruler = el('path', {}, defs); // only ever measured, never shown
@@ -413,48 +412,50 @@ var render = (function () {
   const I = 'power1.in', O = 'power1.out';
   // BAR strap.
   key('v', [[0, 0], [0.06, 1]]);
-  key('ax', [[0, S0.ax], [0.12, -1.2], [0.22, -1.9], [0.34, -0.9], [0.5, -1.5]]);
-  key('hx', [[0.12, S0.hx], [0.22, -0.55], [0.34, -0.35], [0.38, -0.35], [0.5, 0.9]]);
-  key('hy', [[0, S0.hy], [0.12, -0.5], [0.22, -0.75], [0.34, -0.15], [0.42, -0.12]]);
-  key('hr', [[0, 0], [0.12, 0.6], [0.36, 0.6], [0.5, 0.8]]);
-  key('ath', [[0, 58], [0.12, 68], [0.22, 100], [0.33, 54], [0.37, 62], [0.4, 60], [0.47, 92], [0.52, 89], [0.57, 90]]);
+  key('ax', [[0, S0.ax], [0.12, -1.2], [0.235, -2], [0.37, -1.2], [0.52, -1.5]]);
+  key('hx', [[0.12, S0.hx], [0.235, -0.7], [0.29, -1], [0.37, -0.35], [0.52, 0.9]]);
+  key('hy', [[0, S0.hy], [0.12, -0.5], [0.235, -0.7], [0.37, -0.15], [0.45, -0.12]]);
+  key('hr', [[0, 0], [0.12, 0.6], [0.38, 0.6], [0.52, 0.8]]);
+  key('ath', [[0, 58], [0.12, 68], [0.2, 97], [0.25, 90], [0.36, 52], [0.4, 64], [0.5, 95], [0.54, 87], [0.57, 90], [0.72, -10, I]]);
   key('al', [[0, S0.al], [0.12, 0.7]]);
-  key('ato', [[0, 75.6], [0.12, 84], [0.22, 96], [0.34, 62], [0.38, 70], [0.49, 93], [0.55, 89], [0.6, 90]]);
-  key('ak', [[0, 0], [0.12, 0.3]]);
+  key('ato', [[0, 75.6], [0.12, 84], [0.21, 102], [0.26, 90], [0.37, 60], [0.42, 72], [0.52, 97], [0.56, 87], [0.59, 90], [0.72, -60, I]]);
+  key('ak', [[0, 0], [0.12, 0.3], [0.6, 0.3], [0.72, 0.6]]);
   // PLAIN strap.
   tl.addLabel('pull', 0.11);
-  key('cx', [[0, S0.cx], [0.05, -0.25, I], [0.12, -0.55, O], [0.23, -1.1], [0.34, 0.4], [0.38, 0.4], [0.5, -0.9]]);
-  key('rb', [[0, S0.rb], [0.05, 0.2, I], [0.12, 0.4, O], [0.24, 0.4], [0.34, 0.5]]);
-  key('r1', [[0, S0.r1], [0.05, 0.5, I], [0.12, 0.85, O], [0.23, 1.2], [0.3, 0.8]]);
-  key('r2', [[0, S0.r2], [0.05, 0.5, I], [0.12, 0.85, O], [0.23, 1.2]]);
+  key('cx', [[0, S0.cx], [0.05, -0.2, I], [0.12, -0.45, 'none'], [0.22, -1.05, 'sine.out'], [0.29, 0.75], [0.36, 0.4], [0.52, 0]]);
+  key('rb', [[0, S0.rb], [0.05, 0.2, I], [0.12, 0.4, O], [0.26, 0.4], [0.36, 0.5], [0.52, 1]]);
+  key('r1', [[0, S0.r1], [0.05, 0.5, I], [0.12, 0.85, 'none'], [0.25, 1.3, 'sine.out'], [0.27, 1.3], [0.32, 0.65]]);
+  key('r2', [[0, S0.r2], [0.05, 0.5, I], [0.12, 0.85, 'none'], [0.25, 1.3, 'sine.out']]);
   key('es', [[0, S0.es], [0.05, 0.7, I], [0.12, 0, O]]);
-  key('c2', [[0, 82], [0.12, 80], [0.23, 100], [0.25, 100], [0.3, 0]]);
-  key('ex', [[0, 0], [0.12, 0.2]]);
-  key('et', [[0, -50], [0.12, -60], [0.345, -60], [0.35, 0]]);
-  key('re', [[0, S0.re], [0.05, 0.4, I], [0.12, 0.7, O]]);
-  key('slip', [[0, 0], [0.12, -1.6], [0.3, -1.6], [0.5, 1]]);
-  tl.addLabel('fall', 0.245);
-  key('hb', [[0.245, 270], [0.335, 125], [0.365, 119], [0.39, 122], [0.475, 88], [0.53, 91], [0.58, 90]]);
-  key('leg', [[0.27, 0], [0.345, 9, I], [0.35, 9], [0.36, 0, 'none']]);
-  key('c1', [[0.345, 180], [0.35, 0]]);
-  key('exk', [[0.345, 1], [0.35, 0]]);
-  key('bto', [[0, 100], [0.12, 96], [0.36, 96], [0.47, 90]]);
-  key('bk', [[0, 0], [0.12, 0.35], [0.25, 0.35], [0.3, 0], [0.36, 0], [0.42, 0.25]]);
+  key('c2', [[0, 82], [0.12, 80], [0.2, 125], [0.265, 125], [0.315, 0]]);
+  key('ex', [[0, 0], [0.12, 0.1]]);
+  key('et', [[0, -50], [0.12, -60], [0.265, -60], [0.315, 0]]);
+  key('re', [[0, S0.re], [0.05, 0.4, I], [0.12, 0.6, O], [0.24, 0.3]]);
+  key('slip', [[0, 0], [0.13, -2.2], [0.25, -2.2], [0.35, 0.2], [0.52, 0.5]]);
+  tl.addLabel('fall', 0.265);
+  key('hb', [[0.275, 270], [0.372, 112], [0.412, 128], [0.5, 85], [0.54, 93], [0.57, 90], [0.72, 190, I]]);
+  key('leg', [[0.28, 0], [0.335, 2.2, I], [0.39, 7.5, 'none'], [0.395, 7.5], [0.405, 0, 'none']]);
+  key('c1', [[0.391, 180], [0.395, 0]]);
+  key('exk', [[0.15, 1], [0.24, 0]]);
+  key('bto', [[0, 100], [0.12, 96], [0.38, 96], [0.5, 84], [0.55, 93], [0.59, 90], [0.72, 250, I]]);
+  key('bk', [[0, 0], [0.12, 0.35], [0.265, 0.35], [0.3, 0.6], [0.37, 0.6], [0.393, 0], [0.405, 0], [0.46, 0.25], [0.6, 0.25], [0.72, 0.5]]);
   tl.addLabel('drop', 0.5);
   key('slack', [[0.46, 0], [0.62, 1]]);
-  key('D', [[0.5, 0], [0.76, 1, 'power2.in']]);
+  key('D', [[0.5, 0], [0.76, 1, 'power1.in']]);
   tl.addLabel('jacket', 0.64);
   key('open', [[0.64, 0], [0.98, 1, 'sine.inOut']]);
-  const P_OUT = 0.245;
+  const P_FREE = 0.29;
 
   let tied = null; // the tied pose's fixed numbers for one screen size
 
   // The plain strap's fixed stretches, from the right edge of the band to the tail.
   function chainB(St, g, exLen) {
     const t = g.t, xs = g.W + 13 * t;
+    // (On a narrow screen the freed strap hangs steeper, so its tip stays in view.)
+    const hb = St.hb - (g.nar || 0) * 0.28 * (St.hb - 90) * clamp((180 - St.hb) / 40, 0, 1);
     return trace(xs, g.yo(xs), Math.PI, [
       { along: g.yo, to: g.KX + St.cx * t },
-      { turn: rad(St.hb - 180), r: St.rb * t },
+      { turn: rad(hb - 180), r: St.rb * t },
       { len: St.leg * t + g.nudge },
       { turn: rad(St.c1), r: St.r1 * t },
       { len: St.es * t + g.nudge },
@@ -570,24 +571,30 @@ var render = (function () {
       const x = -cr([E0[0] - R[0], E0[1] - R[1]], d) / cr(u, d), dl = (E0[0] + x * u[0] - R[0]) * d[0] + (E0[1] + x * u[1] - R[1]) * d[1];
       const ml = c0.total + x - 4 * t, nudge = ((9 - mod9(ml - dl)) % 9) / 2, TL = 0.85 * t + TAIL;
       tied = { W, H, t, KX: kx, KY: ky, yo: () => y0, hxAdj: da / t, LA: aLen(da) + 0.6 * t + TAIL, sRefA: aLen(da), nudge, ex0: x, LB: ml + 2 * nudge + TL - dl,
-        tail: trace(R[0], R[1], rad(122), [{ len: 0.85 * t }, { hang: TAIL, to: 0, k: 0 }]) };
+        tail: trace(R[0], R[1], rad(122), [{ len: 0.85 * t }, { hang: TAIL, to: 0, k: 0 }]), run: trace(W + 9 * t, y0, Math.PI, [{ along: () => y0, to: kx + 0.3 * t }]) };
       // Where each fold's stretch of strap lies while tied: [centre x, y, angle].
       tied.frames = build(S0, tied).faces.map((fc) => [(fc[3][0] + fc[4][0]) / 2 - kx, (fc[3][1] + fc[4][1]) / 2 - ky, Math.atan2(fc[4][1] - fc[3][1], fc[4][0] - fc[3][0])]);
     }
     const LA = tied.LA, LB = tied.LB;
-    const G = build(S, { W, t, KX, KY, yo, hxAdj: tied.hxAdj, LA, LB, nudge: tied.nudge, ex0: tied.ex0 });
+    const G = build(S, { W, t, KX, KY, yo, nar: clamp((4.4 - W / (2 * t)) / 0.8, 0, 1), hxAdj: tied.hxAdj, LA, LB, nudge: tied.nudge, ex0: tied.ex0 });
     const A = G.A, B = G.B, eA = Math.min(LA, A.total), sM0 = G.sM0, eB = Math.min(sM0 + LB, B.total);
 
     // Back to front: the plain strap up to the top of its ring; the bar strap; the rest of
     // the plain strap (the ring's right side, the way out, the tail) until its end is out.
     // (Exactly tied, the stretches inside the knot are left out: a few pixels of
     // them would show through the chinks between the folds.)
-    const shut = S.loosen <= 0, out = p >= P_OUT, sJ = G.sApexB;
-    drawRange(pieces.bLow, B, sM0, shut ? G.mk[0] : out ? eB : sJ + 3, eB, t, false); dashOff(pieces.bLow, 0);
+    const shut = S.loosen <= 0, free = p >= P_FREE, sJ = G.sApexB;
+    if (shut) drawRange(pieces.bLow, tied.run, 0, tied.run.total, 1e9, t, false); else drawRange(pieces.bLow, B, sM0, free ? 0 : sJ + 3, eB, t, false);
+    dashOff(pieces.bLow, 0);
     drawRange(pieces.aLow, A, G.sRootA, shut ? eA : 0, eA, t, true); dashOff(pieces.aLow, G.sRootA - tied.sRefA);
     drawRange(pieces.bTail, tied.tail, 0, shut ? tied.tail.total : 0, tied.tail.total, t, false);
     drawRange(pieces.a, A, 0, shut ? G.sRiseA : eA, eA, t, true); dashOff(pieces.a, -tied.sRefA);
-    drawRange(pieces.bHigh, B, sJ, shut || out ? 0 : eB, eB, t, false); dashOff(pieces.bHigh, sJ - sM0);
+    const sH = free ? sM0 : sJ;
+    drawRange(pieces.bHigh, B, sH, shut ? 0 : eB, eB, t, false); dashOff(pieces.bHigh, sH - sM0);
+    const a0 = Math.max(0, G.sRiseA - 3 * t), b0 = G.mk[0] - 3 * t;
+    const oA = shut ? '' : closedPath(sides(A, a0, eA, t, 40)), oB = shut || free ? '' : closedPath(sides(B, b0, sJ, t, 48));
+    set(shA[0], 'd', oB); set(shA[1], 'd', shut || free ? '' : slice(A, a0, eA)); set(shA[1], 'stroke-width', f(t * 1.34));
+    set(shB[0], 'd', oA + oB); set(shB[1], 'd', shut ? '' : slice(B, free ? b0 : sJ, eB)); set(shB[1], 'stroke-width', f(t * 1.34));
 
 
     // The knot. Tied, its three folds are drawn puffy; each rides on its own
@@ -643,15 +650,15 @@ var render = (function () {
 
     // The material, for the checker: fixed points along each strap.
     const cr = Math.cos(rad(fallR)), sr = Math.sin(rad(fallR));
-    const strand = (line, L) => {
+    const strand = (line, L, s0) => {
       const out = [];
       for (let i = 0; i < 140; i++) {
-        const q = pointAt(line, (L * i) / 139), dx = q[0] - kx, dy = q[1] - by;
+        const q = pointAt(line, s0 + (L * i) / 139), dx = q[0] - kx, dy = q[1] - by;
         out.push([kx + dx * cr - dy * sr, by + dx * sr + dy * cr + fallY]);
       }
       return out;
     };
-    const strands = [{ id: 'P', pts: strand(B, LB) }, { id: 'Q', pts: strand(A, LA) }];
+    const strands = [{ id: 'P', pts: strand(B, LB, sM0) }, { id: 'Q', pts: strand(A, LA, 0) }];
     if (DEBUG) {
       const dots = (st) => st.pts.map((q, i) => (i % 10 ? '' : `M${f(q[0] - 2)} ${f(q[1])}h4M${f(q[0])} ${f(q[1] - 2)}v4`)).join('');
       set(dbg, 'd', openPath(strands[0].pts) + dots(strands[0]));
