@@ -26,5 +26,3 @@ export const photoSizes = {
    *  370 px at 820, 458 px at 1024, 522 px from 1280). */
   halfColumn: '(min-width: 1280px) 525px, (min-width: 768px) 45vw, 100vw',
 } as const;
-
-export type PhotoSizes = keyof typeof photoSizes;

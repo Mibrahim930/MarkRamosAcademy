@@ -78,7 +78,9 @@ Remotion skills and `ui-ux-pro-max` (which has GSAP presets).
   `claude-sonnet-5-5` in `config.ts`, `README.md`, `.env.example` and `docs/LAUNCH.md`. The user
   approved deploying them although the owner had said to leave the site as is; no page changed.
 - The user's picks, restated 2026-12-10: lineage A (scroll) and the full-screen video hero stay;
-  the phone number stays (201) 294-0556; the colour theme is still undecided.
+  the phone number is (201) 450-6274, as the site shows (the owner confirmed it again on
+  2026-12-11; an earlier version of this line wrongly said (201) 294-0556); the colour theme is
+  still undecided.
 
 **The polish work is finished, integrated, reviewed by the lead, and LIVE** on the preview,
 https://web-production-9284c9e4.up.railway.app, deployed from branch `main`. Railway's `web` service is pinned to a commit: check
@@ -124,10 +126,10 @@ uncommitted or unpushed.
 - `BeltIntro.astro` (frozen; ask the owner before touching): a click on an in-page `#` link while
   the intro is active lands near the top instead of on the target. `home/RatingLink.astro` carries
   a workaround for `#reviews` only. Real fix: after `endNow()`, scroll to the hash target.
-- `public/video/mra-reel.av1.v1.mp4` is unused (see "Owner's iPhone report" in section 2).
-  Delete it, or test AV1 on a real iPhone before using it.
-- `site.rating` (5.0, 34 reviews, unconfirmed) is in `site.ts` but shown nowhere and not in
-  JSON-LD. Remove it or have the owner confirm it.
+- Done 2026-12-11: the unused AV1 file `public/video/mra-reel.av1.v1.mp4` and its dead code in
+  `VideoHero.astro` were deleted. Test AV1 on a real iPhone before ever adding it back.
+- Done 2026-12-11: the unconfirmed `site.rating` (5.0, 34 reviews), shown nowhere, was removed
+  from `site.ts`.
 - The lineage text says Mark "teaches the evening adult classes"; he also teaches Saturday
   11:30am. Harmless, but reword if the owner notices.
 - Not done on purpose (section 4): splitting `ChatWidget.astro`; enforcing the CSP (report-only
@@ -166,7 +168,7 @@ look over and give your final say, then coordinate the agents to complete the ta
 
 | Step | State |
 |---|---|
-| Audit by six Opus agents (95 findings) | Done. All findings: `docs/audit/findings.json` |
+| Audit by six Opus agents (95 findings) | Done. The findings file was deleted in the 2026-12-11 clean-up; read it with `git show 01d4920:docs/audit/findings.json` |
 | Lead's decisions on the findings | Done. See section 4 |
 | Build stage 1, foundations (design system, data, server) | Done by agents; integrated, built and reviewed later (rows below) |
 | Build stage 2, pages: programs and schedule | Done by agent |
@@ -258,7 +260,7 @@ standing still. Both were changes the home agent made:
 - Hero video: the agent had made it pick the AV1 file when `canPlayType` says "probably". It
   played in Chromium; on the owner's iPhone only the poster showed. Cause not proven (no Safari
   here); AV1 is the only change to playback on iPhone, so `VideoHero.astro` now always uses the
-  H.264 file, as before the polish. `public/video/mra-reel.av1.v1.mp4` is unused. Do not switch
+  H.264 file, as before the polish. `public/video/mra-reel.av1.v1.mp4` was unused (deleted 2026-12-11). Do not switch
   AV1 back on without a real iPhone test. The owner confirmed at about 18:50 UTC that the video
   plays again.
   Deployed as commit `6c090cf` and checked live in Chromium at phone size (H.264 playing, strip
@@ -273,12 +275,12 @@ standing still. Both were changes the home agent made:
 | "There is a big gap between the accomplishments and programs" | home | Top padding of the Programs section cut from 96px to 56px (`index.astro`) |
 
 **Section 11 at the end of this file is the running log: one detailed entry per agent, updated
-each time an agent finishes.** Every agent's complete report in its own words is in
-`docs/audit/agent-reports.md` (JSON in `docs/audit/build-reports.json`); the two support agents'
-reports are in `docs/audit/support-reports.md`. The exact briefs every build agent was given,
-including the stages that have not run, are in `docs/audit/build-workflow.js`. A new session
-cannot resume that workflow run; use the briefs in that file to start the remaining agents (or
-do the work directly).
+each time an agent finishes.** The two support agents' reports are in
+`docs/audit/support-reports.md`. Every build agent's complete report (`agent-reports.md`,
+`build-reports.json`) and the exact briefs they were given, including the stages that have not
+run (`build-workflow.js`), were deleted from `docs/audit/` in the 2026-12-11 clean-up; read them
+with `git show 01d4920:docs/audit/<file>`. A new session cannot resume that workflow run; use those briefs to start the
+remaining agents (or do the work directly).
 
 (History: until the integration stage, about 17:05 UTC, the tree had never been built, and the
 commits named "Site polish: work in progress snapshot" are raw agent output pushed only because
@@ -350,7 +352,8 @@ Deliberately NOT done, and why:
   after the polish lands (`astro check`, a few vitest unit tests for slots/booking rules, one
   Playwright smoke test).
 - Enforcing the Content-Security-Policy: report-only for now, because several components use
-  inline scripts. The server agent listed what must change to enforce it (in build-reports).
+  inline scripts. The server agent listed what must change to enforce it (in its report in `build-reports.json`,
+  now only in git history: `git show 01d4920:docs/audit/build-reports.json`).
 - `favicon.ico`: done by support agent A (`public/favicon.ico`). `og.png` exists at 1200x630 and looks right; a new share image should follow the theme once chosen.
 - The hero video: the server agent made an AV1 file and the home agent wired it in; it broke playback on the owner's iPhone and was reverted to H.264 only (section 2, "Owner's iPhone report").
 
@@ -507,7 +510,7 @@ those until they are folded in.
 <!-- AGENT-LOG-START (generated; rerun scratchpad handoff/log.py or edit by hand) -->
 ## 11. Agent log (updated 2026-12-10 16:01 UTC)
 
-One entry per agent, added as each finishes. Each agent's complete report, item by item in its own words, is in `docs/audit/agent-reports.md` (JSON: `docs/audit/build-reports.json`). Below: what it finished (ids match `docs/audit/findings.json`), every file it changed, what it left for the owner, its notes for other agents, and what it could not verify. None of this has been built or reviewed by the lead unless section 2 says so.
+One entry per agent, added as each finishes. Each agent's complete report, item by item in its own words, was in `docs/audit/agent-reports.md` (JSON: `docs/audit/build-reports.json`); both were deleted in the 2026-12-11 clean-up and are in git history (`git show 01d4920:docs/audit/<file>`). Below: what it finished (ids match the deleted `docs/audit/findings.json`), every file it changed, what it left for the owner, its notes for other agents, and what it could not verify. None of this has been built or reviewed by the lead unless section 2 says so.
 
 ### Design system (`build:design`): finished
 

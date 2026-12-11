@@ -165,7 +165,7 @@
   --z-chat-launcher: 55;
   --z-menu: 58;          /* the header while the phone menu is open: covers the bar and launcher */
   --z-chat-panel: 60;
-  --z-intro: 70;         /* belt intro curtain (BeltIntro.astro, owner-directed) */
+  /* 70 and 71: belt intro curtain (BeltIntro.astro sets these itself) */
   --z-skip: 100;         /* skip link: never covered */
 
   --dur-fast: 80ms;
@@ -191,16 +191,46 @@
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-brand-text: var(--brand-text);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
   --color-hero: var(--hero-bg);
   --color-hero-ink: var(--hero-ink);
   --color-dark: var(--dark);
   --color-dark-ink: var(--dark-ink);
   /* Hairline rules on dark bands (footer dividers), from the band's own ink. */
   --color-dark-line: color-mix(in oklab, var(--dark-ink) 18%, var(--dark));
-  --font-display: "Anton", "Arial Narrow", Impact, sans-serif;
-  --font-sans: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Anton", "Anton Fallback", "Arial Narrow", Impact, sans-serif;
+  --font-sans: "Barlow", "Barlow Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Fallback faces sized to take the same room as Anton and Barlow, so text
+   does not reflow (and the page does not jump) when the web fonts arrive on
+   a slow connection. They are Arial scaled to the web font's average width
+   (measured on real headings and body text) and given its line metrics; they
+   only show until the web fonts load. Devices without Arial skip them. */
+@font-face {
+  font-family: "Anton Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 71.5%;
+  ascent-override: 164.4%;
+  descent-override: 46%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 100 500;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 96.2%;
+  ascent-override: 104%;
+  descent-override: 20.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 600 900;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold"), local("Liberation Sans Bold");
+  size-adjust: 92.1%;
+  ascent-override: 108.6%;
+  descent-override: 21.7%;
+  line-gap-override: 0%;
 }
 
 @layer base {

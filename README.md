@@ -25,7 +25,7 @@ npm run dev            # http://localhost:4321
 
 The site runs with an empty `.env`. Without `DATABASE_URL` it shows the built-in sample content and online booking is turned off. Without `RESEND_API_KEY` emails are written to the server log instead of being sent.
 
-Other scripts: `npm run build`, `npm start` (runs the built server), `npm run check` (type and template checks).
+Other scripts: `npm run build` and `npm start` (runs the built server). There is no type-check script: `astro check` needs `@astrojs/check`, which is not installed.
 
 To preview a colour theme, add `?theme=` to any URL: `classic`, `sky`, `citrus`, `harbor`, `burgundy` or `electric`. The choice is remembered in the browser.
 

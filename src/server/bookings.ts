@@ -114,15 +114,6 @@ async function insertBooking(db: postgres.ISql, input: NewBookingInput, slot: Sl
   return toBooking(rows[0]);
 }
 
-/**
- * Store a new booking for the given slot and return it (with id and token).
- * No duplicate or limit checks: the public form goes through createBookingIfNone.
- */
-export async function createBooking(input: NewBookingInput, slot: Slot): Promise<Booking> {
-  await ensureSchema();
-  return insertBooking(sql(), input, slot);
-}
-
 export type CreateBookingResult =
   | { status: 'created'; booking: Booking }
   /** The email already has an upcoming class; that booking is returned and nothing is stored. */
@@ -184,19 +175,6 @@ export async function getBookingById(id: string): Promise<Booking | null> {
   if (!UUID.test(id)) return null;
   await ensureSchema();
   return first(await sql()<BookingRow[]>`select ${columns()} from bookings where id = ${id}`);
-}
-
-/** A not-cancelled booking by this email for a class that has not started yet, if any. */
-export async function findActiveBooking(email: string, now: Date = new Date()): Promise<Booking | null> {
-  await ensureSchema();
-  return first(
-    await sql()<BookingRow[]>`
-      select ${columns()} from bookings
-      where lower(email) = lower(${email}) and status <> 'cancelled' and starts_at > ${now}
-      order by starts_at
-      limit 1
-    `,
-  );
 }
 
 /**
