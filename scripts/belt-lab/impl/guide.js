@@ -107,9 +107,10 @@ var render = (function () {
   const pieces = {};
   // Where one strap lies over the other, a soft shade on the lower one along the upper
   // one's edges: a wider dark stroke under the upper strap, clipped to the lower.
-  const shadeEl = (id) => { const c = el('path', {}, el('clipPath', { id }, defs)); const p = el('path', { fill: 'none', stroke: '#000', 'stroke-opacity': 0.7, 'clip-path': 'url(#' + id + ')' }, beltG); return [c, p]; };
-  ['w1', 'bLow', 'aLow', 'bTail'].forEach((k) => (pieces[k] = makePiece()));
-  const shA = shadeEl('bxi-sa'); pieces.a = makePiece();
+  const shadeEl = (id) => { const c = el('path', {}, el('clipPath', { id }, defs)); const g = el('g', { 'clip-path': 'url(#' + id + ')' }, beltG); return [c, [0.5, 0.6].map((o) => el('path', { fill: 'none', stroke: '#000', 'stroke-opacity': o, 'stroke-linejoin': 'round' }, g))]; };
+  const shade = (sh, clip, d, t) => { set(sh[0], 'd', clip); sh[1].forEach((q, i) => { set(q, 'd', clip ? d : ''); set(q, 'stroke-width', f(t * (1.42 - 0.2 * i))); }); };
+  ['w1', 'bLow', 'aLow', 'bTail', 'a'].forEach((k) => (pieces[k] = makePiece()));
+  const shA = shadeEl('bxi-sa'); pieces.b1 = makePiece();
   const shB = shadeEl('bxi-sb'); pieces.bHigh = makePiece();
 
   // Tied, the knot is drawn as the three folds a tied belt shows, each a
@@ -387,13 +388,15 @@ var render = (function () {
 
   // The choreography: one paused timeline, one second long, so time = p.
   const gsap = (libs && libs.gsap) || window.gsap;
+  const R0 = 0.5;
   const S = {
     loosen: 0, slack: 0, D: 0, open: 0,
-    // bar strap (from the left)
+    // bar strap (from the left): where it leaves the band, the hump, the way down, the tail
     ax: -0.85, hx: 0.1, hy: -0.1, hr: 0, v: 0, al: 0.553, ath: 58, ato: 75.6, ak: 0,
-    // plain strap (from the right): where it leaves the band, the turn up, the leg, the
-    // turn over the top, the side, the turn under, the way out, the turn into the tail
-    cx: 0.3, rb: 0.03, hb: 270, leg: 0, c1: 180, r1: 0.03, es: 0.29, c2: 82, r2: 0.25, ex: 0, et: -50, re: 0.25, bto: 100, bk: 0, slip: 0, exk: 1,
+    // plain strap (from the right): the ring (radius R, standing on the band by `tan`),
+    // the pull (0..1), the fall (0..1: the ring's foot becomes the turn off the band),
+    // how far the curl has opened (rk) and rolled out to the tip (lk), the way out, the tail
+    R: R0, tan: 0, pull: 0, fall: 0, rk: 1, lk: 0, wx: 0.55, cxh: 0.4, rbh: 0.9, hb: 270, c1: 90, c2: 165, ex: 0, exk: 1, et: -43, re: 0.25, bto: 100, bk: 0, slip: 0,
   };
   const S0 = Object.assign({}, S);
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'none', immediateRender: false } });
@@ -407,59 +410,68 @@ var render = (function () {
       from = k[1]; t0 = k[0];
     });
   };
+  const I = 'power1.in', O = 'power1.out';
+  const P_LOOSE = 0.09, P_OUT = 0.25, P_X = 0.37;
   tl.addLabel('loosen', 0);
   key('loosen', [[0, 0], [0.05, 1, 'sine.out']]);
-  const I = 'power1.in', O = 'power1.out';
   // BAR strap.
   key('v', [[0, 0], [0.06, 1]]);
-  key('ax', [[0, S0.ax], [0.12, -1.2], [0.235, -2], [0.37, -1.2], [0.52, -1.5]]);
-  key('hx', [[0.12, S0.hx], [0.235, -0.7], [0.29, -1], [0.37, -0.35], [0.52, 0.9]]);
-  key('hy', [[0, S0.hy], [0.12, -0.5], [0.235, -0.7], [0.37, -0.15], [0.45, -0.12]]);
-  key('hr', [[0, 0], [0.12, 0.6], [0.38, 0.6], [0.52, 0.8]]);
-  key('ath', [[0, 58], [0.12, 68], [0.2, 97], [0.25, 90], [0.36, 52], [0.4, 64], [0.5, 95], [0.54, 87], [0.57, 90], [0.72, -10, I]]);
-  key('al', [[0, S0.al], [0.12, 0.7]]);
-  key('ato', [[0, 75.6], [0.12, 84], [0.21, 102], [0.26, 90], [0.37, 60], [0.42, 72], [0.52, 97], [0.56, 87], [0.59, 90], [0.72, -60, I]]);
-  key('ak', [[0, 0], [0.12, 0.3], [0.6, 0.3], [0.72, 0.6]]);
+  key('ax', [[0, S0.ax], [P_LOOSE, -1.4], [P_OUT, -2.1], [P_X, -1.65], [0.52, -1.5]]);
+  key('hx', [[0, S0.hx], [P_LOOSE, -0.1], [P_OUT, -0.75], [P_X, -0.35], [0.52, 0.9]]);
+  key('hy', [[0, S0.hy], [P_LOOSE, -0.25], [P_OUT, -0.6], [P_X, -0.15], [0.45, -0.12]]);
+  key('hr', [[0, 0], [P_LOOSE, 0.9]]);
+  key('al', [[0, S0.al], [P_LOOSE, 1.2]]);
+  key('ath', [[0, 58], [P_LOOSE, 66], [0.19, 95], [P_OUT, 88], [0.36, 52], [0.4, 64], [0.5, 95], [0.54, 87], [0.57, 90], [0.72, -10, I]]);
+  key('ato', [[0, 75.6], [P_LOOSE, 82], [0.2, 102], [0.26, 90], [0.37, 60], [0.42, 72], [0.52, 97], [0.56, 87], [0.59, 90], [0.72, -60, I]]);
+  key('ak', [[0, 0], [P_LOOSE, 0.3], [0.6, 0.3], [0.72, 0.6]]);
   // PLAIN strap.
-  tl.addLabel('pull', 0.11);
-  key('cx', [[0, S0.cx], [0.05, -0.2, I], [0.12, -0.45, 'none'], [0.22, -1.05, 'sine.out'], [0.29, 0.75], [0.36, 0.4], [0.52, 0]]);
-  key('rb', [[0, S0.rb], [0.05, 0.2, I], [0.12, 0.4, O], [0.26, 0.4], [0.36, 0.5], [0.52, 1]]);
-  key('r1', [[0, S0.r1], [0.05, 0.5, I], [0.12, 0.85, 'none'], [0.25, 1.3, 'sine.out'], [0.27, 1.3], [0.32, 0.65]]);
-  key('r2', [[0, S0.r2], [0.05, 0.5, I], [0.12, 0.85, 'none'], [0.25, 1.3, 'sine.out']]);
-  key('es', [[0, S0.es], [0.05, 0.7, I], [0.12, 0, O]]);
-  key('c2', [[0, 82], [0.12, 80], [0.2, 125], [0.265, 125], [0.315, 0]]);
-  key('ex', [[0, 0], [0.12, 0.1]]);
-  key('et', [[0, -50], [0.12, -60], [0.265, -60], [0.315, 0]]);
-  key('re', [[0, S0.re], [0.05, 0.4, I], [0.12, 0.6, O], [0.24, 0.3]]);
-  key('slip', [[0, 0], [0.13, -2.2], [0.25, -2.2], [0.35, 0.2], [0.52, 0.5]]);
-  tl.addLabel('fall', 0.265);
-  key('hb', [[0.275, 270], [0.372, 112], [0.412, 128], [0.5, 85], [0.54, 93], [0.57, 90], [0.72, 190, I]]);
-  key('leg', [[0.28, 0], [0.335, 2.2, I], [0.39, 7.5, 'none'], [0.395, 7.5], [0.405, 0, 'none']]);
-  key('c1', [[0.391, 180], [0.395, 0]]);
-  key('exk', [[0.15, 1], [0.24, 0]]);
-  key('bto', [[0, 100], [0.12, 96], [0.38, 96], [0.5, 84], [0.55, 93], [0.59, 90], [0.72, 250, I]]);
-  key('bk', [[0, 0], [0.12, 0.35], [0.265, 0.35], [0.3, 0.6], [0.37, 0.6], [0.393, 0], [0.405, 0], [0.46, 0.25], [0.6, 0.25], [0.72, 0.5]]);
+  key('R', [[0, R0], [P_LOOSE, 0.85]]);
+  key('tan', [[0, 0], [P_LOOSE, 1]]);
+  key('c2', [[0, 165], [P_LOOSE, 120], [P_OUT, 120], [0.33, 0]]);
+  key('et', [[0, -43], [P_LOOSE, 0]]);
+  key('exk', [[0, 1], [P_LOOSE, 0]]);
+  key('re', [[0, S0.re], [P_LOOSE, 0.8]]);
+  tl.addLabel('pull', P_LOOSE);
+  key('pull', [[P_LOOSE - 0.01, 0], [P_OUT, 1]]);
+  tl.addLabel('fall', P_OUT);
+  key('fall', [[P_OUT, 0], [0.36, 1]]);
+  key('rk', [[P_OUT, 1], [0.36, 1.6]]);
+  key('c1', [[P_OUT, 90], [0.35, 0]]);
+  key('lk', [[P_OUT + 0.01, 0], [0.32, 1], [0.36, 1], [0.37, 0, 'none']]);
+  key('hb', [[P_OUT, 270], [0.372, 112, I], [0.412, 128], [0.5, 85], [0.54, 93], [0.57, 90], [0.72, 190, I]]);
+  key('cxh', [[0.36, S0.cxh], [0.52, 0]]);
+  key('rbh', [[0.36, S0.rbh], [0.52, 1]]);
+  key('bto', [[0, 100], [P_LOOSE, 96], [0.38, 96], [0.5, 84], [0.55, 93], [0.59, 90], [0.72, 250, I]]);
+  key('bk', [[0, 0], [P_LOOSE, 0.35], [0.2, 0.35], [P_OUT, 0], [0.37, 0], [0.46, 0.25], [0.6, 0.25], [0.72, 0.5]]);
+  key('slip', [[P_OUT, 0], [P_X, 0.25], [0.52, 0.5]]);
   tl.addLabel('drop', 0.5);
   key('slack', [[0.46, 0], [0.62, 1]]);
   key('D', [[0.5, 0], [0.76, 1, 'power1.in']]);
   tl.addLabel('jacket', 0.64);
   key('open', [[0.64, 0], [0.98, 1, 'sine.inOut']]);
-  const P_FREE = 0.29;
 
   let tied = null; // the tied pose's fixed numbers for one screen size
 
-  // The plain strap's fixed stretches, from the right edge of the band to the tail.
-  function chainB(St, g, exLen) {
+  // The plain strap's fixed stretches, from the right edge of the band to the tail:
+  // along the band to the ring's foot, the turn up off the band, (a straight run,) the
+  // left side over to the top, (the top,) the right side, the way out, the turn into the tail.
+  function chainB(St, g, exLen, sEnd) {
     const t = g.t, xs = g.W + 13 * t;
+    const Rr = St.R + St.pull * ((g.Rp || 1.2) - 0.85), s = St.pull * (g.sP || 0), rbR = lerp(0.03, Rr, St.tan);
+    const rb = lerp(rbR, St.rbh, St.fall), r = Rr * St.rk, es = s * (1 - St.fall);
+    const cx = lerp(St.wx + rbR - 2 * Rr - s, St.cxh, St.fall);
     // (On a narrow screen the freed strap hangs steeper, so its tip stays in view.)
     const hb = St.hb - (g.nar || 0) * 0.28 * (St.hb - 90) * clamp((180 - St.hb) / 40, 0, 1);
+    // As the freed strap falls its curl rolls out to the tip: the straight run takes the rest.
+    const curl = Math.abs(rad(hb - 180)) * rb + rad(St.c1 + St.c2) * r + es;
+    const leg = St.lk * Math.max(0, sEnd - (xs - g.KX - cx * t) - (curl + 0.4) * t);
     return trace(xs, g.yo(xs), Math.PI, [
-      { along: g.yo, to: g.KX + St.cx * t },
-      { turn: rad(hb - 180), r: St.rb * t },
-      { len: St.leg * t + g.nudge },
-      { turn: rad(St.c1), r: St.r1 * t },
-      { len: St.es * t + g.nudge },
-      { turn: rad(St.c2), r: St.r2 * t },
+      { along: g.yo, to: g.KX + cx * t },
+      { turn: rad(hb - 180), r: rb * t },
+      { len: leg + g.nudge },
+      { turn: rad(St.c1), r: r * t },
+      { len: es * t + g.nudge },
+      { turn: rad(St.c2), r: r * t },
       { len: exLen },
       { turn: rad(St.et), r: St.re * t },
     ]);
@@ -469,30 +481,40 @@ var render = (function () {
   function build(St, g) {
     const t = g.t, K = (x, y) => [g.KX + x * t, g.KY + y * t], yo = g.yo;
     // BAR strap: along the band from the left, up over the hump, down as the bar tail.
-    const aRun = trace(-9 * t, yo(-9 * t), 0, [{ along: yo, to: g.KX + St.ax * t }]);
-    const aN0 = aRun.pts[aRun.pts.length - 1];
-    const aN1 = K(St.hx + g.hxAdj * (1 - St.v), St.hy);
-    const aDir = dir(St.ath), aR0 = K(0.079, 0.0986);
-    const aR = [lerp(aR0[0], aN1[0] + St.al * t * aDir[0], St.v), lerp(aR0[1], aN1[1] + St.al * t * aDir[1], St.v)];
-    const aPts = aRun.pts.slice(0, -1), aMid = [];
-    poly([[aN0[0], aN0[1], 0], [aN1[0], aN1[1], St.hr * t], aR], aPts, aMid);
-    const sRiseA = aRun.total, sHumpA = lenTo(aPts, aMid[1]), sRootA = lenTo(aPts, aPts.length - 1);
-    const aTail = trace(aR[0], aR[1], rad(St.ath), [{ len: 0.6 * t }, { hang: Math.max(0, g.LA - sRootA - 0.6 * t), to: rad(St.ato), k: St.ak / t }]);
-    const A = measure(aPts.concat(aTail.pts.slice(1)));
+    // (`push` lays a little more of it along the band when its tip would leave the screen.)
+    const barStrap = (push) => {
+      const aRun = trace(-9 * t, yo(-9 * t), 0, [{ along: yo, to: g.KX + St.ax * t + push }]);
+      const aN0 = aRun.pts[aRun.pts.length - 1];
+      const aN1 = K(St.hx + g.hxAdj * (1 - St.v), St.hy); aN1[0] += push;
+      const aDir = dir(St.ath), aR0 = K(0.079, 0.0986);
+      const aR = [lerp(aR0[0], aN1[0] + St.al * t * aDir[0], St.v), lerp(aR0[1], aN1[1] + St.al * t * aDir[1], St.v)];
+      const aPts = aRun.pts.slice(0, -1), aMid = [];
+      poly([[aN0[0], aN0[1], 0], [aN1[0], aN1[1], St.hr * t], aR], aPts, aMid);
+      const sRiseA = aRun.total, sHumpA = lenTo(aPts, aMid[1]), sRootA = lenTo(aPts, aPts.length - 1);
+      const aTail = trace(aR[0], aR[1], rad(St.ath), [{ len: 0.6 * t }, { hang: Math.max(0, g.LA - sRootA - 0.6 * t), to: rad(St.ato), k: St.ak / t }]);
+      return { A: measure(aPts.concat(aTail.pts.slice(1))), sRiseA, sHumpA, sRootA, aN0, aN1 };
+    };
+    let a = barStrap(0);
+    if (g.floor) {
+      const over = (a.A.pts[a.A.pts.length - 1][1] - g.floor) / (0.2 * t), push = 0.2 * t * (over > 8 ? over : Math.log(1 + Math.exp(over)));
+      if (push > 0.3) a = barStrap(push);
+    }
+    const A = a.A;
 
     // PLAIN strap.
-    const fix = chainB(St, g, (g.ex0 + St.ex * t) * St.exk), mk = fix.marks.map((i) => fix.len[i]);
-    const sM0 = (4 - St.slip) * t, last = fix.pts[fix.pts.length - 1];
+    const sM0 = (4 - St.slip) * t;
+    const fix = chainB(St, g, (g.ex0 + St.ex * t) * St.exk, sM0 + (g.LB || 0)), mk = fix.marks.map((i) => fix.len[i]);
+    const last = fix.pts[fix.pts.length - 1];
     const tail = trace(last[0], last[1], fix.h, [{ hang: Math.max(0, sM0 + g.LB - fix.total) + 2, to: rad(St.bto), k: St.bk / t }]);
     const B = measure(fix.pts.concat(tail.pts.slice(1)));
-    const sApexB = (mk[2] + mk[3]) / 2, sW = mk[4] + 0.3 * (mk[5] - mk[4]);
+    const sX = mk[5] - 0.1 * t;
     // The three stretches the knot's folds stand for: [line, from, to, frame points].
     const faces = [
-      [A, sRiseA - 0.25 * t, sHumpA, aN0, aN1],
-      [B, sW, mk[7] + 0.3 * t, pointAt(B, mk[5]), pointAt(B, mk[6])],
-      [B, sApexB + 0.1 * (mk[3] - mk[2]), sW, pointAt(B, mk[3]), pointAt(B, mk[4])],
+      [A, a.sRiseA - 0.25 * t, a.sHumpA, a.aN0, a.aN1],
+      [B, sX, sX + 2.1 * t, pointAt(B, sX), pointAt(B, sX + 2.1 * t)],
+      [B, mk[3] + 0.05 * t, sX, pointAt(B, mk[3]), pointAt(B, sX)],
     ];
-    return { A, B, sRiseA, sHumpA, sRootA, sM0, mk, sApexB, faces };
+    return { A, B, sRiseA: a.sRiseA, sHumpA: a.sHumpA, sRootA: a.sRootA, sM0, mk, sJ: mk[3], faces };
   }
 
   function render(W, H, p) {
@@ -566,36 +588,38 @@ var render = (function () {
       const aLen = (d) => { const n1 = k0(S0.hx, S0.hy); n1[0] += d; return aRun + dist(aN0, n1) + dist(n1, aR); };
       const da = solve(aLen);
       // The plain strap's way out is made as long as it takes to meet the tail where it hangs tied.
-      const g0 = { W, t, KX: kx, KY: ky, yo: () => y0, nudge: 0 }, c0 = chainB(S0, g0, 0), E0 = c0.pts[c0.pts.length - 1];
+      const g0 = { W, t, KX: kx, KY: ky, yo: () => y0, nudge: 0 }, c0 = chainB(S0, g0, 0, 0), E0 = c0.pts[c0.pts.length - 1];
       const u = [Math.cos(c0.h - rad(S0.et)), Math.sin(c0.h - rad(S0.et))], d = dir(122), R = k0(-0.085, -0.024), cr = (a, b) => a[0] * b[1] - a[1] * b[0];
       const x = -cr([E0[0] - R[0], E0[1] - R[1]], d) / cr(u, d), dl = (E0[0] + x * u[0] - R[0]) * d[0] + (E0[1] + x * u[1] - R[1]) * d[1];
-      const ml = c0.total + x - 4 * t, nudge = ((9 - mod9(ml - dl)) % 9) / 2, TL = 0.85 * t + TAIL;
-      tied = { W, H, t, KX: kx, KY: ky, yo: () => y0, hxAdj: da / t, LA: aLen(da) + 0.6 * t + TAIL, sRefA: aLen(da), nudge, ex0: x, LB: ml + 2 * nudge + TL - dl,
+      const ml = c0.total + x - 4 * t, nudge = ((9 - mod9(ml - dl)) % 9) / 2, TL = 0.85 * t + TAIL, LB = ml + 2 * nudge + TL - dl;
+      // How far the bight is drawn: as round as the room above the band allows, and as
+      // wide as it takes for the whole tail to have gone up into it.
+      const F = (LB - W / 2 - 9 * t - 2 * nudge) / t + S0.wx, Rp = Math.min(clamp((by / t - 0.85) / 2, 0.9, 1.2), F / 5.712), sP = Math.max(0, (F - 5.712 * Rp) / 2);
+      tied = { W, H, t, KX: kx, KY: ky, yo: () => y0, hxAdj: da / t, LA: aLen(da) + 0.6 * t + TAIL, sRefA: aLen(da), nudge, ex0: x, LB, Rp, sP,
         tail: trace(R[0], R[1], rad(122), [{ len: 0.85 * t }, { hang: TAIL, to: 0, k: 0 }]), run: trace(W + 9 * t, y0, Math.PI, [{ along: () => y0, to: kx + 0.3 * t }]) };
       // Where each fold's stretch of strap lies while tied: [centre x, y, angle].
       tied.frames = build(S0, tied).faces.map((fc) => [(fc[3][0] + fc[4][0]) / 2 - kx, (fc[3][1] + fc[4][1]) / 2 - ky, Math.atan2(fc[4][1] - fc[3][1], fc[4][0] - fc[3][0])]);
     }
     const LA = tied.LA, LB = tied.LB;
-    const G = build(S, { W, t, KX, KY, yo, nar: clamp((4.4 - W / (2 * t)) / 0.8, 0, 1), hxAdj: tied.hxAdj, LA, LB, nudge: tied.nudge, ex0: tied.ex0 });
+    const G = build(S, { W, t, KX, KY, yo, nar: clamp((4.4 - W / (2 * t)) / 0.8, 0, 1), hxAdj: tied.hxAdj, LA, LB, nudge: tied.nudge, ex0: tied.ex0, Rp: tied.Rp, sP: tied.sP, floor: S.slack > 0 ? 0 : H - 0.3 * t });
     const A = G.A, B = G.B, eA = Math.min(LA, A.total), sM0 = G.sM0, eB = Math.min(sM0 + LB, B.total);
 
-    // Back to front: the plain strap up to the top of its ring; the bar strap; the rest of
-    // the plain strap (the ring's right side, the way out, the tail) until its end is out.
+    // Back to front: the bar strap; the plain strap up to the top of its ring; the rest of it
+    // (the ring's right side, the way out, the tail), which crosses its own first part.
     // (Exactly tied, the stretches inside the knot are left out: a few pixels of
     // them would show through the chinks between the folds.)
-    const shut = S.loosen <= 0, free = p >= P_FREE, sJ = G.sApexB;
-    if (shut) drawRange(pieces.bLow, tied.run, 0, tied.run.total, 1e9, t, false); else drawRange(pieces.bLow, B, sM0, free ? 0 : sJ + 3, eB, t, false);
-    dashOff(pieces.bLow, 0);
+    const shut = S.loosen <= 0, sJ = G.sJ, e1 = Math.min(eB, sJ + 3);
+    drawRange(pieces.bLow, tied.run, 0, shut ? tied.run.total : 0, 1e9, t, false); dashOff(pieces.bLow, 0);
     drawRange(pieces.aLow, A, G.sRootA, shut ? eA : 0, eA, t, true); dashOff(pieces.aLow, G.sRootA - tied.sRefA);
     drawRange(pieces.bTail, tied.tail, 0, shut ? tied.tail.total : 0, tied.tail.total, t, false);
     drawRange(pieces.a, A, 0, shut ? G.sRiseA : eA, eA, t, true); dashOff(pieces.a, -tied.sRefA);
-    const sH = free ? sM0 : sJ;
-    drawRange(pieces.bHigh, B, sH, shut ? 0 : eB, eB, t, false); dashOff(pieces.bHigh, sH - sM0);
-    const a0 = Math.max(0, G.sRiseA - 3 * t), b0 = G.mk[0] - 3 * t;
-    const oA = shut ? '' : closedPath(sides(A, a0, eA, t, 40)), oB = shut || free ? '' : closedPath(sides(B, b0, sJ, t, 48));
-    set(shA[0], 'd', oB); set(shA[1], 'd', shut || free ? '' : slice(A, a0, eA)); set(shA[1], 'stroke-width', f(t * 1.34));
-    set(shB[0], 'd', oA + oB); set(shB[1], 'd', shut ? '' : slice(B, free ? b0 : sJ, eB)); set(shB[1], 'stroke-width', f(t * 1.34));
-
+    drawRange(pieces.b1, B, sM0, shut ? 0 : e1, eB, t, false); dashOff(pieces.b1, 0);
+    if (!shut && eB > sJ) set(pieces.b1.shadow, 'd', slice(B, sM0, sJ));
+    drawRange(pieces.bHigh, B, sJ, shut ? 0 : eB, eB, t, false); dashOff(pieces.bHigh, sJ - sM0);
+    // Where one strap lies over another, a soft shade on the lower one along the upper one's edges.
+    const a0 = Math.max(0, G.sRiseA - 3 * t), b0 = G.mk[0] - 4 * t;
+    shade(shA, shut ? '' : closedPath(sides(A, a0, eA, t, 40)), slice(B, b0, eB), t);
+    shade(shB, shut || eB <= sJ + 1 ? '' : closedPath(sides(B, b0, sJ, t, 48)), slice(B, sJ, eB), t);
 
     // The knot. Tied, its three folds are drawn puffy; each rides on its own
     // stretch of strap (turning and travelling with it) and relaxes into it.
@@ -664,7 +688,7 @@ var render = (function () {
       set(dbg, 'd', openPath(strands[0].pts) + dots(strands[0]));
       set(dbg2, 'd', openPath(strands[1].pts) + dots(strands[1]));
     }
-    return { underX, t, by, kx, strands };
+    return { underX, t, by, kx, strands, _d: { Rp: tied.Rp, sP: tied.sP, LB: LB / t, tail: (sM0 + LB - G.mk[5]) / t, tot: G.mk.map((v) => +(v / t).toFixed(2)), sM0: sM0 / t } };
   }
 
 return render;

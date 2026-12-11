@@ -6,6 +6,10 @@ since passed (each says so). Then `docs/HANDOFF.md` for the long-standing projec
 
 ## 0. Current state at a glance
 
+### Newer than everything below: the belt intro is being rebuilt in code
+
+See `docs/BELT-UNTIE-REBUILD.md` (2026-12-11). It replaces the "carry on with the belt intro" notes in the next section.
+
 ### Read this first: where the last session stopped (2026-12-10, about 20:45 UTC)
 
 The user is starting a new session to carry on with the **belt intro**, using two skills he has
