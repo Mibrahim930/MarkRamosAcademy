@@ -123,7 +123,7 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
 
   {
     phoneView === 'day' && (
-      <div class="sticky top-(--header-h) z-(--z-raise) -mx-5 mb-4 border-b-2 border-ink bg-bg px-5 py-2 sm:-mx-8 sm:px-8 md:hidden" data-day-picker hidden>
+      <div class="sticky top-(--header-h) z-(--z-raise) -mx-5 mb-3 border-b-2 border-ink bg-bg px-5 py-1 sm:-mx-8 sm:px-8 md:hidden" data-day-picker hidden>
         <div class="grid grid-cols-7 gap-1" role="group" aria-label="Choose a day">
           {days.map((day) => (
             <button

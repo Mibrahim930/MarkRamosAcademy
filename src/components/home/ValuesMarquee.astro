@@ -10,7 +10,7 @@ const values = ['Respect', 'Discipline', 'Family', 'Hard work', 'Humility', 'Hea
 const loop = [...values, ...values, ...values, ...values];
 ---
 
-<div class="marquee vmq border-t border-current/20 font-display text-2xl uppercase">
+<div class="marquee vmq border-t border-current/20 font-display text-xl uppercase sm:text-2xl">
   <div class="vmq-track" aria-hidden="true">
     {loop.map((v) => <span class="vmq-item">{v}</span>)}
   </div>
@@ -23,7 +23,7 @@ const loop = [...values, ...values, ...values, ...values];
     align-items: stretch;
   }
   .vmq-track {
-    padding-block: 0.75rem;
+    padding-block: 0.5rem;
   }
   .vmq-item::after {
     content: '·';

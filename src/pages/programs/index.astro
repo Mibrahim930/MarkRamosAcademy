@@ -34,7 +34,7 @@ const hasClasses = (slug: string) => classes.some((c) => c.program === slug);
   />
 
   <section class="section">
-    <ul class="wrap space-y-8">
+    <ul class="wrap space-y-(--space-head)">
       {
         programs.map((p, i) => (
           <li class="card card-link grid md:grid-cols-2">
@@ -42,19 +42,19 @@ const hasClasses = (slug: string) => classes.some((c) => c.program === slug);
               photo={p.photo}
               sizes={photoSizes.programRow}
               class:list={[
-                'aspect-[16/10] border-0 md:aspect-auto md:h-full md:min-h-[22rem]',
+                'aspect-[2/1] border-0 md:aspect-auto md:h-full md:min-h-[clamp(14rem,45svh,22rem)]',
                 i % 2 === 1 && 'md:order-2',
               ]}
             />
-            <div class="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
+            <div class="flex flex-col justify-center p-(--card-p) sm:p-[calc(var(--card-p)*1.5)]">
               <p class="eyebrow text-muted">{programEyebrow(p)}</p>
-              <h2 class="mt-3 text-4xl sm:text-5xl">
+              <h2 class="mt-2 text-h2-sm">
                 <a href={`/programs/${p.slug}/`} class="stretched-link no-underline">
                   {p.name}
                 </a>
               </h2>
-              <p class="mt-4">{p.intro}</p>
-              <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <p class="mt-3">{p.intro}</p>
+              <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <span class="eyebrow flex items-center gap-1.5 text-brand-text" aria-hidden="true">
                   Program details <Icon name="arrow-right" class="card-arrow h-[1em] w-[1em]" />
                 </span>

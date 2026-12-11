@@ -21,11 +21,11 @@ const { steps, class: className } = Astro.props;
 <ol class:list={['border-l-4 border-brand', className]}>
   {
     steps.map((step, i) => (
-      <li class="relative pb-8 pl-6 last:pb-0">
+      <li class="relative pb-(--space-head) pl-6 last:pb-0">
         <span class="absolute -left-[10px] top-1.5 h-4 w-4 bg-brand" aria-hidden="true" />
         <p class="eyebrow text-muted">{step.when ?? `Step ${i + 1}`}</p>
-        <h3 class="mt-1 text-3xl">{step.title}</h3>
-        <p class="mt-2 text-muted">{step.text}</p>
+        <h3 class="mt-1 text-h3">{step.title}</h3>
+        <p class="mt-1.5 text-muted">{step.text}</p>
       </li>
     ))
   }

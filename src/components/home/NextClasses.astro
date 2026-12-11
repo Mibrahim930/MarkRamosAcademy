@@ -52,28 +52,28 @@ const dayLabel = (date: string) =>
     <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
       {days.map(([date, slots]) => (
         <li class="card">
-          <h3 class="eyebrow font-sans leading-normal px-4 pt-4 text-brand-text sm:px-5 sm:pt-5">{dayLabel(date)}</h3>
+          <h3 class="eyebrow font-sans leading-normal px-4 pt-3 text-brand-text">{dayLabel(date)}</h3>
           <ul class="mt-1">
             {slots.map((s, i) => {
               const coach = coachFor({ ...s, day: weekdayOf(s.date), trial: true });
               return (
                 <li class:list={[i > 0 && 'border-t border-line']}>
-                  {/* Phones: a compact row with the arrow at its end. From sm:
-                      "Book this class" under the class. */}
-                  <a href={slotHref(s)} class="nc-class tap inset-focus flex items-center gap-4 p-4 sm:flex-col sm:items-stretch sm:p-5">
+                  {/* Phones and short laptop windows: a compact row with the
+                      arrow at its end. Otherwise "Book this class" under the class. */}
+                  <a href={slotHref(s)} class="nc-class tap inset-focus flex items-center gap-4 px-4 py-3 sm:flex-col sm:items-stretch sm:gap-2 short:flex-row short:items-center short:gap-3">
                     <span class="flex min-w-0 flex-1 flex-col">
                       <span class="sr-only">{dayLabel(date)}, </span>
-                      <span class="font-display text-3xl leading-none uppercase">{formatTimeRange(s.start, s.end)}</span>
-                      <span class="mt-3 text-lg font-semibold leading-snug">{s.name}</span>
-                      <span class="mt-1 text-sm text-muted">
+                      <span class="font-display text-2xl leading-none uppercase">{formatTimeRange(s.start, s.end)}</span>
+                      <span class="mt-1 font-semibold leading-snug">{s.name}</span>
+                      <span class="mt-0.5 text-sm text-muted">
                         {audienceTag(s.program)} · {s.style}
                         {coach && <> · with {coach.firstName}</>}
                       </span>
                     </span>
-                    <span class="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest sm:mt-4">
-                      <span class="max-sm:sr-only">Book this class</span>
+                    <span class="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest">
+                      <span class="max-sm:sr-only short:sr-only">Book this class</span>
                       <span class="card-arrow" aria-hidden="true">
-                        <Icon name="arrow-right" class="h-6 w-6 sm:h-[1em] sm:w-[1em]" />
+                        <Icon name="arrow-right" class="h-6 w-6 sm:h-[1em] sm:w-[1em] short:h-5 short:w-5" />
                       </span>
                     </span>
                   </a>

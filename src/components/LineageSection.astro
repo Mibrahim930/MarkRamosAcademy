@@ -22,13 +22,13 @@ import { config } from '../server/config';
      chat launcher that sit above it. */
   @media (width < 48rem) {
     .lineage-pin {
-      --lxs-foot: 4.5rem;
+      --lxs-foot: calc(var(--mobile-bar-h) + 0.5rem);
     }
     .lineage-pin[data-switcher='on'] {
-      --lxs-foot: 10.5rem;
+      --lxs-foot: calc(var(--mobile-bar-h) + 6.5rem);
     }
     :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
-      --lxs-foot: 9rem;
+      --lxs-foot: calc(var(--mobile-bar-h) + 5rem);
     }
   }
 </style>

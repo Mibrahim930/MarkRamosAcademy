@@ -79,8 +79,10 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     isolation: isolate;
     display: flex;
     align-items: flex-end;
+    /* The hero and the values strip under it fill the first screen below
+       the header; on phones the hero ends at the "Free week / Call us" bar. */
     min-height: 85vh;
-    min-height: 85svh;
+    min-height: calc(100svh - var(--header-h) - 2px - 3.25rem);
     overflow: hidden;
     background: var(--vxh-bg);
     color: var(--vxh-ink);
@@ -120,16 +122,16 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
 
   .vxh-content {
     position: relative;
-    padding-top: 6rem;
-    padding-bottom: 4.5rem;
+    padding-top: clamp(1.5rem, 5svh, 6rem);
+    padding-bottom: clamp(1.5rem, 6svh, 4rem);
   }
 
-  .vxh-eyebrow { color: var(--vxh-ink); margin: 0 0 1rem; }
+  .vxh-eyebrow { color: var(--vxh-ink); margin: 0 0 clamp(0.5rem, 1.5svh, 1rem); }
 
   .vxh-title {
     margin: 0;
     max-width: 12ch;
-    font-size: clamp(3.25rem, 13vw, 11rem);
+    font-size: var(--text-hero);
     line-height: 0.9;
     letter-spacing: 0;
     overflow-wrap: break-word;
@@ -137,9 +139,10 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   }
 
   .vxh-lede {
-    margin: 1.5rem 0 0;
+    margin: clamp(0.75rem, 2.5svh, 1.5rem) 0 0;
     max-width: 38rem;
-    font-size: clamp(1.0625rem, 2.2vw, 1.3rem);
+    font-size: var(--text-lead);
+    line-height: 1.5;
     color: var(--vxh-ink);
   }
 
@@ -147,7 +150,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 2rem;
+    margin-top: clamp(1rem, 3.5svh, 2rem);
   }
 
   /* Buttons rise onto a white block here (the page ink would vanish on
@@ -172,7 +175,10 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
 
 
   @media (width < 48rem) {
-    .vxh-content { padding-bottom: 3rem; }
+    .vxh-root {
+      min-height: calc(100svh - var(--header-h) - 2px - var(--mobile-bar-h) - 2px);
+    }
+    .vxh-content { padding-bottom: 1.25rem; }
   }
   /* Narrow phones: one full-width button per row, like every button pair. */
   @media (width < 40rem) {

@@ -15,7 +15,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
 <header class="site-header sticky top-0 z-(--z-header) border-b-2 border-ink bg-bg" data-site-header>
   <div class="wrap flex h-(--header-h) items-center justify-between gap-4">
     <a href="/" class="-my-1 flex min-h-11 shrink-0 items-center py-1 text-ink no-underline" aria-label={`${site.name} home`}>
-      <Logo class="h-11 sm:h-12 lg:h-14" label="" />
+      <Logo class="h-10 sm:h-[calc(var(--header-h)-1.75rem)] lg:h-[calc(var(--header-h)-1.5rem)]" label="" />
     </a>
 
     <nav aria-label="Main" class="hidden items-center md:flex">

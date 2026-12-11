@@ -66,20 +66,20 @@ const steps = [
   }
   <section class="on-hero bg-hero text-hero-ink">
     {!interactive && (
-    <div class="wrap grid items-center gap-10 py-14 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:py-24">
+    <div class="wrap grid items-center gap-(--space-head) py-(--section-y) lg:grid-cols-[1.15fr_0.85fr]">
       <div>
         <p class="eyebrow hero-muted">{heroEyebrow}</p>
-        <h1 class="mt-4 text-[clamp(3.5rem,11vw,8rem)]">
+        <h1 class="mt-3 text-hero">
           {taglineLead} {taglineHighlight.map((w) => <><span class="hl">{w}</span>{' '}</>)}
         </h1>
-        <p class="hero-muted mt-6 max-w-xl text-lg sm:text-xl">{heroLede}</p>
-        <div class="mt-8 btn-row">
+        <p class="hero-muted mt-5 max-w-xl text-lead">{heroLede}</p>
+        <div class="mt-6 btn-row">
           <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
           <a href="/schedule/" class="btn btn-outline">See the schedule</a>
         </div>
         <RatingLink />
       </div>
-      <PhotoSlot eager photo="rashguard-back" class="aspect-[4/5] w-full max-lg:aspect-[16/10]" />
+      <PhotoSlot eager photo="rashguard-back" class="aspect-[4/5] max-h-[calc(100svh-var(--header-h)-2*var(--section-y))] w-full max-lg:aspect-[16/10]" />
     </div>
     )}
     <ValuesMarquee />
@@ -90,9 +90,9 @@ const steps = [
     <dl class="wrap grid grid-cols-2 lg:grid-cols-4">
       {
         credentials.map((c) => (
-          <div class="flex flex-col-reverse justify-end border-line py-8 pr-4 not-last:lg:border-r odd:max-lg:border-r max-lg:nth-[-n+2]:border-b max-lg:even:pl-4 lg:px-6 lg:first:pl-0">
+          <div class="flex flex-col-reverse justify-end border-line py-(--card-p) pr-4 not-last:lg:border-r odd:max-lg:border-r max-lg:nth-[-n+2]:border-b max-lg:even:pl-4 lg:px-6 lg:first:pl-0">
             <dt class="mt-1 text-sm font-semibold uppercase tracking-widest text-muted">{c.label}</dt>
-            <dd class="font-display text-6xl leading-none sm:text-7xl">{c.figure}</dd>
+            <dd class="font-display text-figure">{c.figure}</dd>
           </div>
         ))
       }
@@ -100,26 +100,26 @@ const steps = [
   </section>
 
   <!-- Programs -->
-  <section class="section pt-12! sm:pt-14!">
+  <section class="section section-snug">
     <div class="wrap">
       <p class="eyebrow text-muted">Programs</p>
-      <h2 class="mt-3 max-w-3xl text-5xl sm:text-7xl">Find your place on the mats</h2>
+      <h2 class="mt-2 max-w-3xl text-h2">Find your place on the mats</h2>
       <!-- Phones: each program is a compact row (thumbnail beside the text),
            so six programs do not become six screens of photos. -->
-      <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul class="mt-(--space-head) grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
         {
           programs.map((p, i) => (
             <li class:list={[i === 0 && 'sm:col-span-2 lg:col-span-1']}>
-              <a href={`/programs/${p.slug}/`} class="card card-link flex h-full flex-col max-sm:flex-row">
+              <a href={`/programs/${p.slug}/`} class="card card-link flex h-full flex-col max-sm:flex-row short:flex-row">
                 <PhotoSlot
                   photo={p.photo}
-                  class="aspect-[16/10] max-sm:aspect-auto max-sm:w-28 max-sm:shrink-0 max-sm:self-stretch"
+                  class="aspect-[2/1] max-sm:aspect-auto max-sm:w-24 max-sm:shrink-0 max-sm:self-stretch short:aspect-auto short:w-28 short:shrink-0 short:self-stretch"
                   sizes={photoSizes.programCard}
                 />
-                <div class="flex flex-1 flex-col p-6 max-sm:p-4">
-                  <h3 class="text-3xl max-sm:text-2xl">{p.name}</h3>
-                  <p class="mt-2 flex-1 text-muted max-sm:text-base">{p.short}</p>
-                  <p class="mt-5 flex items-center gap-2 text-sm font-semibold uppercase tracking-widest max-sm:mt-3">
+                <div class="flex flex-1 flex-col p-(--card-p) max-sm:px-4 max-sm:py-3">
+                  <h3 class="text-h3">{p.name}</h3>
+                  <p class="mt-1 flex-1 text-muted">{p.short}</p>
+                  <p class="mt-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-widest max-sm:mt-2">
                     Learn more
                     <span class="card-arrow" aria-hidden="true"><Icon name="arrow-right" /></span>
                   </p>
@@ -131,10 +131,10 @@ const steps = [
         <li class="sm:col-span-2 lg:col-span-1">
           <a
             href={cta.freeWeekHref}
-            class="card-link on-hero flex h-full flex-col bg-hero p-6 text-hero-ink"
+            class="card-link on-hero flex h-full flex-col bg-hero p-(--card-p) text-hero-ink"
           >
-            <h3 class="text-4xl">Not sure where to start?</h3>
-            <p class="hero-muted mt-3 mb-6">Book a free week and a coach will point you to the right class.</p>
+            <h3 class="text-h2-sm short:text-h3">Not sure where to start?</h3>
+            <p class="hero-muted mt-2 mb-4">Book a free week and a coach will point you to the right class.</p>
             <span class="btn btn-primary mt-auto self-start max-sm:w-full">{cta.freeWeek}</span>
           </a>
         </li>
@@ -146,21 +146,21 @@ const steps = [
   <section class="section bg-surface">
     <div class="wrap">
       <p class="eyebrow text-muted">Getting started</p>
-      <h2 class="mt-3 text-5xl sm:text-7xl">Three steps to your first class</h2>
-      <ol class="mt-10 grid gap-4 md:grid-cols-3">
+      <h2 class="mt-2 text-h2">Three steps to your first class</h2>
+      <ol class="mt-(--space-head) grid gap-3 md:grid-cols-3 md:gap-4">
         {
           steps.map((s, i) => (
-            <li class="border border-line bg-bg p-6">
-              <span class="font-display text-7xl leading-none text-brand-text" aria-hidden="true">
+            <li class="border border-line bg-bg p-(--card-p) max-md:grid max-md:grid-cols-[1.75rem_1fr] max-md:gap-x-4">
+              <span class="font-display text-figure text-brand-text max-md:row-span-2" aria-hidden="true">
                 {i + 1}
               </span>
-              <h3 class="mt-4 text-3xl">{s.title}</h3>
-              <p class="mt-2 text-muted">{s.text}</p>
+              <h3 class="mt-3 text-h3 max-md:mt-0">{s.title}</h3>
+              <p class="mt-1.5 text-muted">{s.text}</p>
             </li>
           ))
         }
       </ol>
-      <div class="mt-8 btn-row">
+      <div class="mt-(--space-head) btn-row">
         <a href={cta.freeWeekHref} class="btn btn-primary">{cta.freeWeek}</a>
         <a href="/first-class/" class="btn btn-outline">What to expect</a>
       </div>
@@ -171,12 +171,12 @@ const steps = [
   <section class="section">
     <div class="wrap">
       <p class="eyebrow text-muted">Schedule</p>
-      <h2 class="mt-3 text-5xl sm:text-7xl">Classes every day</h2>
-      <p class="mt-4 max-w-2xl text-muted">The next classes you can try for free. Choose one to book it.</p>
-      <div class="mt-8">
+      <h2 class="mt-2 text-h2">Classes every day</h2>
+      <p class="mt-3 max-w-2xl text-muted">The next classes you can try for free. Choose one to book it.</p>
+      <div class="mt-(--space-head)">
         <NextClasses />
       </div>
-      <div class="mt-8 btn-row">
+      <div class="mt-(--space-head) btn-row">
         <a href="/schedule/" class="btn btn-outline">See the full week</a>
       </div>
     </div>
@@ -184,20 +184,20 @@ const steps = [
 
   <!-- Head coach -->
   <section class="section bg-surface">
-    <div class="wrap grid items-center gap-10 md:grid-cols-2">
-      <PhotoSlot photo={headCoach.photo} class="aspect-[4/3] md:aspect-[4/5]" sizes={photoSizes.halfColumn} />
+    <div class="wrap grid items-center gap-(--space-head) md:grid-cols-2 md:gap-10">
+      <PhotoSlot photo={headCoach.photo} class="aspect-[2/1] md:aspect-[4/5] md:max-h-[calc(100svh-var(--header-h)-2*var(--section-y))]" sizes={photoSizes.halfColumn} />
       <div>
         <p class="eyebrow text-muted">{headCoach.role}</p>
-        <h2 class="mt-3 text-5xl sm:text-7xl">{headCoach.title} {headCoach.name}</h2>
+        <h2 class="mt-2 text-h2">{headCoach.title} {headCoach.name}</h2>
         {
           headCoach.belt !== 'none' && (
-            <BeltBar rank={headCoach.belt} stripes={headCoach.stripes} class="mt-5 max-w-sm" />
+            <BeltBar rank={headCoach.belt} stripes={headCoach.stripes} class="mt-4 max-w-sm" />
           )
         }
         <p class="mt-2 text-sm font-semibold uppercase tracking-widest text-muted">{headCoach.rankLine}</p>
-        <p class="mt-5">{headCoach.bio[0]}</p>
-        <InfoBulletList items={headCoach.honors} columns class="mt-6" />
-        <a href="/coaches/" class="btn btn-outline mt-8 max-sm:w-full">Meet the coaches</a>
+        <p class="mt-3">{headCoach.bio[0]}</p>
+        <InfoBulletList items={headCoach.honors} columns class="mt-4" />
+        <a href="/coaches/" class="btn btn-outline mt-5 max-sm:w-full">Meet the coaches</a>
       </div>
     </div>
   </section>
@@ -208,14 +208,14 @@ const steps = [
 
   <!-- FAQ -->
   <section class="section border-t border-line">
-    <div class="wrap grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+    <div class="wrap grid gap-(--space-head) lg:grid-cols-[0.8fr_1.2fr] lg:gap-10">
       <div>
         <p class="eyebrow text-muted">Questions</p>
-        <h2 class="mt-3 text-5xl sm:text-7xl">Before your first class</h2>
-        <p class="mt-5 text-muted">
+        <h2 class="mt-2 text-h2">Before your first class</h2>
+        <p class="mt-3 text-muted">
           Everyone starts as a beginner. Here is what new students ask most.
         </p>
-        <a href="/first-class/" class="btn btn-outline mt-6 max-sm:w-full">{cta.firstClassGuide}</a>
+        <a href="/first-class/" class="btn btn-outline mt-5 max-sm:w-full">{cta.firstClassGuide}</a>
       </div>
       <Faq items={faqs.slice(0, 5)} />
     </div>
@@ -223,23 +223,23 @@ const steps = [
 
   <!-- Location -->
   <section class="section bg-surface">
-    <div class="wrap grid gap-8 lg:grid-cols-2">
+    <div class="wrap grid gap-(--space-head) lg:grid-cols-2 lg:gap-10">
       <div>
         <p class="eyebrow text-muted">Find us</p>
-        <h2 class="mt-3 text-5xl sm:text-7xl">{site.address.city}, New Jersey</h2>
-        <InfoAddress class="mt-6 text-xl" />
-        <p class="mt-4 text-xl">
+        <h2 class="mt-2 text-h2">{site.address.city}, New Jersey</h2>
+        <InfoAddress class="mt-4 text-lead" />
+        <p class="mt-2 text-lead">
           <a class="link" href={site.phone.href}>{site.phone.display}</a>
         </p>
-        <p class="mt-4 text-xl">
+        <p class="mt-2 text-lead">
           <ExternalLink href={site.social.instagram}>See more on Instagram</ExternalLink>
         </p>
-        <div class="mt-6 btn-row">
+        <div class="mt-5 btn-row">
           <ExternalLink class="btn btn-primary" href={site.mapsUrl}>Get directions</ExternalLink>
           <a class="btn btn-outline" href="/contact/">Contact</a>
         </div>
       </div>
-      <MapEmbed />
+      <MapEmbed class="h-60 sm:h-auto sm:aspect-[16/9] lg:aspect-auto lg:h-full lg:min-h-80" />
     </div>
   </section>
 

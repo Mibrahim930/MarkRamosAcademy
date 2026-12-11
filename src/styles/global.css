@@ -176,11 +176,35 @@
   --lift-card: 6px;      /* cards are bigger, so they rise a little further */
   --sink: 2px;           /* how far it sinks under a finger on touch screens */
 
-  --header-h: 4rem;
+  --header-h: 3.5rem;
+  --mobile-bar-h: 3.5rem; /* phone "Free week / Call us" bar, without its 2px top rule */
+
+  /* Size scale. Everything that sets how big the site feels lives here, and
+     each size answers to the screen's HEIGHT as well as its width: min() takes
+     the smaller of a width-based and a height-based size, so a short laptop
+     window (about 1150 x 580) gets a tighter page and a tall monitor keeps its
+     room. svh, not vh, so a phone's sizes do not jump as its browser bars
+     slide. The display type sizes (text-hero, text-title, text-h2 ...) are in
+     the @theme block below, so they are Tailwind utilities.
+
+     --section-y    a section's top and bottom padding (.section)
+     --space-head   from a section's heading block to its content
+     --card-p       padding inside cards and tiles
+     --btn-h        button height (never under 44px, the tap-target minimum) */
+  --section-y: clamp(2.5rem, min(6vw, 8svh), 5.5rem);
+  --space-head: clamp(1.25rem, min(5vw, 3.5svh), 2.5rem);
+  --card-p: clamp(1rem, min(4vw, 3svh), 1.5rem);
+  --btn-h: clamp(2.75rem, 6svh, 3rem);
 }
 @media (width >= 40rem) {
-  :root { --header-h: 5rem; }
+  /* 64px on a short laptop window, 80px from about 730px tall. */
+  :root { --header-h: clamp(4rem, 11svh, 5rem); }
 }
+
+/* Short, wide windows (a laptop with a scaled display, about 1150 x 580):
+   layouts that stack photo over text lay them side by side instead, as on
+   phones, so a section still fits one screen. */
+@custom-variant short (@media (width >= 40rem) and (height < 46rem));
 
 @theme inline {
   --color-bg: var(--bg);
@@ -199,6 +223,36 @@
   --color-dark-line: color-mix(in oklab, var(--dark-ink) 18%, var(--dark));
   --font-display: "Anton", "Anton Fallback", "Arial Narrow", Impact, sans-serif;
   --font-sans: "Barlow", "Barlow Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Type scale, as Tailwind utilities (text-hero, text-title, text-h2 ...).
+   Each size is a floor, a fluid middle that is the smaller of a width-based
+   and a height-based size, and a ceiling. Rough sizes at a 1156 x 576 laptop
+   window / a 1440 x 900 monitor / a 390 x 844 phone:
+
+     text-hero    home hero headline         83 / 125 / 47px
+     text-title   page title (h1)            62 / 88 / 40px
+     text-h2      section heading            50 / 68 / 36px
+     text-h2-sm   heading inside a page      38 / 48 / 30px
+     text-h3      card and block heading     26 / 30 / 24px
+     text-figure  big figures (12, 2011, 1)  56 / 72 / 44px
+     text-lead    lead sentence under a title 17.5 / 19.4 / 17px
+     (body text   16 / 16.5 / 16px, on body below) */
+@theme {
+  --text-hero: clamp(2.75rem, calc(0.5rem + min(10vw, 13svh)), 9rem);
+  --text-hero--line-height: 0.9;
+  --text-title: clamp(2.5rem, calc(1rem + min(6vw, 8svh)), 5.5rem);
+  --text-title--line-height: 0.95;
+  --text-h2: clamp(2.25rem, calc(1rem + min(4vw, 6svh)), 4.25rem);
+  --text-h2--line-height: 1;
+  --text-h2-sm: clamp(1.875rem, calc(0.75rem + min(3vw, 4.5svh)), 3rem);
+  --text-h2-sm--line-height: 1;
+  --text-h3: clamp(1.5rem, calc(0.75rem + min(1.5vw, 2.5svh)), 1.875rem);
+  --text-h3--line-height: 1.1;
+  --text-figure: clamp(2.75rem, calc(1rem + min(4.5vw, 7svh)), 4.5rem);
+  --text-figure--line-height: 1;
+  --text-lead: clamp(1.0625rem, calc(0.875rem + min(0.5vw, 0.6svh)), 1.25rem);
+  --text-lead--line-height: 1.5;
 }
 
 /* Fallback faces sized to take the same room as Anton and Barlow, so text
@@ -247,11 +301,11 @@
   }
   @media (width < 48rem) {
     html:has([data-quick-actions]) {
-      scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); /* 64px bar + 1rem */
+      scroll-padding-bottom: calc(var(--mobile-bar-h) + 1rem + env(safe-area-inset-bottom, 0px)); /* bar + 1rem */
     }
     html:has([data-quick-actions]):has([data-mrc-root]) {
       /* bar, then the launcher stacked 0.75rem above it */
-      scroll-padding-bottom: calc(9.25rem + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(var(--mobile-bar-h) + 5.25rem + env(safe-area-inset-bottom, 0px));
     }
   }
   /* Set by the phone menu while it is open, so the page under it does not scroll. */
@@ -268,8 +322,9 @@
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.6;
+    /* 16px on phones and short windows, up to 17px on tall screens. */
+    font-size: clamp(1rem, calc(0.75rem + 0.5svh), 1.0625rem);
+    line-height: 1.55;
     transition: background-color 0.25s, color 0.25s;
   }
   h1, h2, h3 {
@@ -303,10 +358,15 @@
 
 @layer components {
   .wrap { @apply mx-auto w-full max-w-6xl px-5 sm:px-8; }
-  .section { @apply py-16 sm:py-24; }
+  .section { padding-block: var(--section-y); }
+  /* A section straight under another band (the credentials strip) starts a
+     little closer to it. */
+  .section-snug { padding-top: calc(var(--section-y) * 0.7); }
 
   .eyebrow {
-    @apply text-sm font-semibold uppercase;
+    @apply font-semibold uppercase;
+    font-size: 0.8125rem;
+    line-height: 1.5;
     letter-spacing: 0.18em;
   }
 
@@ -437,7 +497,11 @@
   }
 
   .btn {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 px-6 py-3 text-base font-semibold uppercase no-underline;
+    @apply inline-flex items-center justify-center gap-2 font-semibold uppercase no-underline;
+    min-height: var(--btn-h);
+    padding: 0.5rem 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.25;
     letter-spacing: 0.08em;
     border: 2px solid transparent;
     /* A label never breaks inside its box; .btn-row stacks the buttons instead. */
@@ -636,7 +700,8 @@
 
   .field label, .field legend { @apply mb-1.5 block text-sm font-semibold uppercase; letter-spacing: 0.08em; }
   .field input, .field select {
-    @apply min-h-12 w-full px-3.5 text-base;
+    @apply w-full px-3.5 text-base;
+    min-height: var(--btn-h);
     background: var(--bg);
     color: var(--ink);
     border: 2px solid var(--ink);
@@ -650,7 +715,7 @@
     box-shadow: inset 4px 0 0 var(--brand-text);
   }
   .choice {
-    @apply flex min-h-14 cursor-pointer items-center gap-3 px-4 py-3 font-semibold;
+    @apply flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5 font-semibold;
     border: 2px solid var(--ink);
     background-color: var(--bg);
   }

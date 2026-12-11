@@ -354,7 +354,9 @@ const suggestions = [
   /* Above the phone bar, or above the Back / Continue bar that /free-week/
      pins to the bottom of the screen in its place (data-pinned). */
   @media (width < 48rem) {
-    .mrc-lift,
+    .mrc-lift {
+      --mrc-b: calc(var(--mobile-bar-h) + 2px + 0.75rem + env(safe-area-inset-bottom, 0px));
+    }
     :global(body:has([data-booking-bar][data-pinned])) .mrc-root {
       --mrc-b: calc(64px + 0.75rem + env(safe-area-inset-bottom, 0px));
     }

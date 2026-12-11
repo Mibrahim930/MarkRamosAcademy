@@ -20,13 +20,13 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 <section class="lxs section border-t border-line" aria-labelledby={titleId} data-lxs-root style={`--lxs-n:${n}`}>
   <div class="wrap">
     <p class="eyebrow text-muted">Lineage</p>
-    <h2 id={titleId} class="mt-3 max-w-3xl text-5xl sm:text-7xl">Five generations. You are next.</h2>
-    <p class="mt-5 max-w-2xl text-muted">
+    <h2 id={titleId} class="mt-2 max-w-3xl text-h2">Five generations. You are next.</h2>
+    <p class="mt-3 max-w-2xl text-muted">
       In jiu-jitsu, who taught your teacher matters. Every technique taught in Lodi has been handed down, black belt to
       black belt, in a direct line.
     </p>
-    <p class="lxs-hint mt-3 max-w-2xl text-muted">Scroll to tie the belt, one link at a time.</p>
-    <p class="mt-4">
+    <p class="lxs-hint mt-2 max-w-2xl text-muted">Scroll to tie the belt, one link at a time.</p>
+    <p class="mt-1">
       <a class="link lxs-skip font-semibold" href={`#${endId}`}>Skip the lineage</a>
     </p>
   </div>
@@ -120,7 +120,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     display: none;
   }
   .lxs-stage {
-    padding-top: 2.5rem;
+    padding-top: var(--space-head);
   }
   .lxs-list {
     display: grid;
@@ -167,7 +167,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   }
   .lxs-name {
     margin-top: 0.5rem;
-    font-size: clamp(2.25rem, 7vw, 4.5rem);
+    font-size: var(--text-h2);
     overflow-wrap: anywhere;
   }
   .lxs-years {
@@ -210,7 +210,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   }
   .lxs[data-lxs-on] .lxs-stage-inner {
     display: grid;
-    gap: clamp(1rem, 3vh, 2rem);
+    gap: clamp(0.75rem, 2.5svh, 2rem);
   }
 
   .lxs[data-lxs-on] .lxs-bar {
@@ -221,7 +221,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     gap: 0.75rem;
   }
   .lxs-status {
-    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    font-size: clamp(1.375rem, min(4vw, 4.5svh), 2.25rem);
     line-height: 1;
     text-transform: uppercase;
   }
@@ -307,7 +307,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     border-top-color: var(--ink);
   }
   .lxs[data-lxs-on] .lxs-belt {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
   }
 
   /* People share one grid cell and step forward in turn */
@@ -343,7 +343,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     margin-top: 0;
   }
   .lxs[data-lxs-on] .lxs-name {
-    font-size: clamp(2.5rem, min(10vw, 12vh), 8rem);
+    font-size: var(--text-title);
   }
 
   @media (prefers-reduced-motion: reduce) {

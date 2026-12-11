@@ -44,7 +44,7 @@ const bookingFor = classBookings(classes, new Date());
           <Box
             href={booking?.href}
             class:list={[
-              'flex h-full items-center gap-4 border-2 px-4 py-3',
+              'flex h-full items-center gap-4 border-2 px-4 py-2.5',
               // Outside the free week: flat on purpose, so only boxes that go somewhere rise.
               booking ? 'pressable border-ink bg-bg no-underline' : 'border-dashed border-line text-muted',
             ]}

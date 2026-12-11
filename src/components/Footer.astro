@@ -1,7 +1,8 @@
 ---
 // Site footer on the dark band: Mark's belt as the top rule, then brand and
 // booking, visit details, class hours (worked out from the timetable) and
-// links. Links are padded to 44px rows like the rest of the site.
+// links. Links are padded to 44px rows on touch screens, like the rest of
+// the site (36px from md, where a mouse points).
 import { site, nav, cta } from '../data/site';
 import Logo from './Logo.astro';
 import ContactLines from './ContactLines.astro';
@@ -11,20 +12,21 @@ import InfoAddress from './ui/InfoAddress.astro';
 import InfoClassHours from './ui/InfoClassHours.astro';
 
 const year = new Date().getFullYear();
-const footerLink = 'link inline-flex min-h-11 items-center';
+// 44px rows on touch screens; a mouse needs less, so on desktop they sit closer.
+const footerLink = 'link inline-flex min-h-11 items-center md:min-h-9';
 ---
 
 <footer class="on-dark border-t border-dark-line bg-dark text-dark-ink">
-  <div class="wrap pt-12">
+  <div class="wrap pt-(--section-y)">
     <BeltBar rank="black" stripes={4} />
   </div>
-  <div class="wrap grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.25fr_1.3fr_1fr_0.85fr]">
+  <div class="wrap grid gap-x-10 gap-y-8 py-(--space-head) sm:grid-cols-2 lg:grid-cols-[1.25fr_1.3fr_1fr_0.85fr]">
     <div>
-      <Logo class="h-20 text-dark-ink" label={site.name} />
-      <p class="dark-muted mt-5 max-w-xs">
+      <Logo class="h-16 text-dark-ink" label={site.name} />
+      <p class="dark-muted mt-4 max-w-xs">
         Brazilian Jiu-Jitsu, No-Gi and Judo in Lodi, New Jersey since {site.founded}.
       </p>
-      <a href={cta.freeWeekHref} class="btn btn-primary mt-6">{cta.freeWeek}</a>
+      <a href={cta.freeWeekHref} class="btn btn-primary mt-5">{cta.freeWeek}</a>
     </div>
 
     <div>
@@ -38,7 +40,7 @@ const footerLink = 'link inline-flex min-h-11 items-center';
 
     <!-- On phones, hours and links sit side by side; from sm up the wrapper
          dissolves (display: contents) into the footer's own grid. -->
-    <div class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-10 sm:contents">
+    <div class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-8 sm:contents">
       <div>
         <h2 class="eyebrow dark-muted font-sans">{cta.classTimes}</h2>
         <InfoClassHours short ddClass="dark-muted" class="mt-3" />

@@ -32,10 +32,10 @@ const caption = (r: Review) => [r.context, `${reviewSource} review`].filter(Bool
   variant === 'section' ? (
     <section id="reviews" class:list={['section', className]} aria-labelledby="reviews-title">
       <div class="wrap">
-        <div class="flex flex-wrap items-end justify-between gap-6">
+        <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div>
             <p class="eyebrow text-muted">{reviewSource} reviews</p>
-            <h2 id="reviews-title" class="mt-3 text-5xl sm:text-6xl">
+            <h2 id="reviews-title" class="mt-2 text-h2">
               What members say
             </h2>
           </div>
@@ -44,20 +44,20 @@ const caption = (r: Review) => [r.context, `${reviewSource} review`].filter(Bool
           </ExternalLink>
         </div>
 
-        <ul class="mt-10 grid gap-4 md:grid-cols-2" role="list">
+        <ul class="mt-(--space-head) grid gap-3 md:grid-cols-2 md:gap-4" role="list">
           {items.map((r) => (
             <li class="flex">
-              <figure class="card flex w-full flex-col p-6 sm:p-8">
-                <p class="text-xl leading-none tracking-widest text-brand-text">
+              <figure class="card flex w-full flex-col p-(--card-p)">
+                <p class="text-lg leading-none tracking-widest text-brand-text">
                   <span aria-hidden="true">{stars(r)}</span>
                   <span class="sr-only">Rated {r.stars} out of 5 stars</span>
                 </p>
-                <blockquote class="mt-5 flex-1 text-lg sm:text-xl">
+                <blockquote class="mt-3 flex-1">
                   <p>“{r.quote.join(' ')}”</p>
                 </blockquote>
-                <figcaption class="mt-6 border-t border-line pt-4">
-                  <span class="block font-display text-2xl uppercase leading-none">{r.name}</span>
-                  <span class="mt-1.5 block text-sm text-muted">{caption(r)}</span>
+                <figcaption class="mt-4 border-t border-line pt-3">
+                  <span class="block font-display text-xl uppercase leading-none">{r.name}</span>
+                  <span class="mt-1 block text-sm text-muted">{caption(r)}</span>
                 </figcaption>
               </figure>
             </li>

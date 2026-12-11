@@ -13,7 +13,7 @@ interface Props {
 const { items, columns = false, class: className } = Astro.props;
 ---
 
-<ul class:list={[columns ? 'grid gap-x-6 gap-y-2 sm:grid-cols-2' : 'space-y-2.5', className]}>
+<ul class:list={[columns ? 'grid gap-x-6 gap-y-1.5 sm:grid-cols-2' : 'space-y-2', className]}>
   {
     items.map((item) => (
       <li class="flex gap-2.5">

@@ -14,20 +14,20 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 <section class="section border-t border-line" aria-labelledby="lineage-title">
   <div class="wrap">
     <p class="eyebrow text-muted">Lineage</p>
-    <h2 id="lineage-title" class="mt-3 max-w-3xl text-5xl sm:text-7xl">Five generations. You are next.</h2>
-    <p class="mt-5 max-w-2xl text-muted">
+    <h2 id="lineage-title" class="mt-2 max-w-3xl text-h2">Five generations. You are next.</h2>
+    <p class="mt-3 max-w-2xl text-muted">
       In jiu-jitsu, who taught your teacher matters. Every technique taught in Lodi has been handed down, black belt to
       black belt, in a direct line.
     </p>
 
-    <ol class="mt-10 grid grid-cols-2 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+    <ol class="mt-(--space-head) grid grid-cols-2 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
       {
         lineage.map((link, i) => (
           <li>
             <BeltBar rank={link.belt} size="lg" />
             <div class="pr-4 pt-4">
               <p class="font-display text-2xl leading-none text-muted">{pad(i)}</p>
-              <h3 class="mt-2 text-2xl sm:text-3xl">{link.name}</h3>
+              <h3 class="mt-2 text-2xl sm:text-h3">{link.name}</h3>
               <p class="mt-2 text-sm text-muted">{link.note}</p>
             </div>
           </li>
@@ -37,7 +37,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
         <BeltBar rank={nextLink.belt} size="lg" />
         <div class="pt-4">
           <p class="font-display text-2xl leading-none text-brand-text">{pad(lineage.length)}</p>
-          <h3 class="mt-2 text-2xl sm:text-3xl">{nextLink.name}</h3>
+          <h3 class="mt-2 text-2xl sm:text-h3">{nextLink.name}</h3>
           <p class="mt-2 text-sm text-muted">{nextLink.note}.</p>
           <a href={cta.freeWeekHref} class="btn btn-primary mt-4 w-full px-3 text-sm whitespace-normal text-balance">{cta.freeWeek}</a>
         </div>

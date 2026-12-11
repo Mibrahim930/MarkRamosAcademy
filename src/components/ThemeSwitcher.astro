@@ -123,10 +123,10 @@ const classic = themes[0];
 </script>
 
 <style>
-  /* Just above the phone's "Free week / Call us" bar (64px plus its 2px top
-     border), the same gap the chat launcher keeps. */
+  /* Just above the phone's "Free week / Call us" bar (--mobile-bar-h plus its 2px
+     top border), the same gap the chat launcher keeps. */
   .ts-lift {
-    bottom: calc(66px + 0.5rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--mobile-bar-h) + 2px + 0.5rem + env(safe-area-inset-bottom, 0px));
   }
   @media (width >= 48rem) {
     .ts-lift {
