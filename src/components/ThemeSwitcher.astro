@@ -3,6 +3,11 @@
 // Remove this component (and its use in Base.astro) once a theme is chosen.
 // It sits bottom-left so it stays clear of the chat launcher in the bottom-right corner.
 // Deliberately black on white in every theme, so it never looks like part of the design.
+// Collapsed by default to a small square showing the current set's colours (the
+// owner asked for it to take the least space; 28px wide at 4px in, it fits in
+// the page gutter on desktop); the list of sets opens above it on click and closes on a
+// second click, Escape or a click outside. Choosing a set leaves the list open
+// so sets can be compared one after another.
 // Swatches are small controls: they do not move; hover outlines them in grey.
 import { themes } from '../data/site';
 
@@ -10,41 +15,63 @@ interface Props {
   liftOnMobile?: boolean;
 }
 const { liftOnMobile = false } = Astro.props;
+const classic = themes[0];
 ---
 
 <aside
-  class:list={[
-    'fixed left-3 z-(--z-preview) w-min border-2 border-black bg-white p-1.5 text-black shadow-[4px_4px_0_black] md:bottom-3 md:p-2',
-    liftOnMobile ? 'bottom-20' : 'bottom-3',
-  ]}
+  class:list={['ts-root fixed left-1 z-(--z-preview) text-black md:bottom-3', liftOnMobile ? 'ts-lift' : 'bottom-3']}
   aria-label="Preview color theme"
   data-theme-switcher
 >
-  <p class="mb-1 text-[10px] leading-snug font-semibold uppercase tracking-widest md:mb-1.5 md:text-[11px]">
-    Colors: <span data-theme-name>Black, Red & White</span>
-  </p>
-  <div class="flex gap-1 md:gap-1.5">
-    {
-      themes.map((theme, i) => (
-        <button
-          type="button"
-          data-theme-id={theme.id}
-          data-theme-label={theme.name}
-          aria-pressed="false"
-          aria-label={`Color set ${i + 1}: ${theme.name}`}
-          title={`${i + 1}. ${theme.name}`}
-          class="flex h-7 w-7 cursor-pointer overflow-hidden border-2 border-black p-0 [-webkit-tap-highlight-color:transparent] hover:outline-2 hover:outline-offset-1 hover:outline-neutral-400 aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-black md:h-11 md:w-11 md:aria-pressed:outline-3 md:aria-pressed:outline-offset-2"
-        >
-          {theme.swatches.map((colour) => <span class="h-full flex-1" style={`background:${colour}`} />)}
-        </button>
-      ))
-    }
+  <div
+    id="ts-panel"
+    class="absolute bottom-full left-0 mb-2 w-max border-2 border-black bg-white p-1.5 shadow-[4px_4px_0_black] md:p-2"
+    hidden
+    data-ts-panel
+  >
+    <p class="mb-1 text-[10px] leading-snug font-semibold uppercase tracking-widest md:mb-1.5 md:text-[11px]">
+      Colors: <span data-theme-name>{classic.name}</span>
+    </p>
+    <div class="flex gap-1 md:gap-1.5">
+      {
+        themes.map((theme, i) => (
+          <button
+            type="button"
+            data-theme-id={theme.id}
+            data-theme-label={theme.name}
+            aria-pressed="false"
+            aria-label={`Color set ${i + 1}: ${theme.name}`}
+            title={`${i + 1}. ${theme.name}`}
+            class="flex h-9 w-9 cursor-pointer overflow-hidden border-2 border-black p-0 [-webkit-tap-highlight-color:transparent] hover:outline-2 hover:outline-offset-1 hover:outline-neutral-400 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-black aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-black md:h-11 md:w-11 md:aria-pressed:outline-3 md:aria-pressed:outline-offset-2"
+          >
+            {theme.swatches.map((colour) => <span class="h-full flex-1" style={`background:${colour}`} />)}
+          </button>
+        ))
+      }
+    </div>
   </div>
+
+  <button
+    type="button"
+    class="ts-toggle flex h-7 w-7 cursor-pointer border-2 border-black bg-white p-0.5 [-webkit-tap-highlight-color:transparent]"
+    aria-expanded="false"
+    aria-controls="ts-panel"
+    aria-label={`Preview color theme: ${classic.name}`}
+    title="Preview color theme"
+    data-ts-toggle
+  >
+    <span class="flex h-full w-full overflow-hidden" aria-hidden="true" data-ts-chip>
+      {classic.swatches.map((colour) => <span class="h-full flex-1" style={`background:${colour}`} />)}
+    </span>
+  </button>
 </aside>
 
 <script>
   const root = document.querySelector<HTMLElement>('[data-theme-switcher]');
   if (root) {
+    const toggle = root.querySelector<HTMLButtonElement>('[data-ts-toggle]')!;
+    const panel = root.querySelector<HTMLElement>('[data-ts-panel]')!;
+    const chip = root.querySelector<HTMLElement>('[data-ts-chip]');
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-theme-id]')];
     const label = root.querySelector('[data-theme-name]');
     const sync = () => {
@@ -52,9 +79,33 @@ const { liftOnMobile = false } = Astro.props;
       for (const b of buttons) {
         const on = b.dataset.themeId === current;
         b.setAttribute('aria-pressed', String(on));
-        if (on && label) label.textContent = b.dataset.themeLabel ?? '';
+        if (!on) continue;
+        if (label) label.textContent = b.dataset.themeLabel ?? '';
+        // The collapsed button shows the current set's colours.
+        if (chip) chip.replaceChildren(...[...b.children].map((s) => s.cloneNode()));
+        toggle.setAttribute('aria-label', `Preview color theme: ${b.dataset.themeLabel ?? ''}`);
       }
     };
+    const setOpen = (open: boolean, returnFocus = false) => {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (!open && returnFocus) toggle.focus();
+    };
+    toggle.addEventListener('click', () => setOpen(panel.hidden));
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !panel.hidden) {
+        event.preventDefault();
+        setOpen(false, true);
+      }
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (!panel.hidden && !root.contains(event.target as Node)) setOpen(false);
+    });
+    // Tabbing out of the open list closes it too.
+    root.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget as Node | null;
+      if (next && !root.contains(next)) setOpen(false);
+    });
     for (const b of buttons) {
       b.addEventListener('click', () => {
         const id = b.dataset.themeId!;
@@ -72,12 +123,39 @@ const { liftOnMobile = false } = Astro.props;
 </script>
 
 <style>
+  /* Just above the phone's "Free week / Call us" bar (64px plus its 2px top
+     border), the same gap the chat launcher keeps. */
+  .ts-lift {
+    bottom: calc(66px + 0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  @media (width >= 48rem) {
+    .ts-lift {
+      bottom: 0.75rem;
+    }
+  }
   /* /free-week/ pins its Back / Continue bar to the bottom of a phone screen
      (data-pinned) on a page without the phone bar: lift over it, as the chat
      launcher does. */
   @media (width < 48rem) {
     :global(body:has([data-booking-bar][data-pinned])) [data-theme-switcher] {
-      bottom: calc(4rem + 0.75rem + env(safe-area-inset-bottom, 0px));
+      bottom: calc(4rem + 0.5rem + env(safe-area-inset-bottom, 0px));
     }
+  }
+  @media (hover: hover) {
+    .ts-toggle:hover {
+      outline: 2px solid #a3a3a3;
+      outline-offset: 1px;
+    }
+  }
+  .ts-toggle[aria-expanded='true'] {
+    outline: 2px solid black;
+    outline-offset: 1px;
+  }
+  /* Black ring with a white halo, so it shows over the dark hero and light
+     sections alike. */
+  .ts-toggle:focus-visible {
+    outline: 3px solid black;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px white;
   }
 </style>
