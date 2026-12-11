@@ -60,13 +60,13 @@ async function shot(page, y) {
   return page.screenshot({ type: 'jpeg', quality: 95 });
 }
 
-const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${fullW}x${fullH}`, '-framerate', String(FPS), '-i', '-',
-  '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${fullW}x${fullH}`, '-framerate', String(FPS), '-i', '-',
+  '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 const finished = new Promise((ok, fail) => ffmpeg.on('close', (code) => (code ? fail(new Error('ffmpeg exit ' + code)) : ok())));
 
 async function frame(y, repeat = 1) {
   const [left, right] = await Promise.all(SIDES.map((s) => shot(s.page, y)));
-  const picture = await sharp({ create: { width: fullW, height: fullH, channels: 3, background: '#000' } })
+  const picture = await sharp({ create: { width: fullW, height: fullH, channels: 4, background: '#000' } })
     .composite([{ input: bar, left: 0, top: 0 }, { input: left, left: 0, top: BAR }, { input: right, left: w + GAP, top: BAR }])
     .raw().toBuffer();
   for (let i = 0; i < repeat; i++) if (!ffmpeg.stdin.write(picture)) await new Promise((ok) => ffmpeg.stdin.once('drain', ok));
