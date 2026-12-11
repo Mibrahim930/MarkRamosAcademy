@@ -4,6 +4,19 @@
 to run out of usage. Nothing is on `main`, nothing is deployed, no Higgsfield credits were spent.
 Everything is on branch `claude/hopeful-shannon-5wfuuf`.
 
+## Latest (2026-12-11, about 13:00 UTC)
+
+- The belt fix round is done: `impl/guide.js` = `impl/guide-snap3.js` (shown to the owner as progress
+  video 3; all five gates pass). `src/lib/belt-untie.js` holds that same belt.
+- The page wiring is finished and checked in Chromium only (never on a real iPhone).
+- **Private preview:** https://web-interactive-production.up.railway.app/?intro=untie (service
+  `web-interactive`, pinned to commit `4f6868a` of this branch). The plain address there, and the
+  live preview `web`, still show the current intro. Nothing is on `main`.
+- Waiting for the owner's verdict on video 3 and the link. Known faults he was told about: the
+  opening knot is a rounded lump from about p 0.02 to 0.06; for a moment the plain tail is wholly
+  inside the ring; on a phone the freed end unrolls like a hook; the bar end moves little in the
+  middle; the tails are rigid in the drop.
+
 ## What the owner asked (2026-12-10)
 
 "Redo the belt intro in code using those skills, then send me a before and after comparison for me
