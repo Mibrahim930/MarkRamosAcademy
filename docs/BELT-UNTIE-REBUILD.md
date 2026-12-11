@@ -4,6 +4,16 @@
 to run out of usage. Nothing is on `main`, nothing is deployed, no Higgsfield credits were spent.
 Everything is on branch `claude/hopeful-shannon-5wfuuf`.
 
+## Do not put the new animation on the live site (owner, 2026-12-11)
+
+His words: "the new animation shouldn't be on the live site". On 2026-12-11 the lead misread "no i
+want the live site" as a request to deploy there and pinned `web` to this branch; the new belt was
+reachable at `/?intro=untie` on the live preview (the plain home page was unchanged) until it was put
+back. `web` is again pinned to `main` at `9a1bd5a`, checked. **Never deploy this branch to `web`.**
+The new belt is shown only on `web-interactive` and in videos until he says, in so many words, to
+put it on the live site. When he says "the live site" he means the address
+https://web-production-9284c9e4.up.railway.app as it is.
+
 ## Latest (2026-12-11, about 13:00 UTC)
 
 - The belt fix round is done: `impl/guide.js` = `impl/guide-snap3.js` (shown to the owner as progress
