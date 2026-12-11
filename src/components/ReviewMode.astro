@@ -3,10 +3,38 @@
 // browser that opened a page with ?review=<key>. A "Comment" button sits at
 // the left edge; press it, tap the spot you mean, type the note, save. Saved
 // notes show as numbered pins on the page they belong to. Remove before launch.
+//
+// The control folds away (the owner asked for it to collapse, 2026-12-11):
+// folded, it is a small yellow tab at the left edge, halfway down, clear of
+// the theme switcher (bottom left) and the phone's bottom bar, showing how
+// many notes this page has; the pins are hidden too so the page looks as a
+// visitor sees it. Unfolded, it shows "Comment" and the pins. The browser
+// remembers which (localStorage); the cookie that turns review mode on is
+// separate and unchanged.
 ---
 
 <div class="rvw" data-rvw>
-  <button type="button" class="rvw-add" data-rvw-add aria-pressed="false">Comment</button>
+  <div class="rvw-dock" data-rvw-dock>
+    <button
+      type="button"
+      class="rvw-toggle"
+      data-rvw-toggle
+      aria-expanded="true"
+      aria-controls="rvw-tools"
+      aria-label="Comment tools"
+    >
+      <svg class="rvw-icon rvw-icon-open" viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M4 5h16v11H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="miter" /></svg
+      >
+      <svg class="rvw-icon rvw-icon-close" viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" /></svg
+      >
+      <span class="rvw-count" data-rvw-count hidden></span>
+    </button>
+    <div id="rvw-tools" class="rvw-tools" data-rvw-tools>
+      <button type="button" class="rvw-add" data-rvw-add aria-pressed="false">Comment</button>
+    </div>
+  </div>
   <p class="rvw-tip" data-rvw-tip hidden>Tap the spot you mean</p>
   <div class="rvw-pins" data-rvw-pins></div>
   <form class="rvw-sheet" data-rvw-sheet hidden>
@@ -37,8 +65,12 @@
     var add = q('[data-rvw-add]'), tip = q('[data-rvw-tip]'), pins = q('[data-rvw-pins]');
     var sheet = q('[data-rvw-sheet]'), text = q('[data-rvw-text]'), on = q('[data-rvw-on]'), error = q('[data-rvw-error]');
     var view = q('[data-rvw-view]'), viewOn = q('[data-rvw-view-on]'), viewText = q('[data-rvw-view-text]');
+    var toggle = q('[data-rvw-toggle]'), tools = q('[data-rvw-tools]'), count = q('[data-rvw-count]');
     var path = location.pathname;
     var picking = false, pending = null, notes = [], open = null;
+    var FOLD_KEY = 'mra-review-folded';
+    var folded = false;
+    try { folded = localStorage.getItem(FOLD_KEY) === '1'; } catch (e) {}
 
     // What was tapped, in words: enough to find it again without the pin.
     function describe(el) {
@@ -52,7 +84,31 @@
 
     function docHeight() { return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight); }
 
+    // Folded: only the tab shows, with this page's note count; pins hidden.
+    function setFolded(value, remember) {
+      folded = value;
+      root.classList.toggle('rvw-folded', value);
+      toggle.setAttribute('aria-expanded', String(!value));
+      toggle.title = value ? 'Show comment tools and notes' : 'Hide comment tools and notes';
+      tools.hidden = value;
+      pins.hidden = value;
+      if (value) {
+        if (picking) setPicking(false);
+        view.hidden = true;
+      }
+      if (remember) {
+        try { localStorage.setItem(FOLD_KEY, value ? '1' : '0'); } catch (e) {}
+      }
+    }
+
+    function drawCount() {
+      count.textContent = notes.length ? String(notes.length) : '';
+      count.hidden = !notes.length;
+      toggle.setAttribute('aria-label', 'Comment tools' + (notes.length ? ', ' + notes.length + (notes.length === 1 ? ' note' : ' notes') + ' on this page' : ''));
+    }
+
     function drawPins() {
+      drawCount();
       pins.textContent = '';
       pins.style.height = docHeight() + 'px';
       notes.forEach(function (n, i) {
@@ -92,6 +148,12 @@
         credentials: 'same-origin',
       }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
     }
+
+    toggle.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      setFolded(!folded, true);
+    });
+    setFolded(folded, false);
 
     add.addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -158,13 +220,37 @@
 
 <style is:global>
   .rvw { font: 600 14px/1.4 system-ui, sans-serif; color: #111; }
-  .rvw-add {
+  .rvw-dock {
     position: fixed; left: 0; top: 42%; z-index: 95;
+    display: flex; align-items: stretch;
+    border: 2px solid #111; border-left: 0; background: #ffd60a;
+  }
+  .rvw-toggle {
+    position: relative; display: grid; place-items: center;
+    width: 40px; min-height: 48px; padding: 0;
+    border: 0; background: #ffd60a; color: #111; cursor: pointer;
+  }
+  .rvw-tools { display: flex; border-left: 2px solid #111; }
+  .rvw-tools[hidden] { display: none; }
+  .rvw-icon { width: 22px; height: 22px; }
+  .rvw-icon-open { display: none; }
+  .rvw-folded .rvw-icon-open { display: block; }
+  .rvw-folded .rvw-icon-close { display: none; }
+  .rvw-folded .rvw-toggle { width: 30px; min-height: 40px; }
+  .rvw-folded .rvw-icon { width: 18px; height: 18px; }
+  .rvw-folded .rvw-toggle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0; }
+  .rvw-count { font: 700 12px/1 system-ui, sans-serif; }
+  .rvw-count[hidden] { display: none; }
+  .rvw:not(.rvw-folded) .rvw-count { display: none; }
+  .rvw-add {
     min-height: 48px; padding: 0 14px;
-    border: 2px solid #111; border-left: 0; background: #ffd60a; color: #111;
+    border: 0; background: #ffd60a; color: #111;
     font: inherit; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
   }
   .rvw-add[aria-pressed='true'] { background: #111; color: #ffd60a; }
+  .rvw-toggle:focus-visible, .rvw-add:focus-visible { outline: 3px solid #111; outline-offset: 2px; }
+  .rvw-toggle:hover, .rvw-add:hover:not([aria-pressed='true']) { background: #ffe45c; }
+  .rvw-pins[hidden] { display: none; }
   .rvw-tip {
     position: fixed; left: 50%; top: 12px; z-index: 95; transform: translateX(-50%); margin: 0;
     padding: 8px 14px; background: #111; color: #ffd60a; white-space: nowrap; pointer-events: none;
