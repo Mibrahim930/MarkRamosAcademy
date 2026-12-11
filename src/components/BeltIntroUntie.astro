@@ -379,6 +379,10 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
           var tween = null;
           var trigger = null;
           var giveUp = 0;
+          var later = 0; // timer: hand the scroll to ScrollTrigger after a restore
+          // ScrollTrigger is switched off while the visitor is well below the
+          // intro (see rest()).
+          var asleep = false;
           // A reload or a return through history restores the scroll position
           // just after load; that jump is shown as it is, not played through.
           var navType = (performance.getEntriesByType('navigation')[0] || {}).type;
@@ -498,6 +502,48 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
             sync();
           }
 
+          // Stop following the scroll with ScrollTrigger. For as long as it is
+          // switched on, ScrollTrigger asks for every animation frame and runs
+          // a timer four times a second, whether or not anything moves
+          // (BeltIntro asks for frames only while the drawing is catching
+          // up). Nothing else on the site uses it, so with our trigger gone it
+          // is switched off altogether.
+          function rest() {
+            try {
+              // The trigger takes its catching-up tween with it.
+              if (trigger) trigger.kill();
+              if (tween) tween.kill();
+              trigger = tween = null;
+              var ST = window.ScrollTrigger;
+              if (ST && !ST.getAll().length) ST.disable();
+            } catch (e) {}
+          }
+          // The intro is over and the visitor is reading the page a screen
+          // and more below it, which is most of a visit: ScrollTrigger is
+          // switched off there (sleepAt), and on again a screen before the
+          // scroll comes back to the intro (wakeAt), so it is already
+          // smoothing when the jacket starts to close.
+          function wakeAt() {
+            return start + distance + window.innerHeight;
+          }
+          function sleepAt() {
+            return start + distance + window.innerHeight * 1.5;
+          }
+          function sleep() {
+            asleep = true;
+            rest();
+          }
+          function wake() {
+            if (!asleep || ended) return;
+            asleep = false;
+            try {
+              window.ScrollTrigger.enable();
+              follow();
+            } catch (e) {
+              fail();
+            }
+          }
+
           // Put the intro away for the rest of this page view: hide the
           // curtain and take out the scroll length it added, without moving
           // what is on screen. `remember` marks the history entry, so a
@@ -506,22 +552,13 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
             if (ended) return;
             ended = true;
             clearTimeout(giveUp);
+            clearTimeout(later);
             window.removeEventListener('scroll', onScroll);
             window.removeEventListener('resize', onResize);
             window.removeEventListener('load', onResize);
-            window.removeEventListener('hashchange', endNow);
+            window.removeEventListener('hashchange', onHash);
             document.removeEventListener('keydown', onKey);
-            try {
-              // The trigger takes its catching-up tween with it.
-              if (trigger) trigger.kill();
-              if (tween) tween.kill();
-              trigger = tween = null;
-              // Nothing else on the site uses ScrollTrigger: with no trigger
-              // left, its scroll listeners and timer are switched off too.
-              // (ScrollTrigger.enable() switches them back on.)
-              var ST = window.ScrollTrigger;
-              if (ST && !ST.getAll().length) ST.disable();
-            } catch (e) {}
+            rest();
             stage.setAttribute('data-bxi-done', '');
             uncover();
             try {
@@ -547,21 +584,43 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
           }
 
           function onScroll() {
+            if (asleep) {
+              if (window.scrollY < wakeAt()) wake();
+              return;
+            }
+            // Before ScrollTrigger has the scroll (it is still on its way, or
+            // the browser is putting a scroll position back): straight to
+            // where the page is.
             if (!trigger) return first();
-            // A restored scroll position, or far down the page: no catching
-            // up to play.
+            // Far down the page: no catching up to play.
             var far = window.scrollY - (start + distance) > window.innerHeight;
-            if ((restoring && performance.now() < 1500) || (far && !open)) jump();
+            if (far && !open) jump();
+            if (open && window.scrollY > sleepAt()) sleep();
           }
 
           function onResize() {
             measure();
+            if (asleep) return onScroll();
             if (!trigger) return first();
             // The scroll range may have changed with the screen. (Not when a
             // phone's address bar slides away: a refresh in the middle of a
             // scroll would cut the smoothing short.)
             if (Math.ceil(reach()) !== range) trigger.refresh();
             sync(true);
+          }
+
+          // A link to a section of the page, such as "Skip to content".
+          function onHash() {
+            endNow();
+            // The browser set off for the section while the page still had
+            // the intro's scroll length in it, and where scrolling is
+            // animated it is still on its way to where the section was:
+            // send it to where the section is now.
+            try {
+              var id = decodeURIComponent(location.hash.slice(1));
+              var target = id && document.getElementById(id);
+              if (target) target.scrollIntoView();
+            } catch (e) {}
           }
 
           function onKey(event) {
@@ -590,7 +649,7 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
           // drawn as soon as GSAP and the drawing are here; the scroll is
           // handed to ScrollTrigger when that is.
           function begin() {
-            if (ended || trigger) return;
+            if (ended || trigger || asleep) return;
             try {
               var gsap = window.gsap;
               var ST = window.ScrollTrigger;
@@ -613,43 +672,53 @@ const hint = Astro.url.searchParams.get('intro') !== '0';
               // On a reload or a return through history the browser puts
               // the scroll position back while the page loads, and gives up
               // if a script sets one first, which ScrollTrigger does when it
-              // measures. Until the page has loaded, first() shows where the
-              // page is.
-              if (restoring && !loaded) return;
+              // measures. Where scrolling is animated it also takes its time
+              // getting there. Until the page has loaded and that is over
+              // (1.5 s, as in BeltIntro), first() shows where the page is,
+              // with no smoothing.
+              if (restoring && (!loaded || performance.now() < 1500)) {
+                if (loaded && !later) later = setTimeout(begin, Math.max(20, 1520 - performance.now()));
+                return;
+              }
               gsap.registerPlugin(ST);
-              // A phone's address bar sliding away is a resize too. The scroll
-              // range here is in lvh and does not change with it, so
-              // ScrollTrigger need not measure again in the middle of a
-              // scroll; a real change of size is handled in onResize.
-              ST.config({ ignoreMobileResize: true });
-              // ScrollTrigger follows the scroll position from the top of the
-              // page to where the intro is complete (reach(), as in
-              // BeltIntro), and its numeric scrub does the smoothing.
-              tween = gsap.to(state, { at: 1, duration: 1, ease: 'none', paused: true, onUpdate: sync });
-              trigger = ST.create({
-                animation: tween,
-                start: 0,
-                end: function () {
-                  return (range = Math.ceil(reach()));
-                },
-                scrub: SCRUB,
-                // A refresh moves the tween without telling it.
-                onRefresh: function () {
-                  sync();
-                },
-              });
-              // Wherever the page is, with nothing to play.
-              jump();
+              follow();
             } catch (e) {
               fail();
             }
           }
 
+          // Hand the scroll to ScrollTrigger: it follows the scroll position
+          // from the top of the page to where the intro is complete (reach(),
+          // as in BeltIntro), and its numeric scrub does the smoothing.
+          function follow() {
+            if (ended || trigger) return;
+            // Already well below the intro: not until the scroll comes back.
+            if (window.scrollY > sleepAt()) {
+              first();
+              if (open) return sleep();
+            }
+            state.at = 0;
+            tween = window.gsap.to(state, { at: 1, duration: 1, ease: 'none', paused: true, onUpdate: sync });
+            trigger = window.ScrollTrigger.create({
+              animation: tween,
+              start: 0,
+              end: function () {
+                return (range = Math.ceil(reach()));
+              },
+              scrub: SCRUB,
+              // A refresh moves the tween without telling it.
+              onRefresh: function () {
+                sync();
+              },
+            });
+            // Wherever the page is, with nothing to play.
+            jump();
+          }
+
           window.addEventListener('scroll', onScroll, { passive: true });
           window.addEventListener('resize', onResize);
           window.addEventListener('load', onResize);
-          // A link to a section of the page, such as "Skip to content".
-          window.addEventListener('hashchange', endNow);
+          window.addEventListener('hashchange', onHash);
           document.addEventListener('keydown', onKey);
           if (skip) {
             skip.addEventListener('click', function () {

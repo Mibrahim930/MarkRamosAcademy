@@ -222,8 +222,17 @@ const scenarios = {
       const end = await P.reach();
       const cdp = await P.ctx.newCDPSession(P.page);
       const gesture = async (dy) => {
-        if (vp.touch) await cdp.send('Input.synthesizeScrollGesture', { x: vp.w / 2, y: vp.h / 2, yDistance: -dy, speed: 1400, gestureSourceType: 'touch' });
-        else { await P.page.mouse.move(vp.w / 2, vp.h / 2); for (let i = 0; i < Math.abs(dy) / 100; i++) { await P.page.mouse.wheel(0, Math.sign(dy) * 100); await sleep(70); } }
+        // Finger flicks of about 500px each, as touch events (Input.synthesizeScrollGesture does not
+        // move this page in headless Chromium).
+        if (vp.touch) {
+          const x = vp.w / 2, y0 = dy > 0 ? vp.h - 140 : 150, step = Math.sign(dy) * 550;
+          for (let n = 0; n < Math.ceil(Math.abs(dy) / 500); n++) {
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0 }] });
+            for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - (step * i) / 6 }] }); await sleep(20); }
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await sleep(250);
+          }
+        } else { await P.page.mouse.move(vp.w / 2, vp.h / 2); for (let i = 0; i < Math.abs(dy) / 100; i++) { await P.page.mouse.wheel(0, Math.sign(dy) * 100); await sleep(70); } }
       };
       await sleep(800); // past ScrollTrigger's first half second, when it does not smooth
       await P.page.evaluate('window.__record()');
@@ -238,8 +247,12 @@ const scenarios = {
       out[which] = { down, afterDown, up, afterUp: await P.state(), errors: P.log.errors };
       await P.close();
     }
-    report(vp.name, 'after scrolling down by gesture', out.prod.afterDown, out.next.afterDown);
-    report(vp.name, 'after scrolling back up by gesture', out.prod.afterUp, out.next.afterUp);
+    // A gesture does not land on the same spot twice, and the two intros need not be the same
+    // length: what must agree is whether the curtain is there.
+    const seen = (s) => ({ on: s.on, curtainUp: s.curtainUp, done: s.done, covered: s.covered });
+    report(vp.name, 'after scrolling down by gesture', seen(out.prod.afterDown), seen(out.next.afterDown));
+    report(vp.name, 'after scrolling back up by gesture', seen(out.prod.afterUp), seen(out.next.afterUp));
+    report(vp.name, 'where the gestures ended', [out.prod.afterDown.at, out.prod.afterUp.at], [out.next.afterDown.at, out.next.afterUp.at], true);
     report(vp.name, 'motion on the way down', out.prod.down, out.next.down, true);
     report(vp.name, 'motion on the way up', out.prod.up, out.next.up, true);
     report(vp.name, 'errors during the gesture', out.prod.errors, out.next.errors);
@@ -275,13 +288,13 @@ const scenarios = {
         await sleep(300); await P.settle();
         const after = await P.state();
         out[which] = { before: { at: before.at, heroTop: before.heroTop }, after, heroMovedBy: after.heroTop - before.heroTop, pageShorterByMoreThanTheIntro: before.pageHeightWithoutIntro - after.pageHeightWithoutIntro,
-          gsapLeft: await P.page.evaluate(() => (window.ScrollTrigger ? { triggers: window.ScrollTrigger.getAll().length, tweens: window.gsap.globalTimeline.getChildren(true, true, true).length } : null)), errors: P.log.errors };
+          gsapLeft: await P.page.evaluate(() => (window.ScrollTrigger ? { triggers: window.ScrollTrigger.getAll().length, tweens: window.gsap.globalTimeline.getChildren(false, true, true).filter((c) => !c.paused()).length } : null)), errors: P.log.errors };
         if (which === 'next') out.gsapLeft = out[which].gsapLeft;
         delete out[which].gsapLeft;
         await P.close();
       }
       report(vp.name, `${key} at ${Math.round(where * 100)}% of the intro`, out.prod, out.next);
-      if (out.gsapLeft) report(vp.name, `${key} at ${Math.round(where * 100)}%: ScrollTriggers and tweens left running (new page only)`, { triggers: 0, tweens: 0 }, where > 1 && key === 'Escape' ? { triggers: 0, tweens: 0 } : out.gsapLeft, where > 1 && key === 'Escape');
+      if (out.gsapLeft) report(vp.name, `${key} at ${Math.round(where * 100)}%: ScrollTriggers and unpaused animations left (new page only; the belt's own paused timeline stays)`, { triggers: 0, tweens: 0 }, where > 1 && key === 'Escape' ? { triggers: 0, tweens: 0 } : out.gsapLeft, where > 1 && key === 'Escape');
     }
     // Put away, the page comes back without the intro on reload.
     const out = {};

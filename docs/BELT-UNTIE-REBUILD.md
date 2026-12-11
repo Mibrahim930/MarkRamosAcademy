@@ -34,12 +34,24 @@ start of the knot needs to stay the same. Don't push anything to main until I ap
   looks worse.
 - `impl/poses.js`, `rope.js`, `layers.js`: three other approaches, abandoned early and unfinished.
   Delete them before any merge.
-- Page side, **unfinished and unreviewed**: `src/components/BeltIntroUntie.astro`,
-  `src/lib/belt-untie.js` (stand-in copy of production's renderer), a switch in
-  `src/pages/index.astro` and `src/server/config.ts` (`/?intro=untie`, `BELT_INTRO_STYLE=untie`),
-  `scripts/belt-lab/check-page.mjs` and `record-page.mjs`. Two agents worked on it and both were cut
-  off before reporting. It must be checked against production's `BeltIntro.astro` behaviour by
-  behaviour before it is shown or deployed. The default home page must stay unchanged.
+- Page side, **finished and checked in Chromium (2026-12-11), not yet reviewed by a second pair of
+  eyes or tried on a real iPhone**: `src/components/BeltIntroUntie.astro` (BeltIntro's page logic
+  with the drawing taken from `src/lib/belt-untie.js` through the lab's contract, and the scroll
+  followed by GSAP ScrollTrigger, scrub 0.6), the switch in `src/pages/index.astro` and
+  `src/server/config.ts` (`/?intro=untie`, `BELT_INTRO_STYLE=untie`; the page gives it 280 lvh of
+  scroll against production's 150). `src/lib/belt-untie.js` holds a copy of `impl/guide-snap2.js`:
+  to switch belts, replace its content with the chosen lab file. `scripts/belt-lab/check-page.mjs`
+  compares the built page with production behaviour by behaviour (`--length 150` with the
+  stand-in `impl/before.js` copied in gives a pixel comparison); `record-page.mjs` films both
+  (`belt-intro-page-compare.mp4` in the repo root). Without the switch the home page's HTML is
+  the same as at commit 47ba42d.
+  Known differences from production, all on the new page only: the first belt frame waits for two
+  cached files (GSAP and the drawing), so a first visit shows plain cloth a little longer; an
+  arrival on `/#section` fetches those two files without using them; ScrollTrigger asks for every
+  animation frame while the visitor is in or near the intro (it is switched off a screen and a
+  half below it and when the intro is put away); a jump straight from far down the page to the
+  top shows the closed jacket at once instead of playing it shut; `location.hash = '#reviews'`
+  while the intro is up lands on the section (production lands a screen and a half below it).
 - GSAP 3.15.1 was added to `package.json`.
 
 ## What is left
