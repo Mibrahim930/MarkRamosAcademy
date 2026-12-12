@@ -62,12 +62,14 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   <div class="vxh-content wrap">
     <p class="vxh-eyebrow eyebrow">{eyebrow}</p>
     <Heading id={headingId} class="vxh-title">{title}</Heading>
-    <p class="vxh-lede">{lede}</p>
-    <div class="vxh-actions">
-      <a class="btn vxh-btn-primary" href={cta.freeWeekHref}>{cta.freeWeek}</a>
-      <a class="btn vxh-btn-outline" href="/schedule/">See the schedule</a>
+    {lede && <p class="vxh-lede">{lede}</p>}
+    <div class="vxh-foot">
+      <div class="vxh-actions">
+        <a class="btn vxh-btn-primary" href={cta.freeWeekHref}>{cta.freeWeek}</a>
+        <a class="btn vxh-btn-outline" href="/schedule/">See the schedule</a>
+      </div>
+      <slot />
     </div>
-    <slot />
   </div>
 </section>
 
@@ -78,7 +80,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     position: relative;
     isolation: isolate;
     display: flex;
-    align-items: flex-end;
+    align-items: stretch;
     /* The hero and the values strip under it fill the first screen below
        the header; on phones the hero ends at the "Free week / Call us" bar. */
     min-height: 85vh;
@@ -120,18 +122,31 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       rgb(0 0 0 / 0.25);
   }
 
+  /* The owner's layout: the line of disciplines and the headline at the very
+     top of the footage, the buttons and the reviews line at the bottom (on
+     wide screens in the lower right corner), the footage open in between. */
   .vxh-content {
     position: relative;
-    padding-top: clamp(1.5rem, 5svh, 6rem);
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding-top: clamp(0.75rem, 2.5svh, 2rem);
     padding-bottom: clamp(1.5rem, 6svh, 4rem);
   }
 
-  .vxh-eyebrow { color: var(--vxh-ink); margin: 0 0 clamp(0.5rem, 1.5svh, 1rem); }
+  /* One straight line at any width. */
+  .vxh-eyebrow {
+    color: var(--vxh-ink);
+    margin: 0 0 clamp(0.5rem, 1.5svh, 1rem);
+    white-space: nowrap;
+    font-size: min(0.8125rem, 3.05vw);
+    letter-spacing: 0.14em;
+  }
 
   .vxh-title {
     margin: 0;
     max-width: 12ch;
-    font-size: var(--text-hero);
+    font-size: min(calc(var(--text-hero) * 1.45), 19.5svh);
     line-height: 0.9;
     letter-spacing: 0;
     overflow-wrap: break-word;
@@ -146,11 +161,24 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     color: var(--vxh-ink);
   }
 
+  .vxh-foot {
+    margin-top: auto;
+    padding-top: clamp(1rem, 3.5svh, 2rem);
+  }
   .vxh-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: clamp(1rem, 3.5svh, 2rem);
+  }
+  @media (width >= 48rem) {
+    .vxh-foot {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      /* Clear of the chat button, which sits in that corner. */
+      padding-right: 4.75rem;
+    }
+    .vxh-actions { justify-content: flex-end; }
   }
 
   /* Buttons rise onto a white block here (the page ink would vanish on
