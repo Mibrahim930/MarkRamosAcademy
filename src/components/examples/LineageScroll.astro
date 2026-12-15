@@ -99,8 +99,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 <style>
   .lxs {
     overflow-x: clip;
-    /* Belt progress, 0 to 1. Defaults to fully drawn. */
-    --lxs-p: 1;
   }
   .lxs-end {
     display: block;
@@ -185,13 +183,13 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs[data-lxs-on] .lxs-hint {
     display: block;
   }
-  /* Scroll length: 55% of a screen per person (plus one screen for the
-     pinned stage itself). Long enough that one wheel step or flick never
-     skips a person, short enough that six people are not six screens. */
+  /* Scroll length: 75% of a screen per person (plus one screen for the
+     pinned stage itself). Long enough that the belt ties at an easy pace and
+     one wheel step or flick never skips a person. */
   .lxs[data-lxs-on] .lxs-track {
     position: relative;
-    height: calc(var(--lxs-n) * 55vh + 100vh);
-    height: calc(var(--lxs-n) * 55svh + 100svh);
+    height: calc(var(--lxs-n) * 75vh + 100vh);
+    height: calc(var(--lxs-n) * 75svh + 100svh);
   }
   .lxs[data-lxs-on] .lxs-stage {
     position: sticky;
@@ -273,8 +271,10 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     inset: 0;
     background: var(--belt-black);
     transform-origin: left center;
-    /* Each link draws during the first 70% of its own step */
-    transform: scaleX(clamp(0, calc((var(--lxs-p) * var(--lxs-n) - var(--lxs-i)) * 1.4), 1));
+    /* Fully drawn unless the script is tying it: it writes each link's
+       scale itself (the first 70% of that link's step), so a scroll frame
+       changes six transforms and no styles are recalculated for the rest. */
+    transform: scaleX(1);
     will-change: transform;
   }
   .lxs-seg-fill-white {
@@ -318,10 +318,10 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs[data-lxs-on] .lxs-item {
     grid-area: 1 / 1;
     opacity: 0;
-    transform: translateY(1.5rem);
+    transform: translateY(0.75rem);
     transition:
-      opacity var(--dur-slow) var(--ease-out),
-      transform var(--dur-slow) var(--ease-out);
+      opacity 0.5s var(--ease-out),
+      transform 0.5s var(--ease-out);
     pointer-events: none;
   }
   .lxs[data-lxs-on] .lxs-item[data-lxs-active] {
@@ -371,10 +371,27 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     const n = items.length;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+    const stage = root.querySelector<HTMLElement>('.lxs-stage');
+    const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
+    const fills = segs.map((el) => el.querySelector<HTMLElement>('.lxs-seg-fill'));
+
     let enabled = false;
     let listening = false;
-    let ticking = false;
+    let frame = 0;
     let active = -1;
+    // How far the stage stays pinned. Measured on load and on resize, never
+    // while scrolling, and from the stage's own height (svh), not the
+    // window's: a phone's address bar sliding away must not move the belt.
+    let total = 1;
+    let shown = -1; // progress on screen, eased toward the scroll position
+    let last = 0;
+    const scales: string[] = [];
+
+    const measure = () => {
+      total = Math.max(1, track.offsetHeight - (stage ? stage.offsetHeight : window.innerHeight));
+    };
+    // One read per frame, before anything is written: no layout thrash.
+    const target = () => clamp(-track.getBoundingClientRect().top / total, 0, 1);
 
     const setActive = (i: number) => {
       if (i === active) return;
@@ -391,21 +408,41 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       if (next) next.disabled = i >= n - 1;
     };
 
-    const update = () => {
-      ticking = false;
+    const paint = (p: number) => {
+      const x = p * n;
+      fills.forEach((el, i) => {
+        if (!el) return;
+        const v = 'scaleX(' + clamp((x - i) * 1.4, 0, 1).toFixed(4) + ')';
+        if (scales[i] !== v) {
+          scales[i] = v;
+          el.style.transform = v;
+        }
+      });
+      // The person changes a little past the line between two links, so
+      // resting on the line never flickers between two people.
+      if (active < 0) setActive(clamp(Math.floor(x), 0, n - 1));
+      else if (x >= active + 1.06 || x < active - 0.06) setActive(clamp(Math.floor(x), 0, n - 1));
+    };
+
+    // The scroll position is followed with a short ease, so wheel steps and
+    // flicks tie the belt as one even motion instead of in jumps.
+    const tick = (now: number) => {
+      frame = 0;
       if (!enabled) return;
-      // Read once, then write: no layout thrash.
-      const r = track.getBoundingClientRect();
-      const total = Math.max(1, r.height - window.innerHeight);
-      const p = clamp(-r.top / total, 0, 1);
-      root.style.setProperty('--lxs-p', p.toFixed(4));
-      setActive(Math.min(n - 1, Math.floor(p * n)));
+      const goal = target();
+      if (shown < 0) shown = goal;
+      else {
+        const dt = Math.min(64, Math.max(1, now - last));
+        shown += (goal - shown) * (1 - Math.exp(-dt / 130));
+        if (Math.abs(goal - shown) < 0.0004) shown = goal;
+      }
+      last = now;
+      paint(shown);
+      if (shown !== goal) schedule();
     };
 
     const schedule = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(update);
+      if (!frame) frame = requestAnimationFrame(tick);
     };
 
     const listen = (on: boolean) => {
@@ -413,11 +450,9 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       listening = on;
       if (on) {
         window.addEventListener('scroll', schedule, { passive: true });
-        window.addEventListener('resize', schedule, { passive: true });
         schedule();
       } else {
         window.removeEventListener('scroll', schedule);
-        window.removeEventListener('resize', schedule);
       }
     };
 
@@ -428,15 +463,15 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     });
 
     const scrollToStep = (i: number, smooth: boolean) => {
-      const r = track.getBoundingClientRect();
-      const total = Math.max(1, r.height - window.innerHeight);
-      const top = window.scrollY + r.top + ((i + 0.5) / n) * total;
+      const top = window.scrollY + track.getBoundingClientRect().top + ((i + 0.5) / n) * total;
       window.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
     };
 
     const enable = () => {
       enabled = true;
       root.setAttribute('data-lxs-on', '');
+      measure();
+      shown = -1;
       setActive(0);
       io.observe(track);
     };
@@ -446,7 +481,10 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       io.disconnect();
       listen(false);
       root.removeAttribute('data-lxs-on');
-      root.style.removeProperty('--lxs-p');
+      fills.forEach((el, i) => {
+        if (el) el.style.transform = '';
+        scales[i] = '';
+      });
       items.forEach((el) => el.removeAttribute('data-lxs-active'));
       segs.forEach((el) => el.removeAttribute('data-lxs-current'));
       active = -1;
@@ -455,8 +493,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     // The pinned stage is only used when the tallest person fits between the
     // sticky header and the bottom of the screen; otherwise content would be
     // clipped with no way to scroll to it.
-    const stage = root.querySelector<HTMLElement>('.lxs-stage');
-    const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
     const fits = () => {
       if (!stage || !inner) return false;
       const cs = getComputedStyle(stage);
@@ -473,13 +509,25 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       if (!fits()) disable();
     };
 
+    // A phone fires resize every time its address bar slides in or out. That
+    // changes nothing here (the stage is sized in svh), and re-deciding the
+    // layout then made the section jump, so only a change of width (a real
+    // resize or a rotation) re-decides it. Positions are re-measured either way.
     let resizeQueued = false;
+    let lastWidth = window.innerWidth;
     const onResize = () => {
       if (resizeQueued) return;
       resizeQueued = true;
       requestAnimationFrame(() => {
         resizeQueued = false;
-        evaluate();
+        if (window.innerWidth !== lastWidth) {
+          lastWidth = window.innerWidth;
+          evaluate();
+        }
+        if (enabled) {
+          measure();
+          schedule();
+        }
       });
     };
 
@@ -502,7 +550,21 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     window.addEventListener('resize', onResize, { passive: true });
     evaluate();
     // Display fonts change the heights; check again once they are in.
-    document.fonts?.ready.then(evaluate);
+    document.fonts?.ready.then(() => {
+      evaluate();
+      if (enabled) {
+        measure();
+        schedule();
+      }
+    });
+    // Anything above that changes height later (images, the intro's scroll
+    // length being removed) moves the track: measure again once loaded.
+    window.addEventListener('load', () => {
+      if (enabled) {
+        measure();
+        schedule();
+      }
+    });
   }
 
   document.querySelectorAll<HTMLElement>('[data-lxs-root]').forEach(initLineageScroll);

@@ -57,6 +57,11 @@ const { enabled = true } = Astro.props;
       </div>
 
       <div class="bxi-stage" data-bxi-stage>
+        {/* Three layers, back to front: the under panel, the top lapel, the belt.
+            The two jacket panels are moved by CSS transforms (the compositor),
+            so opening the jacket does not redraw them. */}
+        <svg class="bxi-svg bxi-panel" data-bxi-under aria-hidden="true" focusable="false" />
+        <svg class="bxi-svg bxi-panel" data-bxi-over aria-hidden="true" focusable="false" />
         <svg class="bxi-svg" data-bxi-svg aria-hidden="true" focusable="false" />
         <div class="bxi-patch" data-bxi-patch aria-hidden="true">
           <Logo label="" />
@@ -98,7 +103,9 @@ const { enabled = true } = Astro.props;
           var stage = document.querySelector('[data-bxi-stage]');
           var track = document.querySelector('[data-bxi-track]');
           var svg = stage && stage.querySelector('[data-bxi-svg]');
-          if (!stage || !track || !svg) return abort();
+          var underSvg = stage && stage.querySelector('[data-bxi-under]');
+          var overSvg = stage && stage.querySelector('[data-bxi-over]');
+          if (!stage || !track || !svg || !underSvg || !overSvg) return abort();
           var patch = stage.querySelector('[data-bxi-patch]');
           var hint = stage.querySelector('[data-bxi-hint]');
           var skip = stage.querySelector('[data-bxi-skip]');
@@ -139,15 +146,17 @@ const { enabled = true } = Astro.props;
 
               // The jacket: the under panel, then the top lapel (the wearer's left side,
               // which closes over the right) with the shadow it casts.
-              const under = el('g', {});
+              const under = el('g', {}, underSvg);
               const underFill = el('path', { fill: GI, class: 'bxi-cloth' }, under);
               const underCollar = el('path', { fill: GI_COLLAR }, under);
               const underWeave = el('path', { fill: 'url(#bxi-weave)' }, under);
               const underStitch = [0, 1, 2, 3].map(() => el('path', { fill: 'none', stroke: GI_STITCH, 'stroke-width': 1.5 }, under));
-              const seamG = el('g', {}, under);
+              // The lapel's shadow is drawn in the lapel's own layer, behind the lapel,
+              // so it travels with it and falls on the under panel.
+              const seamG = el('g', {}, overSvg);
               const seamShadow = [0, 1, 2].map(() => el('path', { fill: 'none', stroke: '#1a1408', 'stroke-linejoin': 'round' }, seamG));
 
-              const over = el('g', {});
+              const over = el('g', {}, overSvg);
               const overFill = el('path', { fill: GI, class: 'bxi-cloth' }, over);
               const collar = el('path', { fill: GI_COLLAR }, over);
               const overWeave = el('path', { fill: 'url(#bxi-weave)' }, over);
@@ -439,6 +448,8 @@ const { enabled = true } = Astro.props;
 
               function render(W, H, p) {
                 set(svg, 'viewBox', '0 0 ' + W + ' ' + H);
+                set(underSvg, 'viewBox', '0 0 ' + W + ' ' + H);
+                set(overSvg, 'viewBox', '0 0 ' + W + ' ' + H);
                 const t = Math.round(clamp(Math.min(W, H) * 0.085, 44, 86));
                 const kx = W / 2;
                 // Room is kept under the tails for the scroll hint; on a short screen the
@@ -499,9 +510,9 @@ const { enabled = true } = Astro.props;
                 const overX = open * (W - xb + 24);
                 const underX = -open * (xu + 24);
                 set(seamG, 'opacity', f(1 - seg(p, 0.62, 0.67)));
-                set(seamG, 'transform', `translate(${f(overX - underX)} 0)`);
-                set(over, 'transform', `translate(${f(overX)} 0)`);
-                set(under, 'transform', `translate(${f(underX)} 0)`);
+                const ot = 'translate3d(' + f(overX) + 'px,0,0)', ut = 'translate3d(' + f(underX) + 'px,0,0)';
+                if (overSvg.__bxiT !== ot) { overSvg.__bxiT = ot; overSvg.style.transform = ot; }
+                if (underSvg.__bxiT !== ut) { underSvg.__bxiT = ut; underSvg.style.transform = ut; }
 
                 const r = 0.5 * t;
                 const deg = (d) => rad(d);
@@ -704,8 +715,12 @@ const { enabled = true } = Astro.props;
             // underneath; the cloth itself still takes them (.bxi-cloth).
             stage.style.pointerEvents = p > 0.66 ? 'none' : '';
             // The video plays only while some of the hero can be seen.
-            if (p > 0.2) uncover();
-            else if (p < 0.08) cover();
+            // The video starts just before the jacket begins to open (0.62), not
+            // while the belt is still being drawn over it: nothing of the hero
+            // can be seen until then, and a phone should not decode video and
+            // draw the belt at once.
+            if (p > 0.56) uncover();
+            else if (p < 0.46) cover();
             stage.setAttribute('data-bxi-drawn', '');
           }
 
@@ -861,6 +876,7 @@ const { enabled = true } = Astro.props;
   /* The drawing is laid out in the smallest screen height, so nothing in it
      moves when a phone's address bar slides away; the stage is the largest,
      so the curtain still reaches the bottom when it has. */
+  .bxi-panel { will-change: transform; }
   .bxi-svg {
     position: absolute;
     top: 0;
