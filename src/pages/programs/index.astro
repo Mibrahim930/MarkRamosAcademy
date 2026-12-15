@@ -2,7 +2,7 @@
 // The five programs as alternating photo / text rows. Each row is one
 // pressable card that goes to the program page (stretched link on the title);
 // programs with classes on the timetable also get a "Class times" button that
-// opens the schedule filtered to them. Judo and Competition have no set times,
+// opens the schedule filtered to them. Judo & Wrestling and Competition have no set times,
 // so they get no such button rather than a link to an unfiltered week.
 //
 // The photo covers a box as tall as the text column (from md), so every row
@@ -23,8 +23,8 @@ const hasClasses = (slug: string) => classes.some((c) => c.program === slug);
 ---
 
 <Base
-  title={`Jiu-Jitsu, No-Gi and Judo Programs | ${site.name}`}
-  description="Adult and kids Brazilian Jiu-Jitsu, No-Gi grappling, Judo and competition training in Lodi, NJ. Every program starts with a free week."
+  title={`Jiu-Jitsu, No-Gi, Judo and Wrestling Programs | ${site.name}`}
+  description="Adult and kids Brazilian Jiu-Jitsu, No-Gi grappling, Judo, Wrestling and competition training in Lodi, NJ. Every program starts with a free week."
   breadcrumbs={[{ name: 'Programs', path: '/programs/' }]}
 >
   <PageHero

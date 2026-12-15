@@ -1,6 +1,6 @@
 # Mark Ramos Academy website
 
-The public website for Mark Ramos Academy, a Brazilian Jiu-Jitsu, No-Gi and Judo academy at 79 S Main St, Lodi, NJ. It replaces the old Wix site at markramosacademy.com and adds online free-week booking with confirmation emails, reminders and a small staff admin area.
+The public website for Mark Ramos Academy, a Brazilian Jiu-Jitsu, No-Gi, Judo and Wrestling academy at 79 S Main St, Lodi, NJ. It replaces the old Wix site at markramosacademy.com and adds online free-week booking with confirmation emails, reminders and a small staff admin area.
 
 Owner-facing launch steps are in [docs/LAUNCH.md](docs/LAUNCH.md).
 

@@ -84,18 +84,19 @@ export const programs: Program[] = [
   },
   {
     slug: 'judo',
-    name: 'Judo',
-    short: 'Throws, trips and takedowns from a Judo black belt.',
+    name: 'Judo & Wrestling',
+    short: 'Throws, trips and takedowns from Judo and wrestling.',
     audience: 'Open to adults and teens.',
     intro: headCoachCopy.judoIntro,
     body: [
       'You will learn to break balance, enter cleanly and land in a dominant position, along with the breakfalls that keep you safe while you learn.',
-      'Judo training gives jiu-jitsu students something most academies never offer: the confidence to start on the feet.',
+      'Judo brings throws and grip fighting; wrestling adds shots, sprawls and the top pressure that keeps an opponent down. Together they give jiu-jitsu students something most academies never offer: the confidence to start on the feet.',
     ],
     learn: [
       'Breakfalls and safe landing',
       'Grip fighting and off-balancing',
       'Core throws and foot sweeps',
+      'Wrestling shots and sprawls',
       'Linking takedowns to ground control',
     ],
     bring: 'A gi is needed for Judo. Ask about a loaner for your free week.',

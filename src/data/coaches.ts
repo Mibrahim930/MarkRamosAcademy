@@ -173,7 +173,7 @@ export const classesTaughtBy = <T extends ClassSlot>(classes: T[], slug: CoachSl
 export const headCoachCopy = {
   tagline: 'Train with a World Champion',
   siteDescription:
-    'Brazilian Jiu-Jitsu, No-Gi and Judo for adults and kids in Lodi, New Jersey, taught by black belt and No-Gi World Champion Mark Ramos. Your first week is free.',
+    'Brazilian Jiu-Jitsu, No-Gi, Judo and Wrestling for adults and kids in Lodi, New Jersey, taught by black belt and No-Gi World Champion Mark Ramos. Your first week is free.',
   coachesPageDescription:
     'Meet Professor Mark Ramos, Jiu-Jitsu and Judo black belt and 2x No-Gi World Champion, and the coaching team at Mark Ramos Academy in Lodi, NJ.',
   adultsIntro:
