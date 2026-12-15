@@ -185,7 +185,7 @@ const steps = [
   <!-- Head coach -->
   <section class="section bg-surface">
     <div class="wrap grid items-center gap-(--space-head) md:grid-cols-2 md:gap-10">
-      <PhotoSlot photo={headCoach.photo} class="aspect-[2/1] md:aspect-[4/5] md:max-h-[calc(100svh-var(--header-h)-2*var(--section-y))]" sizes={photoSizes.halfColumn} />
+      <PhotoSlot photo={headCoach.photo!} class="aspect-[2/1] md:aspect-[4/5] md:max-h-[calc(100svh-var(--header-h)-2*var(--section-y))]" sizes={photoSizes.halfColumn} />
       <div>
         <p class="eyebrow text-muted">{headCoach.role}</p>
         <h2 class="mt-2 text-h2">{headCoach.title} {headCoach.name}</h2>

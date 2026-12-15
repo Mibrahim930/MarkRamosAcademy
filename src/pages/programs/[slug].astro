@@ -14,6 +14,7 @@ import Reviews from '../../components/Reviews.astro';
 import Faq from '../../components/Faq.astro';
 import BeltBar from '../../components/ui/BeltBar.astro';
 import ClassRows from '../../components/ui/ClassRows.astro';
+import CoachPortrait from '../../components/ui/CoachPortrait.astro';
 import Icon from '../../components/ui/Icon.astro';
 import Timeline from '../../components/ui/Timeline.astro';
 import { site, cta } from '../../data/site';
@@ -141,7 +142,7 @@ const kidsFirstClass = [
                     <a href={coachHref(c.slug)} class="card-link flex items-center gap-4 bg-bg p-3">
                       {/* PhotoSlot is full width by design; the wrapper sets the thumbnail size. */}
                       <div class="w-20 shrink-0">
-                        <PhotoSlot photo={c.photo} class="aspect-square" sizes="80px" />
+                        <CoachPortrait coach={c} class="aspect-square" sizes="80px" size="sm" />
                       </div>
                       <span class="min-w-0 flex-1">
                         <span class="eyebrow block text-xs text-muted">{c.title}</span>
@@ -153,7 +154,7 @@ const kidsFirstClass = [
                       </span>
                       <Icon name="arrow-right" class="card-arrow h-5 w-5 text-brand-text" />
                     </a>
-                    {teachers.length === 1 && <p class="mt-3 text-sm text-muted">{c.bio[0]}</p>}
+                    {teachers.length === 1 && c.bio[0] && <p class="mt-3 text-sm text-muted">{c.bio[0]}</p>}
                   </li>
                 ))}
               </ul>

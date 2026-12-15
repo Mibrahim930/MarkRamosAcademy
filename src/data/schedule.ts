@@ -3,7 +3,9 @@ import type { CoachSlug } from './coaches';
 import type { Style } from '../lib/contracts';
 
 // The academy's timetable as posted on its Instagram in June 2026 (the
-// update that moved the Tuesday and Wednesday evening classes to 7:00-8:30pm).
+// update that moved the Tuesday and Wednesday evening classes to 7:00-8:30pm),
+// with the Saturday class at 10:00-11:30am (owner, 2026-12-15: "The saturday
+// class is from 10am -11:30am"; it was 11:30am-1pm).
 // Staff can change it in the admin area; this is the built-in starting point.
 export const defaultScheduleIsSample = false;
 
@@ -53,7 +55,7 @@ export const defaultClasses: ClassSlot[] = [
   { day: 'Fri', start: '09:30', end: '10:30', name: 'No-Gi (All Levels)', program: 'no-gi', style: 'No-Gi', trial: true },
   { day: 'Fri', start: '18:30', end: '19:30', name: 'No-Gi (All Levels)', program: 'no-gi', style: 'No-Gi', trial: true },
 
-  { day: 'Sat', start: '11:30', end: '13:00', name: 'BJJ (All Levels)', program: 'adults', style: 'Gi', trial: true },
+  { day: 'Sat', start: '10:00', end: '11:30', name: 'BJJ (All Levels)', program: 'adults', style: 'Gi', trial: true },
 
   { day: 'Sun', start: '11:00', end: '12:30', name: 'Open Mat', program: 'adults', style: 'No-Gi', trial: true },
 ];

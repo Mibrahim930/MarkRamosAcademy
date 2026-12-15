@@ -11,21 +11,31 @@
 // Not yet confirmed (HANDOFF section 6): several of Mark's titles, his Judo
 // black belt and the bios' background details. Their wording stays exactly as
 // it is until the owner confirms it.
+// Owner, 2026-12-15: two more coaches, Christopher Torres (purple belt) and
+// Jonas (4-stripe blue belt), "leave the profile section: tbd for now";
+// Jonas teaches the Monday kids class and Christopher the Thursday night adult
+// Gi class; classes taught by Mark or Katherina read "Professor Mark/Kat"
+// (teacherLabel below).
 // TODO: confirm the academy's team affiliation.
 import type { PhotoId } from './photos';
 import type { ProgramSlug } from './programs';
 import type { ClassSlot, Day } from './schedule';
 
-export type CoachSlug = 'mark-ramos' | 'katherina-conti' | 'darwin';
-export type Belt = 'black' | 'brown' | 'purple' | 'none';
+export type CoachSlug = 'mark-ramos' | 'katherina-conti' | 'darwin' | 'christopher-torres' | 'jonas';
+export type Belt = 'black' | 'brown' | 'purple' | 'blue' | 'none';
 
 export interface Coach {
   /** Stable id: the coach's anchor on /coaches/ (#mark-ramos) and the ?coach= filter value. */
   slug: CoachSlug;
   name: string;
-  /** For short labels: "with Katherina", "See Darwin's classes". */
+  /** First name, for the rare label that needs no title. */
   firstName: string;
+  /** "Professor" or "Coach": before the full name on the profile, and before
+   *  `calledName` wherever a class shows who teaches it (teacherLabel). */
   title: string;
+  /** The name the academy uses for this coach on its classes, when it is not
+   *  the first name: Katherina is "Kat" ("Professor Kat"). */
+  calledName?: string;
   role: string;
   /** 'none' hides the belt until the rank is confirmed. */
   belt: Belt;
@@ -33,11 +43,13 @@ export interface Coach {
   stripes: number;
   /** The rank as one line under the belt, e.g. "Brown belt". */
   rankLine: string;
+  /** Empty: the profile is still to come and the page shows BIO_TBD. */
   bio: string[];
   honors: string[];
   /** Programs this coach teaches, lead coach of a program listed first in `coaches`. */
   teaches: ProgramSlug[];
-  photo: PhotoId;
+  /** Left out when there is no photo yet: CoachPortrait draws a plain box. */
+  photo?: PhotoId;
   /** The head coach's four headline figures (home page stat strip). */
   headline?: { figure: string; label: string }[];
 }
@@ -47,8 +59,12 @@ export const beltName: Record<Belt, string> = {
   black: 'black belt',
   brown: 'brown belt',
   purple: 'purple belt',
+  blue: 'blue belt',
   none: '',
 };
+
+/** Shown where a bio would go while the owner has not written one yet. */
+export const BIO_TBD = 'TBD';
 
 export const coaches: Coach[] = [
   {
@@ -87,6 +103,8 @@ export const coaches: Coach[] = [
     firstName: 'Katherina',
     // Owner to confirm whether a brown belt is titled Professor or Coach.
     title: 'Professor',
+    // Owner, 2026-12-15: classes she teaches say "Professor Kat".
+    calledName: 'Kat',
     role: 'Kids Classes',
     belt: 'brown',
     stripes: 0,
@@ -118,6 +136,34 @@ export const coaches: Coach[] = [
     teaches: ['adults', 'no-gi'],
     photo: 'coach-darwin',
   },
+  {
+    // Owner, 2026-12-15: name, title and rank only; "profile section: tbd".
+    slug: 'christopher-torres',
+    name: 'Christopher Torres',
+    firstName: 'Christopher',
+    title: 'Coach',
+    role: 'Thursday Night Adult Gi',
+    belt: 'purple',
+    stripes: 0,
+    rankLine: 'Purple belt',
+    bio: [],
+    honors: [],
+    teaches: ['adults'],
+  },
+  {
+    // No surname given by the owner (as with Darwin): first name only.
+    slug: 'jonas',
+    name: 'Jonas',
+    firstName: 'Jonas',
+    title: 'Coach',
+    role: 'Monday Kids Class',
+    belt: 'blue',
+    stripes: 4,
+    rankLine: '4-stripe blue belt',
+    bio: [],
+    honors: [],
+    teaches: ['kids'],
+  },
 ];
 
 export const getCoach = (slug: string) => coaches.find((c) => c.slug === slug);
@@ -128,6 +174,16 @@ export const coachHref = (slug: CoachSlug) => `/coaches/#${slug}`;
 /** The timetable filtered to one coach's classes. */
 export const coachScheduleHref = (slug: CoachSlug) => `/schedule/?coach=${slug}`;
 
+/**
+ * How a class names its coach, everywhere a class shows who teaches it
+ * (timetable, home day boxes, program and coach pages, the chat): the title
+ * and the name the academy uses. Owner, 2026-12-15: "Any classes taught by
+ * Mark or Kat it should say 'Professor Mark/Kat'". So "Professor Mark",
+ * "Professor Kat", "Coach Darwin", "Coach Jonas", "Coach Christopher".
+ */
+export const teacherLabel = (c: Pick<Coach, 'title' | 'firstName' | 'calledName'>) =>
+  `${c.title} ${c.calledName ?? c.firstName}`;
+
 /** Coaches who teach a program, lead coach first ("Taught by" on program pages). */
 export const coachesFor = (program: ProgramSlug) => coaches.filter((c) => c.teaches.includes(program));
 
@@ -137,16 +193,26 @@ const EVENING = '16:00';
 
 /**
  * Who teaches a class. A class can name its coach (ClassSlot.coach);
- * otherwise the academy's standing arrangement applies (owner, 2026-12-10):
- * Katherina teaches the kids classes, Darwin the weekday morning classes and
- * Mark the evening classes and the Saturday class. The Open Mat is run by
- * different people, so it returns undefined and no coach is shown.
+ * otherwise the academy's standing arrangement applies (owner, 2026-12-10
+ * and 2026-12-15): Jonas teaches the Monday kids class and Katherina the
+ * other kids classes; Christopher teaches the Thursday night adult Gi class;
+ * Darwin the weekday morning classes; Mark the other evening classes and the
+ * Saturday class. The Open Mat is run by different people, so it returns
+ * undefined and no coach is shown.
+ *
+ * These are rules on day, time and program rather than `coach` fields on the
+ * built-in classes because the admin schedule editor does not keep `coach`:
+ * a timetable staff have saved still gets the right coaches.
  */
-export function coachFor(c: Pick<ClassSlot, 'day' | 'start' | 'program' | 'trial' | 'coach'>): Coach | undefined {
+export function coachFor(
+  c: Pick<ClassSlot, 'day' | 'start' | 'program' | 'trial' | 'coach'> & { style?: ClassSlot['style'] },
+): Coach | undefined {
   if (c.coach) return getCoach(c.coach);
-  if (c.program === 'kids') return getCoach('katherina-conti');
+  if (c.program === 'kids') return getCoach(c.day === 'Mon' ? 'jonas' : 'katherina-conti');
   if (!c.trial) return undefined;
   if (weekdays.includes(c.day) && c.start < '12:00') return getCoach('darwin');
+  if (c.day === 'Thu' && c.start >= EVENING && c.program === 'adults' && c.style !== 'No-Gi')
+    return getCoach('christopher-torres');
   if (c.start >= EVENING || c.day === 'Sat') return headCoach;
   return undefined;
 }

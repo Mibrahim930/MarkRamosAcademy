@@ -10,14 +10,14 @@
 //   <ClassRows classes={classesTaughtBy(classes, coach.slug)} columns />
 //   <ClassRows classes={times} showCoach usualStyle={usualStyle(times)} />
 import Icon from './Icon.astro';
-import { coachFor } from '../../data/coaches';
+import { coachFor, teacherLabel } from '../../data/coaches';
 import { dayNames, formatTimeRange, type ClassSlot } from '../../data/schedule';
 import { classBookings } from '../../server/classLinks';
 
 interface Props {
   /** The classes to list, already in the order to show them. */
   classes: ClassSlot[];
-  /** Add "with Katherina" to each row (lists that mix coaches). */
+  /** Add "with Professor Kat" to each row (lists that mix coaches). */
   showCoach?: boolean;
   /** Two columns from sm up, for longer lists. */
   columns?: boolean;
@@ -35,7 +35,7 @@ const bookingFor = classBookings(classes, new Date());
     classes.map((c) => {
       const booking = bookingFor(c);
       const coach = showCoach ? coachFor(c) : undefined;
-      const details = [c.name, usualStyle && c.style !== usualStyle && c.style, coach && `with ${coach.firstName}`]
+      const details = [c.name, usualStyle && c.style !== usualStyle && c.style, coach && `with ${teacherLabel(coach)}`]
         .filter(Boolean)
         .join(' · ');
       const Box = booking ? 'a' : 'div';

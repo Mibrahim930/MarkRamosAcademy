@@ -23,7 +23,7 @@
 import { days, dayNames, classesOn, formatTimeRange } from '../data/schedule';
 import { programs } from '../data/programs';
 import { site } from '../data/site';
-import { coachFor, coaches } from '../data/coaches';
+import { coachFor, coaches, teacherLabel } from '../data/coaches';
 import { getSchedule } from '../server/content';
 import { classBookings, relativeDay, slotHref } from '../server/classLinks';
 import { upcomingSlots } from '../server/slots';
@@ -52,8 +52,8 @@ const filters = [
   { id: 'all', label: 'All classes' },
   ...programs.filter((p) => classes.some((c) => c.program === p.slug)).map((p) => ({ id: p.slug, label: p.name })),
 ];
-// First names for the "?coach=" notice ("Showing Darwin's classes").
-const coachNames = Object.fromEntries(coaches.map((c) => [c.slug, c.firstName]));
+// Names for the "?coach=" notice ("Showing Coach Darwin's classes").
+const coachNames = Object.fromEntries(coaches.map((c) => [c.slug, teacherLabel(c)]));
 
 // The home page's phone list: the next six classes a newcomer can book.
 const nextClasses = (phoneView === 'next' && bookable ? upcomingSlots(classes, now).slice(0, 6) : []).map((s) => ({
@@ -176,7 +176,7 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
                   <span class="block font-semibold leading-snug">{s.name}</span>
                   <span class="block text-sm text-muted">
                     {audienceTag(s.program)}
-                    {s.coach && <span class="whitespace-nowrap"> · with {s.coach.firstName}</span>}
+                    {s.coach && <span class="whitespace-nowrap"> · with {teacherLabel(s.coach)}</span>}
                   </span>
                 </span>
                 <Icon name="arrow-right" class="h-5 w-5 shrink-0 text-brand-text" />
@@ -248,10 +248,11 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
                     </span>
                     <span class="mt-0.5 text-xs text-muted">
                       <span class="lg:block">{audienceTag(c.program)}</span>
-                      {/* One line on phones; two in the narrow desktop columns, so no line starts with a dot. */}
+                      {/* One line on phones; two in the narrow desktop columns, so no line starts with a dot.
+                          There the coach line may wrap ("with Coach / Christopher") rather than overflow. */}
                       {coach && (
-                        <span class="whitespace-nowrap lg:block">
-                          <span class="lg:hidden"> · </span>with {coach.firstName}
+                        <span class="whitespace-nowrap lg:block lg:whitespace-normal">
+                          <span class="lg:hidden"> · </span>with {teacherLabel(coach)}
                         </span>
                       )}
                     </span>

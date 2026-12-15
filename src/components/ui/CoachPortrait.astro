@@ -1,0 +1,37 @@
+---
+// A coach's photo, or, for a coach with no photo yet, a plain box of the same
+// size with the first letter of their name: no stock or generated portrait.
+// Decorative in that case (the name is right beside it).
+//   <CoachPortrait coach={coach} class="aspect-square" sizes="80px" />
+import PhotoSlot from '../PhotoSlot.astro';
+import type { Coach } from '../../data/coaches';
+
+interface Props {
+  coach: Pick<Coach, 'name' | 'photo'>;
+  class?: string;
+  sizes?: string;
+  /** The letter's size: 'lg' for profile portraits, 'sm' for thumbnails. */
+  size?: 'sm' | 'lg';
+}
+const { coach, class: className, sizes, size = 'lg' } = Astro.props;
+---
+
+{
+  coach.photo ? (
+    <PhotoSlot photo={coach.photo} class={className} sizes={sizes} />
+  ) : (
+    <div
+      class:list={['relative grid w-full place-items-center border border-line bg-surface', className]}
+      aria-hidden="true"
+    >
+      <span
+        class:list={[
+          'font-display uppercase leading-none text-line select-none',
+          size === 'lg' ? 'text-[clamp(5rem,14vw,10rem)]' : 'text-4xl',
+        ]}
+      >
+        {coach.name.charAt(0)}
+      </span>
+    </div>
+  )
+}

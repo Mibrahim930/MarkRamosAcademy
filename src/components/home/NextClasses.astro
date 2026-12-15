@@ -13,7 +13,7 @@
 // have all gone (late in the evening) does not get a box.
 import Icon from '../ui/Icon.astro';
 import { formatTimeRange } from '../../data/schedule';
-import { coachFor } from '../../data/coaches';
+import { coachFor, teacherLabel } from '../../data/coaches';
 import { getSchedule } from '../../server/content';
 import { upcomingSlots } from '../../server/slots';
 import { slotHref } from '../../server/classLinks';
@@ -67,7 +67,8 @@ const dayLabel = (date: string) =>
                       <span class="mt-1 font-semibold leading-snug">{s.name}</span>
                       <span class="mt-0.5 text-sm text-muted">
                         {audienceTag(s.program)} · {s.style}
-                        {coach && <> · with {coach.firstName}</>}
+                        {/* The coach stays on one line ("with Coach Darwin"), never split after "Coach". */}
+                        {coach && <> · <span class="whitespace-nowrap">with {teacherLabel(coach)}</span></>}
                       </span>
                     </span>
                     <span class="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest">

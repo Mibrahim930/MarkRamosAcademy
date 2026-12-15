@@ -1,7 +1,7 @@
 // The website chat assistant: the academy brief Claude answers from, and the
 // streaming call to the Claude API. The HTTP side lives in src/pages/api/chat.ts.
 import Anthropic from '@anthropic-ai/sdk';
-import { beltName, classesTaughtBy, coachFor, coaches } from '../data/coaches';
+import { classesTaughtBy, coachFor, coaches, teacherLabel } from '../data/coaches';
 import { faqs } from '../data/faqs';
 import { lineage } from '../data/lineage';
 import { programs } from '../data/programs';
@@ -125,7 +125,7 @@ Fill in only what the visitor has told you. Use who "adult" when the person trai
         // listed the kids class among the adult classes.
         const audience = c.program === 'kids' ? 'for children only' : 'for adults and teens';
         const coach = coachFor(c);
-        const taughtBy = coach ? `; taught by ${coach.title} ${coach.name}` : '';
+        const taughtBy = coach ? `; taught by ${teacherLabel(coach)} (${coach.name})` : '';
         return `${formatTimeRange(c.start, c.end, 'words')} ${c.name} (${audience}; ${c.style}, ${programName.get(c.program) ?? c.program}${taughtBy}; ${booking})`;
       });
       return `${dayNames[day]}: ${items.join('; ')}.`;
@@ -150,8 +150,8 @@ Fill in only what the visitor has told you. Use who "adult" when the person trai
         (k) => `${dayNames[k.day]} ${formatTimeRange(k.start, k.end, 'words')} ${k.name}`,
       );
       return [
-        `${c.title} ${c.name}, ${c.role}${c.belt === 'none' ? '' : `, ${beltName[c.belt]}`}.`,
-        c.bio.join(' '),
+        `${c.title} ${c.name}${teacherLabel(c) === `${c.title} ${c.firstName}` ? '' : ` (on the timetable: ${teacherLabel(c)})`}, ${c.role}${c.belt === 'none' ? '' : `, ${c.rankLine}`}.`,
+        c.bio.length ? c.bio.join(' ') : 'No profile written yet: do not describe this coach beyond name, title and rank.',
         c.honors.length ? `Honors: ${c.honors.join('; ')}.` : '',
         taught.length ? `Teaches: ${taught.join('; ')}.` : '',
       ]
