@@ -6,6 +6,27 @@ since passed (each says so). Then `docs/HANDOFF.md` for the long-standing projec
 
 ## 0. Current state at a glance
 
+### Newest: owner's comment round went live (2026-12-15)
+
+The owner said "push everything to the live site". `main` now holds branch `claude/live-site-comments`:
+his eight comments of 2026-12-11 (pause buttons gone, photo strip gone with the Instagram link under
+Find us, home schedule boxes grouped by day, always-on Google map, collapsible theme switcher, chat box
+that fills to the bottom and can be resized, header and menu polish), the clean-up and safe fixes from
+an audit, a site-wide sizing pass ("too zoomed in"), and his hero layout (disciplines line and a bigger
+headline at the top, buttons and reviews at the bottom, lower right on laptops, no intro sentence).
+
+- **Preview first:** service `web-preview` (https://web-preview-production-8f752859.up.railway.app,
+  its own Postgres, comment mode on with its own key) is where every edit is shown before it goes live.
+  It does not deploy on push: re-pin it with `connect-service-source` and the new commit.
+- **The belt rebuild is NOT part of this** and stays on `claude/hopeful-shannon-5wfuuf` and the service
+  `web-interactive`. The owner: "idk if I like it". Never deploy it to `web`. See
+  `docs/BELT-UNTIE-REBUILD.md` on that branch.
+- The live comment key was replaced on 2026-12-11 (the owner has the new link).
+- Decided: keep the live Google map; keep Judo and Competition as they are; the belt intro plays every
+  visit; phone number (201) 450-6274 is right.
+- Left over: the chat's copy of the booking form still says "First name" when booking for a child;
+  `docs/LAUNCH.md` still mentions a "5.0" rating; nothing was tested on a real iPhone by Claude.
+
 ### Read this first: where the last session stopped (2026-12-10, about 20:45 UTC)
 
 The user is starting a new session to carry on with the **belt intro**, using two skills he has
