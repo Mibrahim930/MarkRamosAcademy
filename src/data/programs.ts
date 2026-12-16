@@ -61,7 +61,7 @@ export const programs: Program[] = [
       'Standing up to bullying with confidence',
     ],
     bring: 'Comfortable clothes without zips or buttons, and a water bottle.',
-    photo: 'kids-class',
+    photo: 'kids-medals',
   },
   {
     slug: 'no-gi',
@@ -119,7 +119,7 @@ export const programs: Program[] = [
       'Preparing and making weight sensibly',
     ],
     bring: 'Gi and no-gi gear, mouthguard, and a full water bottle.',
-    photo: 'competition-podium',
+    photo: 'competition-gold',
   },
 ];
 

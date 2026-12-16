@@ -9,12 +9,12 @@ import coachMark from '../assets/photos/coach-mark-ramos.jpg';
 import coachKatherina from '../assets/photos/coach-katherina-conti.jpg';
 import coachDarwin from '../assets/photos/coach-darwin.jpg';
 import teamGi from '../assets/photos/team-gi.jpg';
-import kidsClass from '../assets/photos/kids-class.jpg';
+import kidsMedals from '../assets/photos/kids-medals.jpg';
 import teamNogi from '../assets/photos/team-nogi.jpg';
 import mats from '../assets/photos/mats.jpg';
 import teamWithKids from '../assets/photos/team-with-kids.jpg';
 import nogiRolling from '../assets/photos/nogi-rolling.jpg';
-import competitionPodium from '../assets/photos/competition-podium.jpg';
+import competitionGold from '../assets/photos/competition-gold.jpg';
 
 export interface Photo {
   src: ImageMetadata;
@@ -58,10 +58,12 @@ export const photos = {
     src: teamGi,
     alt: 'Students and coaches in their gis, gathered for a group photo after class',
   },
-  'kids-class': {
-    src: kidsClass,
-    alt: 'A coach helping a young student during kids class',
-    position: 'center 65%',
+  // The owner's pick (comment of 2026-12-11): the first picture of the
+  // academy's Instagram post of 2025-11-28.
+  'kids-medals': {
+    src: kidsMedals,
+    alt: 'Kids from the academy in their gis, showing their medals under the academy logo',
+    position: 'center 60%',
   },
   'team-nogi': {
     src: teamNogi,
@@ -72,10 +74,13 @@ export const photos = {
     src: mats,
     alt: 'The academy’s training mats',
   },
-  'competition-podium': {
-    src: competitionPodium,
-    alt: 'An academy competitor on top of the podium at a Grappling Industries tournament',
-    position: 'center 30%',
+  // The owner's pick (comment of 2026-12-11): the first picture of the
+  // academy's Instagram post of 2026-06-21. The alt names no event or year,
+  // as with Darwin's coach photo.
+  'competition-gold': {
+    src: competitionGold,
+    alt: 'Darwin holding a gold medal up to the camera at a tournament',
+    position: 'center 60%',
   },
   'team-with-kids': {
     src: teamWithKids,
