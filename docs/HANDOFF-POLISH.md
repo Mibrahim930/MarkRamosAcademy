@@ -1,5 +1,8 @@
 # Handoff: site polish (written 2026-12-10 15:50 UTC, checked against the whole conversation and closed 18:50 UTC)
 
+> **Newer: read `docs/HANDOFF-CURRENT.md` first (2026-12-16).** It overrides this file where they differ.
+
+
 Read section 0 first; it is the current state. Sections 1 to 11 are the record of how it got
 there, kept in the order things happened, so some early paragraphs describe states that have
 since passed (each says so). Then `docs/HANDOFF.md` for the long-standing project background.
