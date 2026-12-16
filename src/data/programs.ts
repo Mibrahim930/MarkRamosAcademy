@@ -66,7 +66,7 @@ export const programs: Program[] = [
   {
     slug: 'no-gi',
     name: 'No-Gi BJJ',
-    short: 'Fast, sweat-soaked submission grappling without the kimono.',
+    short: 'Fast-paced submission grappling without the kimono.',
     audience: 'Ages 14 and up. Open to all levels.',
     intro: headCoachCopy.noGiIntro,
     body: [
@@ -85,7 +85,7 @@ export const programs: Program[] = [
   {
     slug: 'judo',
     name: 'Judo & Wrestling',
-    short: 'Throws, trips and takedowns from Judo and wrestling.',
+    short: 'Learn takedowns from a Judo black belt with a wrestling background.',
     audience: 'Open to adults and teens.',
     intro: headCoachCopy.judoIntro,
     body: [
