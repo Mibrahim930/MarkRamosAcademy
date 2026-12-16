@@ -50,8 +50,9 @@ export interface Coach {
   teaches: ProgramSlug[];
   /** Left out when there is no photo yet: CoachPortrait draws a plain box. */
   photo?: PhotoId;
-  /** The head coach's four headline figures (home page stat strip). */
-  headline?: { figure: string; label: string }[];
+  /** The head coach's four headline figures (home page stat strip). `note`
+   *  is an optional short second line, e.g. the belt a title was won at. */
+  headline?: { figure: string; label: string; note?: string }[];
 }
 
 /** "black belt", "brown belt", ... for sentences. */
@@ -90,8 +91,10 @@ export const coaches: Coach[] = [
       'ADCC veteran',
     ],
     headline: [
-      { figure: '2x', label: 'No-Gi World Champion' },
-      { figure: '2x', label: 'Pan American Champion' },
+      // Owner, 2026-12-16: the world titles were won at purple and brown belt,
+      // the two Pan titles at brown belt.
+      { figure: '2x', label: 'No-Gi World Champion', note: 'Purple & Brown Belt' },
+      { figure: '2x', label: 'Pan American Champion', note: 'Brown Belt' },
       { figure: '2x', label: 'ADCC Trials Champion' },
     ],
     teaches: ['adults', 'no-gi', 'judo', 'competition'],

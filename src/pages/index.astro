@@ -91,7 +91,12 @@ const steps = [
       {
         credentials.map((c) => (
           <div class="flex flex-col-reverse justify-end border-line py-(--card-p) pr-4 not-last:lg:border-r odd:max-lg:border-r max-lg:nth-[-n+2]:border-b max-lg:even:pl-4 lg:px-6 lg:first:pl-0">
-            <dt class="mt-1 text-sm font-semibold uppercase tracking-widest text-muted">{c.label}</dt>
+            <dt class="mt-1 text-sm font-semibold uppercase tracking-widest text-muted">
+              {c.label}
+              {'note' in c && c.note && (
+                <span class="sr-only">, </span><span class="mt-0.5 block text-sm font-normal normal-case tracking-normal">{c.note}</span>
+              )}
+            </dt>
             <dd class="font-display text-figure">{c.figure}</dd>
           </div>
         ))

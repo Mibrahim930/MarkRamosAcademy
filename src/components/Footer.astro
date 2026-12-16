@@ -1,7 +1,7 @@
 ---
 // Site footer on the dark band: Mark's belt as the top rule, then brand and
-// booking, visit details, class hours (worked out from the timetable) and
-// links. Links are padded to 44px rows on touch screens, like the rest of
+// booking, visit details and links. (Class hours were removed at the owner's
+// request; they are on the schedule and contact pages.) Links are padded to 44px rows on touch screens, like the rest of
 // the site (36px from md, where a mouse points).
 import { site, nav, cta } from '../data/site';
 import Logo from './Logo.astro';
@@ -9,7 +9,6 @@ import ContactLines from './ContactLines.astro';
 import BeltBar from './ui/BeltBar.astro';
 import ExternalLink from './ui/ExternalLink.astro';
 import InfoAddress from './ui/InfoAddress.astro';
-import InfoClassHours from './ui/InfoClassHours.astro';
 
 const year = new Date().getFullYear();
 // 44px rows on touch screens; a mouse needs less, so on desktop they sit closer.
@@ -20,7 +19,7 @@ const footerLink = 'link inline-flex min-h-11 items-center md:min-h-9';
   <div class="wrap pt-(--section-y)">
     <BeltBar rank="black" stripes={4} />
   </div>
-  <div class="wrap grid gap-x-10 gap-y-8 py-(--space-head) sm:grid-cols-2 lg:grid-cols-[1.25fr_1.3fr_1fr_0.85fr]">
+  <div class="wrap grid gap-x-10 gap-y-8 py-(--space-head) sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr]">
     <div>
       <Logo class="h-16 text-dark-ink" label={site.name} />
       <p class="dark-muted mt-4 max-w-xs">
@@ -38,31 +37,24 @@ const footerLink = 'link inline-flex min-h-11 items-center md:min-h-9';
       <ContactLines class="mt-3" labelClass="dark-muted" />
     </div>
 
-    <!-- On phones, hours and links sit side by side; from sm up the wrapper
-         dissolves (display: contents) into the footer's own grid. -->
-    <div class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-8 sm:contents">
-      <div>
-        <h2 class="eyebrow dark-muted font-sans">{cta.classTimes}</h2>
-        <InfoClassHours short ddClass="dark-muted" class="mt-3" />
-      </div>
-
-      <div>
-        <h2 class="eyebrow dark-muted font-sans">Explore</h2>
-        <ul class="mt-1.5">
-          {
-            nav.map((item) => (
-              <li>
-                <a class={footerLink} href={item.href}>
-                  {item.label}
-                </a>
-              </li>
-            ))
-          }
-          <li><a class={footerLink} href={`${cta.freeWeekHref}#visiting`}>Drop-in visitors</a></li>
-          <li><ExternalLink class={footerLink} href={site.social.instagram}>Instagram</ExternalLink></li>
-          <li><ExternalLink class={footerLink} href={site.social.facebook}>Facebook</ExternalLink></li>
-        </ul>
-      </div>
+    <!-- Links flow across in rows (two rows on a laptop) rather than one tall
+         column; two even columns on phones. -->
+    <div class="sm:col-span-2 lg:col-span-1">
+      <h2 class="eyebrow dark-muted font-sans">Explore</h2>
+      <ul class="mt-1.5 grid grid-cols-2 gap-x-6 sm:flex sm:flex-wrap sm:gap-x-6">
+        {
+          nav.map((item) => (
+            <li>
+              <a class={footerLink} href={item.href}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+        <li><a class={footerLink} href={`${cta.freeWeekHref}#visiting`}>Drop-in visitors</a></li>
+        <li><ExternalLink class={footerLink} href={site.social.instagram}>Instagram</ExternalLink></li>
+        <li><ExternalLink class={footerLink} href={site.social.facebook}>Facebook</ExternalLink></li>
+      </ul>
     </div>
   </div>
   <div class="wrap" data-footer-base>

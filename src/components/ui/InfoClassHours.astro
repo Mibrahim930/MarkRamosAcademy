@@ -6,20 +6,17 @@
 // A day with several blocks wraps under itself, never under the day name.
 //
 //   <InfoClassHours />                                   contact page card
-//   <InfoClassHours short ddClass="dark-muted" />        footer (Mon, Tue, ...)
 import { dayNames, hoursFrom, formatTimeRange } from '../../data/schedule';
 import { getSchedule } from '../../server/content';
 
 interface Props {
-  /** Three-letter day names, for narrow columns. */
-  short?: boolean;
   class?: string;
   /** Classes for the day names, e.g. 'font-semibold'. */
   dtClass?: string;
   /** Classes for the times, e.g. 'text-muted' or 'dark-muted'. */
   ddClass?: string;
 }
-const { short = false, class: className, dtClass, ddClass = 'text-muted' } = Astro.props;
+const { class: className, dtClass, ddClass = 'text-muted' } = Astro.props;
 const hours = hoursFrom((await getSchedule()).classes);
 ---
 
@@ -27,7 +24,7 @@ const hours = hoursFrom((await getSchedule()).classes);
   {
     hours.map((h) => (
       <>
-        <dt class={dtClass}>{short ? h.day : dayNames[h.day]}</dt>
+        <dt class={dtClass}>{dayNames[h.day]}</dt>
         <dd class={ddClass}>
           {h.blocks.length
             ? h.blocks.map((b, i) => (
