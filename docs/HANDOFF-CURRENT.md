@@ -14,7 +14,7 @@ about 1156 x 576, and leaves notes through comment mode. He wants to SEE a chang
 
 | What | Service (id) | Address | Runs |
 |---|---|---|---|
-| **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to commit `bef3c87` |
+| **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to commit `6ff0f33` (see "Update 2026-12-17" below) |
 | **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/live-site-comments`, pinned to a commit; its own Railway Postgres (service `Postgres`), no chat key, no email |
 | **Belt-rebuild preview** (separate, undecided) | `web-interactive` (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`) | https://web-interactive-production.up.railway.app/?intro=untie | branch `claude/hopeful-shannon-5wfuuf`, pinned to `4f6868a` |
 
@@ -84,6 +84,28 @@ Checked after the last deploy: every main page answers, health and database ok, 
 shows Saturday 10 to 11:30 (so no saved admin timetable was overriding the code), the free-week page
 shows the form, and the belt rebuild is not on the live site.
 
+## Update 2026-12-17: what went live after this file was written
+
+Live (`web`) and preview (`web-preview`) both run `6ff0f33`; `main` and `claude/live-site-comments`
+were equal at that commit (this note is one commit later, on the working branch only).
+
+1. Kids Class and Competition Training photos are his Instagram picks (`kids-medals.jpg`,
+   `competition-gold.jpg` in `src/assets/photos/`). Instagram share links open in Playwright with a
+   desktop user agent; plain curl gets an empty shell.
+2. Footer: the class-times block is gone; Explore links flow in two rows on a laptop.
+3. Home titles strip: "No-Gi World Champion" has a second line "Purple & Brown Belt", "Pan American
+   Champion" has "Brown Belt" (`note` on `headline` in `src/data/coaches.ts`).
+4. Program one-liners (`short` in `src/data/programs.ts`): No-Gi "Fast-paced submission grappling
+   without the kimono."; Judo & Wrestling "Learn takedowns from a Judo black belt with a wrestling
+   background." (his idea; the wrestling background is his statement).
+5. Every comment on both sites is marked done, including the eight of 2026-12-11. He has both
+   comment links and gives them at the start of a session.
+
+Asked and not yet answered: whether "2x Pan American Champion" should be reworded (an older note
+says one No-Gi Pan 2010 and one gi Pan 2011, both at brown belt); whether the other places that
+state Mark's titles should name the belts (the `honors` list, `siteDescription` "black belt and
+No-Gi World Champion", `coachesPageDescription`, `noGiIntro`).
+
 ## Waiting on him
 
 - **Does the lineage and the belt intro feel smooth on his iPhone now?** Nothing can be tested in
@@ -111,8 +133,7 @@ shows the form, and the belt rebuild is not on the live site.
   Ask him for the link he has, or (with his yes) set a new `REVIEW_KEY` with `set-variables` and
   give him the new link (that restarts the service).
 - Read notes with `GET <site>/api/review/?key=<key>`; mark done with `PATCH {id, done}`.
-- All notes left so far are applied. **The eight of 2026-12-11 were never marked done in the
-  database**: once you have the live key, mark them done so they are not mistaken for new work.
+- All notes left so far are applied and marked done (as of 2026-12-17).
 - **Check for new notes at the start of every session.** The comment tab now folds to a small
   yellow tab at the left edge.
 
