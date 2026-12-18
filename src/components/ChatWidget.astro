@@ -2724,6 +2724,54 @@ const suggestions = [
       if (!panel.contains(event.target as Node)) focusables()[0]?.focus();
     });
 
+    // Desktop: the open chat is not modal and covers the right of the window,
+    // so keyboard focus in the page behind it can land under it (WCAG 2.4.11).
+    // Escape closes the chat from anywhere on the page, unless something else
+    // that is open takes that key first: the phone menu, a dialog, the intro.
+    // Their own handlers may already have closed them by the time the event
+    // reaches the document, so that is decided on the way down (capture).
+    let escapeTakenElsewhere = false;
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key !== 'Escape') return;
+        escapeTakenElsewhere =
+          document.querySelector('[data-site-header][data-open]') !== null ||
+          document.documentElement.hasAttribute('data-bxi-covered') ||
+          [...document.querySelectorAll<HTMLElement>('dialog[open], [aria-modal="true"]')].some((d) => d !== panel);
+      },
+      true,
+    );
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !open || event.defaultPrevented || escapeTakenElsewhere) return;
+      // Focus in the page stays where it is; focus in the chat goes back to the launcher.
+      const active = document.activeElement;
+      const inChat = active instanceof Node && (panel.contains(active) || active === launcher);
+      event.preventDefault();
+      doClose(inChat);
+    });
+
+    // Desktop: when keyboard focus moves to a page element under the open chat,
+    // scroll it up into the clear band above the chat when it fits there. The
+    // chat's size and place stay as they are. Runs after the page's own
+    // focusin handler (Base.astro) in the next frame.
+    document.addEventListener('focusin', (event) => {
+      if (!open || mobile.matches) return;
+      const el = event.target;
+      if (!(el instanceof HTMLElement) || root.contains(el) || !el.matches(':focus-visible')) return;
+      requestAnimationFrame(() => {
+        if (!open || document.activeElement !== el) return;
+        const p = panel.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const covered = box.right > p.left && box.left < p.right && box.bottom > p.top && box.top < p.bottom;
+        if (!covered) return;
+        const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        const bottom = p.top - 8;
+        if (box.height > bottom - top) return; // no room above the chat: Escape closes it
+        window.scrollBy({ top: box.bottom - bottom, behavior: 'instant' });
+      });
+    });
+
     // On phones the sheet covers the page, so following a link should not reopen it on arrival.
     panel.addEventListener('click', (event) => {
       const link = (event.target as Element).closest('a');

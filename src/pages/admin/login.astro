@@ -20,6 +20,8 @@ if (enabled && Astro.request.method === 'GET' && isAdminSession(Astro.cookies)) 
 }
 
 let error: string | null = null;
+// Only a wrong password marks the field itself as invalid; every error describes it.
+let badPassword = false;
 const signedOut = Astro.url.searchParams.has('signed-out');
 
 if (Astro.request.method === 'POST') {
@@ -46,6 +48,7 @@ if (Astro.request.method === 'POST') {
       recordLoginFailure(ip);
       Astro.response.status = 401;
       error = 'That password is not right. Check it and try again.';
+      badPassword = true;
     }
   }
 }
@@ -58,7 +61,12 @@ if (Astro.request.method === 'POST') {
       enabled ? (
         <>
           {signedOut && <Notice kind="success" title="Signed out">You have been signed out.</Notice>}
-          {error && <Notice kind="error">{error}</Notice>}
+          {/* The password field points to the message itself (aria-describedby). */}
+          {error && (
+            <Notice kind="error">
+              <span id="login-error">{error}</span>
+            </Notice>
+          )}
           <form method="post" class="mt-6 space-y-5">
             <div class="field">
               <label for="password">Staff password</label>
@@ -70,6 +78,8 @@ if (Astro.request.method === 'POST') {
                 required
                 maxlength="500"
                 autofocus
+                aria-invalid={badPassword ? 'true' : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
               />
             </div>
             <button type="submit" class="btn btn-primary w-full">
