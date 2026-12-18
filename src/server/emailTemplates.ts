@@ -67,7 +67,7 @@ export function shortDate(date: string): string {
 export const timeRange = (b: Booking) => formatTimeRange(b.classStart, b.classEnd, 'words');
 
 /** The class as the booking forms label it: "Kids Class · Gi", "No-Gi (All Levels)". */
-const classOf = (b: Booking) => classLabel({ name: b.className, style: b.style });
+export const classOf = (b: Booking) => classLabel({ name: b.className, style: b.style });
 
 export const manageUrl = (b: Booking) => `${config.siteUrl}/booking/${encodeURIComponent(b.token)}/`;
 

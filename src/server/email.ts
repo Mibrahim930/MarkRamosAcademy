@@ -5,11 +5,12 @@
 // message is a dry run: logged to the console and email_log, never sent.
 import { createHash } from 'node:crypto';
 import { site } from '../data/site';
-import { markEmailSent } from './bookings';
+import { markConfirmationFailed, markEmailSent } from './bookings';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import * as templates from './emailTemplates';
 import { bookingInvite, inviteFilename } from './ics';
+import { formatDateLong } from './time';
 import type { Booking, EmailKind } from './types';
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -164,6 +165,49 @@ async function mark(booking: Booking, kind: 'confirmation' | 'owner' | 'reminder
   }
 }
 
+/**
+ * The owner alert sent when a visitor's confirmation or reminder fails: who,
+ * which class, how to reach them, and that someone should call. Exported for
+ * its tests; sending goes through alertVisitorEmailFailed.
+ */
+export function visitorEmailFailedAlert(booking: Booking, kind: 'confirmation' | 'reminder'): { subject: string; text: string } {
+  const who = templates.fullName(booking);
+  const what = kind === 'confirmation' ? 'booking confirmation' : 'class reminder';
+  const consequence =
+    kind === 'confirmation'
+      ? 'They may not know their booking went through. Please call them to confirm it.'
+      : 'They may forget their class. Please call them to remind them.';
+  return {
+    subject: `Call ${who}: their ${what} email did not send`,
+    text: [
+      `${who} booked a free class on the website, but the ${what} email to them could not be sent. ${consequence}`,
+      [
+        `Class: ${templates.classOf(booking)}, ${formatDateLong(booking.classDate)}, ${templates.timeRange(booking)}`,
+        `Who is training: ${templates.traineeLabel(booking)}`,
+        `Phone: ${booking.phone}`,
+        `Email: ${booking.email}`,
+      ].join('\n'),
+      'The email address may have a typo: check it with them on the phone. The booking itself is saved and shows in the admin.',
+    ].join('\n\n'),
+  };
+}
+
+/**
+ * Tell the owner that an email to a visitor failed, once per booking and
+ * kind, and flag the booking in the admin list. Never throws: a failure here
+ * is logged and the booking request carries on.
+ */
+async function alertVisitorEmailFailed(booking: Booking, kind: 'confirmation' | 'reminder'): Promise<void> {
+  if (kind === 'confirmation') {
+    await markConfirmationFailed(booking.id).catch((err) =>
+      console.error(`[email] could not flag booking ${booking.id}:`, err instanceof Error ? err.message : err),
+    );
+  }
+  const { subject, text } = visitorEmailFailedAlert(booking, kind);
+  const ok = await sendOwnerAlert(subject, text, { onceKey: `alert:${kind}-failed:${booking.id}` });
+  if (!ok) console.error(`[email] could not alert the owner that the ${kind} for booking ${booking.id} failed`);
+}
+
 /** Send to the visitor and, when it went out, stamp the booking. */
 async function toVisitor(
   booking: Booking,
@@ -180,6 +224,8 @@ async function toVisitor(
     attachments,
   });
   if (ok) await mark(booking, kind);
+  // deliver() reports a dry run (no RESEND_API_KEY) as sent, so this is a real failure.
+  else if (kind === 'confirmation' || kind === 'reminder') await alertVisitorEmailFailed(booking, kind);
   return ok;
 }
 
