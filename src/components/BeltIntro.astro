@@ -17,8 +17,16 @@ import Logo from './Logo.astro';
 interface Props {
   /** False renders the slot alone. */
   enabled?: boolean;
+  /**
+   * A first-screen option for the owner to compare (?introv=a|b|c on the home
+   * page). Unset is the intro as it has always been. The option's own text
+   * comes in through the "overlay" slot (home/IntroOverlay.astro).
+   */
+  variant?: 'a' | 'b' | 'c';
+  /** Option c: a visitor who has seen the intro in this browser goes straight to the hero. */
+  once?: boolean;
 }
-const { enabled = true } = Astro.props;
+const { enabled = true, variant, once = false } = Astro.props;
 ---
 
 {
@@ -49,6 +57,27 @@ const { enabled = true } = Astro.props;
           }
         })();
       </script>
+      {once && (
+        <script is:inline>
+          // Option c: shown once per browser. A returning visitor goes straight
+          // to the hero (decided here, before the hero is laid out, so nothing
+          // jumps); ?intro=1 (the "Replay the intro" link) shows it again.
+          (function () {
+            var root = document.documentElement;
+            if (!root.classList.contains('bxi-on')) return;
+            try {
+              var KEY = 'mra-intro-seen';
+              if (new URLSearchParams(location.search).get('intro') !== '1' && localStorage.getItem(KEY)) {
+                root.classList.remove('bxi-on');
+                root.removeAttribute('data-bxi-covered');
+                root.classList.add('bxi-replay');
+              } else {
+                localStorage.setItem(KEY, '1');
+              }
+            } catch (e) {}
+          })();
+        </script>
+      )}
 
       <div class="bxi-track" data-bxi-track>
         <div class="bxi-pin">
@@ -56,7 +85,7 @@ const { enabled = true } = Astro.props;
         </div>
       </div>
 
-      <div class="bxi-stage" data-bxi-stage>
+      <div class="bxi-stage" data-bxi-stage data-bxi-variant={variant}>
         {/* Three layers, back to front: the under panel, the top lapel, the belt.
             The two jacket panels are moved by CSS transforms (the compositor),
             so opening the jacket does not redraw them. */}
@@ -74,7 +103,7 @@ const { enabled = true } = Astro.props;
         </p>
         <button type="button" class="bxi-skip" data-bxi-skip>
           Skip intro
-        </button>
+        </button><slot name="overlay" />
       </div>
 
       <script is:inline>
@@ -109,6 +138,8 @@ const { enabled = true } = Astro.props;
           var patch = stage.querySelector('[data-bxi-patch]');
           var hint = stage.querySelector('[data-bxi-hint]');
           var skip = stage.querySelector('[data-bxi-skip]');
+          // An option's first-screen text (?introv=...); absent by default.
+          var overlay = stage.querySelector('[data-bxi-overlay]');
 
           try {
           var render = (function () {
@@ -698,6 +729,7 @@ const { enabled = true } = Astro.props;
               patch.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
             }
             if (hint) hint.style.opacity = String(1 - clamp01((p - 0.015) / 0.04));
+            if (overlay) placeOverlay(p, s);
             if (skip) {
               // Gone before the jacket opens, so it never sits on the header.
               var fade = 1 - clamp01((p - 0.5) / 0.08);
@@ -722,6 +754,59 @@ const { enabled = true } = Astro.props;
             if (p > 0.56) uncover();
             else if (p < 0.46) cover();
             stage.setAttribute('data-bxi-drawn', '');
+          }
+
+          // An option's text: told where the belt, the collar and the logo
+          // patch are (CSS variables, written only when they change, which is
+          // on a resize), and sent away by one attribute as the scroll starts.
+          function placeOverlay(p, s) {
+            var away = p > 0.015;
+            if (away !== placeOverlay.away) {
+              placeOverlay.away = away;
+              stage.toggleAttribute('data-bxi-away', away);
+            }
+            var late = p > 0.5;
+            if (late !== placeOverlay.late) {
+              placeOverlay.late = late;
+              stage.toggleAttribute('data-bxi-late', late);
+            }
+            var size = Math.round(Math.min(Math.max(Math.min(W, H) * 0.2, 104), 190));
+            // (The fonts' state too: the text's size is checked again once they are in.)
+            var key = W + ',' + H + ',' + s.t + ',' + s.by + ',' + (document.fonts ? document.fonts.status : '');
+            if (key === placeOverlay.key) return;
+            placeOverlay.key = key;
+            var px = W * (W > H ? 0.24 : 0.27) - size / 2;
+            var py = s.by * 0.46 - size * 0.3;
+            var ph = patch ? patch.offsetHeight : 0;
+            var hw = hint ? hint.offsetWidth / 2 : 104;
+            var collar = s.kx + Math.min(s.by * Math.tan((22 * Math.PI) / 180), W * 0.27) + s.t * 0.95;
+            var vars = { by: s.by, t: s.t, pl: px, pr: px + size, pt: py, pb: py + ph, collar: collar, hw: hw, hr: W / 2 + hw };
+            for (var k in vars) stage.style.setProperty('--bxi-' + k, Math.round(vars[k]) + 'px');
+            // Where the text goes: beside the patch (tall), above the belt
+            // right of the collar (wide), or, with too little room above the
+            // belt (a phone on its side), below it (low).
+            var above = s.by - s.t * 0.62 - 28;
+            var shape = W <= H ? 'tall' : above < 150 ? 'low' : 'wide';
+            var col = shape === 'tall' ? W - (px + size) - 28 : shape === 'wide' ? W - collar - 56 : W - Math.max(collar + 40, W / 2 + hw + 24) - 16;
+            stage.setAttribute('data-bxi-shape', shape);
+            stage.toggleAttribute('data-bxi-narrow', col < 240);
+            // Text too big for the space above the belt (large browser text):
+            // the option drops its disciplines line rather than run onto the belt
+            // (a few pixels over are allowed: the last button's touch area).
+            // If that is still not enough, its Skip goes back to the corner and
+            // the text starts below it.
+            stage.removeAttribute('data-bxi-tight');
+            var inner = overlay.firstElementChild;
+            var over = function () {
+              return shape !== 'low' && inner && overlay.clientHeight && inner.offsetHeight > overlay.clientHeight + 16;
+            };
+            if (over()) {
+              stage.setAttribute('data-bxi-tight', '1');
+              if (over() && skip) {
+                stage.setAttribute('data-bxi-tight', '2');
+                stage.style.setProperty('--bxi-sb', Math.round(skip.offsetTop + skip.offsetHeight) + 'px');
+              }
+            }
           }
 
           // The scroll position is followed with a short ease, in both
@@ -803,7 +888,34 @@ const { enabled = true } = Astro.props;
             // curtain would come back over a focused element on the way up:
             // keyboard navigation puts the intro away. So does Escape while
             // the curtain is showing.
+            if (overlay && event.key === 'Tab' && !open && overlayTab(event)) return;
             if (event.key === 'Tab' || (event.key === 'Escape' && !open)) endNow();
+          }
+
+          // With an option's buttons on the first screen, Tab goes to them
+          // first (they are in front of everything); tabbing on past them puts
+          // the intro away and carries on at the top of the page's content.
+          function overlayTab(event) {
+            // Only while it is showing (it goes away as the scroll starts).
+            if (getComputedStyle(overlay).visibility === 'hidden') return false;
+            var list = Array.prototype.slice.call(overlay.querySelectorAll('a[href], button'));
+            if (!list.length) return false;
+            var i = list.indexOf(document.activeElement);
+            var next = i < 0 ? (event.shiftKey ? list.length - 1 : 0) : i + (event.shiftKey ? -1 : 1);
+            event.preventDefault();
+            if (next >= 0 && next < list.length) {
+              // preventScroll: a button low on the screen must not scroll
+              // the page (and so start the animation) by taking focus.
+              list[next].focus({ preventScroll: true });
+              return true;
+            }
+            endNow();
+            // On past the last one: where the first Tab goes without an
+            // option ("Skip to content", then the header), so the menu is
+            // still reached. Back past the first one: the top of the content.
+            var to = event.shiftKey ? document.getElementById('main') : document.querySelector('a[href="#main"]') || document.getElementById('main');
+            if (to) to.focus({ preventScroll: true });
+            return true;
           }
 
           window.addEventListener('scroll', onScroll, { passive: true });
@@ -817,6 +929,14 @@ const { enabled = true } = Astro.props;
               measure();
               window.scrollTo({ top: Math.ceil((start + distance) * 0.88) + 1, behavior: 'smooth' });
             });
+            // An option's own "Skip intro" does the same.
+            if (overlay) {
+              overlay.querySelectorAll('[data-bxi-skip-alt]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                  skip.click();
+                });
+              });
+            }
           }
 
           measure();

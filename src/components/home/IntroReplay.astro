@@ -1,0 +1,45 @@
+---
+// Option c of the belt intro (?introv=c): a visitor who has already seen the
+// intro in this browser goes straight to the hero, and this small link, just
+// under the values strip below the hero, plays it again. (Not in the hero
+// itself: on a phone its lower left corner is where the colour switcher sits.)
+// Hidden unless the intro was skipped for that reason (BeltIntro.astro adds
+// html.bxi-replay).
+interface Props {
+  href: string;
+}
+const { href } = Astro.props;
+---
+
+<p class="ixr">
+  <a class="ixr-link" href={href}>Replay the intro</a>
+</p>
+
+<style is:inline>
+  .ixr {
+    display: none;
+    margin: 0;
+    padding-bottom: 0;
+    text-align: center;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  html.bxi-replay .ixr {
+    display: block;
+  }
+  .ixr-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    opacity: 0.8;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .ixr-link:hover,
+  .ixr-link:focus-visible {
+    opacity: 1;
+  }
+</style>

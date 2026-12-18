@@ -1,15 +1,31 @@
 ---
 // The lineage section shared by the home page and /coaches/: the pinned
 // scroll version (SITE_VARIANT=interactive) or the static belt version.
+// id="lineage" is a stable address for links to it (/coaches/#lineage).
+//
+// teaser (home page, ?lineage=teaser, an option for the owner): on phones the
+// full lineage gives way to a short teaser that links to the full one on
+// /coaches/; tablets and laptops keep the full lineage.
 import Lineage from './Lineage.astro';
 import LineageScroll from './examples/LineageScroll.astro';
+import LineageTeaser from './home/LineageTeaser.astro';
 import { config } from '../server/config';
+
+interface Props {
+  teaser?: boolean;
+}
+const { teaser = false } = Astro.props;
 ---
 
+{teaser && <LineageTeaser href="/coaches/#lineage" />}
 {
   config.siteVariant === 'interactive' ? (
-    <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
+    <div id="lineage" class:list={['lineage-pin', teaser && 'lineage-full']}>
       <LineageScroll />
+    </div>
+  ) : teaser ? (
+    <div class="lineage-full">
+      <Lineage />
     </div>
   ) : (
     <Lineage />
@@ -18,17 +34,18 @@ import { config } from '../server/config';
 
 <style>
   /* Space the pinned lineage stage keeps clear at the bottom of the screen on
-     phones: the fixed "Free week / Call us" bar, and the colour switcher and
-     chat launcher that sit above it. */
+     phones: the fixed "Free week / Call us" bar, and above it the chat
+     launcher, and the colour switcher where a page has one (each read from
+     the page itself, so nothing here depends on the switcher's setting). */
   @media (width < 48rem) {
     .lineage-pin {
       --lxs-foot: calc(var(--mobile-bar-h) + 0.5rem);
     }
-    .lineage-pin[data-switcher='on'] {
-      --lxs-foot: calc(var(--mobile-bar-h) + 6.5rem);
-    }
-    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
+    :global(body:has([data-mrc-root])) .lineage-pin {
       --lxs-foot: calc(var(--mobile-bar-h) + 5rem);
+    }
+    :global(body:has([data-theme-switcher])) .lineage-pin {
+      --lxs-foot: calc(var(--mobile-bar-h) + 6.5rem);
     }
   }
 </style>

@@ -22,6 +22,8 @@ import MapEmbed from '../components/MapEmbed.astro';
 import NextClasses from '../components/home/NextClasses.astro';
 import RatingLink from '../components/home/RatingLink.astro';
 import ValuesMarquee from '../components/home/ValuesMarquee.astro';
+import IntroOverlay from '../components/home/IntroOverlay.astro';
+import IntroReplay from '../components/home/IntroReplay.astro';
 import BeltBar from '../components/ui/BeltBar.astro';
 import ExternalLink from '../components/ui/ExternalLink.astro';
 import Icon from '../components/ui/Icon.astro';
@@ -36,6 +38,14 @@ import { showUpStep } from '../data/firstVisit';
 import { photoSizes } from '../lib/photo-sizes';
 
 const interactive = config.siteVariant === 'interactive';
+
+// Options for the owner to compare on the preview site, each switched on for
+// one page view by a query parameter; without one the page is as it was.
+//   ?introv=a|b|c    the belt intro's first screen (home/IntroOverlay.astro)
+//   ?lineage=teaser  phones get a short lineage teaser (LineageSection.astro)
+const introParam = Astro.url.searchParams.get('introv');
+const introVariant = introParam === 'a' || introParam === 'b' || introParam === 'c' ? introParam : undefined;
+const lineageTeaser = Astro.url.searchParams.get('lineage') === 'teaser';
 
 const heroEyebrow = 'Brazilian Jiu-Jitsu · No-Gi · Judo · Wrestling · Lodi, NJ';
 const heroLede =
@@ -57,10 +67,11 @@ const steps = [
   <!-- Hero -->
   {
     interactive && (
-      <BeltIntro enabled={config.beltIntro}>
+      <BeltIntro enabled={config.beltIntro} variant={introVariant} once={introVariant === 'c'}>
       <VideoHero headingLevel="h1" eyebrow={heroEyebrow} title={site.tagline} lede="">
         <RatingLink />
       </VideoHero>
+      {introVariant && <IntroOverlay slot="overlay" variant={introVariant} title={site.tagline} eyebrow={heroEyebrow} />}
       </BeltIntro>
     )
   }
@@ -83,6 +94,7 @@ const steps = [
     </div>
     )}
     <ValuesMarquee />
+    {introVariant === 'c' && <IntroReplay href="/?introv=c&intro=1" />}
   </section>
 
   <!-- Credentials -->
@@ -209,7 +221,7 @@ const steps = [
 
   <Reviews />
 
-  <LineageSection />
+  <LineageSection teaser={lineageTeaser} />
 
   <!-- FAQ -->
   <section class="section border-t border-line">
