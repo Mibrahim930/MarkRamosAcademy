@@ -32,7 +32,7 @@ interface Props {
   breadcrumbs?: Crumb[];
   /** Extra schema.org nodes for this page (added to the page's JSON-LD graph). */
   schema?: Record<string, unknown>[];
-  /** Pages that must never be indexed (404, /examples/): robots noindex and no canonical. */
+  /** Pages that must never be indexed (such as 404): robots noindex and no canonical. */
   noindex?: boolean;
 }
 
