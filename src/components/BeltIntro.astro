@@ -892,8 +892,11 @@ const { enabled = true, variant, once = false } = Astro.props;
               return true;
             }
             endNow();
-            var main = document.getElementById('main');
-            if (main) main.focus({ preventScroll: true });
+            // On past the last one: where the first Tab goes without an
+            // option ("Skip to content", then the header), so the menu is
+            // still reached. Back past the first one: the top of the content.
+            var to = event.shiftKey ? document.getElementById('main') : document.querySelector('a[href="#main"]') || document.getElementById('main');
+            if (to) to.focus({ preventScroll: true });
             return true;
           }
 
