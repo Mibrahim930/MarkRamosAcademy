@@ -1,28 +1,14 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------
-   Colour themes. Each theme sets the same tokens; pages only ever
-   use the tokens, so switching data-theme on <html> recolours the
-   whole site. Text/background pairs are chosen to meet WCAG AA.
-
-   The three owner-chosen colours of each theme are used exactly as
-   given. Everything else is derived so that it passes WCAG 2.2 AA:
-   --brand-text is the brand colour, darkened only where needed, for
-   brand-coloured text (4.5:1), focus rings and link underlines (3:1)
-   on --bg and --surface. --hero-focus is the focus ring colour on
-   hero bands (3:1 against --hero-bg).
+   Colours: black, red and white, the academy's colours (the owner's
+   choice). Pages only ever use these tokens. Text/background pairs
+   meet WCAG 2.2 AA: --brand-text is the brand red, darkened slightly,
+   for red text (4.5:1), focus rings and link underlines (3:1) on --bg
+   and --surface. --hero-focus is the focus ring colour on hero bands
+   (3:1 against --hero-bg).
 ---------------------------------------------------------------- */
 :root {
-  --brand-text: var(--brand);
-  --hero-focus: var(--accent);
-  /* Text selection. Most themes highlight in the accent colour; electric's
-     accent is its page colour, so it overrides these with the brand blue. */
-  --select: var(--accent);
-  --select-ink: var(--accent-ink);
-}
-:root,
-[data-theme="classic"] {
-  /* 1. Black, red and white (the academy's current colours) */
   --bg: #ffffff;
   --surface: #f2f2f2;
   --ink: #0b0b0b;
@@ -37,103 +23,17 @@
   --dark: #0b0b0b;
   --dark-ink: #ffffff;
   --brand-text: #dd0000;
-}
-[data-theme="sky"] {
-  /* 2. Sky blue, cloudy white, #E0F354 */
-  --bg: #fdfdfe;
-  --surface: #e6f4ff;
-  --ink: #03131d;
-  --muted: #45596a;
-  --line: #c9e2f3;
-  --brand: #0099ff;
-  --brand-ink: #03131d;
-  --accent: #e0f354;
-  --accent-ink: #1c2100;
-  --hero-bg: #0099ff;
-  --hero-ink: #03131d;
-  --dark: #03131d;
-  --dark-ink: #fdfdfe;
-  --brand-text: #006ccf;
-  --hero-focus: var(--hero-ink);
-}
-[data-theme="citrus"] {
-  /* 3. Mandarin orange, forest green, crest yellow */
-  --bg: #fffdf5;
-  --surface: #f3f0dc;
-  --ink: #0e2a22;
-  --muted: #4c6058;
-  --line: #dcd8bd;
-  --brand: #fd550a;
-  --brand-ink: #1f0a00;
-  --accent: #e0f354;
-  --accent-ink: #1c2100;
-  --hero-bg: #015d47;
-  --hero-ink: #fffdf5;
-  --dark: #01382b;
-  --dark-ink: #fffdf5;
-  --brand-text: #d12500;
-}
-[data-theme="harbor"] {
-  /* 4. Seal blue, navy blue, crimson pink */
-  --bg: #dbf2fc;
-  --surface: #ffffff;
-  --ink: #072d59;
-  --muted: #3d5878;
-  --line: #b4d9ec;
-  --brand: #fd6e88;
-  --brand-ink: #072d59;
-  --accent: #fd6e88;
-  --accent-ink: #072d59;
-  --hero-bg: #072d59;
-  --hero-ink: #dbf2fc;
-  --dark: #072d59;
-  --dark-ink: #dbf2fc;
-  --brand-text: #c13657;
-}
-[data-theme="burgundy"] {
-  /* 5. Deep burgundy, champagne cream, copper orange */
-  --bg: #f0ddc3;
-  --surface: #f8ecdb;
-  --ink: #290a17;
-  --muted: #6a4a4c;
-  --line: #d9c1a3;
-  --brand: #ce593b;
-  --brand-ink: #1a050d;
-  --accent: #ce593b;
-  --accent-ink: #1a050d;
-  --hero-bg: #290a17;
-  --hero-ink: #f0ddc3;
-  --dark: #290a17;
-  --dark-ink: #f0ddc3;
-  --brand-text: #ad3b1c;
-}
-[data-theme="electric"] {
-  /* 6. Linen cream, deep black, psychedelic blue */
-  --bg: #fbf1e7;
-  --surface: #ffffff;
-  --ink: #040203;
-  --muted: #55504b;
-  --line: #e2d5c6;
-  --brand: #002cfe;
-  --brand-ink: #ffffff;
-  --accent: #fbf1e7;
-  --accent-ink: #040203;
-  --hero-bg: #002cfe;
-  --hero-ink: #fbf1e7;
-  --dark: #040203;
-  --dark-ink: #fbf1e7;
-  /* Stated explicitly: the classic block also matches :root, so without this
-     line the blue theme would inherit classic's red for brand-coloured text. */
-  --brand-text: #002cfe;
-  --select: var(--brand);
-  --select-ink: var(--brand-ink);
+  --hero-focus: var(--accent);
+  /* Text selection */
+  --select: var(--accent);
+  --select-ink: var(--accent-ink);
 }
 
 /* ---------------------------------------------------------------
-   Theme-independent tokens.
+   Other tokens.
 
-   Belt colours are the real belt colours, the same in every theme: a black
-   belt is black even where the theme's ink is navy. Draw belts with
+   Belt colours are the real belt colours (fixed, not the site colours
+   above). Draw belts with
    ui/BeltBar.astro, never with these values directly in a page.
 
    Layers: every z-index on the site comes from this list, so one place says
@@ -161,7 +61,6 @@
   --z-raise: 1;          /* a control lifted above a card's stretched link */
   --z-header: 30;
   --z-mobile-bar: 40;    /* phone "Free week / Call us" bar */
-  --z-preview: 50;       /* theme switcher, preview only */
   --z-chat-launcher: 55;
   --z-menu: 58;          /* the header while the phone menu is open: covers the bar and launcher */
   --z-chat-panel: 60;
@@ -650,7 +549,7 @@
 
   /* Belts, drawn by ui/BeltBar.astro: a belt in its real colour with its
      rank bar (red on a black belt, black on the others) and white stripes.
-     The colours are fixed tokens, not theme colours. On hero and dark bands
+     The colours are fixed tokens, not the site colours. On hero and dark bands
      a hairline in the band's text colour keeps a black belt visible. */
   .belt {
     --belt: var(--belt-black);

@@ -10,11 +10,10 @@ import barlowSemiboldLatin from '@fontsource/barlow/files/barlow-latin-600-norma
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import ThemeSwitcher from '../components/ThemeSwitcher.astro';
 import ChatWidget from '../components/ChatWidget.astro';
 import ReviewMode from '../components/ReviewMode.astro';
 import { reviewing } from '../server/review';
-import { site, themes } from '../data/site';
+import { site } from '../data/site';
 import { openingHoursSpecification } from '../data/schedule';
 import { getSchedule, getAnnouncement } from '../server/content';
 import { config } from '../server/config';
@@ -40,7 +39,6 @@ const { title, description = site.description, hideMobileBar = false, breadcrumb
 const abs = (path: string) => new URL(path, site.url).href;
 const canonical = abs(Astro.url.pathname);
 const shareImage = abs('/og.png');
-const themeIds = themes.map((t) => t.id);
 const schedule = await getSchedule();
 const announcement = await getAnnouncement();
 
@@ -110,8 +108,8 @@ const inReview = reviewing(Astro);
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    {/* Browser bar colour on phones: filled in from the theme's --bg below. */}
-    <meta name="theme-color" data-theme-color />
+    {/* Browser bar colour on phones: the page colour (--bg in global.css). */}
+    <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content="en_US" />
@@ -130,30 +128,10 @@ const inReview = reviewing(Astro);
     <meta name="twitter:image:alt" content={`${site.name}: Brazilian Jiu-Jitsu in Lodi, NJ`} />
     {/* Search engines stay out until ALLOW_INDEXING=true is set at launch. */}
     {(noindex || !config.allowIndexing) && <meta name="robots" content="noindex" />}
-    <script is:inline define:vars={{ themeIds }}>
-      // Apply the chosen colour theme before first paint (?theme=sky or last choice).
-      (function () {
-        var chosen = new URLSearchParams(location.search).get('theme');
-        try {
-          if (chosen && themeIds.includes(chosen)) localStorage.setItem('mra-theme', chosen);
-          else chosen = localStorage.getItem('mra-theme');
-        } catch (e) {}
-        if (chosen && themeIds.includes(chosen)) document.documentElement.dataset.theme = chosen;
-
-        // Match the phone browser's bar to the page (--bg of the theme). Read
-        // once the stylesheet has applied, and again by the theme switcher.
-        window.mraSyncThemeColor = function () {
-          var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-          var meta = document.querySelector('meta[data-theme-color]');
-          if (bg && meta) meta.setAttribute('content', bg);
-        };
-        document.addEventListener('DOMContentLoaded', window.mraSyncThemeColor);
-        window.addEventListener('load', window.mraSyncThemeColor);
-
-        // iOS Safari only applies :active (the press state of buttons and
-        // cards) when the page listens for touches.
-        document.addEventListener('touchstart', function () {}, { passive: true });
-      })();
+    <script is:inline>
+      // iOS Safari only applies :active (the press state of buttons and
+      // cards) when the page listens for touches.
+      document.addEventListener('touchstart', function () {}, { passive: true });
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
@@ -204,7 +182,6 @@ const inReview = reviewing(Astro);
     </main>
     <Footer />
 
-    {config.showThemeSwitcher && <ThemeSwitcher liftOnMobile={!hideMobileBar} />}
     {config.chatEnabled && <ChatWidget liftOnMobile={!hideMobileBar} />}
     {inReview && <ReviewMode />}
   </body>
@@ -216,7 +193,7 @@ const inReview = reviewing(Astro);
   // already inside the window, even if a fixed bar covers it, so scroll-padding
   // alone is not enough. The clear area is read from html's scroll-padding
   // (global.css), so CSS stays the one place that knows the bar sizes.
-  const fixedUi = '[data-site-header], [data-quick-actions], [data-mrc-root], [data-theme-switcher]';
+  const fixedUi = '[data-site-header], [data-quick-actions], [data-mrc-root]';
   document.addEventListener('focusin', (event) => {
     const el = event.target;
     if (!(el instanceof HTMLElement) || !el.matches(':focus-visible') || el.closest(fixedUi)) return;
@@ -233,9 +210,9 @@ const inReview = reviewing(Astro);
 </script>
 
 <style is:global>
-  /* Room under the footer's last row so the fixed chat launcher and theme
-     switcher never sit on the copyright line or the privacy link. */
-  body:has([data-mrc-root], [data-theme-switcher]) footer > .wrap:last-child {
+  /* Room under the footer's last row so the fixed chat launcher never sits
+     on the copyright line or the privacy link. */
+  body:has([data-mrc-root]) footer > .wrap:last-child {
     padding-bottom: 7rem;
   }
 </style>

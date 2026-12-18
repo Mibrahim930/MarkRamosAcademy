@@ -72,12 +72,3 @@ export const nav = [
   { href: '/first-class/', label: 'First Class' },
   { href: '/contact/', label: 'Contact' },
 ] as const;
-
-export const themes = [
-  { id: 'classic', name: 'Black, Red & White', swatches: ['#0b0b0b', '#e10600', '#ffffff'] },
-  { id: 'sky', name: 'Sky Blue', swatches: ['#0099ff', '#fdfdfe', '#e0f354'] },
-  { id: 'citrus', name: 'Orange & Forest', swatches: ['#fd550a', '#015d47', '#e0f354'] },
-  { id: 'harbor', name: 'Navy & Pink', swatches: ['#dbf2fc', '#072d59', '#fd6e88'] },
-  { id: 'burgundy', name: 'Burgundy & Copper', swatches: ['#290a17', '#f0ddc3', '#ce593b'] },
-  { id: 'electric', name: 'Cream, Black & Blue', swatches: ['#fbf1e7', '#040203', '#002cfe'] },
-] as const;
