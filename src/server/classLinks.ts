@@ -8,13 +8,15 @@
 //
 // A weekly class ("Thursday 6:30pm") is linked to its NEXT bookable date,
 // worked out by upcomingSlots, so the lead time and the two-week window are
-// the same rules the form and /api/book apply. The link carries no trust: the
+// the same rules the form and /api/book apply (a closed day is skipped, so
+// the link books the next open week). The link carries no trust: the
 // server checks the slot again when the form is sent, and the form falls back
 // to its class list when a slot has gone (a page left open past class time).
 import type { ProgramSlug } from '../data/programs';
 import { cta } from '../data/site';
 import { slotValue, whoForProgram } from '../lib/booking-rules';
 import { dayNames, type ClassSlot } from '../data/schedule';
+import type { ClosedDay } from './closures';
 import { upcomingSlots } from './slots';
 import { academyParts, addDays, weekdayOf } from './time';
 import type { Slot } from './types';
@@ -41,11 +43,12 @@ const monthDay = (date: string) => shortDate.format(new Date(`${date}T12:00:00Z`
 /**
  * Returns a lookup from a weekly class to its booking link, or undefined for
  * a class a newcomer cannot book (trial: false, such as the members' open
- * mat). Build it once per page; the lookup is cheap.
+ * mat). Build it once per page; the lookup is cheap. `closed` defaults to
+ * the closed days last read (see upcomingSlots).
  */
-export function classBookings(classes: ClassSlot[], now: Date = new Date()) {
+export function classBookings(classes: ClassSlot[], now: Date = new Date(), closed?: Iterable<ClosedDay>) {
   const next = new Map<string, ClassBooking>();
-  for (const s of upcomingSlots(classes, now)) {
+  for (const s of upcomingSlots(classes, now, { closed })) {
     const key = `${weekdayOf(s.date)}|${s.start}|${s.name}`;
     if (next.has(key)) continue; // slots come soonest first
     next.set(key, {

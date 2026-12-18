@@ -24,7 +24,7 @@ import { days, dayNames, classesOn, formatTimeRange } from '../data/schedule';
 import { programs } from '../data/programs';
 import { site } from '../data/site';
 import { coachFor, coaches, teacherLabel } from '../data/coaches';
-import { getSchedule } from '../server/content';
+import { getClosedDays, getSchedule } from '../server/content';
 import { classBookings, relativeDay, slotHref } from '../server/classLinks';
 import { upcomingSlots } from '../server/slots';
 import { academyParts, weekdayOf } from '../server/time';
@@ -41,11 +41,12 @@ interface Props {
 }
 const { bookable = true, phoneView = 'week', dayHeading: DayHeading = 'h3' } = Astro.props;
 
-const { classes, isSample: scheduleIsSample } = await getSchedule();
+const [{ classes, isSample: scheduleIsSample }, closed] = await Promise.all([getSchedule(), getClosedDays()]);
 const now = new Date();
 const today = academyParts(now).weekday;
 const todayIndex = days.indexOf(today);
-const bookingFor = bookable ? classBookings(classes, now) : () => undefined;
+// Closed days (holidays) are skipped: a class links to its next open date.
+const bookingFor = bookable ? classBookings(classes, now, closed) : () => undefined;
 
 // Only offer a filter for programs that currently have classes on the timetable.
 const filters = [
@@ -56,7 +57,7 @@ const filters = [
 const coachNames = Object.fromEntries(coaches.map((c) => [c.slug, teacherLabel(c)]));
 
 // The home page's phone list: the next six classes a newcomer can book.
-const nextClasses = (phoneView === 'next' && bookable ? upcomingSlots(classes, now).slice(0, 6) : []).map((s) => ({
+const nextClasses = (phoneView === 'next' && bookable ? upcomingSlots(classes, now, { closed }).slice(0, 6) : []).map((s) => ({
   ...s,
   href: slotHref(s),
   coach: coachFor({ ...s, day: weekdayOf(s.date), trial: true }),

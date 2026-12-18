@@ -8,10 +8,11 @@ import { z } from 'zod';
 import { formatTime, formatTimeRange } from '../data/schedule';
 import { classLabel, suitsAudience } from '../lib/booking-rules';
 import { WHO } from '../lib/contracts';
+import { closedLabel, knownClosures, type ClosedDay } from './closures';
 import { config } from './config';
-import { getSchedule } from './content';
+import { getClosedDays, getSchedule } from './content';
 import { hasDb } from './db';
-import { upcomingSlots } from './slots';
+import { BOOKING_DAYS, upcomingSlots } from './slots';
 import { academyParts, addDays, formatDateLong, weekdayOf } from './time';
 import { turnstileEnabled } from './turnstile';
 import type { Slot, Who } from './types';
@@ -45,11 +46,11 @@ export interface FormPayload {
   renderedAt: number;
 }
 
-/** Open trial classes for the next two weeks, or none when online booking cannot work. */
+/** Open trial classes for the next two weeks, closed days left out, or none when online booking cannot work. */
 export async function openSlots(now: Date = new Date()): Promise<Slot[]> {
   if (!hasDb()) return [];
-  const { classes } = await getSchedule();
-  return upcomingSlots(classes, now);
+  const [{ classes }, closed] = await Promise.all([getSchedule(), getClosedDays()]);
+  return upcomingSlots(classes, now, { closed });
 }
 
 function toFormSlots(slots: Slot[], now: Date): FormSlot[] {
@@ -124,10 +125,21 @@ export function formPayload(slots: Slot[], prefill: FormPrefill, now: Date = new
  * 24-hour start is what the tool takes; the 12-hour form is what the model
  * should say to the visitor.
  */
-export function openClassesNote(slots: Slot[]): string {
+export function openClassesNote(
+  slots: Slot[],
+  closed: readonly ClosedDay[] = knownClosures(),
+  now: Date = new Date(),
+): string {
   const lines = slots.map((s) => {
     const audience = s.program === 'kids' ? 'children only' : 'adults and teens';
     return `${s.date} ${weekdayOf(s.date)} ${s.start} (${formatTime(s.start)}) ${s.name}, ${audience}`;
   });
-  return `Classes a new student can book as their first class over the next 14 days (date, weekday, 24-hour start, 12-hour start, class, who it is for):\n${lines.join('\n')}`;
+  const note = `Classes a new student can book as their first class over the next 14 days (date, weekday, 24-hour start, 12-hour start, class, who it is for):\n${lines.join('\n')}`;
+  // So "are you open on Christmas Eve?" gets a true answer.
+  const today = academyParts(now).date;
+  const last = addDays(today, BOOKING_DAYS - 1);
+  const shut = closed.filter((c) => c.date >= today && c.date <= last);
+  if (!shut.length) return note;
+  const shutLines = shut.map((c) => `${c.date} ${weekdayOf(c.date)}: ${closedLabel(c)}`);
+  return `${note}\n\nDays the academy is closed, with no classes at all (date, weekday, reason):\n${shutLines.join('\n')}`;
 }
