@@ -10,7 +10,10 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "start": "node ./server.mjs"
+    "start": "node ./server.mjs",
+    "typecheck": "astro check",
+    "test": "node --import tsx --import ./test/setup.ts --test \"test/*.test.ts\"",
+    "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
@@ -23,5 +26,11 @@
     "postgres": "^4.3.0",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3"
   }
 }

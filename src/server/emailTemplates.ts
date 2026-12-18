@@ -67,7 +67,7 @@ export function shortDate(date: string): string {
 export const timeRange = (b: Booking) => formatTimeRange(b.classStart, b.classEnd, 'words');
 
 /** The class as the booking forms label it: "Kids Class · Gi", "No-Gi (All Levels)". */
-const classOf = (b: Booking) => classLabel({ name: b.className, style: b.style });
+export const classOf = (b: Booking) => classLabel({ name: b.className, style: b.style });
 
 export const manageUrl = (b: Booking) => `${config.siteUrl}/booking/${encodeURIComponent(b.token)}/`;
 
@@ -574,10 +574,17 @@ export function ownerAlert(subject: string, text: string): RenderedEmail {
   };
 }
 
-export function digest(date: string, bookings: Booking[]): RenderedEmail {
+/**
+ * The owner's morning list. `closed` is set when staff marked the day closed
+ * after these people booked: the email then says so, so they get a call
+ * rather than a locked door.
+ */
+export function digest(date: string, bookings: Booking[], closed?: { reason: string | null }): RenderedEmail {
   const sorted = [...bookings].sort((a, b) => a.classStart.localeCompare(b.classStart));
   const n = sorted.length;
-  const subject = `Today's trials: ${n} booked (${shortDate(date)})`;
+  const subject = closed
+    ? `Closed today, but ${n} still booked (${shortDate(date)})`
+    : `Today's trials: ${n} booked (${shortDate(date)})`;
   const cell = `font-family:${FONT};font-size:14px;line-height:20px;color:${C.ink};border-bottom:1px solid ${C.line};padding:10px 8px 10px 0;`;
   const head = `font-family:${FONT};font-size:12px;line-height:16px;color:${C.muted};text-transform:uppercase;letter-spacing:0.04em;border-bottom:2px solid ${C.ink};padding:0 8px 8px 0;text-align:left;`;
 
@@ -596,7 +603,9 @@ export function digest(date: string, bookings: Booking[]): RenderedEmail {
 ${rows}
 </table>`;
 
-  const lead = `${n} ${n === 1 ? 'person is' : 'people are'} booked for a free class on ${formatDateLong(date)}.`;
+  const lead = closed
+    ? `The academy is marked closed on ${formatDateLong(date)}${closed.reason ? ` (${closed.reason})` : ''}, but ${n} ${n === 1 ? 'person is' : 'people are'} still booked for a free class. Please call them to move their first class.`
+    : `${n} ${n === 1 ? 'person is' : 'people are'} booked for a free class on ${formatDateLong(date)}.`;
   const body = [h1("Today's trials"), p(esc(lead)), table, button(`${config.siteUrl}/admin/`, 'Open bookings')].join('\n');
 
   const text = [

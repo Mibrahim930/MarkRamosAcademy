@@ -1,0 +1,24 @@
+# Type check, unit tests and a production build on every push and pull
+# request: `npm run check` (see README, "Checks"). No secrets and no database
+# are needed; the tests never touch the network.
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check

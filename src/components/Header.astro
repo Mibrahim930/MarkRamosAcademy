@@ -251,7 +251,7 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
       if (label) label.textContent = open ? 'Close' : 'Menu';
     };
 
-    button.addEventListener('click', () => setOpen(menu.hidden));
+    button.addEventListener('click', () => setOpen(menu.hidden === true));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !menu.hidden) {
         setOpen(false);

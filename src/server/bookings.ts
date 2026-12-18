@@ -31,6 +31,7 @@ interface BookingRow {
   owner_notified_at: Date | null;
   reminder_sent_at: Date | null;
   followup_sent_at: Date | null;
+  confirmation_failed_at: Date | null;
 }
 
 const HOUR = 60 * 60 * 1000;
@@ -63,7 +64,8 @@ const emailColumn = {
 const columns = (db: postgres.ISql = sql()) => db`
   id, token, created_at, who, first_name, last_name, email, phone, child_name, child_age,
   experience, class_date::text as class_date, class_start, class_end, class_name, program, style,
-  starts_at, status, notes, confirmation_sent_at, owner_notified_at, reminder_sent_at, followup_sent_at
+  starts_at, status, notes, confirmation_sent_at, owner_notified_at, reminder_sent_at, followup_sent_at,
+  confirmation_failed_at
 `;
 
 function toBooking(r: BookingRow): Booking {
@@ -93,6 +95,7 @@ function toBooking(r: BookingRow): Booking {
     ownerNotifiedAt: r.owner_notified_at,
     reminderSentAt: r.reminder_sent_at,
     followupSentAt: r.followup_sent_at,
+    confirmationFailedAt: r.confirmation_failed_at,
   };
 }
 
@@ -226,6 +229,23 @@ export async function bookingsOnDate(date: string): Promise<Booking[]> {
   return rows.map(toBooking);
 }
 
+/**
+ * Bookings with status 'booked' on any of these academy-local dates, by start
+ * time: for the closed-days page, which lists who to call when a day is
+ * closed after people booked it.
+ */
+export async function bookedOnDates(dates: string[]): Promise<Booking[]> {
+  if (!dates.length) return [];
+  await ensureSchema();
+  const db = sql();
+  const rows = await db<BookingRow[]>`
+    select ${columns()} from bookings
+    where class_date::text in ${db(dates)} and status = 'booked'
+    order by starts_at, created_at
+  `;
+  return rows.map(toBooking);
+}
+
 /** Staff update of status and/or notes. Returns null if the id is unknown. */
 export async function updateBooking(
   id: string,
@@ -291,6 +311,16 @@ export async function purgeOldBookings(now: Date, months = 24): Promise<number> 
   });
 }
 
+/**
+ * Record that the visitor's confirmation email could not be sent, so the
+ * admin list can flag the booking. A later successful send clears it.
+ */
+export async function markConfirmationFailed(id: string): Promise<void> {
+  if (!UUID.test(id)) return;
+  await ensureSchema();
+  await sql()`update bookings set confirmation_failed_at = now() where id = ${id}`;
+}
+
 /** Record that an email of this kind went out for the booking. */
 export async function markEmailSent(
   id: string,
@@ -299,7 +329,11 @@ export async function markEmailSent(
   if (!UUID.test(id)) return;
   await ensureSchema();
   const db = sql();
-  await db`update bookings set ${db(emailColumn[kind])} = now() where id = ${id}`;
+  if (kind === 'confirmation') {
+    await db`update bookings set confirmation_sent_at = now(), confirmation_failed_at = null where id = ${id}`;
+  } else {
+    await db`update bookings set ${db(emailColumn[kind])} = now() where id = ${id}`;
+  }
 }
 
 /**

@@ -50,7 +50,7 @@ export const POST: APIRoute = async (context) => {
   return json(200, { ok: true, note: await addNote(parsed.data) });
 };
 
-const Change = z.object({ id: z.string().uuid(), done: z.boolean().optional() });
+const Change = z.object({ id: z.uuid(), done: z.boolean().optional() });
 
 /** Mark a note done or not done. */
 export const PATCH: APIRoute = async (context) => {

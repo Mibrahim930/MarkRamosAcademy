@@ -6,7 +6,8 @@ import CtaBand from '../components/CtaBand.astro';
 import ExternalLink from '../components/ui/ExternalLink.astro';
 import { site } from '../data/site';
 import { dayNames } from '../data/schedule';
-import { getSchedule } from '../server/content';
+import { getClosedDays, getSchedule } from '../server/content';
+import { academyParts, addDays, formatDateLong } from '../server/time';
 
 // Name the classes outside the free week from the timetable itself, so the
 // intro stays true when staff edit the schedule ("Sunday's Open Mat is not
@@ -17,6 +18,11 @@ const excludedLine =
   excluded.length === 0
     ? ''
     : ` ${new Intl.ListFormat('en-US').format(excluded)} ${excluded.length === 1 ? 'is' : 'are'} not part of the free week.`;
+
+// The timetable below is a generic week, so closed days (holidays, entered by
+// staff on /admin/closed/) in the next 30 days are listed above it.
+const today = academyParts().date;
+const soonClosed = (await getClosedDays()).filter((c) => c.date >= today && c.date <= addDays(today, 30));
 ---
 
 <Base
@@ -32,6 +38,23 @@ const excludedLine =
 
   <section class="section section-snug">
     <div class="wrap">
+      {
+        soonClosed.length > 0 && (
+          <div class="card mb-6 border-l-8 border-l-brand px-4 py-3" role="note" aria-labelledby="closed-days-heading">
+            <h2 id="closed-days-heading" class="font-sans text-base font-semibold normal-case tracking-normal">
+              Closed days coming up
+            </h2>
+            <p class="text-sm text-muted">The academy is closed and there are no classes on:</p>
+            <ul class="mt-1">
+              {soonClosed.map((c) => (
+                <li>
+                  <strong>{formatDateLong(c.date)}</strong>{c.reason && <> ({c.reason})</>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
       <h2 class="sr-only">Classes by day</h2>
       <ScheduleTable phoneView="day" />
       <p class="mt-(--space-head) text-muted">

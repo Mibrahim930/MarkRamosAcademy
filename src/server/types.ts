@@ -33,6 +33,8 @@ export interface Booking {
   ownerNotifiedAt: Date | null;
   reminderSentAt: Date | null;
   followupSentAt: Date | null;
+  /** Set when the visitor's confirmation email failed to send (the owner was alerted); cleared if it later sends. */
+  confirmationFailedAt: Date | null;
 }
 
 /** Validated input for creating a booking. */

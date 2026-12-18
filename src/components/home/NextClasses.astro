@@ -9,12 +9,13 @@
 // Rendered on the server for every request (the page is not cached), from the
 // same bookable slots the booking form offers (upcomingSlots), so a class
 // shown here can always be booked: classes less than an hour away and classes
-// not open to free-week visitors are left out on purpose. A day whose classes
-// have all gone (late in the evening) does not get a box.
+// not open to free-week visitors are left out on purpose, and so are days the
+// academy is closed (holidays). A day whose classes have all gone (late in the
+// evening) does not get a box.
 import Icon from '../ui/Icon.astro';
 import { formatTimeRange } from '../../data/schedule';
 import { coachFor, teacherLabel } from '../../data/coaches';
-import { getSchedule } from '../../server/content';
+import { getClosedDays, getSchedule } from '../../server/content';
 import { upcomingSlots } from '../../server/slots';
 import { slotHref } from '../../server/classLinks';
 import { audienceTag } from '../../lib/schedule-display';
@@ -27,14 +28,14 @@ interface Props {
 }
 const { days: dayCount = 4 } = Astro.props;
 
-const { classes } = await getSchedule();
+const [{ classes }, closed] = await Promise.all([getSchedule(), getClosedDays()]);
 const now = new Date();
 const today = academyParts(now).date;
 const tomorrow = addDays(today, 1);
 
 // Slots come soonest first, so the days come out in order too.
 const byDate = new Map<string, Slot[]>();
-for (const s of upcomingSlots(classes, now)) {
+for (const s of upcomingSlots(classes, now, { closed })) {
   if (!byDate.has(s.date) && byDate.size === dayCount) break;
   byDate.set(s.date, [...(byDate.get(s.date) ?? []), s]);
 }

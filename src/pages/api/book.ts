@@ -10,7 +10,8 @@ import {
   EMAIL_BOOKING_WINDOW_DAYS,
   SITE_BOOKING_LIMIT,
 } from '../../server/bookings';
-import { getSchedule } from '../../server/content';
+import { CLOSED_MESSAGE } from '../../server/closures';
+import { getSchedule, listClosedDays } from '../../server/content';
 import { hasDb } from '../../server/db';
 import { callUs, fail, json, readText } from '../../server/http';
 import { sendBookingConfirmation, sendOwnerAlert, sendOwnerNotification } from '../../server/email';
@@ -109,8 +110,13 @@ export const POST: APIRoute = async (context) => {
   }
 
   try {
-    const { classes } = await getSchedule();
-    const when = { now: new Date(now), name: input.className };
+    // Closed days are read afresh, not from the kept copy the pages use, so a
+    // form left open since before staff closed the day cannot book it.
+    const [{ classes }, closed] = await Promise.all([getSchedule(), listClosedDays(new Date(now))]);
+    if (closed.some((c) => c.date === input.classDate)) {
+      return fail(409, CLOSED_MESSAGE, { slot: CLOSED_MESSAGE });
+    }
+    const when = { now: new Date(now), name: input.className, closed };
     const slot = findSlot(classes, input.classDate, input.classStart, { ...when, who: input.who });
     if (!slot) {
       // Bookable, just not for this person: say why rather than "gone".

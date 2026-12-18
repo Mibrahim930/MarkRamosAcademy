@@ -63,6 +63,15 @@ const notesId = `notes-${b.id}`;
   </div>
 
   <p class="mt-2 text-sm text-muted">{who} · {experience}</p>
+  {/* The confirmation email failed (the owner was emailed about it): they may
+      not know their booking went through, so someone should call. */}
+  {
+    b.confirmationFailedAt && b.status === 'booked' && (
+      <p class="mt-2 border-l-4 border-brand pl-3 text-sm font-semibold" data-confirmation-failed>
+        Confirmation email not sent. Call them to confirm.
+      </p>
+    )
+  }
   <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1">
     <a class="contact-link link" href={`tel:${tel}`}>Call {b.phone}</a>
     <a class="contact-link link break-all" href={`mailto:${b.email}`}>{b.email}</a>

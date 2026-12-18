@@ -28,10 +28,11 @@ import {
   suitsAudience,
   whoForProgram,
 } from '../lib/booking-rules';
-import { getSchedule } from '../server/content';
+import { closedLabel } from '../server/closures';
+import { getClosedDays, getSchedule } from '../server/content';
 import { config } from '../server/config';
 import { hasDb } from '../server/db';
-import { upcomingSlots } from '../server/slots';
+import { closedBookingDays, upcomingSlots } from '../server/slots';
 import { academyParts, addDays, formatDateLong } from '../server/time';
 import { turnstileEnabled } from '../server/turnstile';
 import type { Slot } from '../server/types';
@@ -44,7 +45,10 @@ const { classes, isSample: scheduleIsSample } = await getSchedule();
 const now = new Date();
 const today = academyParts(now).date;
 const tomorrow = addDays(today, 1);
-const slots = bookingOpen ? upcomingSlots(classes, now) : [];
+// Closed days (holidays) offer no classes; the list says "Closed" on them instead.
+const closed = await getClosedDays();
+const slots = bookingOpen ? upcomingSlots(classes, now, { closed }) : [];
+const closedDays = bookingOpen ? closedBookingDays(classes, now, closed) : [];
 
 const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const relative = (date: string) => (date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : null);
@@ -53,13 +57,21 @@ const relative = (date: string) => (date === today ? 'Today' : date === tomorrow
 // suit the visitor's answer to step 1.
 const byDate = new Map<string, Slot[]>();
 for (const slot of slots) byDate.set(slot.date, [...(byDate.get(slot.date) ?? []), slot]);
-const days = [...byDate].map(([date, list]) => {
+// "Closed: Christmas Day." with one full stop, whatever the reason ends with.
+const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
+const closedNote = new Map(closedDays.map((c) => [c.date, sentence(closedLabel(c))]));
+// A closed day is listed only to visitors one of its classes would have suited.
+const closedPrograms = new Map(closedDays.map((c) => [c.date, c.programs]));
+for (const c of closedDays) byDate.set(c.date, []);
+const days = [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => {
   const label = formatDateLong(date);
   const rel = relative(date);
   return {
     label: rel ? `${rel}, ${label}` : label,
     short: rel ?? shortDate.format(new Date(`${date}T12:00:00Z`)),
     slots: list,
+    closed: closedNote.get(date),
+    closedPrograms: closedPrograms.get(date) ?? [],
   };
 });
 
@@ -79,7 +91,9 @@ if (bookingOpen && SLOT_PARAM.test(askedSlot)) {
   } else if (sameTime.length && !fitting.length) {
     notice = who === 'child' ? 'That class is not a kids class. Pick one of the kids classes below.' : 'Kids classes are for children only. Pick another class below.';
   } else if (!sameTime.length) {
-    notice = 'That class is no longer open to book. Pick another below.';
+    notice = closedNote.has(askedSlot.slice(0, 10))
+      ? 'The academy is closed that day. Pick another class below.'
+      : 'That class is no longer open to book. Pick another below.';
   }
   // Two classes at the same time that both suit: leave the choice to the visitor.
 }
@@ -192,7 +206,16 @@ const renderedAt = now.getTime();
                       Continue focuses its first class when nothing is chosen. */}
                   <p id="err-slot" class="mt-4 font-semibold text-brand-text" role="alert" data-field-error="slot" hidden />
                   <div class="mt-5 space-y-6" data-choices="slot">
-                    {days.map((day) => (
+                    {days.map((day) => day.closed ? (
+                      <div
+                        data-closed-day
+                        data-programs={day.closedPrograms.join(' ')}
+                        hidden={who ? !day.closedPrograms.some((p) => suitsAudience(p, who)) : undefined}
+                      >
+                        <h2 class="text-2xl">{day.label}</h2>
+                        <p class="mt-2 font-semibold">{day.closed} No classes this day.</p>
+                      </div>
+                    ) : (
                       <div data-day>
                         <h2 class="text-2xl">{day.label}</h2>
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
@@ -443,6 +466,7 @@ const renderedAt = now.getTime();
     const q = <T extends Element>(sel: string, root: ParentNode = form) => root.querySelector<T>(sel)!;
     const steps = [...form.querySelectorAll<HTMLFieldSetElement>('[data-step]')];
     const days = [...form.querySelectorAll<HTMLElement>('[data-day]')];
+    const closedDays = [...form.querySelectorAll<HTMLElement>('[data-closed-day]')];
     const noSlots = q<HTMLElement>('[data-no-slots]');
     const bothHint = q<HTMLElement>('[data-both-hint]');
     const notice = q<HTMLElement>('[data-slot-notice]', document);
@@ -487,6 +511,9 @@ const renderedAt = now.getTime();
         }
         day.hidden = visible === 0;
         shown += visible;
+      }
+      for (const day of closedDays) {
+        day.hidden = !(day.dataset.programs ?? '').split(' ').some((program) => suitsAudience(program, who));
       }
       noSlots.hidden = shown > 0;
       bothHint.hidden = who !== 'both';
@@ -603,7 +630,7 @@ const renderedAt = now.getTime();
       next.hidden = step === 3;
       submit.hidden = step !== 3;
       if (step === 2) filterSlots();
-      bar.toggleAttribute('data-pinned', step === 2 && noSlots.hidden);
+      bar.toggleAttribute('data-pinned', step === 2 && noSlots.hidden === true);
       renderChoice();
       if (step === 3) {
         const child = value('who') !== 'adult';

@@ -62,8 +62,12 @@ create table if not exists bookings (
   confirmation_sent_at timestamptz,
   owner_notified_at timestamptz,
   reminder_sent_at timestamptz,
-  followup_sent_at timestamptz
+  followup_sent_at timestamptz,
+  -- When the visitor's confirmation email failed to send (the owner was alerted to call).
+  confirmation_failed_at timestamptz
 );
+-- Added after launch: tables created before it get the column here.
+alter table bookings add column if not exists confirmation_failed_at timestamptz;
 create index if not exists bookings_starts_at_idx on bookings (starts_at);
 create index if not exists bookings_email_idx on bookings (lower(email));
 
@@ -72,6 +76,14 @@ create table if not exists content (
   key text primary key,
   value jsonb not null,
   updated_at timestamptz not null default now()
+);
+
+-- Days the academy is closed (holidays), entered on /admin/closed/. No class
+-- on these academy-local dates is offered or booked (src/server/closures.ts).
+create table if not exists closed_dates (
+  date date primary key,
+  reason text,
+  created_at timestamptz not null default now()
 );
 
 -- Markers for once-only scheduled work, e.g. key 'digest:2026-12-09'.
