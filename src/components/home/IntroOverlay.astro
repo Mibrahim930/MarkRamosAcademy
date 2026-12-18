@@ -31,13 +31,13 @@ const eyebrowParts = eyebrow.split(' · ');
 {
   variant === 'b' ? (
     <div class="ovb" data-bxi-overlay>
-      <p class="ovb-name">{site.name}</p>
+      <p class="ovb-name" aria-hidden="true">{site.name}</p>
       <a class="ovb-book" href={cta.freeWeekHref}>{cta.freeWeek}</a>
     </div>
   ) : (
     <div class="ova" data-bxi-overlay>
       <div class="ova-in">
-        <p class="ova-eyebrow">
+        <p class="ova-eyebrow" aria-hidden="true">
           {eyebrowParts.map((part, i) => (
             <>
               {i > 0 && ' · '}
@@ -45,7 +45,7 @@ const eyebrowParts = eyebrow.split(' · ');
             </>
           ))}
         </p>
-        <p class="ova-title">{title}</p>
+        <p class="ova-title" aria-hidden="true">{title}</p>
         <div class="ova-actions">
           <a class="ova-book" href={cta.freeWeekHref}>{cta.freeWeek}</a>
           <button type="button" class="ova-skip" data-bxi-skip-alt>Skip intro</button>
@@ -84,7 +84,7 @@ const eyebrowParts = eyebrow.split(' · ');
     top: calc(max(1rem, env(safe-area-inset-top)) + var(--bxi-bar, 0px));
     height: calc(var(--bxi-by, 50vh) - var(--bxi-t, 60px) * 0.62 - 0.75rem - max(1rem, env(safe-area-inset-top)) - var(--bxi-bar, 0px));
     display: flex;
-    align-items: center;
+    align-items: safe center;
     container-type: size;
   }
   /* Tall screens: beside the logo patch, from its right edge. */
@@ -114,7 +114,8 @@ const eyebrowParts = eyebrow.split(' · ');
     }
   }
   .bxi-stage[data-bxi-shape='low'] .ova-eyebrow,
-  .bxi-stage[data-bxi-shape='low'] .ova-skip {
+  .bxi-stage[data-bxi-shape='low'] .ova-skip,
+  .bxi-stage[data-bxi-tight] .ova-eyebrow {
     display: none;
   }
   .ova-in {
@@ -220,10 +221,19 @@ const eyebrowParts = eyebrow.split(' · ');
     align-self: flex-start;
   }
   /* The option's own Skip replaces the one in the corner (except on a phone
-     on its side, above). */
-  .bxi-stage[data-bxi-variant='a']:not([data-bxi-shape='low']) .bxi-skip,
-  .bxi-stage[data-bxi-variant='c']:not([data-bxi-shape='low']) .bxi-skip {
+     on its side, above). Where the text is too big for its space (large
+     browser text) the disciplines line gives way (data-bxi-tight, above). */
+  .bxi-stage[data-bxi-variant='a']:not([data-bxi-shape='low']):not([data-bxi-tight='2']) .bxi-skip,
+  .bxi-stage[data-bxi-variant='c']:not([data-bxi-shape='low']):not([data-bxi-tight='2']) .bxi-skip {
     display: none;
+  }
+  /* Still too big: the corner Skip is back and the text starts below it. */
+  .bxi-stage[data-bxi-tight='2'] .ova-skip {
+    display: none;
+  }
+  .bxi-stage[data-bxi-tight='2']:not([data-bxi-shape='low']) .ova {
+    top: calc(var(--bxi-sb, 4rem) + 0.5rem);
+    height: calc(var(--bxi-by, 50vh) - var(--bxi-t, 60px) * 0.62 - 1.25rem - var(--bxi-sb, 4rem));
   }
 
   /* ---------- b: the name and the button along the bottom ---------- */

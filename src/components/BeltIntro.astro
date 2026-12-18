@@ -771,7 +771,8 @@ const { enabled = true, variant, once = false } = Astro.props;
               stage.toggleAttribute('data-bxi-late', late);
             }
             var size = Math.round(Math.min(Math.max(Math.min(W, H) * 0.2, 104), 190));
-            var key = W + ',' + H + ',' + s.t + ',' + s.by;
+            // (The fonts' state too: the text's size is checked again once they are in.)
+            var key = W + ',' + H + ',' + s.t + ',' + s.by + ',' + (document.fonts ? document.fonts.status : '');
             if (key === placeOverlay.key) return;
             placeOverlay.key = key;
             var px = W * (W > H ? 0.24 : 0.27) - size / 2;
@@ -789,6 +790,23 @@ const { enabled = true, variant, once = false } = Astro.props;
             var col = shape === 'tall' ? W - (px + size) - 28 : shape === 'wide' ? W - collar - 56 : W - Math.max(collar + 40, W / 2 + hw + 24) - 16;
             stage.setAttribute('data-bxi-shape', shape);
             stage.toggleAttribute('data-bxi-narrow', col < 240);
+            // Text too big for the space above the belt (large browser text):
+            // the option drops its disciplines line rather than run onto the belt
+            // (a few pixels over are allowed: the last button's touch area).
+            // If that is still not enough, its Skip goes back to the corner and
+            // the text starts below it.
+            stage.removeAttribute('data-bxi-tight');
+            var inner = overlay.firstElementChild;
+            var over = function () {
+              return shape !== 'low' && inner && overlay.clientHeight && inner.offsetHeight > overlay.clientHeight + 16;
+            };
+            if (over()) {
+              stage.setAttribute('data-bxi-tight', '1');
+              if (over() && skip) {
+                stage.setAttribute('data-bxi-tight', '2');
+                stage.style.setProperty('--bxi-sb', Math.round(skip.offsetTop + skip.offsetHeight) + 'px');
+              }
+            }
           }
 
           // The scroll position is followed with a short ease, in both
