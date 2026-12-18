@@ -53,6 +53,19 @@ async function sendEach(
   return sent;
 }
 
+/**
+ * The due reminders or follow-ups that may go now. None goes for a booking
+ * on a closed day, except a follow-up to someone staff marked as attended
+ * (they did come). With `closed` null (the list could not be read) none goes
+ * at all: an email for a day that may be closed is worse than one five
+ * minutes late. Either way the booking is left unmarked, so the email still
+ * goes on a later run if the day is opened again or the read succeeds.
+ */
+export function sendableNow(due: Booking[], closed: ReadonlyMap<string, string> | null): Booking[] {
+  if (!closed) return [];
+  return due.filter((b) => !closed.has(b.classDate) || b.status === 'attended');
+}
+
 async function runDigest(now: Date, closed: Map<string, string>): Promise<boolean> {
   const { date, time } = academyParts(now);
   if (time < DIGEST_FROM) return false;
@@ -119,24 +132,17 @@ async function run(now: Date): Promise<JobReport> {
     console.error('[scheduler] database unavailable:', err instanceof Error ? err.message : err);
     return report;
   }
-  // A failed read means no day counts as closed: the emails then go as before.
-  let closed = new Map<string, string>();
+  // Read before any visitor email goes, so none goes for a closed day.
+  let closed: Map<string, string> | null = null;
   try {
     // From three days back: follow-ups go out up to 72 hours after class.
     closed = closureMap(await listClosedDays(new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000)));
   } catch (err) {
     console.error('[scheduler] could not read closed days:', err instanceof Error ? err.message : err);
   }
-  // Left unmarked, so if the day is opened again the email still goes in time.
-  const open = (b: Booking) => !closed.has(b.classDate);
-  report.reminders = await sendEach('reminders', async () => (await dueReminders(now)).filter(open), sendReminder);
-  report.followups = await sendEach(
-    'follow-ups',
-    // Someone staff marked as attended did come, closed or not.
-    async () => (await dueFollowups(now)).filter((b) => open(b) || b.status === 'attended'),
-    sendFollowup,
-  );
-  report.digestSent = await runDigest(now, closed);
+  report.reminders = await sendEach('reminders', async () => sendableNow(await dueReminders(now), closed), sendReminder);
+  report.followups = await sendEach('follow-ups', async () => sendableNow(await dueFollowups(now), closed), sendFollowup);
+  report.digestSent = await runDigest(now, closed ?? new Map());
   // Last, and self-contained, so a purge problem never holds up the emails above.
   const purged = await runPurge(now);
   if (purged !== null) report.purged = purged;
