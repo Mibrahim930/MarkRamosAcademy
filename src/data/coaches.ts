@@ -254,5 +254,5 @@ export const headCoachCopy = {
   competitionIntro:
     'Train for tournaments under a coach who has stood on the podium at Worlds, Pans and the ADCC Trials.',
   lineageStory:
-    'Born and raised in New Jersey. A No-Gi World Champion on his way up through the belts, an ADCC veteran, and the founder of the academy in 2012. He teaches the evening adult classes in Lodi himself.',
+    'Born and raised in New Jersey. A No-Gi World Champion on his way up through the belts, an ADCC veteran, and the founder of the academy in 2012. He teaches most of the evening adult classes in Lodi himself.',
 } as const;
