@@ -99,7 +99,7 @@ export const programs: Program[] = [
       'Wrestling shots and sprawls',
       'Linking takedowns to ground control',
     ],
-    bring: 'A gi is needed for Judo. Ask about a loaner for your free week.',
+    bring: 'A gi is needed for Judo, not for wrestling. Ask about a loaner gi for your free week.',
     photo: 'mats',
   },
   {

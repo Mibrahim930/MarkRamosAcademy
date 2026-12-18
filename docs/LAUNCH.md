@@ -1,101 +1,106 @@
 # Launch checklist
 
-Everything that has to happen before the new website replaces the old Wix site at markramosacademy.com. Work through it in order. Items marked **(developer)** need someone comfortable with Railway and DNS; everything else the academy can do.
+Everything that has to happen before the new website replaces the old Wix site at markramosacademy.com. Items marked **(developer)** need someone comfortable with Railway and DNS; everything else the academy can do.
 
-## 1. Decide and supply content
+## Launch-day switches
 
-- [ ] **Choose a colour theme.** Open the preview site, use the colour picker in the bottom corner to compare the six sets, and tell the developer which one you want. The picker is removed at launch.
-- [x] **Confirm the phone number.** Confirmed on 2026-12-09: (201) 450-6274. The site and its emails now use it. Old listings still show (201) 294-0556 or (201) 562-8966, so update the number on Google Business Profile, Instagram, Facebook, the AJP listing and anywhere else the academy is listed.
-- [ ] **Send the real class schedule.** The site currently shows sample times, with a "Sample timetable" note. Once you can sign in to the admin, you can enter the schedule yourself at `/admin/schedule/`; saving it removes the note.
-- [ ] **Send better photos where you have them.** Every box now shows a real photo (`src/data/photos.ts`); the Judo program's mats photo is the weakest. Landscape photos from a phone are fine; good light matters more than the camera.
-- [ ] **Check the coach details.** Confirm Mark's current black belt degree and team affiliation, Katherina Conti's rank, and whether any other coaches should be listed.
-- [ ] **Check the answers in the FAQ**, especially loaner gis, the youngest age for kids classes and changing facilities.
-- [ ] **Confirm the drop-in policy** for visitors from other academies (mat fee, waiver). Fill in `site.dropIn` in `src/data/site.ts` and it appears in the visitors' section of `/free-week/`.
-- [ ] **Confirm the Google rating** shown on the home page (currently "5.0"), and if you like, pick two or three Google reviews you have permission to quote.
-- [ ] **Read the privacy policy** at `/privacy/`. Have someone qualified review it, and tell us about anything that does not match how the academy actually works.
+These are settings ("variables") on the live website service in Railway. A change takes effect when Railway restarts the site. If Railway shows the change as staged, press **Deploy**.
+
+Do these in order, on the day the domain moves (step 4).
+
+- [ ] Wait until `https://www.markramosacademy.com` opens the new site (step 4).
+- [ ] Set `SITE_URL` to `https://www.markramosacademy.com`. The links in emails and calendar invites use it.
+- [ ] Set `EMAIL_FROM` to an address on the verified domain, for example `Mark Ramos Academy <hello@markramosacademy.com>`.
+- [ ] **Remove** the `EMAIL_TEST_RECIPIENT` variable. While it is set, every email (confirmations, reminders, staff alerts) goes to that one address instead of the customer.
+- [ ] Set the Turnstile keys, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (see step 3).
+- [ ] Remove `REVIEW_KEY`. This turns comment mode off.
+- [ ] Set `ALLOW_INDEXING=true`, so Google can list the site (see step 6). Do this last. From then on, every other address of the site, including the `up.railway.app` one, permanently redirects to `https://www.markramosacademy.com`. Browsers remember that redirect, so never set it before the domain works.
+- [ ] Update the Google Business Profile with the new website address (see step 6).
+
+**How the site is deployed (developer).** Each Railway service runs one fixed commit. Pushing to GitHub does not change the site. To put a new version live, use the Railway `connect-service-source` tool with the branch and the commit, as described in `docs/HANDOFF-CURRENT.md`. Do not use `railway up`.
+
+## 1. Content
+
+- [x] **Colour theme.** Chosen: black, red and white. The colour picker has been removed.
+- [x] **Phone number.** Confirmed on 2026-12-09: (201) 450-6274. The site and its emails use it. Old listings still show (201) 294-0556 or (201) 562-8966, so update the number on Google Business Profile, Instagram, Facebook, the AJP listing and anywhere else the academy is listed.
+- [x] **Class schedule.** The real schedule is on the site. Staff can change it at `/admin/schedule/`.
+- [ ] **Coach details.** Bios and photos for Coach Christopher Torres and Coach Jonas (they show "TBD" now). Check Mark's listed titles.
+- [ ] **Better photos where you have them.** Landscape photos from a phone are fine; good light matters more than the camera. The owner can ask for any photo to be swapped.
+- [ ] **Check the FAQ answers.** One question is still open: the youngest age for kids classes. The site does not state one yet.
+- [x] **Drop-in policy** for visitors from other academies. The waiver line is on `/free-week/` (from `site.dropIn` in `src/data/site.ts`). The owner chose not to mention mat fees.
+- [ ] **Read the privacy policy** at `/privacy/`. Have someone qualified review it, and say if anything does not match how the academy works.
 
 ## 2. Set up email (Resend)
 
-Booking confirmations, reminders and your alerts are sent by Resend, an email delivery service.
+Booking confirmations, reminders and staff alerts are sent by Resend, an email service.
 
-- [ ] Create a free account at [resend.com](https://resend.com) using the academy's email address.
+- [ ] Create a free account at [resend.com](https://resend.com) with the academy's email address.
 - [ ] In Resend, go to **Domains**, add `markramosacademy.com`, and choose the US region.
-- [ ] Resend shows a few DNS records (an MX record and TXT records for SPF and DKIM). Add each one, exactly as shown, wherever the domain's DNS is managed (see step 4). Then click **Verify** in Resend. It can take from a few minutes to a few hours.
+- [ ] Resend shows a few DNS records (an MX record and TXT records). Add each one, exactly as shown, wherever the domain's DNS is managed (see step 4). Then click **Verify** in Resend. It can take a few minutes to a few hours.
 - [ ] Also add a DMARC record so Gmail and Yahoo trust the emails: a TXT record named `_dmarc` with the value `v=DMARC1; p=none;`.
-- [ ] In Resend, create an **API key** with "Sending access" only, and give it to the developer through a password manager or in person, not by email or text.
+- [ ] Create an **API key** with "Sending access" only. Hand it over through a password manager or in person, never by email or text.
 
-## 2b. Turn on the chat assistant (Anthropic)
+## 2b. The chat assistant (Anthropic)
 
-The chat button in the corner of the site answers visitors' questions using Claude, an AI service from Anthropic. Until a key is added, the button still works but tells visitors the assistant is offline and offers your phone number and email.
+The chat button in the corner answers visitors' questions using Claude, an AI service from Anthropic. Without a key, the button still works but says the assistant is offline and offers the phone number and email.
 
-- [ ] Sign in to the [Anthropic Console](https://console.anthropic.com) with the academy's account, and add a payment method under **Billing**.
-- [ ] **Set a monthly spend limit** on the workspace the key will belong to, in the Console's settings for that workspace. This step is required. Start low and raise it later if the chat is busy; when it is reached the assistant stops answering and visitors are pointed to the phone and email until the next month. The site has its own message limits too, but they reset whenever the site restarts, so this is the only cap on cost you can rely on.
-- [ ] Under **API keys**, create a key in that workspace, named something like "Website chat". It is shown only once.
-- [ ] In Railway, open the website service, go to **Variables**, and add `ANTHROPIC_API_KEY` with the key as its value. Paste it straight from the Console into Railway; do not send it by email or text. Railway redeploys the site when the variable is saved.
-- [ ] Open the site, click the round button in the bottom-right corner, and ask a question such as "What time are adult classes?" to check that a reply comes back.
-- [ ] Optional: the assistant uses Claude Sonnet by default. To spend less, set `CHAT_MODEL=claude-haiku-5-5` on Railway; it costs much less per message, though its answers may be less polished, so try a few questions after switching. To remove the chat button altogether, set `CHAT_ENABLED=false`.
+- [ ] In the [Anthropic Console](https://console.anthropic.com), add a payment method under **Billing**.
+- [ ] **Set a monthly spend limit** on the workspace the key belongs to. This is required: it is the only cost cap you can rely on. When it is reached, the chat points visitors to the phone and email until the next month.
+- [ ] Under **API keys**, create a key named something like "Website chat". It is shown only once.
+- [ ] In Railway, add it as `ANTHROPIC_API_KEY`. Paste it straight from the Console into Railway.
+- [ ] Open the site, click the round button in the bottom-right corner, and ask "What time are adult classes?" to check that a reply comes back.
+- [ ] Optional: `CHAT_MODEL=claude-haiku-5-5` costs much less per message (answers may be less polished). `CHAT_ENABLED=false` removes the chat button.
 
-## 3. Configure the live site on Railway (developer)
+## 3. Railway settings (developer)
 
-Set these service variables on Railway:
+Check that the live service has these variables:
 
 - [ ] `DATABASE_URL`: the Postgres connection string.
-- [ ] `SITE_URL`: `https://www.markramosacademy.com`
 - [ ] `RESEND_API_KEY`: from step 2.
-- [ ] `EMAIL_FROM`: `Mark Ramos Academy <hello@markramosacademy.com>` (any address on the verified domain).
 - [ ] `OWNER_EMAIL`: where booking alerts and the morning list of visitors go. Separate several addresses with commas.
-- [ ] `ADMIN_PASSWORD`: the password staff use at `/admin`. Make it long, and share it only with staff who need it.
-- [ ] `SESSION_SECRET`: a long random value (for example the output of `openssl rand -hex 32`). Nobody needs to remember it.
-- [ ] **Strongly recommended: turn on Cloudflare Turnstile** (free). Create a widget for the site's domain at [dash.cloudflare.com](https://dash.cloudflare.com) under **Turnstile**, then set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Every booking sends a confirmation email to whatever address is typed in, so without a check that a real person is booking, a script could use the form to send our emails to strangers; the site's own limits (3 bookings per email address in 30 days, 50 bookings a day in total) contain the damage but do not stop it.
-- [ ] `ANTHROPIC_API_KEY`: for the chat assistant, from the step below.
-- [ ] `SHOW_THEME_SWITCHER=false`, once the theme is chosen and set as the default.
-- [ ] Leave `ALLOW_INDEXING=false` until step 6.
-- [ ] Deploy with `railway up` and check that `https://<railway address>/api/health` shows `"ok":true` and `"database":"ok"`.
+- [ ] `ADMIN_PASSWORD`: the staff password for `/admin`. Make it long and share it only with staff who need it.
+- [ ] `SESSION_SECRET` and `CRON_SECRET`: long random values (for example from `openssl rand -hex 32`). Nobody needs to remember them.
+- [ ] `SITE_VARIANT=interactive`: keeps the home page as it looks now (video hero and scrolling lineage).
+- [ ] **Turnstile** (free, strongly recommended). Create a widget at [dash.cloudflare.com](https://dash.cloudflare.com) under **Turnstile**. Add both `www.markramosacademy.com` and `markramosacademy.com` as its hostnames. Then set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without it, a script could use the booking form to send our confirmation emails to strangers.
+- [ ] After deploying, check that `https://<site address>/api/health` shows `"ok":true` and `"database":"ok"`.
 
 ## 4. Move the domain from Wix to Railway (developer, with the owner)
 
-- [ ] Find out where the domain is registered. If it was bought through Wix, Wix also manages its DNS. You can either keep it registered at Wix and change the DNS records there, or transfer it to another registrar (Cloudflare, Namecheap, Porkbun) first. Keeping it at Wix is quicker; transferring takes up to a week and is best done before launch day.
+- [ ] Find out where the domain is registered. If it was bought through Wix, Wix also manages its DNS. Keeping it at Wix and changing the records there is quickest; moving it to another registrar takes up to a week and is best done before launch day.
 - [ ] Before changing anything, write down the existing DNS records, especially any **MX** records. If the academy receives email at an `@markramosacademy.com` address, those records must stay or email will stop.
-- [ ] In Railway, open the service, go to **Settings > Networking > Custom Domain**, and add `www.markramosacademy.com`. Railway shows a CNAME record (and a TXT record to prove ownership). Add them in the DNS settings.
-- [ ] Add `markramosacademy.com` (without www) as well, so both addresses work. If your DNS provider cannot point the bare domain at Railway, set a redirect from `markramosacademy.com` to `https://www.markramosacademy.com` at the DNS provider instead.
+- [ ] In Railway, open the service, go to **Settings > Networking > Custom Domain**, and add `www.markramosacademy.com`. Add the CNAME and TXT records Railway shows.
+- [ ] Add `markramosacademy.com` (without www) too. If the DNS provider cannot point it at Railway, redirect it to `https://www.markramosacademy.com` there instead.
 - [ ] Wait until Railway shows both domains as active with a certificate, then open the site at the new address.
-- [ ] **What happens to the old site:** as soon as the DNS records point to Railway, visitors see the new site. The Wix site still exists in your Wix account but is no longer reachable at your address. Keep it, unpublished, for a month in case you need to copy anything from it.
-- [ ] **The Wix subscription:** once the new site has been live for a few weeks and nothing is missing, cancel the Wix Premium plan in Wix under **Subscriptions**, and turn off auto-renewal. If the domain is still registered with Wix, do not cancel the domain itself, only the site plan; or transfer the domain away first.
+- [ ] **The old site:** once DNS points to Railway, visitors see the new site. Keep the Wix site, unpublished, for a month in case anything needs copying from it.
+- [ ] **The Wix plan:** after a few weeks with nothing missing, cancel the Wix Premium plan under **Subscriptions**. If the domain is still registered with Wix, cancel only the site plan, not the domain.
 
 ## 5. Old links keep working
 
-These addresses from the Wix site redirect automatically to the new pages, so old bookmarks and search results still work:
+These Wix addresses redirect to the new pages automatically:
 
 | Old address | Goes to |
 | --- | --- |
 | `/our-schedule` | `/schedule/` |
 | `/plans-pricing` | `/free-week/` |
 
-If you know of other old links that people use (in Instagram bios, flyers, QR codes), send them to the developer so they can be added.
+Send the developer any other old links people use (Instagram bio, flyers, QR codes) so they can be added. **(developer)** The list is `redirects` in `astro.config.mjs`.
 
 ## 6. Let Google and others find the site
 
-- [ ] Set `ALLOW_INDEXING=true` on Railway and redeploy. This removes the "do not index" signals and publishes the sitemap at `/sitemap.xml`.
-- [ ] Add the site to [Google Search Console](https://search.google.com/search-console), verify ownership with a DNS TXT record, and submit `https://www.markramosacademy.com/sitemap.xml`.
-- [ ] **Google Business Profile:** claim or sign in to the academy's profile at [business.google.com](https://business.google.com). Check the name, address, phone number (the one confirmed in step 1), website (`https://www.markramosacademy.com`), category (Martial arts school or Jiu-jitsu school), and opening hours, and make sure they match the website. Add the new photos.
+- [ ] `ALLOW_INDEXING=true` (in the launch-day switches). This also publishes the sitemap at `/sitemap.xml`.
+- [ ] Add the site to [Google Search Console](https://search.google.com/search-console), verify it with a DNS TXT record, and submit `https://www.markramosacademy.com/sitemap.xml`.
+- [ ] **Google Business Profile** at [business.google.com](https://business.google.com): check the name, address, phone number, website (`https://www.markramosacademy.com`), category (Martial arts school or Jiu-jitsu school) and opening hours, so they match the website. Add new photos.
 - [ ] **Yelp:** claim the listing at [biz.yelp.com](https://biz.yelp.com) and update the same details.
-- [ ] Update the website link in the Instagram and Facebook profiles, and anywhere else the academy is listed.
-- [ ] Paste a page address into a Facebook or iMessage chat to check that the share preview shows the academy's image and title.
+- [ ] Update the website link on Instagram, Facebook and anywhere else the academy is listed.
+- [ ] Paste a page address into a Facebook or iMessage chat and check that the preview shows the academy's image and title.
 
 ## 7. Test before announcing
 
-- [ ] **Book a free week end to end** on your phone, using your own email: pick "My child" once and "Me" once.
+- [ ] **Book a free week end to end** on a phone with your own email: once as "My child" and once as "Me". Pick a class two or more days away for at least one of them.
 - [ ] Check that the confirmation email arrives (look in spam too), the calendar invite opens, and the "manage your booking" link works.
-- [ ] Check that the owner alert arrives at every `OWNER_EMAIL` address.
-- [ ] Cancel one of the test bookings from the link in the email and confirm both emails about the cancellation arrive.
-- [ ] Sign in at `/admin`, find the test bookings, and mark them as cancelled.
-- [ ] The next morning, check that the daily visitor list arrived; the day before a booked class, check that the reminder arrived.
-- [ ] Turn on the announcement bar from the admin, check it appears, then turn it off.
-- [ ] Open the site on a phone and a computer and click through every page.
-
-## 8. Final switches
-
-- [ ] Theme switcher off: `SHOW_THEME_SWITCHER=false`.
-- [ ] Indexing on: `ALLOW_INDEXING=true`.
-- [ ] Sample schedule replaced with the real one (the "Sample timetable" note is gone).
-- [ ] Photos checked by the owner (every box has one; swap any he dislikes in `src/data/photos.ts`).
+- [ ] Check that the staff alert arrives at every `OWNER_EMAIL` address.
+- [ ] Cancel one test booking from the link in the email. Check that both cancellation emails arrive: one to you, one to staff.
+- [ ] Keep the other booking until its class day. In the 24 hours before the class, the reminder should arrive. (A class booked less than 30 hours ahead gets no reminder.) Shortly after 7am on the class day, the staff list of that day's visitors should arrive at the `OWNER_EMAIL` addresses.
+- [ ] Then sign in at `/admin/`, find the test bookings, and mark them as cancelled.
+- [ ] Turn the announcement bar on from the admin, check it shows, then turn it off.
+- [ ] Click through every page on a phone and on a computer.

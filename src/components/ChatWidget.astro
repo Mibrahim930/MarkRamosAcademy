@@ -287,12 +287,12 @@ const suggestions = [
                 <button type="button" class="mrc-text-btn" data-f-change>Change<span class="mrc-sr"> who is training or the class</span></button>
               </div>
               <div class="mrc-book-row">
-                <label for="mrcf-__-firstName">First name</label>
+                <label for="mrcf-__-firstName" data-f-name-label="first">First name</label>
                 <input id="mrcf-__-firstName" name="firstName" autocomplete="given-name" maxlength={NAME_MAX} required aria-describedby="mrcf-__-err-firstName" />
                 <p id="mrcf-__-err-firstName" class="mrc-book-err" data-f-error="firstName" hidden></p>
               </div>
               <div class="mrc-book-row">
-                <label for="mrcf-__-lastName">Last name</label>
+                <label for="mrcf-__-lastName" data-f-name-label="last">Last name</label>
                 <input id="mrcf-__-lastName" name="lastName" autocomplete="family-name" maxlength={NAME_MAX} required aria-describedby="mrcf-__-err-lastName" />
                 <p id="mrcf-__-err-lastName" class="mrc-book-err" data-f-error="lastName" hidden></p>
               </div>
@@ -1805,6 +1805,12 @@ const suggestions = [
         for (const node of el.querySelectorAll<HTMLElement>('[data-f-child]')) {
           node.hidden = !child;
           node.querySelector('input')!.required = child;
+        }
+        // The same wording as the /free-week/ form: "Your first name" when
+        // booking for a child, since these are then the parent's details.
+        for (const label of el.querySelectorAll<HTMLElement>('[data-f-name-label]')) {
+          const part = label.dataset.fNameLabel === 'first' ? 'first name' : 'last name';
+          label.textContent = child ? `Your ${part}` : part[0].toUpperCase() + part.slice(1);
         }
         if (s) {
           pickedClass.textContent = s.label ?? s.name;

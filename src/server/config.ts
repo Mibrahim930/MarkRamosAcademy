@@ -110,8 +110,4 @@ export const config = {
   get beltIntro() {
     return env('BELT_INTRO') !== 'false';
   },
-  /** The colour-theme switcher (preview only) is shown unless this is exactly "false". */
-  get showThemeSwitcher() {
-    return env('SHOW_THEME_SWITCHER') !== 'false';
-  },
 };
