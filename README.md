@@ -25,7 +25,13 @@ npm run dev            # http://localhost:4321
 
 The site runs with an empty `.env`. Without `DATABASE_URL` it shows the built-in sample content and online booking is turned off. Without `RESEND_API_KEY` emails are written to the server log instead of being sent.
 
-Other scripts: `npm run build` and `npm start` (runs the built server). There is no type-check script: `astro check` needs `@astrojs/check`, which is not installed.
+Other scripts: `npm run build` and `npm start` (runs the built server).
+
+### Checks
+
+- `npm run typecheck`: `astro check` (TypeScript across `.ts` and `.astro` files, tests included).
+- `npm test`: unit tests in `test/` with Node's built-in runner (`node --test`, TypeScript through `tsx`). They cover the pure rules: which classes can be booked (audience, lead time, the two-week window, closed days, daylight-saving changes, midnight), booking form validation, closed-day input, the rate limiter, canonical redirects, admin sessions, calendar invites, the health check's answer and the failed-email alert. They need no database and no network; `test/setup.ts` empties `DATABASE_URL`, `RESEND_API_KEY` and the like so a local `.env` cannot change that.
+- `npm run check`: all three of the above plus `npm run build`. GitHub Actions runs it on every push and pull request (`.github/workflows/check.yml`).
 
 To preview a colour theme, add `?theme=` to any URL: `classic`, `sky`, `citrus`, `harbor`, `burgundy` or `electric`. The choice is remembered in the browser.
 
@@ -75,6 +81,7 @@ src/
 
 - **Academy details** (name, address, phone, email, social links): `src/data/site.ts`.
 - **Programs, coaches, FAQs**: `src/data/programs.ts`, `src/data/coaches.ts`, `src/data/faqs.ts`. These need a code change and a deploy.
+- **Closed days** (holidays): staff close a day or a range of days, with an optional reason, at `/admin/closed/` (table `closed_dates`). No class on a closed day can be booked: the booking form lists the day as "Closed", the home page's next classes and every booking link skip it, `/schedule/` lists closed days in the next 30 days above the timetable, and `POST /api/book` checks the table afresh. Bookings made before a day was closed are not cancelled: the admin page lists them so staff can call, they get no reminder or follow-up for that day, and the morning digest says the day is closed.
 - **Class schedule and announcement bar**: staff edit these in the admin at `/admin`. Values are saved in the `content` table and appear straight away (each server instance re-reads them at most every 30 seconds). `src/data/schedule.ts` holds the built-in timetable used until the first save, or when the database is unreachable. The admin can restore it.
 - **Opening hours** shown in the footer, on the contact page and in search-engine data are worked out from the schedule (first class start to last class end each day), so they never need editing separately.
 
@@ -90,6 +97,7 @@ The inline script in `Base.astro` applies the stored theme before first paint. O
 - **Scheduled jobs** (`src/server/scheduler.ts`): a reminder about a day before class, a follow-up the day after, and a morning digest to the owner listing the day's trial visitors. The middleware starts an in-process timer on the first request; it runs every five minutes. Each job records what it has done, so repeated runs never send twice.
 - **External trigger**: if the service sleeps or you want a backup, an outside cron can `POST /api/cron/run` with `Authorization: Bearer $CRON_SECRET`.
 - Every email attempt is logged in the `email_log` table and visible in the admin.
+- **A failed visitor email**: if a visitor's confirmation or reminder cannot be sent (not a dry run), the owner gets an alert, once per booking, with the person's name, class, phone and email, so someone can call them. A failed confirmation also shows on that booking in the admin ("Confirmation email not sent"). Neither ever fails the booking itself; if the alert cannot be sent either, it is logged.
 
 ## Chat assistant
 
@@ -113,7 +121,12 @@ A round button in the bottom-right corner of every public page opens a small mes
    - Restart policy: on failure
 4. Deploy the current directory with `railway up`.
 
-The server listens on the `PORT` Railway provides and on all interfaces (`server.host` in `astro.config.mjs`). `/api/health` answers `{"ok":true,"database":"ok"}`; `database` is `not_configured` or `unreachable` when that is the case, but the check still passes because public pages keep working on built-in content.
+The server listens on the `PORT` Railway provides and on all interfaces (`server.host` in `astro.config.mjs`).
+
+Health check, two forms:
+
+- `/api/health/` (Railway's deploy health check) always answers 200, because public pages keep working on built-in content without a database. The body is honest: `{"ok":true,"database":"ok"}` normally, `{"ok":false,"database":"unreachable"}` when `DATABASE_URL` is set but the database does not answer within 3 seconds (bookings are failing), and `{"ok":true,"database":"not_configured"}` when there is no database at all.
+- `/api/health/?strict=1` answers 503 in the unreachable case (200 otherwise). Point an uptime monitor at this one so someone is told when bookings stop working.
 
 Settings are kept in the dashboard rather than a `railway.json`: Railway has deprecated config-as-code files in favour of Infrastructure as Code (`.railway/railway.ts`), new services cannot opt into `railway.json`, and existing files stop being read on 1 January 2027. To manage the service as code, add the `railway` package as a dev dependency and describe the service in `.railway/railway.ts` (see [Railway's Infrastructure as Code docs](https://docs.railway.com/infrastructure-as-code)), then `railway config plan` and `railway config apply`.
 
