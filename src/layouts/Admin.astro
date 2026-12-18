@@ -8,7 +8,7 @@ import { site } from '../data/site';
 interface Props {
   title: string;
   /** Which nav item is current. Omit on the sign-in page to hide the nav. */
-  section?: 'trials' | 'schedule' | 'announcement' | 'emails';
+  section?: 'trials' | 'schedule' | 'closed' | 'announcement' | 'emails';
 }
 
 const { title, section } = Astro.props;
@@ -16,6 +16,7 @@ const { title, section } = Astro.props;
 const nav = [
   { id: 'trials', href: '/admin/', label: 'Trials' },
   { id: 'schedule', href: '/admin/schedule/', label: 'Schedule' },
+  { id: 'closed', href: '/admin/closed/', label: 'Closed days' },
   { id: 'announcement', href: '/admin/announcement/', label: 'Announcement' },
   { id: 'emails', href: '/admin/emails/', label: 'Emails' },
 ] as const;

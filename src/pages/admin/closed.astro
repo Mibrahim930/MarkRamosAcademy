@@ -1,0 +1,204 @@
+---
+// Closed days (holidays). Staff close a day or a range of days, with an
+// optional reason; no class on a closed day can be booked anywhere on the
+// site, and the booking form and the schedule page say "Closed" instead.
+// Nothing already booked is cancelled: anyone booked on a closed day is
+// listed here so staff can call them.
+import Admin from '../../layouts/Admin.astro';
+import BookingCard from '../../components/admin/BookingCard.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { isSameOrigin } from '../../server/auth';
+import { bookedOnDates } from '../../server/bookings';
+import { CLOSED_RANGE_MAX_DAYS, CLOSED_REASON_MAX, parseClosedDaysInput, type ClosedDay } from '../../server/closures';
+import { addClosedDays, listClosedDays, pruneClosedDays, removeClosedDay } from '../../server/content';
+import { hasDb } from '../../server/db';
+import { academyParts, formatDateLong, isIsoDate } from '../../server/time';
+import type { Booking } from '../../server/types';
+
+const doneMessages: Record<string, string> = {
+  added: 'Saved. No classes can be booked on that day, and the website shows it as closed.',
+  range: 'Saved. No classes can be booked on those days, and the website shows them as closed.',
+  removed: 'The day is open again. Its classes can be booked as usual.',
+};
+
+const db = hasDb();
+const today = academyParts().date;
+let errors: string[] = [];
+let formValues = { from: '', to: '', reason: '' };
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!db) {
+    Astro.response.status = 503;
+    errors = ['The database is not connected, so nothing was saved.'];
+  } else {
+    const form = await Astro.request.formData();
+    const text = (name: string) => {
+      const v = form.get(name);
+      return typeof v === 'string' ? v : '';
+    };
+    const intent = text('intent');
+    try {
+      if (intent === 'add') {
+        formValues = { from: text('from'), to: text('to'), reason: text('reason') };
+        const parsed = parseClosedDaysInput(formValues, today);
+        if (!parsed.ok) {
+          errors = parsed.errors;
+        } else {
+          await addClosedDays(parsed.dates, parsed.reason);
+          return Astro.redirect(`/admin/closed/?done=${parsed.dates.length > 1 ? 'range' : 'added'}`, 303);
+        }
+      } else if (intent === 'remove') {
+        const date = text('date');
+        if (!isIsoDate(date)) {
+          errors = ['That request was not understood. Reload the page and try again.'];
+        } else {
+          await removeClosedDay(date);
+          return Astro.redirect('/admin/closed/?done=removed', 303);
+        }
+      } else {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      }
+    } catch (err) {
+      console.error('[admin] closed days save failed:', err);
+      errors = ['The change could not be saved. Try again in a moment.'];
+    }
+    if (errors.length) Astro.response.status = 400;
+  }
+}
+
+// Past days are deleted on every visit (they no longer matter), then the
+// list is read afresh, with anyone still booked on one of the days.
+let closed: ClosedDay[] = [];
+let booked: Booking[] = [];
+let loadFailed = false;
+if (db) {
+  try {
+    await pruneClosedDays();
+    closed = await listClosedDays();
+    booked = await bookedOnDates(closed.map((c) => c.date));
+  } catch (err) {
+    console.error('[admin] could not load closed days:', err);
+    loadFailed = true;
+  }
+}
+const bookedOn = (date: string) => booked.filter((b) => b.classDate === date);
+const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
+const people = (n: number) => (n === 1 ? '1 person is' : `${n} people are`);
+---
+
+<Admin title="Closed days" section="closed">
+  <h1>Closed days</h1>
+  <p class="mt-1 text-muted">
+    Close the academy for a holiday. Nobody can book a class on a closed day, and the booking form and the schedule page
+    show it as closed.
+  </p>
+
+  {done && <Notice kind="success" title="Saved">{done}</Notice>}
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+  {!db && <DbMissing what="Closed days cannot be added right now." />}
+  {
+    loadFailed && (
+      <Notice kind="error" title="Closed days could not be loaded">
+        <p>Something went wrong reading the list. Reload the page in a minute.</p>
+      </Notice>
+    )
+  }
+
+  {
+    db && (
+      <form method="post" class="card mt-6 p-4" id="closed-form">
+        <input type="hidden" name="intent" value="add" />
+        <h2>Close a day</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="field">
+            <label for="from">Day</label>
+            <input id="from" name="from" type="date" min={today} value={formValues.from} required />
+          </div>
+          <div class="field">
+            <label for="to">Last day (optional)</label>
+            <input id="to" name="to" type="date" min={today} value={formValues.to} aria-describedby="to-help" />
+            <p id="to-help" class="mt-1 text-sm text-muted">
+              For a few days in a row, such as a holiday week. Up to {CLOSED_RANGE_MAX_DAYS} days.
+            </p>
+          </div>
+        </div>
+        <div class="field mt-4">
+          <label for="reason">Reason (optional)</label>
+          <input
+            id="reason"
+            name="reason"
+            type="text"
+            maxlength={CLOSED_REASON_MAX}
+            value={formValues.reason}
+            placeholder="Christmas Day"
+            aria-describedby="reason-help"
+            autocomplete="off"
+          />
+          <p id="reason-help" class="mt-1 text-sm text-muted">Shown to visitors next to the date.</p>
+        </div>
+        <button type="submit" class="btn btn-primary mt-4">Close</button>
+      </form>
+    )
+  }
+
+  <section class="mt-10" aria-labelledby="list-heading">
+    <h2 id="list-heading">Coming up</h2>
+    {
+      closed.length === 0 ? (
+        <p class="mt-2 text-muted">No closed days. The academy is open as the schedule shows.</p>
+      ) : (
+        <ul class="mt-3 space-y-3">
+          {closed.map((c) => {
+            const list = bookedOn(c.date);
+            return (
+              <li class="card p-4" id={`closed-${c.date}`}>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <p>
+                    <span class="font-semibold">{formatDateLong(c.date)}</span>
+                    {c.reason && <span class="text-muted"> · {c.reason}</span>}
+                  </p>
+                  <form method="post">
+                    <input type="hidden" name="intent" value="remove" />
+                    <input type="hidden" name="date" value={c.date} />
+                    <button type="submit" class="btn btn-outline">
+                      Open again<span class="sr-only"> on {formatDateLong(c.date)}</span>
+                    </button>
+                  </form>
+                </div>
+                {list.length > 0 && (
+                  <div class="mt-3">
+                    <Notice kind="error" title={`${people(list.length)} booked on this day: call them`}>
+                      <p>
+                        Their bookings were not cancelled. Call each person to move their first class, then mark the
+                        booking cancelled on the Trials page. They will not get a reminder email for this day.
+                      </p>
+                    </Notice>
+                    <div class="space-y-3">
+                      {list.map((b) => (
+                        <BookingCard booking={b} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+</Admin>

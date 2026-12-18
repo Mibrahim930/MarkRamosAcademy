@@ -10,6 +10,7 @@
 // Components that cannot be handed the list (the program pages' class rows,
 // for one) still leave closed days out because upcomingSlots falls back to it.
 // POST /api/book does not rely on it: it reads the table afresh.
+import { addDays, isIsoDate } from './time';
 
 /** One closed academy-local day. */
 export interface ClosedDay {
@@ -42,3 +43,39 @@ export const closedLabel = (c: Pick<ClosedDay, 'reason'>) => (c.reason ? `Closed
 
 /** The message every booking form shows when a class falls on a closed day. */
 export const CLOSED_MESSAGE = 'The academy is closed that day. Please pick another class.';
+
+export type ClosedDaysInput =
+  | { ok: true; dates: string[]; reason: string | null }
+  | { ok: false; errors: string[] };
+
+/**
+ * The "close a day" form as staff fill it in: a first day, an optional last
+ * day for a range, and an optional reason. Every problem is reported at once,
+ * in words for staff. `today` is the academy-local date; past days are refused.
+ */
+export function parseClosedDaysInput(
+  raw: { from?: string; to?: string; reason?: string },
+  today: string,
+): ClosedDaysInput {
+  const from = (raw.from ?? '').trim();
+  const to = (raw.to ?? '').trim() || from;
+  // One line: the reason is shown inside sentences on the public pages.
+  const reason = (raw.reason ?? '').replace(/\s+/g, ' ').trim();
+  const errors: string[] = [];
+
+  if (!isIsoDate(from)) errors.push('Choose the day the academy is closed.');
+  else if (from < today) errors.push('That day has already passed. Choose today or a later day.');
+  if (from && to !== from && !isIsoDate(to)) errors.push('The last day is not a real date.');
+  if (isIsoDate(from) && isIsoDate(to)) {
+    if (to < from) errors.push('The last day must be on or after the first day.');
+    else if (addDays(from, CLOSED_RANGE_MAX_DAYS - 1) < to) {
+      errors.push(`Close at most ${CLOSED_RANGE_MAX_DAYS} days at a time.`);
+    }
+  }
+  if (reason.length > CLOSED_REASON_MAX) errors.push(`Keep the reason to ${CLOSED_REASON_MAX} characters or fewer.`);
+  if (errors.length) return { ok: false, errors };
+
+  const dates: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) dates.push(d);
+  return { ok: true, dates, reason: reason || null };
+}
