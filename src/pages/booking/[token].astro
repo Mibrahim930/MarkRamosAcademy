@@ -10,13 +10,13 @@ import ExternalLink from '../../components/ui/ExternalLink.astro';
 import InfoBulletList from '../../components/ui/InfoBulletList.astro';
 import { cta, fullAddress, site } from '../../data/site';
 import { formatTimeRange } from '../../data/schedule';
-import { getProgram } from '../../data/programs';
-import { arriveLine, checklist, oneLine } from '../../data/firstVisit';
+import { beforeYouCome as firstVisitList } from '../../data/firstVisit';
 import { classLabel, FREE_WEEK_PERKS } from '../../lib/booking-rules';
 import { getBookingByToken } from '../../server/bookings';
 import { getClosedDays } from '../../server/content';
 import { hasDb } from '../../server/db';
-import { academyParts, academyToUtc, addDays, formatDateLong } from '../../server/time';
+import { freeWeekLine, googleCalendarUrl } from '../../server/emailTemplates';
+import { academyParts, addDays, formatDateLong } from '../../server/time';
 
 const token = Astro.params.token ?? '';
 const booking = hasDb() && /^[A-Za-z0-9_-]{32,64}$/.test(token) ? await getBookingByToken(token) : null;
@@ -35,7 +35,6 @@ const lastDay = addDays(booking.classDate, 6);
 const weekEnds = formatDateLong(lastDay);
 // Someone opening the email link weeks later should not read "runs until".
 const weekOver = lastDay < academyParts().date;
-const program = getProgram(booking.program);
 const trainee =
   booking.who === 'adult'
     ? booking.firstName
@@ -43,30 +42,36 @@ const trainee =
       ? `${booking.childName} (age ${booking.childAge})`
       : `${booking.firstName} and ${booking.childName} (age ${booking.childAge})`;
 
-const beforeYouCome = [
-  arriveLine,
-  program?.bring ?? checklist.slice(1).join(' '),
-  `Your free week runs for seven days from this class, until ${weekEnds}.`,
-];
+// The same list as the confirmation and reminder emails (firstVisit.ts), then the free week's end.
+const beforeYouCome = [...firstVisitList(booking.program), freeWeekLine(booking)];
 
 // "Add to Google Calendar" opens Google's own event form, which Android and
-// Gmail's in-app browser handle far better than a downloaded .ics. Times are
-// UTC (YYYYMMDDTHHMMSSZ), converted from academy time so daylight saving is
-// right. The manage link is left out: it would pass the private token to Google.
-const gcalTime = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-const gcalHref = `https://calendar.google.com/calendar/render?${new URLSearchParams({
-  action: 'TEMPLATE',
-  text: `Free class: ${label} at ${site.name}`,
-  dates: `${gcalTime(booking.startsAt)}/${gcalTime(academyToUtc(booking.classDate, booking.classEnd))}`,
-  location: fullAddress,
-  details: `${oneLine} To see or cancel your booking, use the link in your confirmation email.`,
-})}`;
+// Gmail's in-app browser handle far better than a downloaded .ics. The link
+// is the one the confirmation email uses: same title, and no manage link
+// (that would pass the private token to Google).
+const gcalHref = googleCalendarUrl(booking, 'visitor');
+
+// Whose class this is: the parent who booked is not the one training when
+// it is a child's booking.
+const child = booking.childName?.trim() || 'your child';
+const firstClassHeading =
+  booking.who === 'child'
+    ? `${child}'s first class`
+    : booking.who === 'both'
+      ? `Your first class with ${child}`
+      : `Your first class, ${booking.firstName}`;
+const cancelQuestion =
+  booking.who === 'child'
+    ? `Cancel ${child}'s class on ${formatDateLong(booking.classDate)}?`
+    : booking.who === 'both'
+      ? `Cancel your class with ${child} on ${formatDateLong(booking.classDate)}?`
+      : `Cancel your class on ${formatDateLong(booking.classDate)}?`;
 
 const copy = {
   upcoming: {
     title: isNew ? "You're Booked" : 'Your Booking',
     eyebrow: isNew ? "You're booked" : 'Your booking',
-    heading: isNew ? `See you on the mats, ${booking.firstName}` : `Your first class, ${booking.firstName}`,
+    heading: isNew ? `See you on the mats, ${booking.firstName}` : firstClassHeading,
   },
   past: { title: 'Your Booking', eyebrow: 'Your booking', heading: 'This class has passed' },
   cancelled: { title: 'Booking Canceled', eyebrow: 'Booking canceled', heading: 'This booking is canceled' },
@@ -107,7 +112,8 @@ const copy = {
       {
         state === 'cancelled' && (
           <p class="hero-muted mt-5 max-w-2xl text-lg sm:text-xl">
-            Nothing else to do. If you change your mind, you can pick another class at any time.
+            Nothing else to do. Remove it from your calendar if you added it. If you change your mind, you can pick
+            another class at any time.
           </p>
         )
       }
@@ -142,15 +148,21 @@ const copy = {
               <h2 class="mt-12 text-4xl">Before you come</h2>
               <InfoBulletList items={beforeYouCome} class="mt-4" />
 
-              <h2 class="mt-10 text-3xl">Add it to your calendar</h2>
-              <div class="mt-4 btn-row">
-                <ExternalLink href={gcalHref} class="btn btn-outline">
-                  Google Calendar
-                </ExternalLink>
-                <a class="btn btn-outline" href={`/booking/${booking.token}/invite.ics`}>
-                  Apple / Outlook (.ics)
-                </a>
-              </div>
+              {/* Not for a day closed after booking: the class will be moved,
+                  so it should not go on a calendar (the notice above says so). */}
+              {!closedDay && (
+                <>
+                  <h2 class="mt-10 text-3xl">Add it to your calendar</h2>
+                  <div class="mt-4 btn-row">
+                    <ExternalLink href={gcalHref} class="btn btn-outline">
+                      Google Calendar
+                    </ExternalLink>
+                    <a class="btn btn-outline" href={`/booking/${booking.token}/invite.ics`}>
+                      Apple / Outlook (.ics)
+                    </a>
+                  </div>
+                </>
+              )}
               <p class="mt-6">
                 <a class="link font-semibold" href="/first-class/">
                   Read the {cta.firstClassGuide.toLowerCase()}
@@ -169,7 +181,7 @@ const copy = {
                   </button>
                   <div id="cancel-confirm" class="card border-l-8 border-l-brand p-5" data-cancel-confirm hidden>
                     <p class="font-semibold" tabindex="-1" data-cancel-question>
-                      Cancel your class on {formatDateLong(booking.classDate)}?
+                      {cancelQuestion}
                     </p>
                     {/* Keeping the booking is the safe, main choice; cancelling is
                         the outline button in the warning colour. */}
