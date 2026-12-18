@@ -1,15 +1,31 @@
 ---
 // The lineage section shared by the home page and /coaches/: the pinned
 // scroll version (SITE_VARIANT=interactive) or the static belt version.
+// id="lineage" is a stable address for links to it (/coaches/#lineage).
+//
+// teaser (home page, ?lineage=teaser, an option for the owner): on phones the
+// full lineage gives way to a short teaser that links to the full one on
+// /coaches/; tablets and laptops keep the full lineage.
 import Lineage from './Lineage.astro';
 import LineageScroll from './examples/LineageScroll.astro';
+import LineageTeaser from './home/LineageTeaser.astro';
 import { config } from '../server/config';
+
+interface Props {
+  teaser?: boolean;
+}
+const { teaser = false } = Astro.props;
 ---
 
+{teaser && <LineageTeaser href="/coaches/#lineage" />}
 {
   config.siteVariant === 'interactive' ? (
-    <div class="lineage-pin" data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
+    <div id="lineage" class:list={['lineage-pin', teaser && 'lineage-full']} data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
       <LineageScroll />
+    </div>
+  ) : teaser ? (
+    <div class="lineage-full">
+      <Lineage />
     </div>
   ) : (
     <Lineage />
@@ -29,6 +45,11 @@ import { config } from '../server/config';
     }
     :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
       --lxs-foot: calc(var(--mobile-bar-h) + 5rem);
+    }
+    /* With the teaser, phones see it instead (the pinned stage switches
+       itself off while hidden). */
+    .lineage-full {
+      display: none;
     }
   }
 </style>

@@ -1,0 +1,84 @@
+---
+// The home page's short lineage for phones (?lineage=teaser, an option for the
+// owner): the heading, one sentence, the five teachers with their belts, and a
+// link to the full lineage on /coaches/. Shown below 48rem only; wider screens
+// keep the full lineage (LineageSection.astro hides one or the other).
+import BeltBar from '../ui/BeltBar.astro';
+import { lineage } from '../../data/lineage';
+
+interface Props {
+  href: string;
+}
+const { href } = Astro.props;
+const pad = (i: number) => String(i + 1).padStart(2, '0');
+---
+
+<section class="lxt section border-t border-line" aria-labelledby="lxt-title">
+  <div class="wrap">
+    <p class="eyebrow text-muted">Lineage</p>
+    <h2 id="lxt-title" class="mt-2 text-h2">Five generations. You are next.</h2>
+    <p class="mt-3 text-muted">
+      Every technique taught in Lodi has been handed down, black belt to black belt, in a direct line.
+    </p>
+    <ol class="lxt-list mt-5">
+      {
+        lineage.map((link, i) => (
+          <li class="lxt-item">
+            <span class="lxt-num font-display text-muted" aria-hidden="true">{pad(i)}</span>
+            <span class="lxt-text">
+              <span class="lxt-name">{link.name}</span>
+              <span class="lxt-note text-muted">{link.note}</span>
+            </span>
+            <BeltBar rank={link.belt} size="sm" class="lxt-belt" />
+          </li>
+        ))
+      }
+    </ol>
+    <a href={href} class="btn btn-outline mt-6 w-full">See the full lineage</a>
+  </div>
+</section>
+
+<style>
+  @media (width >= 48rem) {
+    .lxt {
+      display: none;
+    }
+  }
+  .lxt-list {
+    display: grid;
+    border-top: 1px solid var(--line);
+  }
+  .lxt-item {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) 4.5rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .lxt-num {
+    font-size: 1.125rem;
+    line-height: 1;
+  }
+  .lxt-text {
+    display: grid;
+    min-width: 0;
+  }
+  .lxt-name {
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .lxt-note {
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  /* A short piece of each belt, its rank bar at the end. */
+  .lxt-item :global(.lxt-belt) {
+    width: 100%;
+  }
+  .lxt-item :global(.lxt-belt .belt-bar) {
+    width: 2.25rem;
+    margin-right: 0.375rem;
+    padding-left: 0;
+  }
+</style>
