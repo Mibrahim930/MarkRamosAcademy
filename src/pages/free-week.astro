@@ -86,7 +86,9 @@ if (bookingOpen && SLOT_PARAM.test(askedSlot)) {
   } else if (sameTime.length && !fitting.length) {
     notice = who === 'child' ? 'That class is not a kids class. Pick one of the kids classes below.' : 'Kids classes are for children only. Pick another class below.';
   } else if (!sameTime.length) {
-    notice = 'That class is no longer open to book. Pick another below.';
+    notice = closedNote.has(askedSlot.slice(0, 10))
+      ? 'The academy is closed that day. Pick another class below.'
+      : 'That class is no longer open to book. Pick another below.';
   }
   // Two classes at the same time that both suit: leave the choice to the visitor.
 }

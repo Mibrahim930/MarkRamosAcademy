@@ -1,9 +1,11 @@
-// Slot generation and findSlot (src/server/slots.ts): who may book what,
+// Slot generation and findSlot (src/server/slots.ts), and the timetable's
+// booking links built on them (src/server/classLinks.ts): who may book what,
 // the lead time and the two-week window, closed days, and academy-local
 // times across both US daylight-saving changes and around midnight.
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import type { ClassSlot } from '../src/data/schedule';
+import { classBookings } from '../src/server/classLinks';
 import { setKnownClosures } from '../src/server/closures';
 import { BOOKING_DAYS, closedBookingDays, findSlot, upcomingSlots } from '../src/server/slots';
 
@@ -146,5 +148,25 @@ describe('closedBookingDays', () => {
       { date: '2027-03-01', reason: null }, // outside the window
     ];
     assert.deepEqual(closedBookingDays(classes, friday9am, closed), [{ date: '2026-12-24', reason: 'Christmas Eve' }]);
+  });
+});
+
+describe('classBookings', () => {
+  test('links a weekly class to its next open date, skipping closed days', () => {
+    const thursday = classes[2];
+    const lookup = classBookings(classes, friday9am, [{ date: '2026-12-24', reason: null }]);
+    assert.equal(lookup(thursday)?.date, '2026-12-31');
+    assert.match(lookup(thursday)!.href, /slot=2026-12-31T18:30$/);
+  });
+
+  test('a class closed on every date in the window still links to the form, without a date', () => {
+    const closed = [
+      { date: '2026-12-24', reason: 'Christmas Eve' },
+      { date: '2026-12-31', reason: "New Year's Eve" },
+    ];
+    const booking = classBookings(classes, friday9am, closed)(classes[2]);
+    assert.equal(booking?.date, null);
+    assert.equal(booking?.href, '/free-week/?who=adult');
+    assert.equal(classBookings(classes, friday9am, closed)(classes[5]), undefined, 'the open mat is still not bookable');
   });
 });

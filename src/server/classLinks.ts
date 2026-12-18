@@ -30,8 +30,8 @@ export const slotHref = (s: Pick<Slot, 'program' | 'date' | 'start'>) =>
 
 export interface ClassBooking {
   href: string;
-  /** The date booked, 'YYYY-MM-DD' in academy time. */
-  date: string;
+  /** The date booked, 'YYYY-MM-DD' in academy time; null when every date is closed (see classBookings). */
+  date: string | null;
   /** "Thursday, December 17": which week's class the link books, for screen
    *  readers (the timetable itself only shows weekdays). */
   when: string;
@@ -56,6 +56,14 @@ export function classBookings(classes: ClassSlot[], now: Date = new Date(), clos
       date: s.date,
       when: `${dayNames[weekdayOf(s.date)]}, ${monthDay(s.date)}`,
     });
+  }
+  // A class whose every date in the window falls on a closed day (Christmas
+  // Eve and New Year's Eve are both Thursdays in 2026) still links to the
+  // form, without a date, rather than reading "not in the free week".
+  for (const s of upcomingSlots(classes, now, { closed: [] })) {
+    const key = `${weekdayOf(s.date)}|${s.start}|${s.name}`;
+    if (next.has(key)) continue;
+    next.set(key, { href: freeWeekHrefFor(s.program), date: null, when: 'a day the academy is open' });
   }
   return (c: Pick<ClassSlot, 'day' | 'start' | 'name' | 'trial'>): ClassBooking | undefined =>
     c.trial ? next.get(`${c.day}|${c.start}|${c.name}`) : undefined;
