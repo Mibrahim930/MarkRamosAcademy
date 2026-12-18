@@ -19,7 +19,36 @@ const port = process.env.PORT ? Number(process.env.PORT) : (options.port ?? 8080
 const host = process.env.HOST ?? (options.host === true ? '0.0.0.0' : options.host === false ? 'localhost' : options.host);
 
 const server = http.createServer(createListener(handler));
-server.listen(port, host, () => console.log(`Server listening on http://${host}:${port}`));
+server.listen(port, host, () => {
+  console.log(`Server listening on http://${host}:${port}`);
+  startBackgroundJobs();
+});
+
+/**
+ * The scheduler (reminders, follow-ups, the owner's 7am digest) is started by
+ * src/middleware.ts on a request. After a deploy the first visitor may be
+ * hours away, so the server asks itself once, straight after it starts
+ * listening. /api/health/ changes nothing; the middleware's own guard means
+ * the scheduler still starts only once. `astro dev` never runs this file:
+ * there the first request starts it, as before.
+ */
+function startBackgroundJobs() {
+  const address = server.address();
+  const ownPort = typeof address === 'object' && address ? address.port : port;
+  // Listening on every interface: ask over loopback. IPv6 literals need brackets.
+  const ownHost = !host || host === '0.0.0.0' ? '127.0.0.1' : host === '::' ? '[::1]' : host.includes(':') ? `[${host}]` : host;
+  fetch(`http://${ownHost}:${ownPort}/api/health/`, {
+    // A canonical-host redirect (ALLOW_INDEXING) must not send this to the public site.
+    redirect: 'manual',
+    signal: AbortSignal.timeout(15_000),
+  })
+    .then((res) => res.body?.cancel())
+    .catch((err) =>
+      console.warn(
+        `[server] could not start the scheduler at boot (${err instanceof Error ? err.name : 'error'}); the first request will start it.`,
+      ),
+    );
+}
 
 // Railway sends SIGTERM before replacing the container: let the requests in
 // flight finish (up to 10 s) instead of cutting them off.

@@ -1,7 +1,10 @@
 // Background jobs: class reminders, post-class follow-ups, morning digest,
 // and a daily purge of bookings past the retention period.
-// src/middleware.ts starts the in-process timer; /api/cron/run can trigger a
-// run over HTTP. Every job is idempotent, so extra runs are harmless.
+// The in-process timer starts at server boot: server.mjs makes one request to
+// /api/health/ as soon as it listens, and src/middleware.ts calls
+// startScheduler() on every request (only the first call starts anything).
+// The same middleware call starts it in `astro dev`. /api/cron/run can
+// trigger a run over HTTP. Every job is idempotent, so extra runs are harmless.
 //
 // Closed days (closures.ts): a booking on a day staff closed after it was
 // made is never cancelled here; staff call those people (the closed-days
@@ -159,24 +162,44 @@ export async function runDueJobs(now: Date = new Date()): Promise<JobReport> {
   return inFlight;
 }
 
-// Kept on globalThis so a dev-server module reload does not start a second timer.
+// Kept on globalThis so a dev-server module reload (or a second copy of this
+// module in a bundle) does not start a second timer.
 const TIMER_KEY = Symbol.for('mra.scheduler.timer');
-type TimerHolder = { [TIMER_KEY]?: ReturnType<typeof setInterval> };
+type Timers = { interval: ReturnType<typeof setInterval>; firstRun: ReturnType<typeof setTimeout> };
+type TimerHolder = { [TIMER_KEY]?: Timers };
 
-/** Start the in-process timer that calls runDueJobs every few minutes. Safe to call more than once. */
-export function startScheduler(): void {
+/**
+ * Start the in-process timer that calls runDueJobs every few minutes. Safe to
+ * call any number of times: only the first call (with a database configured)
+ * starts it. Returns true when this call started it.
+ */
+export function startScheduler(): boolean {
   try {
     const holder = globalThis as TimerHolder;
-    if (holder[TIMER_KEY] || !hasDb()) return;
+    if (holder[TIMER_KEY] || !hasDb()) return false;
 
     const tick = () => {
       runDueJobs().catch((err) => console.error('[scheduler] run failed:', err));
     };
-    const timer = setInterval(tick, INTERVAL_MS);
-    timer.unref?.();
-    holder[TIMER_KEY] = timer;
-    setTimeout(tick, FIRST_RUN_DELAY_MS).unref?.();
+    const interval = setInterval(tick, INTERVAL_MS);
+    interval.unref?.();
+    const firstRun = setTimeout(tick, FIRST_RUN_DELAY_MS);
+    firstRun.unref?.();
+    holder[TIMER_KEY] = { interval, firstRun };
+    console.log(`[scheduler] started: jobs run every ${INTERVAL_MS / 60_000} minutes`);
+    return true;
   } catch (err) {
     console.error('[scheduler] could not start:', err);
+    return false;
   }
+}
+
+/** Stop the timer (for the tests). */
+export function stopScheduler(): void {
+  const holder = globalThis as TimerHolder;
+  const timers = holder[TIMER_KEY];
+  if (!timers) return;
+  clearInterval(timers.interval);
+  clearTimeout(timers.firstRun);
+  delete holder[TIMER_KEY];
 }

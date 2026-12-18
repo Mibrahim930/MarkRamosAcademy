@@ -11,6 +11,9 @@ if (existsSync('.env')) {
   }
 }
 
+/** Resend's sandbox sender: it only delivers to the Resend account's own address. */
+export const DEFAULT_EMAIL_FROM = 'Mark Ramos Academy <onboarding@resend.dev>';
+
 const env = (key: string): string | undefined => {
   const value = process.env[key];
   return value && value.trim() !== '' ? value.trim() : undefined;
@@ -39,7 +42,7 @@ export const config = {
   },
   /** Sender shown on emails, e.g. "Mark Ramos Academy <hello@markramosacademy.com>". */
   get emailFrom() {
-    return env('EMAIL_FROM') ?? 'Mark Ramos Academy <onboarding@resend.dev>';
+    return env('EMAIL_FROM') ?? DEFAULT_EMAIL_FROM;
   },
   /**
    * Test mode: when set, EVERY email (visitor and staff) is delivered to this
@@ -111,3 +114,41 @@ export const config = {
     return env('BELT_INTRO') !== 'false';
   },
 };
+
+/**
+ * What is still half set up for real email: with RESEND_API_KEY set, emails
+ * go out, but from Resend's sandbox sender (which reaches nobody but the
+ * Resend account) or with links to localhost. Empty when all is well, or
+ * while email is a dry run anyway.
+ */
+export function emailSetupWarnings(): string[] {
+  if (!config.resendApiKey) return [];
+  const warnings: string[] = [];
+  if (/@resend\.dev>?\s*$/i.test(config.emailFrom)) {
+    warnings.push(
+      'EMAIL_FROM is not set, so emails go from Resend\'s sandbox sender (onboarding@resend.dev), which only delivers to the Resend account\'s own address. Set EMAIL_FROM to an address on a domain verified in Resend.',
+    );
+  }
+  let host = '';
+  try {
+    host = new URL(config.siteUrl).hostname;
+  } catch {
+    host = '';
+  }
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')) {
+    warnings.push(
+      `SITE_URL is ${config.siteUrl}, so the links in emails and calendar invites point at this computer. Set SITE_URL to the site's public address, e.g. https://www.markramosacademy.com.`,
+    );
+  }
+  return warnings;
+}
+
+const WARNED_KEY = Symbol.for('mra.config.emailWarned');
+
+/** Log emailSetupWarnings() once per process (the middleware calls this on every request). Never blocks sending. */
+export function warnEmailSetupOnce(): void {
+  const holder = globalThis as { [WARNED_KEY]?: boolean };
+  if (holder[WARNED_KEY]) return;
+  holder[WARNED_KEY] = true;
+  for (const warning of emailSetupWarnings()) console.warn(`[config] ${warning}`);
+}

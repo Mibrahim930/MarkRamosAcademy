@@ -1,7 +1,8 @@
 // Runs in front of every page and API route (not in front of the files in
 // public/ or /_astro/, which the production server in server.mjs serves
 // directly). In order:
-//   1. starts the in-process scheduler (first request only);
+//   1. starts the in-process scheduler and logs any half-done email setup
+//      (first request only; server.mjs makes that first request at boot);
 //   2. refuses request bodies over the size limit before anything reads them;
 //   3. redirects to the one canonical address of a page (src/server/canonical.ts);
 //   4. checks and caches /_image (src/server/images.ts);
@@ -12,7 +13,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { site } from './data/site';
 import { isAdminSession } from './server/auth';
 import { canonicalRedirect } from './server/canonical';
-import { config } from './server/config';
+import { config, warnEmailSetupOnce } from './server/config';
 import { fail, json } from './server/http';
 import { cachedImage, refusal } from './server/images';
 import { contentSecurityPolicy, MAX_REQUEST_BODY_BYTES, securityHeaders } from './server/policy.mjs';
@@ -23,6 +24,7 @@ const isPrivatePath = (path: string) =>
 
 export const onRequest = defineMiddleware(async (context, next) => {
   startScheduler();
+  warnEmailSetupOnce();
   return withHeaders(await route(context, next), context.url);
 });
 
