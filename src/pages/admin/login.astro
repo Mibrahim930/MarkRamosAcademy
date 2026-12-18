@@ -61,11 +61,11 @@ if (Astro.request.method === 'POST') {
       enabled ? (
         <>
           {signedOut && <Notice kind="success" title="Signed out">You have been signed out.</Notice>}
-          {/* The wrapper carries the id the password field points to (aria-describedby). */}
+          {/* The password field points to the message itself (aria-describedby). */}
           {error && (
-            <div id="login-error">
-              <Notice kind="error">{error}</Notice>
-            </div>
+            <Notice kind="error">
+              <span id="login-error">{error}</span>
+            </Notice>
           )}
           <form method="post" class="mt-6 space-y-5">
             <div class="field">
