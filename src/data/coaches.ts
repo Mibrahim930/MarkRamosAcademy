@@ -3,9 +3,9 @@
 // to describe Mark's record (headCoachCopy below), so a correction is one
 // edit here.
 //
-// Confirmed by the academy: Mark is a 4-stripe black belt and teaches the
-// adult classes; Katherina Conti is a brown belt and teaches the kids classes;
-// Darwin is a purple belt and teaches the morning classes (HANDOFF section 2).
+// Confirmed by the academy: Mark is a 4-stripe black belt, Katherina Conti a
+// brown belt and Darwin a purple belt (HANDOFF section 2). Who teaches which
+// class is coachFor below; copy that says so must agree with it.
 // Darwin's bio is the owner's own description (owner answers, 2026-12-10),
 // and the owner asked for no list of his results, so his `honors` stays empty.
 // Not yet confirmed (HANDOFF section 6): several of Mark's titles, his Judo
@@ -113,7 +113,7 @@ export const coaches: Coach[] = [
     stripes: 0,
     rankLine: 'Brown belt',
     bio: [
-      'Katherina is a brown belt who began training in 2009 and came up through the same Carvalho lineage as the academy. She teaches the kids classes, where she is known for patience, high standards and classes kids ask to come back to.',
+      'Katherina is a brown belt who began training in 2009 and came up through the same Carvalho lineage as the academy. She teaches most of the kids classes, where she is known for patience, high standards and classes kids ask to come back to.',
     ],
     honors: [],
     teaches: ['kids'],
@@ -242,7 +242,7 @@ export const classesTaughtBy = <T extends ClassSlot>(classes: T[], slug: CoachSl
 export const headCoachCopy = {
   tagline: 'Train with a World Champion',
   siteDescription:
-    'Brazilian Jiu-Jitsu, No-Gi, Judo and Wrestling for adults and kids in Lodi, New Jersey, taught by black belt and No-Gi World Champion Mark Ramos. Your first week is free.',
+    'Brazilian Jiu-Jitsu, No-Gi, Judo and Wrestling for adults and kids in Lodi, New Jersey, led by black belt and No-Gi World Champion Mark Ramos. Your first week is free.',
   coachesPageDescription:
     'Meet Professor Mark Ramos, Jiu-Jitsu and Judo black belt and 2x No-Gi World Champion, and the coaching team at Mark Ramos Academy in Lodi, NJ.',
   adultsIntro:
