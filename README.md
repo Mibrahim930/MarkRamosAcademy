@@ -30,7 +30,7 @@ Other scripts: `npm run build` and `npm start` (runs the built server).
 ### Checks
 
 - `npm run typecheck`: `astro check` (TypeScript across `.ts` and `.astro` files, tests included).
-- `npm test`: unit tests in `test/` with Node's built-in runner (`node --test`, TypeScript through `tsx`). They cover the pure rules: which classes can be booked (audience, lead time, the two-week window, closed days, daylight-saving changes, midnight), booking form validation, closed-day input, the rate limiter, canonical redirects, admin sessions, calendar invites, the health check's answer and the failed-email alert. They need no database and no network; `test/setup.ts` empties `DATABASE_URL`, `RESEND_API_KEY` and the like so a local `.env` cannot change that.
+- `npm test`: unit tests in `test/` with Node's built-in runner (`node --test`, TypeScript through `tsx`). They cover the pure rules: which classes can be booked (audience, lead time, the two-week window, closed days, daylight-saving changes, midnight), booking form validation, closed-day input, the rate limiter, canonical redirects, admin sessions, calendar invites, the health check's answer, the failed-email alert, and which reminders and follow-ups the scheduler sends around closed days. They need no database and no network; `test/setup.ts` empties `DATABASE_URL`, `RESEND_API_KEY` and the like so a local `.env` cannot change that.
 - `npm run check`: all three of the above plus `npm run build`. GitHub Actions runs it on every push and pull request (`.github/workflows/check.yml`).
 
 To preview a colour theme, add `?theme=` to any URL: `classic`, `sky`, `citrus`, `harbor`, `burgundy` or `electric`. The choice is remembered in the browser.
@@ -97,7 +97,7 @@ The inline script in `Base.astro` applies the stored theme before first paint. O
 - **Scheduled jobs** (`src/server/scheduler.ts`): a reminder about a day before class, a follow-up the day after, and a morning digest to the owner listing the day's trial visitors. The middleware starts an in-process timer on the first request; it runs every five minutes. Each job records what it has done, so repeated runs never send twice.
 - **External trigger**: if the service sleeps or you want a backup, an outside cron can `POST /api/cron/run` with `Authorization: Bearer $CRON_SECRET`.
 - Every email attempt is logged in the `email_log` table and visible in the admin.
-- **A failed visitor email**: if a visitor's confirmation or reminder cannot be sent (not a dry run), the owner gets an alert, once per booking, with the person's name, class, phone and email, so someone can call them. A failed confirmation also shows on that booking in the admin ("Confirmation email not sent"). Neither ever fails the booking itself; if the alert cannot be sent either, it is logged.
+- **A failed visitor email**: if a visitor's confirmation or reminder cannot be sent (not a dry run), the owner gets an alert, once per booking, with the person's name, class, phone and email, so someone can call them. A failed confirmation also shows on that booking in the admin ("Confirmation email not sent"). Neither ever fails or delays the booking itself (the alert is sent in the background); if the alert cannot be sent either, it is logged.
 
 ## Chat assistant
 
