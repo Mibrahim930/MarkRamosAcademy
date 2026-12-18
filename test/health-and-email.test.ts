@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, mock, test } from 'node:test';
 import { openClassesNote } from '../src/server/bookingForm';
-import { sendBookingConfirmation, visitorEmailFailedAlert } from '../src/server/email';
+import { alertsSettled, sendBookingConfirmation, visitorEmailFailedAlert } from '../src/server/email';
 import { digest } from '../src/server/emailTemplates';
 import { healthResponse } from '../src/server/health';
 import type { Booking } from '../src/server/types';
@@ -78,6 +78,7 @@ describe('visitor email failure', () => {
     const fetchMock = mock.method(globalThis, 'fetch', async () => new Response('down', { status: 500 }));
     const errors = mock.method(console, 'error', () => {});
     assert.equal(await sendBookingConfirmation(booking), false);
+    await alertsSettled();
     // One attempt at the visitor's email. The once-only alert needs the
     // database for its marker, so without one it is logged instead of sent.
     assert.equal(fetchMock.mock.callCount(), 1);

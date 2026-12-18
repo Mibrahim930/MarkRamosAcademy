@@ -194,18 +194,30 @@ export function visitorEmailFailedAlert(booking: Booking, kind: 'confirmation' |
 
 /**
  * Tell the owner that an email to a visitor failed, once per booking and
- * kind, and flag the booking in the admin list. Never throws: a failure here
- * is logged and the booking request carries on.
+ * kind, and flag the booking in the admin list. Never rejects: a failure here
+ * is logged.
  */
 async function alertVisitorEmailFailed(booking: Booking, kind: 'confirmation' | 'reminder'): Promise<void> {
-  if (kind === 'confirmation') {
-    await markConfirmationFailed(booking.id).catch((err) =>
-      console.error(`[email] could not flag booking ${booking.id}:`, err instanceof Error ? err.message : err),
-    );
+  try {
+    if (kind === 'confirmation') {
+      await markConfirmationFailed(booking.id).catch((err) =>
+        console.error(`[email] could not flag booking ${booking.id}:`, err instanceof Error ? err.message : err),
+      );
+    }
+    const { subject, text } = visitorEmailFailedAlert(booking, kind);
+    const ok = await sendOwnerAlert(subject, text, { onceKey: `alert:${kind}-failed:${booking.id}` });
+    if (!ok) console.error(`[email] could not alert the owner that the ${kind} for booking ${booking.id} failed`);
+  } catch (err) {
+    console.error(`[email] alert for booking ${booking.id} failed:`, err instanceof Error ? err.message : err);
   }
-  const { subject, text } = visitorEmailFailedAlert(booking, kind);
-  const ok = await sendOwnerAlert(subject, text, { onceKey: `alert:${kind}-failed:${booking.id}` });
-  if (!ok) console.error(`[email] could not alert the owner that the ${kind} for booking ${booking.id} failed`);
+}
+
+// Alerts still being sent (see toVisitor), so the tests can wait for them.
+const alertsInFlight = new Set<Promise<void>>();
+
+/** Resolves once every failed-email alert started so far has finished. */
+export async function alertsSettled(): Promise<void> {
+  await Promise.all(alertsInFlight);
 }
 
 /** Send to the visitor and, when it went out, stamp the booking. */
@@ -223,9 +235,16 @@ async function toVisitor(
     ...rendered,
     attachments,
   });
-  if (ok) await mark(booking, kind);
-  // deliver() reports a dry run (no RESEND_API_KEY) as sent, so this is a real failure.
-  else if (kind === 'confirmation' || kind === 'reminder') await alertVisitorEmailFailed(booking, kind);
+  if (ok) {
+    await mark(booking, kind);
+  } else if (kind === 'confirmation' || kind === 'reminder') {
+    // deliver() reports a dry run (no RESEND_API_KEY) as sent, so this is a
+    // real failure. The alert is not waited for: when Resend is down it can
+    // take as long as the failed send did, and a visitor booking a class
+    // should not wait through both.
+    const alert = alertVisitorEmailFailed(booking, kind).finally(() => alertsInFlight.delete(alert));
+    alertsInFlight.add(alert);
+  }
   return ok;
 }
 
