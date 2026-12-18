@@ -15,20 +15,30 @@
 // - Rows are checked against the same schemas the admin forms use; a row that
 //   does not match (a hand edit in SQL, an older shape) is logged and replaced
 //   by the built-in default instead of breaking every page.
+//
+// The closed days (table `closed_dates`, edited on /admin/closed/) are read in
+// the same pass and kept the same way; each read also refreshes the copy in
+// closures.ts that the slot rules use.
+import { setKnownClosures, type ClosedDay } from './closures';
 import { defaultClasses, defaultScheduleIsSample } from '../data/schedule';
 import { ensureSchema, hasDb, sql, TimeoutError, withTimeout } from './db';
 import { AnnouncementContent, ScheduleContent } from './schemas';
+import { academyParts } from './time';
 import type { Announcement } from './types';
 
 interface Content {
   schedule: ScheduleContent;
   announcement: Announcement;
+  /** Closed days from today on, soonest first. Read-only here: see the closed-day functions below. */
+  closed: ClosedDay[];
 }
-type ContentKey = keyof Content;
+/** The keys saved in the `content` table. */
+type ContentKey = Exclude<keyof Content, 'closed'>;
 
 const defaults: Content = {
   schedule: { classes: defaultClasses, isSample: defaultScheduleIsSample },
   announcement: { enabled: false, text: '', href: null },
+  closed: [],
 };
 
 const schemas = { schedule: ScheduleContent, announcement: AnnouncementContent };
@@ -61,8 +71,11 @@ function readFromDb(): Promise<Content> {
   reading ??= (async () => {
     const startedAt = generation;
     await ensureSchema();
-    const rows = await sql()`select key, value from content where key in ('schedule', 'announcement')`;
-    const fresh: Content = { ...defaults };
+    const [rows, closed] = await Promise.all([
+      sql()`select key, value from content where key in ('schedule', 'announcement')`,
+      readClosedDays(),
+    ]);
+    const fresh: Content = { ...defaults, closed };
     for (const row of rows) {
       if (row.key === 'schedule') fresh.schedule = validated('schedule', row.value);
       if (row.key === 'announcement') fresh.announcement = validated('announcement', row.value);
@@ -70,6 +83,7 @@ function readFromDb(): Promise<Content> {
     if (startedAt === generation) {
       kept = fresh;
       keptAt = Date.now();
+      setKnownClosures(fresh.closed);
     }
     failedAt = 0;
     return kept ?? fresh;
@@ -110,7 +124,7 @@ async function current(): Promise<Content> {
   }
 }
 
-const read = async <K extends ContentKey>(key: K): Promise<Content[K]> => (await current())[key];
+const read = async <K extends keyof Content>(key: K): Promise<Content[K]> => (await current())[key];
 
 /** Save a content value and make it visible immediately. */
 export async function saveContent<K extends ContentKey>(key: K, value: Content[K]): Promise<void> {
@@ -134,3 +148,72 @@ export async function resetContent(key: ContentKey): Promise<void> {
 
 export const getSchedule = () => read('schedule');
 export const getAnnouncement = () => read('announcement');
+
+/* ---------------------------------------------------------------
+   Closed days. Dates are academy-local 'YYYY-MM-DD' strings; the column
+   is cast to text so a date never passes through a JavaScript Date.
+---------------------------------------------------------------- */
+
+/** Closed days from today (academy time) on, soonest first, straight from the database. */
+async function readClosedDays(now: Date = new Date()): Promise<ClosedDay[]> {
+  const rows = await sql()<{ date: string; reason: string | null }[]>`
+    select date::text as date, reason from closed_dates
+    where date >= ${academyParts(now).date}::date
+    order by date
+  `;
+  return rows.map((r) => ({ date: r.date, reason: r.reason }));
+}
+
+/** After a change: read the list again and show it everywhere at once. */
+async function refreshClosedDays(): Promise<ClosedDay[]> {
+  const closed = await readClosedDays();
+  generation++;
+  if (kept) kept = { ...kept, closed };
+  setKnownClosures(closed);
+  return closed;
+}
+
+/** Closed days from today on, from the kept copy (empty with no database). For pages. */
+export const getClosedDays = () => read('closed');
+
+/**
+ * Closed days from today on, read afresh. For the final check in POST
+ * /api/book and for the admin page, where a 30-second-old copy will not do.
+ * Empty with no database.
+ */
+export async function listClosedDays(now: Date = new Date()): Promise<ClosedDay[]> {
+  if (!hasDb()) return [];
+  await ensureSchema();
+  return readClosedDays(now);
+}
+
+/**
+ * Close these days. A day already closed keeps its row but takes the new
+ * reason, so re-entering a day is how its reason is changed.
+ */
+export async function addClosedDays(dates: string[], reason: string | null): Promise<void> {
+  if (!dates.length) return;
+  await ensureSchema();
+  const db = sql();
+  const rows = dates.map((date) => ({ date, reason }));
+  await db`
+    insert into closed_dates ${db(rows, 'date', 'reason')}
+    on conflict (date) do update set reason = excluded.reason
+  `;
+  await refreshClosedDays();
+}
+
+/** Open a closed day again. Returns false if it was not closed. */
+export async function removeClosedDay(date: string): Promise<boolean> {
+  await ensureSchema();
+  const deleted = await sql()`delete from closed_dates where date = ${date}::date returning date`;
+  await refreshClosedDays();
+  return deleted.length > 0;
+}
+
+/** Delete closed days before today (academy time); they no longer matter. Returns how many went. */
+export async function pruneClosedDays(now: Date = new Date()): Promise<number> {
+  await ensureSchema();
+  const deleted = await sql()`delete from closed_dates where date < ${academyParts(now).date}::date returning date`;
+  return deleted.length;
+}
