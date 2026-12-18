@@ -147,7 +147,9 @@ describe('closedBookingDays', () => {
       { date: '2026-12-24', reason: 'Christmas Eve' }, // Thursday: classes
       { date: '2027-03-01', reason: null }, // outside the window
     ];
-    assert.deepEqual(closedBookingDays(classes, friday9am, closed), [{ date: '2026-12-24', reason: 'Christmas Eve' }]);
+    assert.deepEqual(closedBookingDays(classes, friday9am, closed), [
+      { date: '2026-12-24', reason: 'Christmas Eve', programs: ['adults', 'kids'] },
+    ]);
   });
 });
 

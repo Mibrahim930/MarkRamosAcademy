@@ -66,13 +66,24 @@ export function findSlot(
 
 /**
  * The closed days inside the booking window that would otherwise have had a
- * bookable class, soonest first: what the booking form lists as "Closed" so
- * a visitor looking for December 25 sees why it is missing. A closed Sunday
- * with no free-week classes anyway is left out.
+ * bookable class, soonest first, each with the programs of those classes:
+ * what the booking form lists as "Closed" (to the visitors one of those
+ * classes would suit) so a visitor looking for December 25 sees why it is
+ * missing. A closed Sunday with no free-week classes anyway is left out.
  */
-export function closedBookingDays(classes: ClassSlot[], now: Date = new Date(), closed?: Iterable<ClosedDay>): ClosedDay[] {
+export function closedBookingDays(
+  classes: ClassSlot[],
+  now: Date = new Date(),
+  closed?: Iterable<ClosedDay>,
+): (ClosedDay & { programs: string[] })[] {
   const list = [...(closed ?? knownClosures())];
   if (!list.length) return [];
-  const wouldOpen = new Set(upcomingSlots(classes, now, { closed: [] }).map((s) => s.date));
-  return list.filter((c) => wouldOpen.has(c.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const programs = new Map<string, Set<string>>();
+  for (const s of upcomingSlots(classes, now, { closed: [] })) {
+    programs.set(s.date, (programs.get(s.date) ?? new Set()).add(s.program));
+  }
+  return list
+    .filter((c) => programs.has(c.date))
+    .map((c) => ({ ...c, programs: [...programs.get(c.date)!].sort() }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
