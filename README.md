@@ -8,7 +8,7 @@ Owner-facing launch steps are in [docs/LAUNCH.md](docs/LAUNCH.md).
 
 - [Astro 7](https://astro.build) with `output: 'server'`. Every page renders on request, so schedule and announcement edits made in the admin appear without a redeploy.
 - `@astrojs/node` in standalone mode: `npm run build` produces `dist/server/entry.mjs`, a self-contained Node server.
-- Tailwind CSS 4 through `@tailwindcss/vite`. Colour themes are CSS custom properties in `src/styles/global.css`.
+- Tailwind CSS 4 through `@tailwindcss/vite`. Colours are CSS custom properties in `src/styles/global.css`.
 - Postgres (Neon) through the `postgres` package. Tables are created automatically on first use.
 - [Resend](https://resend.com) for email, called over its HTTP API.
 - Hosted on [Railway](https://railway.com).
@@ -33,8 +33,6 @@ Other scripts: `npm run build` and `npm start` (runs the built server).
 - `npm test`: unit tests in `test/` with Node's built-in runner (`node --test`, TypeScript through `tsx`). They cover the pure rules: which classes can be booked (audience, lead time, the two-week window, closed days, daylight-saving changes, midnight), booking form validation, closed-day input, the rate limiter, canonical redirects, admin sessions, calendar invites, the health check's answer, the failed-email alert, and which reminders and follow-ups the scheduler sends around closed days. They need no database and no network; `test/setup.ts` empties `DATABASE_URL`, `RESEND_API_KEY` and the like so a local `.env` cannot change that.
 - `npm run check`: all three of the above plus `npm run build`. GitHub Actions runs it on every push and pull request (`.github/workflows/check.yml`).
 
-To preview a colour theme, add `?theme=` to any URL: `classic`, `sky`, `citrus`, `harbor`, `burgundy` or `electric`. The choice is remembered in the browser.
-
 ## Environment variables
 
 Set these in `.env` locally and as service variables on Railway. `.env.example` lists them with comments.
@@ -50,7 +48,6 @@ Set these in `.env` locally and as service variables on Railway. `.env.example` 
 | `CRON_SECRET` | Optional | Lets an external scheduler trigger jobs over HTTP. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional | Cloudflare Turnstile spam check on the booking form. |
 | `ALLOW_INDEXING` | Search engines | `false` until launch. While false, every page has `noindex`, `robots.txt` disallows everything and `/sitemap.xml` returns 404. |
-| `SHOW_THEME_SWITCHER` | Theme preview | Set to `false` once a colour theme is chosen. |
 | `ANTHROPIC_API_KEY` | Chat assistant | Claude API key. Without it the chat button still opens, with quick links and FAQs, and says the assistant is offline. |
 | `CHAT_MODEL` | Optional | Claude model for the chat assistant. Defaults to `claude-sonnet-5-5`. |
 | `CHAT_ENABLED` | Optional | Set to `false` to remove the chat button from the site. |
@@ -74,7 +71,7 @@ src/
     sitemap.xml.ts      Lists every public page
   server/               Server-only code: config, database, content, bookings, email, scheduler
   middleware.ts         Admin sign-in check, security headers, starts the scheduler
-  styles/global.css     Colour themes and shared component styles
+  styles/global.css     Colours and shared component styles
 ```
 
 ## Editing content
@@ -85,11 +82,9 @@ src/
 - **Class schedule and announcement bar**: staff edit these in the admin at `/admin`. Values are saved in the `content` table and appear straight away (each server instance re-reads them at most every 30 seconds). `src/data/schedule.ts` holds the built-in timetable used until the first save, or when the database is unreachable. The admin can restore it.
 - **Opening hours** shown in the footer, on the contact page and in search-engine data are worked out from the schedule (first class start to last class end each day), so they never need editing separately.
 
-## Colour themes
+## Colours
 
-`src/styles/global.css` defines six themes under `[data-theme=...]`. Each theme has three owner-chosen colours that must stay exactly as given; the other tokens (`--muted`, `--line`, the `-ink` colours, `--brand-text`, `--hero-focus`) are derived so every text and focus pairing meets WCAG 2.2 AA. Components only use tokens (`bg-brand`, `text-muted`, `text-brand-text`, ...), never raw colours. Use `text-brand-text`, not `text-brand`, for brand-coloured text: in light themes the raw brand colour is too pale to read.
-
-The inline script in `Base.astro` applies the stored theme before first paint. Once the owner picks a theme, set its tokens under `:root` and set `SHOW_THEME_SWITCHER=false`.
+`src/styles/global.css` defines the site's colours (red, black and white, chosen by the owner on 2026-12-18) as tokens under `:root`. The three owner-chosen colours must stay exactly as given; the other tokens (`--muted`, `--line`, the `-ink` colours, `--brand-text`, `--hero-focus`) are derived so every text and focus pairing meets WCAG 2.2 AA. Components only use tokens (`bg-brand`, `text-muted`, `text-brand-text`, ...), never raw colours. Use `text-brand-text`, not `text-brand`, for brand-coloured text.
 
 ## Emails and scheduled jobs
 

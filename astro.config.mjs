@@ -43,6 +43,17 @@ export default defineConfig({
     '/plans-pricing': '/free-week/',
     // The visitors' page was folded into the free week page (owner, 2026-12-10).
     '/drop-in': '/free-week/#visiting',
+    // Other addresses the old Wix site answered on or linked to (checked
+    // 2026-12-18). Its "challenges" and pricing pages were template text.
+    '/home': '/',
+    '/blank': '/',
+    '/about': '/coaches/',
+    '/staff': '/coaches/',
+    '/book-online': '/free-week/',
+    '/pricing': '/free-week/',
+    '/challenges': '/programs/',
+    '/challenge-page/[...rest]': '/programs/',
+    '/account/[...rest]': '/',
   },
   vite: { plugins: [tailwindcss()] },
 });

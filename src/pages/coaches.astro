@@ -41,9 +41,9 @@ const headCoachData = {
   worksFor: { '@id': `${site.url}/#academy` },
 };
 
-// The other coaches whose profile is still to come: name, title and rank only.
+// The other coaches: name, title and rank only.
 const tbdCoachData = coaches
-  .filter((c) => c.slug !== headCoach.slug && c.bio.length === 0)
+  .filter((c) => c.slug !== headCoach.slug)
   .map((c) => ({
     '@type': 'Person',
     '@id': `${site.url}${coachHref(c.slug)}`,

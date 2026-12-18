@@ -23,7 +23,6 @@ import type { ImageMetadata } from 'astro';
 /** Every width passed to <Image widths> or getImage() in src/components. */
 export const RENDER_WIDTHS = [
   480, 800, 1200, // PhotoSlot
-  720, // examples/VideoReveal poster
   1600, // examples/VideoHero poster (with 800)
 ] as const;
 

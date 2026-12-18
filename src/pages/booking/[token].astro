@@ -14,6 +14,7 @@ import { getProgram } from '../../data/programs';
 import { arriveLine, checklist, oneLine } from '../../data/firstVisit';
 import { classLabel, FREE_WEEK_PERKS } from '../../lib/booking-rules';
 import { getBookingByToken } from '../../server/bookings';
+import { getClosedDays } from '../../server/content';
 import { hasDb } from '../../server/db';
 import { academyParts, academyToUtc, addDays, formatDateLong } from '../../server/time';
 
@@ -24,6 +25,9 @@ if (!booking) return Astro.rewrite('/404');
 const started = booking.startsAt.getTime() <= Date.now();
 const state = booking.status === 'cancelled' ? 'cancelled' : started || booking.status !== 'booked' ? 'past' : 'upcoming';
 const isNew = state === 'upcoming' && Astro.url.searchParams.get('new') === '1';
+// The day was closed (a holiday) after this person booked. Staff see them on
+// /admin/closed/ and call; the page must not read as if the class is on.
+const closedDay = state === 'upcoming' ? (await getClosedDays()).find((c) => c.date === booking.classDate) : undefined;
 
 const label = classLabel({ name: booking.className, style: booking.style });
 const when = `${formatDateLong(booking.classDate)}, ${formatTimeRange(booking.classStart, booking.classEnd, 'words')}`;
@@ -75,7 +79,15 @@ const copy = {
       <p class="eyebrow hero-muted">{copy.eyebrow}</p>
       <h1 class="mt-3 text-5xl sm:text-6xl lg:text-7xl">{copy.heading}</h1>
       {
-        state === 'upcoming' && (
+        closedDay && (
+          <p class="mt-5 max-w-2xl border-l-8 border-l-brand bg-white px-4 py-3 text-lg text-black" role="status">
+            <strong>The academy is closed on this day{closedDay.reason ? ` (${closedDay.reason})` : ''}.</strong> We will
+            call you to move your first class, or you can call us on <a href={site.phone.href}>{site.phone.display}</a>.
+          </p>
+        )
+      }
+      {
+        state === 'upcoming' && !closedDay && (
           <p class="hero-muted mt-5 max-w-2xl text-lg sm:text-xl">
             {isNew
               ? `We have sent the details to ${booking.email}. Keep this page: it is where you can add the class to your calendar or cancel.`

@@ -15,7 +15,7 @@ export const MAX_REQUEST_BODY_BYTES = 128 * 1024;
 
 /**
  * Content-Security-Policy, sent as Content-Security-Policy-Report-Only for now.
- * The site still has inline scripts (theme bootstrap, component scripts marked
+ * The site still has inline scripts (component scripts marked
  * is:inline, JSON-LD) and style= attributes, so enforcing this today would
  * break the page. Browsers log each would-be violation to the console.
  *
