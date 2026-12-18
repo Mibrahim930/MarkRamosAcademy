@@ -15,7 +15,7 @@ const { href } = Astro.props;
   <a class="ixr-link" href={href}>Replay the intro</a>
 </p>
 
-<style>
+<style is:inline>
   .ixr {
     display: none;
     margin: 0;
@@ -26,7 +26,7 @@ const { href } = Astro.props;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  :global(html.bxi-replay) .ixr {
+  html.bxi-replay .ixr {
     display: block;
   }
   .ixr-link {

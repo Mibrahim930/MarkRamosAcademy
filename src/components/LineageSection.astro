@@ -20,7 +20,7 @@ const { teaser = false } = Astro.props;
 {teaser && <LineageTeaser href="/coaches/#lineage" />}
 {
   config.siteVariant === 'interactive' ? (
-    <div id="lineage" class:list={['lineage-pin', teaser && 'lineage-full']} data-switcher={config.showThemeSwitcher ? 'on' : 'off'}>
+    <div id="lineage" class:list={['lineage-pin', teaser && 'lineage-full']}>
       <LineageScroll />
     </div>
   ) : teaser ? (
@@ -34,22 +34,18 @@ const { teaser = false } = Astro.props;
 
 <style>
   /* Space the pinned lineage stage keeps clear at the bottom of the screen on
-     phones: the fixed "Free week / Call us" bar, and the colour switcher and
-     chat launcher that sit above it. */
+     phones: the fixed "Free week / Call us" bar, and above it the chat
+     launcher, and the colour switcher where a page has one (each read from
+     the page itself, so nothing here depends on the switcher's setting). */
   @media (width < 48rem) {
     .lineage-pin {
       --lxs-foot: calc(var(--mobile-bar-h) + 0.5rem);
     }
-    .lineage-pin[data-switcher='on'] {
-      --lxs-foot: calc(var(--mobile-bar-h) + 6.5rem);
-    }
-    :global(body:has([data-mrc-root])) .lineage-pin[data-switcher='off'] {
+    :global(body:has([data-mrc-root])) .lineage-pin {
       --lxs-foot: calc(var(--mobile-bar-h) + 5rem);
     }
-    /* With the teaser, phones see it instead (the pinned stage switches
-       itself off while hidden). */
-    .lineage-full {
-      display: none;
+    :global(body:has([data-theme-switcher])) .lineage-pin {
+      --lxs-foot: calc(var(--mobile-bar-h) + 6.5rem);
     }
   }
 </style>
