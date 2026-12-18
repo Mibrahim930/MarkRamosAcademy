@@ -390,6 +390,18 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
       weekToggle.textContent = wholeWeek ? 'Show one day' : 'Show the whole week';
     }
 
+    // Picking a day (or the whole week) changes what is listed, so the polite
+    // live region says so too, in the summary's words. Only these clicks write
+    // here: a filter chip writes its own line in apply(), which also calls
+    // showDay(), so nothing is announced twice.
+    function announceDay() {
+      if (!status || !summaryText) return;
+      const label = chips.find((c) => c.dataset.filter === program)?.textContent?.trim() ?? '';
+      const only = [program !== 'all' && label, coach && coachNames[coach]].filter(Boolean).join(', ');
+      const text = summaryText.textContent ?? '';
+      status.textContent = `${wholeWeek ? 'Showing the whole week' : text}${only ? ` (${only} only)` : ''}.`;
+    }
+
     const showDay = () => {
       for (const pick of picks) pick.setAttribute('aria-pressed', String(!wholeWeek && pick.dataset.pick === picked));
       // The whole week drops days with nothing for the filter; one day stays, to say so.
@@ -408,6 +420,7 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
           picked = pick.dataset.pick!;
           wholeWeek = false;
           showDay();
+          announceDay();
           // If the picker is stuck under the header, bring the day's top into view.
           const top = summary.getBoundingClientRect().top - picker.getBoundingClientRect().bottom;
           if (top < 0) window.scrollBy({ top });
@@ -417,6 +430,7 @@ const phoneOrder = (i: number) => (i - todayIndex + 7) % 7;
         wholeWeek = !wholeWeek;
         if (!wholeWeek) picked = today || 'Mon';
         showDay();
+        announceDay();
       });
       // data-off only hides a day below md (see the column classes), so
       // widening the window shows the whole week again with no listener.

@@ -170,7 +170,7 @@ const renderedAt = now.getTime();
               >
                 <!-- Step 1 -->
                 <fieldset class="field" data-step="1" aria-describedby="err-who" hidden={startStep !== 1}>
-                  <legend class={stepTitle}>Who is training?</legend>
+                  <legend class={stepTitle}><span class="sr-only">Step 1 of 3: </span>Who is training?</legend>
                   <div class="mt-5 grid gap-3" data-choices="who">
                     {whoOptions.map((o) => (
                       <label class="choice">
@@ -183,7 +183,7 @@ const renderedAt = now.getTime();
 
                 <!-- Step 2 -->
                 <fieldset class="field" data-step="2" aria-describedby="err-slot" hidden={startStep !== 2}>
-                  <legend class={stepTitle}>Pick your first class</legend>
+                  <legend class={stepTitle}><span class="sr-only">Step 2 of 3: </span>Pick your first class</legend>
                   <p class="mt-2 text-muted">Showing the next two weeks. All times are Eastern.</p>
                   <p class="mt-2" data-both-hint hidden={who !== 'both'}>
                     One booking is one class, and the free week covers both of you. Kids classes are for your child; the other classes are for you.
@@ -236,7 +236,7 @@ const renderedAt = now.getTime();
 
                 <!-- Step 3 -->
                 <fieldset class="field" data-step="3" hidden={startStep !== 3}>
-                  <legend class={stepTitle}>Your details</legend>
+                  <legend class={stepTitle}><span class="sr-only">Step 3 of 3: </span>Your details</legend>
                   {/* What is being booked, so nobody has to go Back to check. */}
                   <div class="card mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-l-8 border-l-brand px-4 py-3">
                     <p class="min-w-0">
