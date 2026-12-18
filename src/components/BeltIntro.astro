@@ -777,10 +777,18 @@ const { enabled = true, variant, once = false } = Astro.props;
             var px = W * (W > H ? 0.24 : 0.27) - size / 2;
             var py = s.by * 0.46 - size * 0.3;
             var ph = patch ? patch.offsetHeight : 0;
+            var hw = hint ? hint.offsetWidth / 2 : 104;
             var collar = s.kx + Math.min(s.by * Math.tan((22 * Math.PI) / 180), W * 0.27) + s.t * 0.95;
-            var vars = { by: s.by, t: s.t, pl: px, pr: px + size, pt: py, pb: py + ph, collar: collar };
+            var vars = { by: s.by, t: s.t, pl: px, pr: px + size, pt: py, pb: py + ph, collar: collar, hw: hw, hr: W / 2 + hw };
             for (var k in vars) stage.style.setProperty('--bxi-' + k, Math.round(vars[k]) + 'px');
-            stage.setAttribute('data-bxi-shape', W > H ? 'wide' : 'tall');
+            // Where the text goes: beside the patch (tall), above the belt
+            // right of the collar (wide), or, with too little room above the
+            // belt (a phone on its side), below it (low).
+            var above = s.by - s.t * 0.62 - 28;
+            var shape = W <= H ? 'tall' : above < 150 ? 'low' : 'wide';
+            var col = shape === 'tall' ? W - (px + size) - 28 : shape === 'wide' ? W - collar - 56 : W - Math.max(collar + 40, W / 2 + hw + 24) - 16;
+            stage.setAttribute('data-bxi-shape', shape);
+            stage.toggleAttribute('data-bxi-narrow', col < 240);
           }
 
           // The scroll position is followed with a short ease, in both
