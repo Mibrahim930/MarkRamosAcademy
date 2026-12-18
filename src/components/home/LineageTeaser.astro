@@ -1,10 +1,12 @@
 ---
 // The home page's short lineage for phones (?lineage=teaser, an option for the
-// owner): the heading, one sentence, the five teachers with their belts, and a
-// link to the full lineage on /coaches/. Shown below 48rem only; wider screens
-// keep the full lineage (LineageSection.astro hides one or the other).
+// owner): the heading, one sentence, the five teachers with their belts, the
+// visitor's white belt, the free week and a link to the full lineage on
+// /coaches/. Shown below 48rem only; wider screens keep the full lineage
+// (LineageSection.astro hides one or the other).
 import BeltBar from '../ui/BeltBar.astro';
-import { lineage } from '../../data/lineage';
+import { lineage, nextLink } from '../../data/lineage';
+import { cta } from '../../data/site';
 
 interface Props {
   href: string;
@@ -33,8 +35,20 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
           </li>
         ))
       }
+      {/* The visitor, as the full lineage ends: a white belt and the free week. */}
+      <li class="lxt-item">
+        <span class="lxt-num font-display text-brand-text" aria-hidden="true">{pad(lineage.length)}</span>
+        <span class="lxt-text">
+          <span class="lxt-name">{nextLink.name}</span>
+          <span class="lxt-note text-muted">{nextLink.note}</span>
+        </span>
+        <BeltBar rank={nextLink.belt} size="sm" class="lxt-belt" />
+      </li>
     </ol>
-    <a href={href} class="btn btn-outline mt-6 w-full">See the full lineage</a>
+    <div class="mt-6 grid gap-3">
+      <a href={cta.freeWeekHref} class="btn btn-primary w-full">{cta.freeWeek}</a>
+      <a href={href} class="btn btn-outline w-full">See the full lineage</a>
+    </div>
   </div>
 </section>
 
