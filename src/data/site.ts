@@ -28,8 +28,8 @@ export const site = {
   gettingHere: 'About 12 miles from Manhattan, close to Routes 17, 46 and 80.',
   /**
    * Drop-in policy for visitors from other academies (/free-week/#visiting).
-   * Owner to confirm: fill in either answer and its row appears; while both
-   * are empty the "Before you come" card stays hidden.
+   * Each answer filled in here shows as a row of the "Before you come" card;
+   * while none is, the card stays hidden.
    */
   // Waiver: owner, 2026-12-10 ("you will sign before your first class").
   // Mat fees are not mentioned anywhere on the site (owner, 2026-12-10).

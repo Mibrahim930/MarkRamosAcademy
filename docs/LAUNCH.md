@@ -4,14 +4,17 @@ Everything that has to happen before the new website replaces the old Wix site a
 
 ## Launch-day switches
 
-These are settings ("variables") on the live website service in Railway. Railway restarts the site each time one is saved.
+These are settings ("variables") on the live website service in Railway. A change takes effect when Railway restarts the site. If Railway shows the change as staged, press **Deploy**.
 
-- [ ] Set `SITE_URL` to `https://www.markramosacademy.com`.
+Do these in order, on the day the domain moves (step 4).
+
+- [ ] Wait until `https://www.markramosacademy.com` opens the new site (step 4).
+- [ ] Set `SITE_URL` to `https://www.markramosacademy.com`. The links in emails and calendar invites use it.
 - [ ] Set `EMAIL_FROM` to an address on the verified domain, for example `Mark Ramos Academy <hello@markramosacademy.com>`.
 - [ ] **Remove** the `EMAIL_TEST_RECIPIENT` variable. While it is set, every email (confirmations, reminders, staff alerts) goes to that one address instead of the customer.
 - [ ] Set the Turnstile keys, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (see step 3).
-- [ ] Set `ALLOW_INDEXING=true`, so Google can list the site (see step 6).
-- [ ] Remove `REVIEW_KEY` once the owner has finished leaving notes in comment mode. This turns comment mode off.
+- [ ] Remove `REVIEW_KEY`. This turns comment mode off.
+- [ ] Set `ALLOW_INDEXING=true`, so Google can list the site (see step 6). Do this last. From then on, every other address of the site, including the `up.railway.app` one, permanently redirects to `https://www.markramosacademy.com`. Browsers remember that redirect, so never set it before the domain works.
 - [ ] Update the Google Business Profile with the new website address (see step 6).
 
 **How the site is deployed (developer).** Each Railway service runs one fixed commit. Pushing to GitHub does not change the site. To put a new version live, use the Railway `connect-service-source` tool with the branch and the commit, as described in `docs/HANDOFF-CURRENT.md`. Do not use `railway up`.
@@ -23,8 +26,8 @@ These are settings ("variables") on the live website service in Railway. Railway
 - [x] **Class schedule.** The real schedule is on the site. Staff can change it at `/admin/schedule/`.
 - [ ] **Coach details.** Bios and photos for Coach Christopher Torres and Coach Jonas (they show "TBD" now). Check Mark's listed titles.
 - [ ] **Better photos where you have them.** Landscape photos from a phone are fine; good light matters more than the camera. The owner can ask for any photo to be swapped.
-- [ ] **Check the FAQ answers**, especially loaner gis, the youngest age for kids classes and changing facilities.
-- [ ] **Drop-in policy** for visitors from other academies (mat fee, waiver). Fill in `site.dropIn` in `src/data/site.ts` and it appears on `/free-week/`.
+- [ ] **Check the FAQ answers.** One question is still open: the youngest age for kids classes. The site does not state one yet.
+- [x] **Drop-in policy** for visitors from other academies. The waiver line is on `/free-week/` (from `site.dropIn` in `src/data/site.ts`). The owner chose not to mention mat fees.
 - [ ] **Read the privacy policy** at `/privacy/`. Have someone qualified review it, and say if anything does not match how the academy works.
 
 ## 2. Set up email (Resend)
@@ -58,7 +61,7 @@ Check that the live service has these variables:
 - [ ] `ADMIN_PASSWORD`: the staff password for `/admin`. Make it long and share it only with staff who need it.
 - [ ] `SESSION_SECRET` and `CRON_SECRET`: long random values (for example from `openssl rand -hex 32`). Nobody needs to remember them.
 - [ ] `SITE_VARIANT=interactive`: keeps the home page as it looks now (video hero and scrolling lineage).
-- [ ] **Turnstile** (free, strongly recommended). Create a widget for the site's domain at [dash.cloudflare.com](https://dash.cloudflare.com) under **Turnstile**, then set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without it, a script could use the booking form to send our confirmation emails to strangers.
+- [ ] **Turnstile** (free, strongly recommended). Create a widget at [dash.cloudflare.com](https://dash.cloudflare.com) under **Turnstile**. Add both `www.markramosacademy.com` and `markramosacademy.com` as its hostnames. Then set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without it, a script could use the booking form to send our confirmation emails to strangers.
 - [ ] After deploying, check that `https://<site address>/api/health` shows `"ok":true` and `"database":"ok"`.
 
 ## 4. Move the domain from Wix to Railway (developer, with the owner)
@@ -80,7 +83,7 @@ These Wix addresses redirect to the new pages automatically:
 | `/our-schedule` | `/schedule/` |
 | `/plans-pricing` | `/free-week/` |
 
-Send the developer any other old links people use (Instagram bio, flyers, QR codes) so they can be added.
+Send the developer any other old links people use (Instagram bio, flyers, QR codes) so they can be added. **(developer)** The list is `redirects` in `astro.config.mjs`.
 
 ## 6. Let Google and others find the site
 
@@ -93,11 +96,11 @@ Send the developer any other old links people use (Instagram bio, flyers, QR cod
 
 ## 7. Test before announcing
 
-- [ ] **Book a free week end to end** on a phone with your own email: once as "My child" and once as "Me".
+- [ ] **Book a free week end to end** on a phone with your own email: once as "My child" and once as "Me". Pick a class two or more days away for at least one of them.
 - [ ] Check that the confirmation email arrives (look in spam too), the calendar invite opens, and the "manage your booking" link works.
 - [ ] Check that the staff alert arrives at every `OWNER_EMAIL` address.
-- [ ] Cancel one test booking from the link in the email and check that both cancellation emails arrive.
-- [ ] Sign in at `/admin`, find the test bookings, and mark them as cancelled.
-- [ ] The next morning, check that the daily visitor list arrived; the day before a booked class, check that the reminder arrived.
+- [ ] Cancel one test booking from the link in the email. Check that both cancellation emails arrive: one to you, one to staff.
+- [ ] Keep the other booking until its class day. In the 24 hours before the class, the reminder should arrive. (A class booked less than 30 hours ahead gets no reminder.) Shortly after 7am on the class day, the staff list of that day's visitors should arrive at the `OWNER_EMAIL` addresses.
+- [ ] Then sign in at `/admin/`, find the test bookings, and mark them as cancelled.
 - [ ] Turn the announcement bar on from the admin, check it shows, then turn it off.
 - [ ] Click through every page on a phone and on a computer.
