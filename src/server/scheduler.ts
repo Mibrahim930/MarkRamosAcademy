@@ -2,8 +2,15 @@
 // and a daily purge of bookings past the retention period.
 // src/middleware.ts starts the in-process timer; /api/cron/run can trigger a
 // run over HTTP. Every job is idempotent, so extra runs are harmless.
+//
+// Closed days (closures.ts): a booking on a day staff closed after it was
+// made is never cancelled here; staff call those people (the closed-days
+// admin page lists them). Until then it gets no "see you tomorrow" reminder
+// and no "how was it?" follow-up, and the morning digest says the day is closed.
 import { bookingsOnDate, dueFollowups, dueReminders, purgeOldBookings } from './bookings';
+import { closureMap } from './closures';
 import { config } from './config';
+import { listClosedDays } from './content';
 import { ensureSchema, hasDb, sql } from './db';
 import { sendDigest, sendFollowup, sendReminder } from './email';
 import { academyParts } from './time';
@@ -46,7 +53,7 @@ async function sendEach(
   return sent;
 }
 
-async function runDigest(now: Date): Promise<boolean> {
+async function runDigest(now: Date, closed: Map<string, string>): Promise<boolean> {
   const { date, time } = academyParts(now);
   if (time < DIGEST_FROM) return false;
   const key = `digest:${date}`;
@@ -63,7 +70,7 @@ async function runDigest(now: Date): Promise<boolean> {
     `;
     if (claimed.length === 0 || bookings.length === 0 || config.ownerEmails.length === 0) return false;
 
-    const ok = await sendDigest(date, bookings);
+    const ok = await sendDigest(date, bookings, closed.has(date) ? { reason: closed.get(date) || null } : undefined);
     if (!ok) {
       // A definite failure: release the day so the next run retries. Resend's
       // idempotency key stops a duplicate if the failed attempt did land.
@@ -112,9 +119,24 @@ async function run(now: Date): Promise<JobReport> {
     console.error('[scheduler] database unavailable:', err instanceof Error ? err.message : err);
     return report;
   }
-  report.reminders = await sendEach('reminders', () => dueReminders(now), sendReminder);
-  report.followups = await sendEach('follow-ups', () => dueFollowups(now), sendFollowup);
-  report.digestSent = await runDigest(now);
+  // A failed read means no day counts as closed: the emails then go as before.
+  let closed = new Map<string, string>();
+  try {
+    // From three days back: follow-ups go out up to 72 hours after class.
+    closed = closureMap(await listClosedDays(new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000)));
+  } catch (err) {
+    console.error('[scheduler] could not read closed days:', err instanceof Error ? err.message : err);
+  }
+  // Left unmarked, so if the day is opened again the email still goes in time.
+  const open = (b: Booking) => !closed.has(b.classDate);
+  report.reminders = await sendEach('reminders', async () => (await dueReminders(now)).filter(open), sendReminder);
+  report.followups = await sendEach(
+    'follow-ups',
+    // Someone staff marked as attended did come, closed or not.
+    async () => (await dueFollowups(now)).filter((b) => open(b) || b.status === 'attended'),
+    sendFollowup,
+  );
+  report.digestSent = await runDigest(now, closed);
   // Last, and self-contained, so a purge problem never holds up the emails above.
   const purged = await runPurge(now);
   if (purged !== null) report.purged = purged;

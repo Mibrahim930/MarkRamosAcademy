@@ -295,7 +295,11 @@ export async function sendOwnerAlert(subject: string, text: string, opts: { once
 }
 
 /** To the owner: everyone booked for a trial on this academy-local date. Skipped (returns true) when there are none or no owner address is configured. */
-export async function sendDigest(date: string, bookings: Booking[]): Promise<boolean> {
+export async function sendDigest(
+  date: string,
+  bookings: Booking[],
+  closed?: { reason: string | null },
+): Promise<boolean> {
   try {
     const owners = config.ownerEmails;
     if (owners.length === 0 || bookings.length === 0) return true;
@@ -303,7 +307,7 @@ export async function sendDigest(date: string, bookings: Booking[]): Promise<boo
       kind: 'digest',
       bookingId: null,
       to: owners,
-      ...templates.digest(date, bookings),
+      ...templates.digest(date, bookings, closed),
     });
   } catch (err) {
     console.error('[email] digest failed:', err);

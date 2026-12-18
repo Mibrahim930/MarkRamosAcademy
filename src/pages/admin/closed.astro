@@ -70,8 +70,8 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-// Past days are deleted on every visit (they no longer matter), then the
-// list is read afresh, with anyone still booked on one of the days.
+// Days long past are deleted on every visit (past days are never listed), then
+// the list is read afresh, with anyone still booked on one of the days.
 let closed: ClosedDay[] = [];
 let booked: Booking[] = [];
 let loadFailed = false;

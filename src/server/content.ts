@@ -23,7 +23,7 @@ import { setKnownClosures, type ClosedDay } from './closures';
 import { defaultClasses, defaultScheduleIsSample } from '../data/schedule';
 import { ensureSchema, hasDb, sql, TimeoutError, withTimeout } from './db';
 import { AnnouncementContent, ScheduleContent } from './schemas';
-import { academyParts } from './time';
+import { academyParts, addDays } from './time';
 import type { Announcement } from './types';
 
 interface Content {
@@ -211,9 +211,15 @@ export async function removeClosedDay(date: string): Promise<boolean> {
   return deleted.length > 0;
 }
 
-/** Delete closed days before today (academy time); they no longer matter. Returns how many went. */
+/**
+ * Delete closed days more than a week past (academy time). Past days are
+ * already hidden everywhere; the last week is kept because the scheduler
+ * still checks it before sending "how was your class?" follow-ups.
+ * Returns how many went.
+ */
 export async function pruneClosedDays(now: Date = new Date()): Promise<number> {
   await ensureSchema();
-  const deleted = await sql()`delete from closed_dates where date < ${academyParts(now).date}::date returning date`;
+  const cutoff = addDays(academyParts(now).date, -7);
+  const deleted = await sql()`delete from closed_dates where date < ${cutoff}::date returning date`;
   return deleted.length;
 }
