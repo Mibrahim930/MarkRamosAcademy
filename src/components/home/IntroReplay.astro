@@ -1,8 +1,10 @@
 ---
 // Option c of the belt intro (?introv=c): a visitor who has already seen the
-// intro in this browser goes straight to the hero, and this small link (under
-// the reviews line in the hero) plays it again. Hidden unless the intro was
-// skipped for that reason (BeltIntro.astro adds html.bxi-replay).
+// intro in this browser goes straight to the hero, and this small link, just
+// under the values strip below the hero, plays it again. (Not in the hero
+// itself: on a phone its lower left corner is where the colour switcher sits.)
+// Hidden unless the intro was skipped for that reason (BeltIntro.astro adds
+// html.bxi-replay).
 interface Props {
   href: string;
 }
@@ -17,6 +19,8 @@ const { href } = Astro.props;
   .ixr {
     display: none;
     margin: 0;
+    padding-bottom: 0.25rem;
+    text-align: center;
     font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.08em;

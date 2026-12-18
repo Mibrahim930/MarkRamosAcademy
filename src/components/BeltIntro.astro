@@ -862,7 +862,7 @@ const { enabled = true, variant, once = false } = Astro.props;
             // curtain would come back over a focused element on the way up:
             // keyboard navigation puts the intro away. So does Escape while
             // the curtain is showing.
-            if (overlay && event.key === 'Tab' && !open && !placeOverlay.away && overlayTab(event)) return;
+            if (overlay && event.key === 'Tab' && !open && overlayTab(event)) return;
             if (event.key === 'Tab' || (event.key === 'Escape' && !open)) endNow();
           }
 
@@ -870,13 +870,17 @@ const { enabled = true, variant, once = false } = Astro.props;
           // first (they are in front of everything); tabbing on past them puts
           // the intro away and carries on at the top of the page's content.
           function overlayTab(event) {
+            // Only while it is showing (it goes away as the scroll starts).
+            if (getComputedStyle(overlay).visibility === 'hidden') return false;
             var list = Array.prototype.slice.call(overlay.querySelectorAll('a[href], button'));
             if (!list.length) return false;
             var i = list.indexOf(document.activeElement);
             var next = i < 0 ? (event.shiftKey ? list.length - 1 : 0) : i + (event.shiftKey ? -1 : 1);
             event.preventDefault();
             if (next >= 0 && next < list.length) {
-              list[next].focus();
+              // preventScroll: a button low on the screen must not scroll
+              // the page (and so start the animation) by taking focus.
+              list[next].focus({ preventScroll: true });
               return true;
             }
             endNow();

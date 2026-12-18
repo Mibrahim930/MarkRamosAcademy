@@ -70,7 +70,6 @@ const steps = [
       <BeltIntro enabled={config.beltIntro} variant={introVariant} once={introVariant === 'c'}>
       <VideoHero headingLevel="h1" eyebrow={heroEyebrow} title={site.tagline} lede="">
         <RatingLink />
-        {introVariant === 'c' && <IntroReplay href="/?introv=c&intro=1" />}
       </VideoHero>
       {introVariant && <IntroOverlay slot="overlay" variant={introVariant} title={site.tagline} eyebrow={heroEyebrow} />}
       </BeltIntro>
@@ -95,6 +94,7 @@ const steps = [
     </div>
     )}
     <ValuesMarquee />
+    {introVariant === 'c' && <IntroReplay href="/?introv=c&intro=1" />}
   </section>
 
   <!-- Credentials -->
