@@ -89,9 +89,9 @@ describe('visitor email failure', () => {
 describe('closed days in emails and the chat', () => {
   test('the digest says the day is closed and to call', () => {
     const email = digest('2026-12-21', [booking], { reason: 'Snow day' });
-    assert.match(email.subject, /^Closed today, but 1 still booked/);
+    assert.match(email.subject, /^Closed today, but 1 person still booked/);
     assert.ok(email.text.includes('(Snow day)') && email.text.includes('call them'));
-    assert.match(digest('2026-12-21', [booking]).subject, /^Today's trials: 1 booked/);
+    assert.match(digest('2026-12-21', [booking]).subject, /^Today's trials: 1 person booked/);
   });
 
   test("the chat's class list names closed days in the next two weeks", () => {

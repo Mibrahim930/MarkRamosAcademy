@@ -2,7 +2,7 @@
 // plain text. Layout is table-based with inline styles so it renders the
 // same in Gmail, Outlook and Apple Mail. Every value that came from a visitor
 // goes through esc() before it touches HTML.
-import { arriveEarlyMinutes, checklist } from '../data/firstVisit';
+import { beforeYouCome, oneLine } from '../data/firstVisit';
 import { formatTime, formatTimeRange } from '../data/schedule';
 import { fullAddress, site } from '../data/site';
 import { classLabel } from '../lib/booking-rules';
@@ -71,19 +71,35 @@ export const classOf = (b: Booking) => classLabel({ name: b.className, style: b.
 
 export const manageUrl = (b: Booking) => `${config.siteUrl}/booking/${encodeURIComponent(b.token)}/`;
 
+/**
+ * The visitor's calendar event title, the same in the email's Google
+ * Calendar link, the booking page's and the .ics invite.
+ */
+export const visitorEventTitle = (b: Booking) => `Free class: ${classOf(b)} at ${site.name}`;
+
+/** Where the class is, for calendar events: the academy's name, then its address. */
+export const eventLocation = `${site.name}, ${fullAddress}`;
+
+/** The last day of the free week, which runs seven days from the first class: 'Monday, December 28'. */
+export const freeWeekEnds = (b: Booking) => formatDateLong(addDays(b.classDate, 6));
+
+/** The free-week sentence on the booking page and in the confirmation. */
+export const freeWeekLine = (b: Booking) => `Your free week runs for seven days from this class, until ${freeWeekEnds(b)}.`;
+
 /** 'YYYYMMDDTHHMMSSZ' for a Google Calendar link. */
 const gcalUtc = (instant: Date) => instant.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
 /**
  * A Google Calendar "add event" link for the class, so one tap puts the
- * visit on a calendar (the .ics attachment covers other calendar apps).
+ * visit on a calendar (the .ics attachment covers other calendar apps). The
+ * email and the booking page both use it. The visitor's version leaves out
+ * the manage link: it would pass the private booking token to Google.
  */
 export function googleCalendarUrl(b: Booking, audience: 'visitor' | 'owner'): string {
   const start = b.startsAt;
   const endGuess = academyToUtc(b.classDate, b.classEnd);
   const end = endGuess.getTime() > start.getTime() ? endGuess : new Date(start.getTime() + 60 * 60 * 1000);
-  const text =
-    audience === 'owner' ? `Trial: ${fullName(b)} (${b.className})` : `${b.className} at ${site.name}`;
+  const text = audience === 'owner' ? `Trial: ${fullName(b)} (${b.className})` : visitorEventTitle(b);
   const detailsText =
     audience === 'owner'
       ? [
@@ -92,15 +108,12 @@ export function googleCalendarUrl(b: Booking, audience: 'visitor' | 'owner'): st
           `Email: ${b.email}`,
           `Experience: ${experienceLabel(b.experience)}`,
         ].join('\n')
-      : [
-          `Your first class of the free week. Arrive ${arriveEarlyMinutes} minutes early.`,
-          `View or change your booking: ${manageUrl(b)}`,
-        ].join('\n');
+      : `${oneLine} To see or cancel your booking, use the link in your confirmation email.`;
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text,
     details: detailsText,
-    location: `${site.name}, ${fullAddress}`,
+    location: eventLocation,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}&dates=${gcalUtc(start)}/${gcalUtc(end)}`;
 }
@@ -180,15 +193,27 @@ ${o.body}
 </html>`;
 }
 
+// A visitor-typed name or email address can be one very long word. Without
+// these a phone's mail app widens the whole message to fit it (a 60-character
+// address made the page about 716px wide). They only break a word that would
+// not fit on a line of its own.
+const WRAP = 'overflow-wrap:anywhere;word-break:break-word;';
+
 const h1 = (text: string) =>
-  `<h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:30px;font-weight:700;color:${C.ink};">${esc(text)}</h1>`;
+  `<h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:30px;font-weight:700;color:${C.ink};${WRAP}">${esc(text)}</h1>`;
 
 /** A paragraph. `html` must already be escaped. */
 const p = (html: string, muted = false) =>
-  `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:24px;color:${muted ? C.muted : C.ink};">${html}</p>`;
+  `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:24px;color:${muted ? C.muted : C.ink};${WRAP}">${html}</p>`;
 
-const link = (href: string, label: string) =>
-  `<a href="${esc(href)}" style="color:${C.accent};text-decoration:underline;">${esc(label)}</a>`;
+const link = (href: string, label: string, style = '') =>
+  `<a href="${esc(href)}" style="color:${C.accent};text-decoration:underline;${style}">${esc(label)}</a>`;
+
+/** A phone number link that never wraps mid-number: "(201) 450-6274". */
+const phoneLink = (href: string, label: string) => link(href, label, 'white-space:nowrap;');
+
+/** An email address link that may break anywhere, as an address has no good break points. */
+const emailLink = (address: string) => link(`mailto:${address}`, address, 'word-break:break-all;overflow-wrap:anywhere;');
 
 function button(href: string, label: string): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
@@ -203,7 +228,7 @@ function details(rows: Array<[string, string]>): string {
     .map(
       ([label, value]) => `<tr>
 <td class="lbl" valign="top" width="30%" style="width:30%;padding:10px 12px 10px 0;border-bottom:1px solid ${C.line};font-family:${FONT};font-size:14px;line-height:20px;color:${C.muted};">${esc(label)}</td>
-<td valign="top" style="padding:10px 0;border-bottom:1px solid ${C.line};font-family:${FONT};font-size:15px;line-height:22px;color:${C.ink};">${value}</td>
+<td valign="top" style="padding:10px 0;border-bottom:1px solid ${C.line};font-family:${FONT};font-size:15px;line-height:22px;color:${C.ink};${WRAP}">${value}</td>
 </tr>`,
     )
     .join('\n');
@@ -230,7 +255,7 @@ function visitorFooter(): string {
   return [
     esc(site.name),
     esc(fullAddress),
-    `${link(site.phone.href, site.phone.display)} &middot; ${link(site.url, site.url.replace(/^https?:\/\//, ''))}`,
+    `${phoneLink(site.phone.href, site.phone.display)} &middot; ${link(site.url, site.url.replace(/^https?:\/\//, ''))}`,
     'You are receiving this because you booked a free class with us.',
   ].join('<br>');
 }
@@ -246,7 +271,7 @@ const textRows = (rows: Array<[string, string]>) => rows.map(([l, v]) => `${l}: 
 // ---------------------------------------------------------------------------
 // Visitor emails
 
-/** How the visitor email refers to this class: "your", "Sam's", "your and Sam's". */
+/** How the visitor email refers to this class: "your", "Sam's", "your ... with Sam". */
 function classOwner(b: Booking): { heading: string; whose: string; subjectLead: string } {
   const child = b.childName?.trim();
   if (b.who === 'child' && child) {
@@ -259,7 +284,7 @@ function classOwner(b: Booking): { heading: string; whose: string; subjectLead: 
   if (b.who === 'both' && child) {
     return {
       heading: `You and ${child} are booked in`,
-      whose: `your and ${possessive(child)} first class`,
+      whose: `your first class with ${child}`,
       subjectLead: `Your first class with ${child}`,
     };
   }
@@ -284,27 +309,36 @@ function classTextRows(b: Booking): Array<[string, string]> {
   ];
 }
 
-// Arrive, wear, bring: the same three lines as the booking page (firstVisit.ts).
-const whatToBring = checklist;
+// The booking page only cancels (there is no "change"): to move a class,
+// the visitor cancels and books again. Every email says exactly that.
+const cantMakeIt = "Can't make it? Cancel here, then book another day.";
+const manageLabel = 'View or cancel my booking';
 
-export function bookingConfirmation(b: Booking): RenderedEmail {
+export function bookingConfirmation(b: Booking, now: Date = new Date()): RenderedEmail {
   const o = classOwner(b);
-  const when = `${shortDate(b.classDate)} at ${formatTime(b.classStart)}`;
+  // Booked for a class later the same day: say "today", not the date.
+  const today = academyParts(now).date === b.classDate;
+  const when = `${today ? 'today' : shortDate(b.classDate)} at ${formatTime(b.classStart)}`;
   const subject = `${o.subjectLead}: ${b.className}, ${when}`;
-  const freeWeek = 'Your free week runs for seven days from this class.';
+  const intro = today
+    ? `Thanks for booking. Here are the details for ${o.whose}, today at ${formatTime(b.classStart)}.`
+    : `Thanks for booking. Here are the details for ${o.whose}.`;
+  // Arrive, what to bring, nails: the same list as the booking page.
+  const before = beforeYouCome(b.program);
+  const freeWeek = freeWeekLine(b);
 
   const body = [
     h1(o.heading),
     p(`Hi ${esc(b.firstName)},`),
-    p(`Thanks for booking. Here are the details for ${esc(o.whose)}.`),
+    p(esc(intro)),
     details(classRows(b)),
     p(link(googleCalendarUrl(b, 'visitor'), 'Add this class to Google Calendar')),
     p('<strong>Before you come</strong>'),
-    bullets(whatToBring.map(esc)),
+    bullets(before.map(esc)),
     p(esc(freeWeek)),
-    p('Need to change the day or cancel? Use the button below.'),
-    button(manageUrl(b), 'View or change my booking'),
-    p(`Any questions, call us on ${link(site.phone.href, site.phone.display)} or reply to this email.`, true),
+    p(esc(cantMakeIt)),
+    button(manageUrl(b), manageLabel),
+    p(`Any questions, call us on ${phoneLink(site.phone.href, site.phone.display)} or reply to this email.`, true),
     p('See you on the mat,<br>Mark Ramos Academy', true),
   ].join('\n');
 
@@ -313,18 +347,18 @@ export function bookingConfirmation(b: Booking): RenderedEmail {
     '',
     `Hi ${b.firstName},`,
     '',
-    `Thanks for booking. Here are the details for ${o.whose}.`,
+    intro,
     '',
     textRows(classTextRows(b)),
     '',
     `Add this class to Google Calendar: ${googleCalendarUrl(b, 'visitor')}`,
     '',
     'Before you come',
-    ...whatToBring.map((t) => `- ${t}`),
+    ...before.map((t) => `- ${t}`),
     '',
     freeWeek,
     '',
-    `View or change my booking: ${manageUrl(b)}`,
+    `${cantMakeIt} ${manageUrl(b)}`,
     '',
     `Any questions, call us on ${site.phone.display} or reply to this email.`,
     '',
@@ -336,7 +370,12 @@ export function bookingConfirmation(b: Booking): RenderedEmail {
 
   return {
     subject,
-    html: layout({ title: subject, preheader: `${b.className}, ${formatDateLong(b.classDate)} at ${formatTime(b.classStart)}.`, body, footer: visitorFooter() }),
+    html: layout({
+      title: subject,
+      preheader: `${b.className}, ${today ? 'today' : formatDateLong(b.classDate)} at ${formatTime(b.classStart)}.`,
+      body,
+      footer: visitorFooter(),
+    }),
     text,
   };
 }
@@ -345,16 +384,17 @@ export function reminder(b: Booking, now: Date = new Date()): RenderedEmail {
   const day = academyParts(now).date === b.classDate ? 'today' : 'tomorrow';
   const subject = `See you ${day}: ${b.className} at ${formatTime(b.classStart)}`;
   const o = classOwner(b);
+  const before = beforeYouCome(b.program);
 
   const body = [
     h1(`See you ${day}`),
     p(`Hi ${esc(b.firstName)},`),
     p(`A quick reminder about ${esc(o.whose)} ${day}.`),
     details(classRows(b)),
-    bullets(whatToBring.map(esc)),
-    p('If you can no longer make it, you can pick another day or cancel here.'),
-    button(manageUrl(b), 'View or change my booking'),
-    p(`Running late or lost? Call us on ${link(site.phone.href, site.phone.display)}.`, true),
+    bullets(before.map(esc)),
+    p(esc(cantMakeIt)),
+    button(manageUrl(b), manageLabel),
+    p(`Running late or lost? Call us on ${phoneLink(site.phone.href, site.phone.display)}.`, true),
   ].join('\n');
 
   const text = [
@@ -366,9 +406,9 @@ export function reminder(b: Booking, now: Date = new Date()): RenderedEmail {
     '',
     textRows(classTextRows(b)),
     '',
-    ...whatToBring.map((t) => `- ${t}`),
+    ...before.map((t) => `- ${t}`),
     '',
-    `If you can no longer make it, you can pick another day or cancel here: ${manageUrl(b)}`,
+    `${cantMakeIt} ${manageUrl(b)}`,
     '',
     `Running late or lost? Call us on ${site.phone.display}.`,
     '',
@@ -382,36 +422,57 @@ export function reminder(b: Booking, now: Date = new Date()): RenderedEmail {
   };
 }
 
+/**
+ * The day after the first class. Staff often do not mark attendance, so a
+ * booking still 'booked' may be someone who came or someone who did not:
+ * that version asks how it went and offers another class, and only a
+ * booking marked 'attended' is thanked for coming. No prices: membership is
+ * talked about in person with a coach.
+ */
 export function followup(b: Booking): RenderedEmail {
-  const until = formatDateLong(addDays(b.classDate, 6));
+  const until = freeWeekEnds(b);
   const scheduleUrl = `${config.siteUrl}/schedule/`;
+  const bookUrl = `${config.siteUrl}/free-week/`;
+  const attended = b.status === 'attended';
+  const o = classOwner(b);
   const child = b.childName?.trim();
   const guest = child && b.who === 'child' ? child : child && b.who === 'both' ? `you and ${child}` : 'you';
-  const subject = 'Thanks for training with us';
+
+  const subject = attended ? 'Thanks for training with us' : `How was ${o.whose}?`;
+  const heading = attended ? 'Thanks for coming in' : `How was ${o.whose}?`;
+  const opening = attended
+    ? `It was good to have ${guest} on the mat. We hope the first class felt like a good start.`
+    : `How did ${o.whose} on ${formatDateLong(b.classDate)} go? We hope it felt like a good start.`;
+  const missed = 'If you could not make it, your free week is still open:';
+  const continues = `Your free week continues until ${until}, so come back for as many classes as you like before then.`;
+  const membership =
+    'When you are ready to talk about membership, have a word with any of our coaches at the academy. They will help you find the right fit.';
 
   const body = [
-    h1('Thanks for coming in'),
+    h1(heading),
     p(`Hi ${esc(b.firstName)},`),
-    p(`It was good to have ${esc(guest)} on the mat. We hope the first class felt like a good start.`),
+    p(esc(opening)),
+    ...(attended ? [] : [p(`${esc(missed)} ${link(bookUrl, 'pick another class here')}.`)]),
     p(`Your free week continues until <strong>${esc(until)}</strong>, so come back for as many classes as you like before then.`),
     button(scheduleUrl, 'See the class schedule'),
-    p('When you are ready to talk about membership, have a word with any of our coaches at the academy. They will help you find the right fit.'),
-    p(`You can also call us on ${link(site.phone.href, site.phone.display)} or reply to this email.`, true),
+    p(esc(membership)),
+    p(`You can also call us on ${phoneLink(site.phone.href, site.phone.display)} or reply to this email.`, true),
     p('See you soon,<br>Mark Ramos Academy', true),
   ].join('\n');
 
   const text = [
-    'Thanks for coming in',
+    heading,
     '',
     `Hi ${b.firstName},`,
     '',
-    `It was good to have ${guest} on the mat. We hope the first class felt like a good start.`,
+    opening,
     '',
-    `Your free week continues until ${until}, so come back for as many classes as you like before then.`,
+    ...(attended ? [] : [`${missed} pick another class here: ${bookUrl}`, '']),
+    continues,
     '',
     `Class schedule: ${scheduleUrl}`,
     '',
-    'When you are ready to talk about membership, have a word with any of our coaches at the academy. They will help you find the right fit.',
+    membership,
     '',
     `You can also call us on ${site.phone.display} or reply to this email.`,
     '',
@@ -428,18 +489,21 @@ export function followup(b: Booking): RenderedEmail {
   };
 }
 
+/** The visitor's cancellation. A cancelling calendar file goes with it (email.ts). */
 export function cancellation(b: Booking): RenderedEmail {
   const subject = `Your class on ${shortDate(b.classDate)} is canceled`;
   const bookUrl = `${config.siteUrl}/free-week/`;
   const o = classOwner(b);
+  const what = `We have canceled ${o.whose}: ${b.className} on ${formatDateLong(b.classDate)} at ${formatTime(b.classStart)}.`;
+  const calendar = 'Remove it from your calendar if you added it.';
 
   const body = [
     h1('Your booking is canceled'),
     p(`Hi ${esc(b.firstName)},`),
-    p(`We have canceled ${esc(o.whose)}: ${esc(b.className)} on ${esc(formatDateLong(b.classDate))} at ${esc(formatTime(b.classStart))}.`),
+    p(`${esc(what)} ${esc(calendar)}`),
     p('If you would like to come another day, you can book a new class whenever suits you.'),
     button(bookUrl, 'Book another class'),
-    p(`If this was a mistake, call us on ${link(site.phone.href, site.phone.display)} and we will sort it out.`, true),
+    p(`If this was a mistake, call us on ${phoneLink(site.phone.href, site.phone.display)} and we will sort it out.`, true),
   ].join('\n');
 
   const text = [
@@ -447,7 +511,7 @@ export function cancellation(b: Booking): RenderedEmail {
     '',
     `Hi ${b.firstName},`,
     '',
-    `We have canceled ${o.whose}: ${b.className} on ${formatDateLong(b.classDate)} at ${formatTime(b.classStart)}.`,
+    `${what} ${calendar}`,
     '',
     `If you would like to come another day, you can book a new class here: ${bookUrl}`,
     '',
@@ -470,8 +534,8 @@ function ownerRows(b: Booking, includeBooked: boolean): Array<[string, string]> 
   const rows: Array<[string, string]> = [
     ['Training', esc(traineeLabel(b))],
     ['Name', esc(fullName(b))],
-    ['Phone', link(telHref(b.phone), b.phone)],
-    ['Email', link(`mailto:${b.email}`, b.email)],
+    ['Phone', phoneLink(telHref(b.phone), b.phone)],
+    ['Email', emailLink(b.email)],
     ['Experience', esc(experienceLabel(b.experience))],
     ['Class', esc(classOf(b))],
     ['Date', esc(formatDateLong(b.classDate))],
@@ -496,11 +560,21 @@ function ownerTextRows(b: Booking, includeBooked: boolean): Array<[string, strin
   return rows;
 }
 
+/** Who is coming, for a subject line: "Ana Silva", "Sam (8)", "Ana Silva and Sam (8)". */
+function traineeShort(b: Booking): string {
+  const child = b.childName?.trim();
+  const kid = child ? (b.childAge != null ? `${child} (${b.childAge})` : child) : null;
+  if (b.who === 'child') return kid ?? `${fullName(b)}'s child`;
+  if (b.who === 'both') return `${fullName(b)} and ${kid ?? 'child'}`;
+  return fullName(b);
+}
+
+/** When first, so the owner's inbox reads as a list: "Wed Dec 23, 4:30pm: Sam (8), Kids Class". */
 const ownerSummary = (b: Booking) =>
-  `${fullName(b)}, ${shortDate(b.classDate)} ${formatTime(b.classStart)}, ${b.className}`;
+  `${shortDate(b.classDate)}, ${formatTime(b.classStart)}: ${traineeShort(b)}, ${b.className}`;
 
 export function ownerNotification(b: Booking): RenderedEmail {
-  const subject = `New trial: ${ownerSummary(b)}`;
+  const subject = `New trial ${ownerSummary(b)}`;
   const body = [
     h1('New free week booking'),
     p(`${esc(traineeName(b))} is coming to ${esc(b.className)} on ${esc(formatDateLong(b.classDate))} at ${esc(formatTime(b.classStart))}.`),
@@ -529,7 +603,7 @@ export function ownerNotification(b: Booking): RenderedEmail {
 }
 
 export function ownerCancellation(b: Booking): RenderedEmail {
-  const subject = `Canceled trial: ${ownerSummary(b)}`;
+  const subject = `Canceled trial ${ownerSummary(b)}`;
   const body = [
     h1('Trial canceled'),
     p(`${esc(fullName(b))} canceled their free class. The spot is open again.`),
@@ -581,10 +655,12 @@ export function ownerAlert(subject: string, text: string): RenderedEmail {
  */
 export function digest(date: string, bookings: Booking[], closed?: { reason: string | null }): RenderedEmail {
   const sorted = [...bookings].sort((a, b) => a.classStart.localeCompare(b.classStart));
-  const n = sorted.length;
+  // People, not bookings: a parent training with their child is two on the mat.
+  const n = sorted.reduce((sum, b) => sum + (b.who === 'both' ? 2 : 1), 0);
+  const people = `${n} ${n === 1 ? 'person' : 'people'}`;
   const subject = closed
-    ? `Closed today, but ${n} still booked (${shortDate(date)})`
-    : `Today's trials: ${n} booked (${shortDate(date)})`;
+    ? `Closed today, but ${people} still booked (${shortDate(date)})`
+    : `Today's trials: ${people} booked (${shortDate(date)})`;
   const cell = `font-family:${FONT};font-size:14px;line-height:20px;color:${C.ink};border-bottom:1px solid ${C.line};padding:10px 8px 10px 0;`;
   const head = `font-family:${FONT};font-size:12px;line-height:16px;color:${C.muted};text-transform:uppercase;letter-spacing:0.04em;border-bottom:2px solid ${C.ink};padding:0 8px 8px 0;text-align:left;`;
 
@@ -592,7 +668,7 @@ export function digest(date: string, bookings: Booking[], closed?: { reason: str
     .map(
       (b) => `<tr>
 <td valign="top" style="${cell}white-space:nowrap;"><strong>${esc(formatTime(b.classStart))}</strong></td>
-<td valign="top" style="${cell}"><strong>${esc(fullName(b))}</strong><br>${esc(traineeLabel(b))}<br>${link(telHref(b.phone), b.phone)}<br><span style="color:${C.muted};">${esc(experienceLabel(b.experience))}</span></td>
+<td valign="top" style="${cell}${WRAP}"><strong>${esc(fullName(b))}</strong><br>${esc(traineeLabel(b))}<br>${phoneLink(telHref(b.phone), b.phone)}<br><span style="color:${C.muted};">${esc(experienceLabel(b.experience))}</span></td>
 <td valign="top" style="${cell}">${esc(b.className)}</td>
 </tr>`,
     )
@@ -604,8 +680,8 @@ ${rows}
 </table>`;
 
   const lead = closed
-    ? `The academy is marked closed on ${formatDateLong(date)}${closed.reason ? ` (${closed.reason})` : ''}, but ${n} ${n === 1 ? 'person is' : 'people are'} still booked for a free class. Please call them to move their first class.`
-    : `${n} ${n === 1 ? 'person is' : 'people are'} booked for a free class on ${formatDateLong(date)}.`;
+    ? `The academy is marked closed on ${formatDateLong(date)}${closed.reason ? ` (${closed.reason})` : ''}, but ${people} ${n === 1 ? 'is' : 'are'} still booked for a free class. Please call them to move their first class.`
+    : `${people} ${n === 1 ? 'is' : 'are'} booked for a free class on ${formatDateLong(date)}.`;
   const body = [h1("Today's trials"), p(esc(lead)), table, button(`${config.siteUrl}/admin/`, 'Open bookings')].join('\n');
 
   const text = [

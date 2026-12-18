@@ -9,7 +9,7 @@ import { markConfirmationFailed, markEmailSent } from './bookings';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import * as templates from './emailTemplates';
-import { bookingInvite, inviteFilename } from './ics';
+import { bookingInvite, inviteFilename, inviteMethod } from './ics';
 import { formatDateLong } from './time';
 import type { Booking, EmailKind } from './types';
 
@@ -35,10 +35,11 @@ interface Outgoing {
 
 type Status = 'sent' | 'dry_run' | 'failed';
 
+// For a cancelled booking this is the cancelling file (METHOD:CANCEL, see ics.ts).
 const icsAttachment = (booking: Booking, audience: 'visitor' | 'owner'): Attachment => ({
   filename: inviteFilename(audience),
   content: Buffer.from(bookingInvite(booking, audience), 'utf8').toString('base64'),
-  contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+  contentType: `text/calendar; charset=utf-8; method=${inviteMethod(booking)}`,
 });
 
 async function logAttempt(msg: Outgoing, status: Status, error: string | null): Promise<void> {
@@ -301,7 +302,10 @@ export async function sendFollowup(booking: Booking): Promise<boolean> {
   }
 }
 
-/** To the visitor (confirmation of cancellation) and the owner (notice). */
+/**
+ * To the visitor (confirmation of cancellation, with a calendar file that
+ * removes the class from their calendar) and the owner (notice).
+ */
 export async function sendCancellation(booking: Booking): Promise<boolean> {
   try {
     const visitorOk = await deliver({
@@ -310,6 +314,8 @@ export async function sendCancellation(booking: Booking): Promise<boolean> {
       to: [booking.email],
       replyTo: site.email,
       ...templates.cancellation(booking),
+      // Only a cancelled booking gives a cancelling file; anything else would re-add the class.
+      attachments: booking.status === 'cancelled' ? [icsAttachment(booking, 'visitor')] : undefined,
     });
     const owners = config.ownerEmails;
     const ownerOk =
@@ -348,7 +354,15 @@ export async function sendOwnerAlert(subject: string, text: string, opts: { once
       `;
       if (claimed.length === 0) return true;
     }
-    const ok = await deliver({ kind: 'alert', bookingId: null, to: owners, ...templates.ownerAlert(subject, text) });
+    // Reply-to the academy, as on every other email: the sender address
+    // (EMAIL_FROM) may be one nobody reads.
+    const ok = await deliver({
+      kind: 'alert',
+      bookingId: null,
+      to: owners,
+      replyTo: site.email,
+      ...templates.ownerAlert(subject, text),
+    });
     if (!ok && key) {
       await sql()`delete from jobs where key = ${key}`.catch(() => {});
     }
@@ -372,6 +386,7 @@ export async function sendDigest(
       kind: 'digest',
       bookingId: null,
       to: owners,
+      replyTo: site.email,
       ...templates.digest(date, bookings, closed),
     });
   } catch (err) {

@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type postgres from 'postgres';
 import type { ProgramSlug } from '../data/programs';
 import { ensureSchema, sql } from './db';
+import { academyParts, addDays } from './time';
 import type { Booking, BookingStatus, Experience, NewBookingInput, Slot, Style, Who } from './types';
 
 interface BookingRow {
@@ -356,9 +357,33 @@ export async function dueReminders(now: Date): Promise<Booking[]> {
   return rows.map(toBooking);
 }
 
+/** Follow-ups go between these academy-local times, never at night. */
+export const FOLLOWUP_FROM = '10:00';
+export const FOLLOWUP_UNTIL = '21:00';
+/** No follow-up once the class started this long ago. */
+const FOLLOWUP_WINDOW_HOURS = 72;
+
 /**
- * Bookings due a "how was it?" follow-up: status 'booked' or 'attended', no
- * follow-up sent, class started between 18 and 72 hours before `now`.
+ * True when the "how was it?" follow-up may go at `now`: on the day after the
+ * class or later, between 10am and 9pm academy time, and within 72 hours of
+ * the class starting. The first scheduler run from 10am the next day sends it.
+ */
+export function followupDue(b: Pick<Booking, 'classDate' | 'startsAt'>, now: Date): boolean {
+  const { date, time } = academyParts(now);
+  const started = b.startsAt.getTime();
+  return (
+    date >= addDays(b.classDate, 1) &&
+    time >= FOLLOWUP_FROM &&
+    time < FOLLOWUP_UNTIL &&
+    started <= now.getTime() &&
+    started >= now.getTime() - FOLLOWUP_WINDOW_HOURS * HOUR
+  );
+}
+
+/**
+ * Bookings due a "how was it?" follow-up: status 'booked' or 'attended' (staff
+ * often do not mark attendance; the email's wording allows for a no-show), no
+ * follow-up sent, and followupDue at `now`.
  */
 export async function dueFollowups(now: Date): Promise<Booking[]> {
   await ensureSchema();
@@ -366,9 +391,9 @@ export async function dueFollowups(now: Date): Promise<Booking[]> {
     select ${columns()} from bookings
     where status in ('booked', 'attended')
       and followup_sent_at is null
-      and starts_at >= ${new Date(now.getTime() - 72 * HOUR)}
-      and starts_at <= ${new Date(now.getTime() - 18 * HOUR)}
+      and starts_at >= ${new Date(now.getTime() - FOLLOWUP_WINDOW_HOURS * HOUR)}
+      and starts_at <= ${now}
     order by starts_at
   `;
-  return rows.map(toBooking);
+  return rows.map(toBooking).filter((b) => followupDue(b, now));
 }

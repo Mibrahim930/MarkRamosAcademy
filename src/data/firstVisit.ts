@@ -5,7 +5,9 @@
 // adding a loaner-gi policy) is one edit.
 //
 // Gear that differs by program (a gi for Judo, a mouthguard for competition)
-// stays in each program's `bring` in programs.ts.
+// stays in each program's `bring` in programs.ts; beforeYouCome() below puts
+// the two together.
+import { getProgram } from './programs';
 
 /** How early a first-timer should arrive. */
 export const arriveEarlyMinutes = 15;
@@ -16,12 +18,11 @@ export const arriveLine = `Arrive ${arriveEarlyMinutes} minutes early so a coach
 /** What to wear, as a list item (no full stop). */
 export const wear = 'A T-shirt or rash guard, and shorts or leggings, preferably without zips or pockets';
 
+/** Hygiene and safety on the mat, as a list item (no full stop). */
+export const nailsAndJewelry = 'Trimmed fingernails and toenails, and no jewelry';
+
 /** The full "What to bring" list for /first-class/. */
-export const bringList = [
-  wear,
-  'A water bottle',
-  'Trimmed fingernails and toenails, and no jewelry',
-] as const;
+export const bringList = [wear, 'A water bottle', nailsAndJewelry] as const;
 
 /**
  * The same advice as three short sentences, for the booking page and emails:
@@ -38,3 +39,13 @@ export const oneLine = `Arrive ${arriveEarlyMinutes} minutes early. Wear a T-shi
 
 /** The home page "Show up" step: the short, friendly version. */
 export const showUpStep = `Arrive ${arriveEarlyMinutes} minutes early in a T-shirt and shorts. We will take it from there.`;
+
+/**
+ * "Before you come" for one booked class, as full sentences: arrive early,
+ * the program's own gear (or the general wear-and-water advice when the
+ * program has none), and nails and jewelry. The booking page and the
+ * confirmation and reminder emails all use this, so they cannot drift apart.
+ */
+export function beforeYouCome(programSlug: string): string[] {
+  return [arriveLine, getProgram(programSlug)?.bring ?? checklist.slice(1).join(' '), `${nailsAndJewelry}.`];
+}
