@@ -4,6 +4,16 @@
 // link by link while each person in the lineage steps forward in turn. Without
 // JavaScript, with reduced motion, or when the pinned stage would not fit the
 // screen it is a plain vertical list with every belt fully drawn.
+//
+// Touch screens keep the same pinned stage but run it in "steps" (owner's
+// iPhone recording, 2026-12-18: the pinned block wobbled a pixel or two while
+// scrolling, names overlapped mid-change, and one flick passed all six people
+// in about four seconds). In steps the script writes nothing while the page
+// scrolls: it only reads the position, and when the person changes it flips
+// attributes once and CSS transitions do the rest (the belt link fills, the
+// name fades). Per-frame style writes inside a pinned element are what made
+// the phone redraw it a frame late. People also advance one at a time with a
+// short pause on each, however fast the page is flicked.
 // Belt colours are fixed (the --belt-* tokens: a black belt is black in every
 // theme); everything else uses the theme tokens. Every class, id and data attribute is prefixed
 // "lxs" so several examples can share one page.
@@ -97,9 +107,9 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 </section>
 
 <style>
-  .lxs {
-    overflow-x: clip;
-  }
+  /* No overflow clipping here or on the stage: the page already clips
+     sideways overflow, and a clipping box around a pinned element is one of
+     the things that stops a phone from pinning it smoothly. */
   .lxs-end {
     display: block;
     height: 1px;
@@ -191,6 +201,12 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     height: calc(var(--lxs-n) * 75vh + 100vh);
     height: calc(var(--lxs-n) * 75svh + 100svh);
   }
+  /* Touch: a full screen of scrolling per person, so a swipe moves one or two
+     people on, not all six. */
+  .lxs[data-lxs-on][data-lxs-steps] .lxs-track {
+    height: calc(var(--lxs-n) * 100vh + 100vh);
+    height: calc(var(--lxs-n) * 100svh + 100svh);
+  }
   .lxs[data-lxs-on] .lxs-stage {
     position: sticky;
     top: 0;
@@ -204,7 +220,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     padding-bottom: var(--lxs-foot, 0px);
     display: flex;
     align-items: center;
-    overflow: clip;
   }
   .lxs[data-lxs-on] .lxs-stage-inner {
     display: grid;
@@ -277,6 +292,15 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     transform: scaleX(1);
     will-change: transform;
   }
+  /* Steps (touch): a link is empty until its person steps forward, then it
+     fills by itself. The script sets no transforms in this mode. */
+  .lxs[data-lxs-steps] .lxs-seg-fill {
+    transform: scaleX(0);
+    transition: transform 0.55s var(--ease-out);
+  }
+  .lxs[data-lxs-steps] .lxs-seg[data-lxs-filled] .lxs-seg-fill {
+    transform: scaleX(1);
+  }
   .lxs-seg-fill-white {
     background: var(--belt-white);
     border: 2px solid var(--belt-black);
@@ -315,18 +339,24 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     display: grid;
     gap: 0;
   }
+  /* One person leaves before the next arrives: the outgoing one fades out
+     quickly where it stands, and only then does the incoming one fade in, so
+     two names are never readable on top of each other. */
   .lxs[data-lxs-on] .lxs-item {
     grid-area: 1 / 1;
     opacity: 0;
-    transform: translateY(0.75rem);
+    transform: translateY(0.5rem);
     transition:
-      opacity 0.5s var(--ease-out),
-      transform 0.5s var(--ease-out);
+      opacity 0.14s linear,
+      transform 0s linear 0.14s;
     pointer-events: none;
   }
   .lxs[data-lxs-on] .lxs-item[data-lxs-active] {
     opacity: 1;
     transform: none;
+    transition:
+      opacity 0.32s var(--ease-out) 0.14s,
+      transform 0.32s var(--ease-out) 0.14s;
     pointer-events: auto;
   }
   .lxs[data-lxs-on] .lxs-item-belt {
@@ -347,7 +377,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lxs-item {
+    .lxs-item,
+    .lxs-seg-fill {
       transition: none;
     }
   }
@@ -370,6 +401,13 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 
     const n = items.length;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Touch screens run in steps: nothing is written while the page scrolls.
+    const touch = window.matchMedia('(hover: none) and (pointer: coarse)');
+    let steps = false;
+    let stepTimer = 0;
+    let lastStep = 0;
+    /** Shortest time a person stays up before the next one may replace them. */
+    const DWELL_MS = 420;
 
     const stage = root.querySelector<HTMLElement>('.lxs-stage');
     const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
@@ -397,7 +435,11 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       if (i === active) return;
       active = i;
       items.forEach((el, k) => el.toggleAttribute('data-lxs-active', k === i));
-      segs.forEach((el, k) => el.toggleAttribute('data-lxs-current', k === i));
+      segs.forEach((el, k) => {
+        el.toggleAttribute('data-lxs-current', k === i);
+        // Steps: every link up to this person is tied (CSS draws it).
+        el.toggleAttribute('data-lxs-filled', k <= i);
+      });
       if (status) status.textContent = `${i + 1} of ${n}`;
       // A focused button that becomes disabled loses focus to <body>, so hand
       // focus to the other button first.
@@ -424,11 +466,43 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       else if (x >= active + 1.06 || x < active - 0.06) setActive(clamp(Math.floor(x), 0, n - 1));
     };
 
+    // Steps: move one person toward where the scroll position says we are,
+    // then wait before the next, so a fast flick still shows each person.
+    const stepToward = (want: number) => {
+      if (want === active) return;
+      const now = performance.now();
+      const wait = lastStep + DWELL_MS - now;
+      if (active < 0 || wait <= 0) {
+        lastStep = now;
+        setActive(active < 0 ? want : active + Math.sign(want - active));
+      }
+      if (want !== active && !stepTimer) {
+        stepTimer = window.setTimeout(
+          () => {
+            stepTimer = 0;
+            if (enabled && steps) stepToward(wanted());
+          },
+          Math.max(16, wait > 0 ? wait : DWELL_MS),
+        );
+      }
+    };
+    // The person the scroll position asks for, with the same small overlap
+    // as paint() so resting on a line never flickers between two people.
+    const wanted = () => {
+      const x = target() * n;
+      if (active >= 0 && x < active + 1.06 && x >= active - 0.06) return active;
+      return clamp(Math.floor(x), 0, n - 1);
+    };
+
     // The scroll position is followed with a short ease, so wheel steps and
     // flicks tie the belt as one even motion instead of in jumps.
     const tick = (now: number) => {
       frame = 0;
       if (!enabled) return;
+      if (steps) {
+        stepToward(wanted());
+        return;
+      }
       const goal = target();
       if (shown < 0) shown = goal;
       else {
@@ -469,6 +543,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 
     const enable = () => {
       enabled = true;
+      steps = touch.matches;
+      root.toggleAttribute('data-lxs-steps', steps);
       root.setAttribute('data-lxs-on', '');
       measure();
       shown = -1;
@@ -480,13 +556,20 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       enabled = false;
       io.disconnect();
       listen(false);
+      window.clearTimeout(stepTimer);
+      stepTimer = 0;
+      steps = false;
+      root.removeAttribute('data-lxs-steps');
       root.removeAttribute('data-lxs-on');
       fills.forEach((el, i) => {
         if (el) el.style.transform = '';
         scales[i] = '';
       });
       items.forEach((el) => el.removeAttribute('data-lxs-active'));
-      segs.forEach((el) => el.removeAttribute('data-lxs-current'));
+      segs.forEach((el) => {
+        el.removeAttribute('data-lxs-current');
+        el.removeAttribute('data-lxs-filled');
+      });
       active = -1;
     };
 
@@ -547,6 +630,12 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     });
 
     reduce.addEventListener('change', evaluate);
+    // A device that switches between touch and mouse (a tablet with a
+    // trackpad): start again in the right mode.
+    touch.addEventListener('change', () => {
+      if (enabled) disable();
+      evaluate();
+    });
     window.addEventListener('resize', onResize, { passive: true });
     evaluate();
     // Display fonts change the heights; check again once they are in.
