@@ -106,6 +106,27 @@ says one No-Gi Pan 2010 and one gi Pan 2011, both at brown belt); whether the ot
 state Mark's titles should name the belts (the `honors` list, `siteDescription` "black belt and
 No-Gi World Champion", `coachesPageDescription`, `noGiIntro`).
 
+## Update 2026-12-19: launch-readiness round (live and preview both run `60faea3`)
+
+Built by Opus agents (builder plus reviewer per group), merged and checked by the lead; `npm run check`
+(typecheck, 91 tests, build) passes and runs in GitHub Actions.
+
+- Theme is `classic` (red, black, white), his choice; the switcher, the other five themes and
+  `/examples/` are gone. Comment mode stays until he has finished reviewing.
+- Closed days: `/admin/closed/` (table `closed_dates`); closed days are not bookable anywhere.
+- `/api/health/` is honest (`ok:false` when the database is down; `?strict=1` gives 503). The owner is
+  emailed when a booking email fails. The scheduler starts at server boot.
+- Emails reworded (follow-up, "cancel" not "change", shared what-to-bring list, child names, cancel
+  .ics); see `test/emails.test.ts` for the exact strings.
+- Accessibility: Escape closes the chat from the page; nothing clips at 320px; step and day announcements.
+- Old Wix addresses redirect (`astro.config.mjs`). `docs/LAUNCH.md` is rewritten: set `ALLOW_INDEXING`
+  LAST, after the domain works, or every visitor is redirected to the old site.
+- OPTIONS built but OFF, waiting for his choice: `/?introv=a|b|c` (headline and Book button on the belt
+  screen) and `/?lineage=teaser` (short lineage on phones). The default must not change until he picks.
+- Agent worktrees start from `main`, not from the working branch: have agents merge the branch first.
+- Not done: belt "Skip intro" focus and the lineage live-region wording (accessibility, small); the
+  server is still in the sfo region; a leftover "TEST AUDIT" booking sits in the preview database.
+
 ## Waiting on him
 
 - **Does the lineage and the belt intro feel smooth on his iPhone now?** Nothing can be tested in
