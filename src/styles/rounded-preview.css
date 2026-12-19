@@ -65,3 +65,20 @@ html[data-round] :has(> iframe) {
 html[data-round] main :is(.pressable, [class~='border-2']) { border-radius: var(--r-inner); }
 html[data-round] [data-schedule] li > :is(a, div) { border-radius: 0.625rem; }
 html[data-round] main [class~='border-2']:has(> iframe) { border-radius: var(--r-card); border-width: 1px; }
+
+/* Plain outlined boxes (the three steps, a coach's placeholder portrait). */
+html[data-round] main :is(li, div, article, aside, section)[class~='border'] { border-radius: var(--r-card); }
+/* The FAQ's open/close square becomes a circle; list bullets become dots. */
+html[data-round] details > summary span[class~='bg-ink'] { border-radius: 50%; }
+html[data-round] span[class~='h-2'][class~='w-2'][class~='bg-brand'] { border-radius: 50%; }
+/* The red highlight behind headline words. */
+html[data-round] .hl { border-radius: 0.5rem; }
+/* The booking form's three progress bars. */
+html[data-round] [data-progress-step] { border-radius: var(--r-pill); }
+
+/* Chat details: the arrow tile and the send button are circles. */
+html[data-round] .mrc-panel :is(.mrc-ask-icon, .mrc-send) { border-radius: 50%; }
+html[data-round] .mrc-panel .mrc-ask { border-radius: 1.125rem; }
+
+/* Small square markers (the first-class timeline) become dots. */
+html[data-round] main [aria-hidden='true'][class~='bg-brand']:is([class~='h-3'], [class~='h-4'], [class~='size-3'], [class~='size-4']) { border-radius: 50%; }
