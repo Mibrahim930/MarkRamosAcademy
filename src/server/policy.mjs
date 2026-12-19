@@ -107,7 +107,7 @@ export function staticCacheControl(pathname) {
       ? `public, max-age=${YEAR}, immutable`
       : `public, max-age=${DAY}, stale-while-revalidate=${7 * DAY}`;
   }
-  if (/^\/(og\.png|favicon\.svg|apple-touch-icon\.png|icon-\d+\.png|site\.webmanifest)$/.test(pathname)) {
+  if (/^\/(og-logo\.png|favicon\.svg|apple-touch-icon\.png|icon-\d+\.png|site\.webmanifest)$/.test(pathname)) {
     return `public, max-age=${DAY}, stale-while-revalidate=${7 * DAY}`;
   }
   return undefined;

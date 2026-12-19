@@ -56,7 +56,7 @@ Set these in `.env` locally and as service variables on Railway. `.env.example` 
 
 ```
 astro.config.mjs        Astro config, old Wix URL redirects
-public/                 Static files: favicon, share image (og.png), app icons, web manifest
+public/                 Static files: favicon, share image (og-logo.png), app icons, web manifest
 src/
   data/                 Built-in content: site details, programs, coaches, FAQs, default schedule
   layouts/Base.astro    Page shell: meta and share tags, structured data, header, footer
