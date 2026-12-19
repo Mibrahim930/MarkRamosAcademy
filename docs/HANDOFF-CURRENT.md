@@ -127,6 +127,17 @@ Built by Opus agents (builder plus reviewer per group), merged and checked by th
 - Not done: belt "Skip intro" focus and the lineage live-region wording (accessibility, small); the
   server is still in the sfo region; a leftover "TEST AUDIT" booking sits in the preview database.
 
+## Rounded look (2026-12-19): saved, NOT approved, not on live
+
+He asked how the site would look with rounded edges "like Apple.com". It is built as an opt-in:
+`src/styles/rounded-preview.css` plus a hook in `src/layouts/Base.astro` (`?round=1` sets a cookie and
+puts `data-round` on `<html>`; `?round=0` turns it off). Default pages are unchanged. He is showing it
+to Mark first: "keep the rounded look saved but not live". It is on the working branch and the preview
+(`8f8f11a`), not on `main`. Publishing the branch would carry the opt-in to live (still off by default);
+do not make it the default without his word. Comparison pictures: `site-comments-preview/round2/`
+(local only). Also live since the last note: the link cover is the MRA logo (`public/og-mra.png`, served
+from `SITE_URL`), and the coaches are "Darwin Recalde" and "Jonas Inacay".
+
 ## Waiting on him
 
 - **Does the lineage and the belt intro feel smooth on his iPhone now?** Nothing can be tested in
