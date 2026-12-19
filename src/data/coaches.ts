@@ -120,7 +120,7 @@ export const coaches: Coach[] = [
     photo: 'coach-katherina-conti',
   },
   {
-    // No surname given by the owner, so the site uses his first name only.
+    // Full name from the owner, 2026-12-19.
     slug: 'darwin',
     name: 'Darwin Recalde',
     firstName: 'Darwin',
@@ -154,9 +154,9 @@ export const coaches: Coach[] = [
     teaches: ['adults'],
   },
   {
-    // No surname given by the owner (as with Darwin): first name only.
+    // Full name from the owner, 2026-12-19.
     slug: 'jonas',
-    name: 'Jonas',
+    name: 'Jonas Inacay',
     firstName: 'Jonas',
     title: 'Coach',
     role: 'Monday Kids Class',
