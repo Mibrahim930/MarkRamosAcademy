@@ -4,15 +4,6 @@
 // link by link while each person in the lineage steps forward in turn. Without
 // JavaScript, with reduced motion, or when the pinned stage would not fit the
 // screen it is a plain vertical list with every belt fully drawn.
-//
-// Phones and other touch screens do not get the pinned stage. A recording of
-// the owner's iPhone (2026-12-18) showed the pinned block wobbling a pixel or
-// two on every person change, the outgoing and incoming names overlapping,
-// and a single flick passing all six people in about four seconds. There the
-// list stays in the normal page flow ("flow" mode): it scrolls like any other
-// text, so nothing can shake or overlap and each person stays readable for as
-// long as the visitor leaves them on screen; each person's belt is drawn once
-// as it scrolls into view.
 // Belt colours are fixed (the --belt-* tokens: a black belt is black in every
 // theme); everything else uses the theme tokens. Every class, id and data attribute is prefixed
 // "lxs" so several examples can share one page.
@@ -188,33 +179,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     max-width: 38rem;
   }
 
-  /* ---------- Flow (touch screens): the plain list, each belt drawn once ---------- */
-  .lxs[data-lxs-flow] .lxs-hint {
-    display: block;
-  }
-  .lxs[data-lxs-flow] .lxs-list {
-    gap: 2.25rem;
-  }
-  /* clip-path, not a scale: the red bar keeps its shape while the belt is drawn. */
-  .lxs[data-lxs-flow] .lxs-item-belt {
-    clip-path: inset(0 100% 0 0);
-    transition: clip-path 0.9s var(--ease-out);
-  }
-  .lxs[data-lxs-flow] .lxs-item-body {
-    opacity: 0;
-    transform: translateY(0.5rem);
-    transition:
-      opacity 0.5s var(--ease-out) 0.12s,
-      transform 0.5s var(--ease-out) 0.12s;
-  }
-  .lxs[data-lxs-flow] .lxs-item[data-lxs-seen] .lxs-item-belt {
-    clip-path: inset(0);
-  }
-  .lxs[data-lxs-flow] .lxs-item[data-lxs-seen] .lxs-item-body {
-    opacity: 1;
-    transform: none;
-  }
-
   /* ---------- Enhanced: sticky stage, scroll-linked belt ---------- */
   .lxs[data-lxs-on] .lxs-hint {
     display: block;
@@ -351,24 +315,18 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     display: grid;
     gap: 0;
   }
-  /* One person leaves before the next arrives: the outgoing one fades out
-     quickly where it stands, and only then does the incoming one fade in, so
-     two names are never readable on top of each other. */
   .lxs[data-lxs-on] .lxs-item {
     grid-area: 1 / 1;
     opacity: 0;
-    transform: translateY(0.5rem);
+    transform: translateY(0.75rem);
     transition:
-      opacity 0.14s linear,
-      transform 0s linear 0.14s;
+      opacity 0.5s var(--ease-out),
+      transform 0.5s var(--ease-out);
     pointer-events: none;
   }
   .lxs[data-lxs-on] .lxs-item[data-lxs-active] {
     opacity: 1;
     transform: none;
-    transition:
-      opacity 0.32s var(--ease-out) 0.14s,
-      transform 0.32s var(--ease-out) 0.14s;
     pointer-events: auto;
   }
   .lxs[data-lxs-on] .lxs-item-belt {
@@ -412,39 +370,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 
     const n = items.length;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    // Touch screens and narrow windows: the list stays in the page flow.
-    const flowMq = window.matchMedia('(hover: none) and (pointer: coarse), (max-width: 47.99rem)');
-    let flowing = false;
-    let flowIo: IntersectionObserver | null = null;
-
-    const enableFlow = () => {
-      if (flowing) return;
-      flowing = true;
-      root.setAttribute('data-lxs-flow', '');
-      // Each person is revealed once, when a good part of them is on screen
-      // (or at once if the page opens already scrolled past them).
-      flowIo = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
-              entry.target.setAttribute('data-lxs-seen', '');
-              flowIo?.unobserve(entry.target);
-            }
-          }
-        },
-        { rootMargin: '0px 0px -12% 0px', threshold: 0.2 },
-      );
-      items.forEach((el) => flowIo?.observe(el));
-    };
-
-    const disableFlow = () => {
-      if (!flowing) return;
-      flowing = false;
-      flowIo?.disconnect();
-      flowIo = null;
-      root.removeAttribute('data-lxs-flow');
-      items.forEach((el) => el.removeAttribute('data-lxs-seen'));
-    };
 
     const stage = root.querySelector<HTMLElement>('.lxs-stage');
     const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
@@ -578,15 +503,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     const evaluate = () => {
       if (reduce.matches) {
         if (enabled) disable();
-        disableFlow();
         return;
       }
-      if (flowMq.matches) {
-        if (enabled) disable();
-        enableFlow();
-        return;
-      }
-      disableFlow();
       if (!enabled) enable();
       if (!fits()) disable();
     };
@@ -629,7 +547,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     });
 
     reduce.addEventListener('change', evaluate);
-    flowMq.addEventListener('change', evaluate);
     window.addEventListener('resize', onResize, { passive: true });
     evaluate();
     // Display fonts change the heights; check again once they are in.
