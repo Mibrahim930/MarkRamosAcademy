@@ -12,7 +12,8 @@
 // scrolls: it only reads the position, and when the person changes it flips
 // attributes once and CSS transitions do the rest (the belt link fills, the
 // name fades). Per-frame style writes inside a pinned element are what made
-// the phone redraw it a frame late. People also advance one at a time with a
+// the phone redraw it a frame late. The belt still follows the finger where
+// the browser supports scroll-driven animations (see the @supports block). People also advance one at a time with a
 // short pause on each, however fast the page is flicked.
 // Belt colours are fixed (the --belt-* tokens: a black belt is black in every
 // theme); everything else uses the theme tokens. Every class, id and data attribute is prefixed
@@ -301,6 +302,41 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs[data-lxs-steps] .lxs-seg[data-lxs-filled] .lxs-seg-fill {
     transform: scaleX(1);
   }
+  /* Where the browser can tie an animation to the scroll position by itself
+     (Safari 26+, Chrome), the belt follows the finger again, link by link,
+     exactly as the script used to draw it (each link over the first 70% of
+     its person's stretch). The browser does this, so the script still
+     writes nothing while the page moves. Older phones keep the fill above. */
+  @supports (animation-timeline: view()) {
+    .lxs[data-lxs-steps] .lxs-track {
+      view-timeline: --lxs-track block;
+      /* Measure against the whole screen, not the area the page keeps clear
+         of its sticky bars (scroll-padding), so the belt keeps exact step
+         with the person on screen. */
+      view-timeline-inset: 0px;
+    }
+    .lxs[data-lxs-steps] .lxs-seg-fill {
+      transition: none;
+      animation: lxs-tie linear both;
+      animation-range:
+        contain calc(var(--lxs-i) / var(--lxs-n) * 100%)
+        contain calc((var(--lxs-i) + 0.714) / var(--lxs-n) * 100%);
+    }
+    /* In a rule of its own: the build's CSS minifier folds animation-timeline
+       into the animation shorthand when they share a rule, and browsers then
+       reject the whole declaration. */
+    .lxs[data-lxs-steps] .lxs-seg > .lxs-seg-fill {
+      animation-timeline: --lxs-track;
+    }
+  }
+  @keyframes lxs-tie {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
   .lxs-seg-fill-white {
     background: var(--belt-white);
     border: 2px solid var(--belt-black);
@@ -407,7 +443,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     let stepTimer = 0;
     let lastStep = 0;
     /** Shortest time a person stays up before the next one may replace them. */
-    const DWELL_MS = 420;
+    const DWELL_MS = 300;
 
     const stage = root.querySelector<HTMLElement>('.lxs-stage');
     const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
