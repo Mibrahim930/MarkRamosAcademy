@@ -122,7 +122,7 @@ export const coaches: Coach[] = [
   {
     // No surname given by the owner, so the site uses his first name only.
     slug: 'darwin',
-    name: 'Darwin',
+    name: 'Darwin Recalde',
     firstName: 'Darwin',
     title: 'Coach',
     role: 'Morning Classes',
