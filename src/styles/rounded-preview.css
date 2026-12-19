@@ -73,8 +73,8 @@ html[data-round] details > summary span[class~='bg-ink'] { border-radius: 50%; }
 html[data-round] span[class~='h-2'][class~='w-2'][class~='bg-brand'] { border-radius: 50%; }
 /* The red highlight behind headline words. */
 html[data-round] .hl { border-radius: 0.5rem; }
-/* The booking form's three progress bars. */
-html[data-round] [data-progress-step] { border-radius: var(--r-pill); }
+/* The booking form's three progress bars stay straight: each is a top border,
+   and rounding one bends its ends downward. */
 
 /* Chat details: the arrow tile and the send button are circles. */
 html[data-round] .mrc-panel :is(.mrc-ask-icon, .mrc-send) { border-radius: 50%; }
