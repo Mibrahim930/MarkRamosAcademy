@@ -99,10 +99,12 @@ const inReview = reviewing(Astro);
 
 // PREVIEW ONLY (see src/styles/rounded-preview.css): ?round=1 turns the
 // rounded look on for this browser, ?round=0 turns it off again.
-const roundAsk = Astro.url.searchParams.get('round');
+// Only where ROUND_PREVIEW=true (the preview service): the live site ignores it.
+const roundAsk = config.roundPreview ? Astro.url.searchParams.get('round') : null;
 if (roundAsk === '1') Astro.cookies.set('mra_round', '1', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 });
 if (roundAsk === '0') Astro.cookies.delete('mra_round', { path: '/' });
-const rounded = roundAsk === '1' || (roundAsk !== '0' && Astro.cookies.get('mra_round')?.value === '1');
+const rounded =
+  config.roundPreview && (roundAsk === '1' || (roundAsk !== '0' && Astro.cookies.get('mra_round')?.value === '1'));
 ---
 
 <!doctype html>
