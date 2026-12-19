@@ -8,6 +8,7 @@ import barlowLatin from '@fontsource/barlow/files/barlow-latin-400-normal.woff2?
 // Semibold: buttons, labels, eyebrows and the header nav, all above the fold.
 import barlowSemiboldLatin from '@fontsource/barlow/files/barlow-latin-600-normal.woff2?url';
 import '../styles/global.css';
+import '../styles/rounded-preview.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ChatWidget from '../components/ChatWidget.astro';
@@ -95,10 +96,17 @@ const structuredData = {
 
 // Preview-only comment mode: on for a browser that opened ?review=<key>.
 const inReview = reviewing(Astro);
+
+// PREVIEW ONLY (see src/styles/rounded-preview.css): ?round=1 turns the
+// rounded look on for this browser, ?round=0 turns it off again.
+const roundAsk = Astro.url.searchParams.get('round');
+if (roundAsk === '1') Astro.cookies.set('mra_round', '1', { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 });
+if (roundAsk === '0') Astro.cookies.delete('mra_round', { path: '/' });
+const rounded = roundAsk === '1' || (roundAsk !== '0' && Astro.cookies.get('mra_round')?.value === '1');
 ---
 
 <!doctype html>
-<html lang="en" data-theme="classic">
+<html lang="en" data-theme="classic" data-round={rounded ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

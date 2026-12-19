@@ -1,0 +1,67 @@
+/* PREVIEW ONLY: a rounded look for the owner to judge (asked 2026-12-19,
+   "more rounded edges, Apple.com as inspiration"). Nothing here applies
+   unless <html> carries data-round, which Base.astro sets for a browser that
+   opened any page with ?round=1 (?round=0 turns it off). If he approves it,
+   fold these values into global.css and delete this file and the hook; if
+   not, delete both.
+
+   The idea, after apple.com: generous, even corner radii on every surface,
+   pill-shaped buttons and filters, softer hairline borders in place of heavy
+   black outlines, and a soft shadow on things that lift. Belts, the header
+   line and full-width bands stay straight. */
+html[data-round] {
+  --r-card: 1.375rem;   /* 22px: cards, photos, panels */
+  --r-inner: 0.875rem;  /* 14px: things inside a card, form fields */
+  --r-pill: 999px;
+}
+
+/* Buttons, filters and small tappable labels become pills. */
+html[data-round] :is(.btn, .chip) { border-radius: var(--r-pill); }
+html[data-round] .btn { padding-inline: 1.5rem; }
+
+/* Cards and anything photo-shaped. */
+html[data-round] :is(.card, .card-link, .photo-box, .photo-slot, iframe) {
+  border-radius: var(--r-card);
+}
+html[data-round] :is(.card, .card-link) { overflow: hidden; }
+/* A photo that fills one side of a card follows the card's corner. */
+html[data-round] :is(.card, .card-link) .photo-box { border-radius: 0; }
+/* Linked cards: a quiet hairline and a soft lift, not a 2px black box. */
+html[data-round] .card-link {
+  border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+}
+@media (hover: hover) {
+  html[data-round] .card-link:hover {
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.05), 0 16px 40px rgb(0 0 0 / 0.12);
+  }
+}
+
+/* Form fields and the big radio choices. */
+html[data-round] .field :is(input, select, textarea),
+html[data-round] .choice { border-radius: var(--r-inner); }
+html[data-round] .field .choice input { border-radius: 50%; }
+
+/* The chat: a rounded sheet, rounded bubbles and fields. */
+html[data-round] .mrc-panel { border-radius: var(--r-card); overflow: hidden; }
+html[data-round] .mrc-panel :is(input, select, textarea, button:not(.mrc-launcher)) { border-radius: var(--r-inner); }
+html[data-round] .mrc-thread .mrc-msg { border-radius: 1.125rem; }
+@media (max-width: 47.99rem) {
+  html[data-round] .mrc-panel { border-radius: var(--r-card) var(--r-card) 0 0; }
+}
+
+/* The phone's fixed "Free week / Call us" bar runs edge to edge: keep it straight. */
+html[data-round] [data-quick-actions] .btn { border-radius: 0; padding-inline: 1.25rem; }
+
+/* The map: round its frame and drop the heavy outline. */
+html[data-round] :has(> iframe) {
+  border-radius: var(--r-card);
+  overflow: hidden;
+  border-color: color-mix(in oklab, var(--ink) 14%, transparent);
+}
+
+/* Boxes drawn with a full 2px outline (class rows, small panels) and the
+   class cells inside the timetable. */
+html[data-round] main :is(.pressable, [class~='border-2']) { border-radius: var(--r-inner); }
+html[data-round] [data-schedule] li > :is(a, div) { border-radius: 0.625rem; }
+html[data-round] main [class~='border-2']:has(> iframe) { border-radius: var(--r-card); border-width: 1px; }
