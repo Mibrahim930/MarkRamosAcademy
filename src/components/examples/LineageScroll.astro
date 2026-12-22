@@ -15,6 +15,10 @@
 // the phone redraw it a frame late. The belt still follows the finger where
 // the browser supports scroll-driven animations (see the @supports block). People also advance one at a time with a
 // short pause on each, however fast the page is flicked.
+// Phones get the section as one screen ("one", owner, 2026-12-22): the script
+// moves the heading block into the pinned stage, above the belt, and the space
+// left over is shared equally above, between and below the three groups. A
+// phone too short for that keeps the heading block above the stage.
 // Belt colours are fixed (the --belt-* tokens: a black belt is black in every
 // theme); everything else uses the theme tokens. Every class, id and data attribute is prefixed
 // "lxs" so several examples can share one page.
@@ -29,7 +33,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 ---
 
 <section class="lxs section border-t border-line" aria-labelledby={titleId} data-lxs-root style={`--lxs-n:${n}`}>
-  <div class="wrap">
+  <div class="wrap lxs-intro" data-lxs-intro>
     <p class="eyebrow text-muted">Lineage</p>
     <h2 id={titleId} class="mt-2 max-w-3xl text-h2">Five generations. You are next.</h2>
     <p class="mt-3 max-w-2xl text-muted">
@@ -37,7 +41,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       black belt, in a direct line.
     </p>
     <p class="lxs-hint mt-2 max-w-2xl text-muted">Scroll to tie the belt, one link at a time.</p>
-    <p class="mt-1">
+    <p class="lxs-skip-line mt-1">
       <a class="link lxs-skip font-semibold" href={`#${endId}`}>Skip the lineage</a>
     </p>
   </div>
@@ -45,28 +49,30 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   <div class="lxs-track" data-lxs-track>
     <div class="lxs-stage">
       <div class="wrap lxs-stage-inner">
-        <div class="lxs-bar">
-          <p class="lxs-status font-display" aria-live="polite" aria-atomic="true">
-            <span data-lxs-status>1 of {n}</span>
-          </p>
-          <div class="lxs-nav">
-            <button type="button" class="lxs-step" data-lxs-prev>Back</button>
-            <button type="button" class="lxs-step" data-lxs-next>Next</button>
+        <div class="lxs-head">
+          <div class="lxs-bar">
+            <p class="lxs-status font-display" aria-live="polite" aria-atomic="true">
+              <span data-lxs-status>1 of {n}</span>
+            </p>
+            <div class="lxs-nav">
+              <button type="button" class="lxs-step" data-lxs-prev>Back</button>
+              <button type="button" class="lxs-step" data-lxs-next>Next</button>
+            </div>
           </div>
-        </div>
 
-        <div class="lxs-belt" aria-hidden="true">
-          {
-            links.map((link, i) => (
-              <div class="lxs-seg" data-lxs-seg style={`--lxs-i:${i}`}>
-                <div class="lxs-seg-bed" />
-                <div class={link.belt === 'white' ? 'lxs-seg-fill lxs-seg-fill-white' : 'lxs-seg-fill'}>
-                  <span class="lxs-seg-bar" />
+          <div class="lxs-belt" aria-hidden="true">
+            {
+              links.map((link, i) => (
+                <div class="lxs-seg" data-lxs-seg style={`--lxs-i:${i}`}>
+                  <div class="lxs-seg-bed" />
+                  <div class={link.belt === 'white' ? 'lxs-seg-fill lxs-seg-fill-white' : 'lxs-seg-fill'}>
+                    <span class="lxs-seg-bar" />
+                  </div>
+                  <span class="lxs-seg-label font-display">{pad(i)}</span>
                 </div>
-                <span class="lxs-seg-label font-display">{pad(i)}</span>
-              </div>
-            ))
-          }
+              ))
+            }
+          </div>
         </div>
 
         <ol class="lxs-list">
@@ -225,6 +231,11 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs[data-lxs-on] .lxs-stage-inner {
     display: grid;
     gap: clamp(0.75rem, 2.5svh, 2rem);
+  }
+
+  /* The status row and the belt: one group on phones, two rows elsewhere. */
+  .lxs-head {
+    display: contents;
   }
 
   .lxs[data-lxs-on] .lxs-bar {
@@ -412,6 +423,71 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     font-size: var(--text-title);
   }
 
+  /* ---------- One screen (phones) ---------- */
+  /* The stage already starts with its own share of space. */
+  .lxs[data-lxs-one] {
+    padding-top: 0;
+  }
+  .lxs[data-lxs-one] .lxs-stage {
+    padding-bottom: calc(var(--mobile-bar-h) + 2px);
+  }
+  .lxs[data-lxs-one] .lxs-stage-inner {
+    height: 100%;
+    gap: 0;
+    align-content: space-evenly;
+  }
+  .lxs[data-lxs-one] .lxs-head {
+    display: block;
+  }
+  .lxs[data-lxs-one] .lxs-belt {
+    margin-top: 0.875rem;
+    margin-bottom: 1.5rem; /* the numbers under the belt */
+  }
+  .lxs[data-lxs-one] .lxs-intro {
+    position: relative;
+    padding-inline: 0;
+  }
+  /* "Skip the lineage" sits level with the word "Lineage", on the right. */
+  .lxs[data-lxs-one] .lxs-skip-line {
+    position: absolute;
+    right: 0;
+    margin: 0;
+    top: calc(0.625rem - 25px); /* its 44px tap area centred on that line */
+  }
+  /* The stage is sized for the screen with the browser's bars showing. While
+     they are hidden there is --lxs-spare more: the script sets it once each
+     time the bars come or go, and each group eases down by its share, so the
+     spaces stay equal. Transforms only: nothing in the stage is laid out
+     again. */
+  .lxs[data-lxs-one] .lxs-stage-inner > * {
+    transform: translateY(calc(var(--lxs-spare, 0px) * var(--lxs-share)));
+    transition: transform 0.35s var(--ease-out);
+  }
+  .lxs[data-lxs-one] .lxs-intro {
+    --lxs-share: 0.25;
+  }
+  .lxs[data-lxs-one] .lxs-head {
+    --lxs-share: 0.5;
+  }
+  .lxs[data-lxs-one] .lxs-list {
+    --lxs-share: 0.75;
+  }
+  /* Smaller phones: slightly smaller type, and no scroll hint. */
+  .lxs[data-lxs-compact] .lxs-hint {
+    display: none;
+  }
+  .lxs[data-lxs-compact] .lxs-intro h2 {
+    font-size: 2rem;
+  }
+  .lxs[data-lxs-compact] .lxs-intro p:not(.eyebrow, .lxs-skip-line),
+  .lxs[data-lxs-compact] .lxs-story {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .lxs[data-lxs-compact] .lxs-item-body {
+    gap: 0.75rem;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .lxs-item,
     .lxs-seg-fill {
@@ -447,6 +523,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
 
     const stage = root.querySelector<HTMLElement>('.lxs-stage');
     const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
+    const intro = root.querySelector<HTMLElement>('[data-lxs-intro]');
+    const phone = window.matchMedia('(width < 48rem)');
     const fills = segs.map((el) => el.querySelector<HTMLElement>('.lxs-seg-fill'));
 
     let enabled = false;
@@ -558,7 +636,9 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     const listen = (on: boolean) => {
       if (on === listening) return;
       listening = on;
+      root.toggleAttribute('data-lxs-inview', on);
       if (on) {
+        setSpare();
         window.addEventListener('scroll', schedule, { passive: true });
         schedule();
       } else {
@@ -575,6 +655,27 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     const scrollToStep = (i: number, smooth: boolean) => {
       const top = window.scrollY + track.getBoundingClientRect().top + ((i + 0.5) / n) * total;
       window.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
+    };
+
+    // One screen (phones): the heading block joins the pinned stage. "full" and
+    // "compact" are the two type sizes; "off" is the heading above the stage.
+    const setOne = (size: 'off' | 'full' | 'compact') => {
+      if (!intro || !inner) return;
+      const one = size !== 'off';
+      if (one && intro.parentElement !== inner) inner.prepend(intro);
+      if (!one && intro.parentElement === inner) root.prepend(intro);
+      root.toggleAttribute('data-lxs-one', one);
+      root.toggleAttribute('data-lxs-compact', size === 'compact');
+    };
+
+    // The height the browser's own bars give back while they are hidden.
+    let spare = 0;
+    const setSpare = () => {
+      if (!stage || !root.hasAttribute('data-lxs-one')) return;
+      const now = Math.max(0, Math.round(window.innerHeight - stage.offsetHeight));
+      if (now === spare) return;
+      spare = now;
+      root.style.setProperty('--lxs-spare', `${now}px`);
     };
 
     const enable = () => {
@@ -597,6 +698,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       steps = false;
       root.removeAttribute('data-lxs-steps');
       root.removeAttribute('data-lxs-on');
+      setOne('off');
       fills.forEach((el, i) => {
         if (el) el.style.transform = '';
         scales[i] = '';
@@ -616,7 +718,14 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       if (!stage || !inner) return false;
       const cs = getComputedStyle(stage);
       const room = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      return inner.offsetHeight <= room;
+      if (!root.hasAttribute('data-lxs-one')) return inner.offsetHeight <= room;
+      // One screen: the three groups, and at least 10px in each of the four
+      // spaces (the bars showing is the tightest it gets).
+      const groups = [...inner.children].reduce((sum, el) => {
+        const css = getComputedStyle(el);
+        return sum + (el as HTMLElement).offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
+      }, 0);
+      return groups + 4 * 10 <= room;
     };
 
     const evaluate = () => {
@@ -625,7 +734,13 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
         return;
       }
       if (!enabled) enable();
+      if (phone.matches) {
+        setOne('full');
+        if (!fits()) setOne('compact');
+        if (!fits()) setOne('off');
+      } else setOne('off');
       if (!fits()) disable();
+      else setSpare();
     };
 
     // A phone fires resize every time its address bar slides in or out. That
@@ -634,7 +749,11 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     // resize or a rotation) re-decides it. Positions are re-measured either way.
     let resizeQueued = false;
     let lastWidth = window.innerWidth;
+    let spareTimer = 0;
     const onResize = () => {
+      // Once the browser's bars have settled, not at every step of their slide.
+      window.clearTimeout(spareTimer);
+      spareTimer = window.setTimeout(setSpare, 100);
       if (resizeQueued) return;
       resizeQueued = true;
       requestAnimationFrame(() => {

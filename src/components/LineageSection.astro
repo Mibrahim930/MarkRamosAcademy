@@ -47,5 +47,15 @@ const { teaser = false } = Astro.props;
     :global(body:has([data-theme-switcher])) .lineage-pin {
       --lxs-foot: calc(var(--mobile-bar-h) + 6.5rem);
     }
+    /* The one-screen lineage uses the whole screen: the chat launcher steps
+       aside while it is up, so it never covers a story. */
+    :global(body:has([data-lxs-one][data-lxs-inview]) .mrc-launcher:not(:focus-visible)) {
+      opacity: 0;
+      pointer-events: none;
+    }
+    /* Links to #lineage land on the pinned screen itself. */
+    .lineage-pin:has(:global([data-lxs-one])) {
+      scroll-margin-top: calc(-1 * (var(--header-h) + 1rem));
+    }
   }
 </style>
