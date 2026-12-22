@@ -9,8 +9,9 @@ export const photoSizes = {
   default: '(min-width: 1024px) 560px, 100vw',
 
   /** Home program cards: 3 columns from lg (348 px), 2 from sm; below sm a
-   *  row with a 112 px thumbnail. */
-  programCard: '(min-width: 1024px) 350px, (min-width: 640px) 50vw, 112px',
+   *  row with a thumbnail a third of the card wide. It is cropped from a
+   *  photo drawn about 180 px wide, so that is the width to ask for. */
+  programCard: '(min-width: 1024px) 350px, (min-width: 640px) 50vw, 180px',
 
   /** /programs/ rows: photo beside text from md (375 px at 820, 541 px from 1280). */
   programRow: '(min-width: 1280px) 545px, (min-width: 768px) 47vw, 100vw',
