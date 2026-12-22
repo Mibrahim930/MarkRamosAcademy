@@ -5,6 +5,8 @@
 // slow connection, the visitor sees a still photo with the same grey
 // treatment instead. There is no pause button: the owner asked for it to be
 // removed (2026-12-11), so reduced motion is the way to keep the reel still.
+// The reel (v3) is the plain rolling footage cut from the academy's Instagram
+// edit, without its split screens, flashes and film frames; it loops unseen.
 //
 // Colours here are fixed, not themed: the footage is greyed and darkened in
 // every theme, so text, rings and button blocks are always white on black.
@@ -47,7 +49,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     <video
       class="vxh-video"
       data-vxh-video
-      data-vxh-src="/video/mra-reel.v2.mp4"
+      data-vxh-src="/video/mra-reel.v3.mp4"
       poster={posterSrc}
       muted
       loop
@@ -114,6 +116,23 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     transition: opacity var(--dur-slow) var(--ease-out);
   }
   .vxh-root[data-vxh-playing] .vxh-video { opacity: 1; }
+
+  /* On a laptop the reel is a tall phone video: stretched over the full width
+     it shows a quarter of the picture, too close to tell what is happening.
+     So it plays beside the headline, fading into black behind it, and the
+     photo leaves once it plays. White text stays at AA contrast over it. */
+  @media (width >= 64rem) {
+    .vxh-video {
+      left: auto;
+      width: 66%;
+      object-position: 50% 46%;
+      filter: grayscale(1) contrast(1.1) brightness(0.75);
+      -webkit-mask-image: linear-gradient(to right, transparent, black 45%);
+      mask-image: linear-gradient(to right, transparent, black 45%);
+    }
+    .vxh-poster { transition: opacity var(--dur-slow) var(--ease-out); }
+    .vxh-root[data-vxh-playing] .vxh-poster { opacity: 0; }
+  }
 
   .vxh-scrim {
     /* Keeps white text at AA contrast over the brightest frames. */
@@ -222,7 +241,8 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .vxh-video { transition: none; }
+    .vxh-video,
+    .vxh-poster { transition: none; }
   }
 </style>
 
@@ -239,7 +259,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const conn = (navigator as Navigator & { connection?: VxhConnection }).connection;
     const saveData = Boolean(conn && conn.saveData);
-    // A 5 MB reel on a 3G-class connection would compete with the page itself.
+    // A video on a 3G-class connection would compete with the page itself.
     const slowLink = ['slow-2g', '2g', '3g'].includes(conn?.effectiveType ?? '');
 
     // wantsPlay: whether the reel may play at all. False when reduced motion,

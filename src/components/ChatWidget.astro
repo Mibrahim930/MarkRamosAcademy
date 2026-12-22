@@ -354,6 +354,9 @@ const suggestions = [
   /* Above the phone bar, or above the Back / Continue bar that /free-week/
      pins to the bottom of the screen in its place (data-pinned). */
   @media (width < 48rem) {
+    .mrc-root {
+      --mrc-size: 48px;
+    }
     .mrc-lift {
       --mrc-b: calc(var(--mobile-bar-h) + 2px + 0.75rem + env(safe-area-inset-bottom, 0px));
     }
@@ -448,6 +451,15 @@ const suggestions = [
   .mrc-root[data-mrc-clear] .mrc-launcher {
     visibility: hidden;
     opacity: 0;
+  }
+  /* On a phone, fade out while the visitor reads down the page, so it never
+     covers text or links; scrolling up brings it back (stepAside in the
+     script). Still there for a keyboard or a screen reader. */
+  @media (width < 48rem) {
+    .mrc-root[data-mrc-away] .mrc-launcher:not(:focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
   }
 
   /* Open, the chat stands on the bottom edge of the screen in the right-hand
@@ -2828,6 +2840,7 @@ const suggestions = [
     });
 
     clearOfButtons(root, launcher);
+    stepAside(root);
     if (state.open && !mobile.matches) ensure().open('none');
   }
 
@@ -2873,6 +2886,48 @@ const suggestions = [
     for (const bar of bars) watch.observe(bar, { attributes: true, subtree: true, childList: true });
     watch.observe(root, { attributes: true, attributeFilter: ['data-mrc-open'] });
     queue();
+  }
+
+  /**
+   * On a phone the launcher leaves while the page scrolls down and returns on
+   * a scroll up, near the top, and at the very end of the page (the footer
+   * keeps room for it there). The attribute changes only when the direction
+   * does, so nothing is written on every frame of a scroll.
+   */
+  function stepAside(root: HTMLElement) {
+    const down = 12;
+    const up = 24;
+    let turn = window.scrollY;
+    let away = false;
+    const set = (next: boolean) => {
+      if (next === away) return;
+      away = next;
+      root.toggleAttribute('data-mrc-away', next);
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        const y = window.scrollY;
+        const end = document.documentElement.scrollHeight - window.innerHeight;
+        if (!mobile.matches || y < 80 || y > end - 8) {
+          turn = y;
+          set(false);
+        } else if (away) {
+          turn = Math.max(turn, y);
+          if (turn - y > up) {
+            turn = y;
+            set(false);
+          }
+        } else {
+          turn = Math.min(turn, y);
+          if (y - turn > down) {
+            turn = y;
+            set(true);
+          }
+        }
+      },
+      { passive: true },
+    );
   }
 
   const root = document.querySelector<HTMLElement>('[data-mrc-root]');

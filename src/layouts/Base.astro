@@ -148,7 +148,9 @@ const rounded =
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
-  <body class:list={[!hideMobileBar && 'pb-16 md:pb-0']}>
+  {/* Exactly the phone bar's height (with its 2px top rule), so no strip of
+      page colour shows between the footer and the bar. */}
+  <body class:list={[!hideMobileBar && 'pb-[calc(var(--mobile-bar-h)+2px)] md:pb-0']}>
     <a
       href="#main"
       class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--z-skip)"

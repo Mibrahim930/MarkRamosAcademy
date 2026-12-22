@@ -87,9 +87,9 @@ const YEAR = DAY * 365;
  * keep the server's default. Only applied to successful responses (200, 206
  * and 304), never to a 404 page rendered for a missing file.
  *
- * A video whose name carries a version (mra-reel.v2.mp4) never changes under
+ * A video whose name carries a version (mra-reel.v3.mp4) never changes under
  * that name, so browsers may keep it for a year: to replace it, add the file
- * as .v3 and point the page at it. Everything else here can be replaced under the same name by a
+ * as .v4 and point the page at it. Everything else here can be replaced under the same name by a
  * deploy (a new reel, a new share image), so browsers keep it for a day and
  * then revalidate with the ETag; stale-while-revalidate lets a returning
  * visitor see the old copy at once while the check happens in the background.

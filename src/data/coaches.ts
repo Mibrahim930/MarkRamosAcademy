@@ -43,7 +43,7 @@ export interface Coach {
   stripes: number;
   /** The rank as one line under the belt, e.g. "Brown belt". */
   rankLine: string;
-  /** Empty: the profile is still to come and the page shows BIO_TBD. */
+  /** Empty: the profile is still to come and the page leaves it out. */
   bio: string[];
   honors: string[];
   /** Programs this coach teaches, lead coach of a program listed first in `coaches`. */
@@ -63,9 +63,6 @@ export const beltName: Record<Belt, string> = {
   blue: 'blue belt',
   none: '',
 };
-
-/** Shown where a bio would go while the owner has not written one yet. */
-export const BIO_TBD = 'TBD';
 
 export const coaches: Coach[] = [
   {
