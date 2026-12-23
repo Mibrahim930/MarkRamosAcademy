@@ -1,14 +1,12 @@
-/* PREVIEW ONLY: a rounded look for the owner to judge (asked 2026-12-19,
-   "more rounded edges, Apple.com as inspiration"). Nothing here applies
-   unless <html> carries data-round, which Base.astro sets for a browser that
-   opened any page with ?round=1 (?round=0 turns it off). If he approves it,
-   fold these values into global.css and delete this file and the hook; if
-   not, delete both.
+/* The rounded look, live since 2026-12-23 (the owner's word): "more rounded
+   edges, Apple.com as inspiration". Generous, even corner radii on every
+   surface, pill-shaped buttons and filters, softer hairline borders in place
+   of heavy black outlines, and a soft shadow on things that lift. Belts, the
+   header line, the phone's bottom bar and full-width bands stay straight.
 
-   The idea, after apple.com: generous, even corner radii on every surface,
-   pill-shaped buttons and filters, softer hairline borders in place of heavy
-   black outlines, and a soft shadow on things that lift. Belts, the header
-   line and full-width bands stay straight. */
+   Layered over global.css through <html data-round> (Base.astro), whose extra
+   weight lets these rules win over the components' own. Removing the attribute
+   brings the square look back. */
 html[data-round] {
   --r-card: 1.375rem;   /* 22px: cards, photos, panels */
   --r-inner: 0.875rem;  /* 14px: things inside a card, form fields */
@@ -18,6 +16,8 @@ html[data-round] {
 /* Buttons, filters and small tappable labels become pills. */
 html[data-round] :is(.btn, .chip) { border-radius: var(--r-pill); }
 html[data-round] .btn { padding-inline: 1.5rem; }
+/* Back and Next in the lineage, and Skip intro on the belt screen. */
+html[data-round] :is(.lxs-step, .bxi-skip) { border-radius: var(--r-pill); }
 
 /* Cards and anything photo-shaped. */
 html[data-round] :is(.card, .card-link, .photo-box, .photo-slot, iframe) {

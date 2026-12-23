@@ -94,15 +94,6 @@ export const config = {
   get chatEnabled() {
     return env('CHAT_ENABLED') !== 'false';
   },
-  /**
-   * Preview only: lets a browser switch on the rounded look with ?round=1
-   * (src/styles/rounded-preview.css). Set to "true" on the preview service
-   * only; the owner wants that look kept off the live site until it is
-   * approved.
-   */
-  get roundPreview() {
-    return env('ROUND_PREVIEW') === 'true';
-  },
   /** Set to "true" at launch to let search engines index the site. */
   get allowIndexing() {
     return env('ALLOW_INDEXING') === 'true';
