@@ -15,10 +15,11 @@
 // the phone redraw it a frame late. The belt still follows the finger where
 // the browser supports scroll-driven animations (see the @supports block). People also advance one at a time with a
 // short pause on each, however fast the page is flicked.
-// Phones get the section as one screen ("one", owner, 2026-12-22): the script
+// The section is one screen ("one", owner, 2026-12-22 for phones, 2026-12-23
+// for computers too): the script
 // moves the heading block into the pinned stage, above the belt, and the space
 // left over is shared equally above, between and below the three groups. A
-// phone too short for that keeps the heading block above the stage.
+// screen too short for that keeps the heading block above the stage.
 // Belt colours are fixed (the --belt-* tokens: a black belt is black in every
 // theme); everything else uses the theme tokens. Every class, id and data attribute is prefixed
 // "lxs" so several examples can share one page.
@@ -233,7 +234,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     gap: clamp(0.75rem, 2.5svh, 2rem);
   }
 
-  /* The status row and the belt: one group on phones, two rows elsewhere. */
+  /* The status row and the belt: one group on one screen, two rows otherwise. */
   .lxs-head {
     display: contents;
   }
@@ -423,13 +424,15 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     font-size: var(--text-title);
   }
 
-  /* ---------- One screen (phones) ---------- */
+  /* ---------- One screen ---------- */
   /* The stage already starts with its own share of space. */
   .lxs[data-lxs-one] {
     padding-top: 0;
   }
-  .lxs[data-lxs-one] .lxs-stage {
-    padding-bottom: calc(var(--mobile-bar-h) + 2px);
+  @media (width < 48rem) {
+    .lxs[data-lxs-one] .lxs-stage {
+      padding-bottom: calc(var(--mobile-bar-h) + 2px);
+    }
   }
   .lxs[data-lxs-one] .lxs-stage-inner {
     height: 100%;
@@ -472,7 +475,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
   .lxs[data-lxs-one] .lxs-list {
     --lxs-share: 0.75;
   }
-  /* Smaller phones: slightly smaller type, and no scroll hint. */
+  /* Smaller screens: slightly smaller type, and no scroll hint. */
   .lxs[data-lxs-compact] .lxs-hint {
     display: none;
   }
@@ -524,7 +527,6 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     const stage = root.querySelector<HTMLElement>('.lxs-stage');
     const inner = root.querySelector<HTMLElement>('.lxs-stage-inner');
     const intro = root.querySelector<HTMLElement>('[data-lxs-intro]');
-    const phone = window.matchMedia('(width < 48rem)');
     const fills = segs.map((el) => el.querySelector<HTMLElement>('.lxs-seg-fill'));
 
     let enabled = false;
@@ -657,7 +659,7 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       window.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
     };
 
-    // One screen (phones): the heading block joins the pinned stage. "full" and
+    // One screen: the heading block joins the pinned stage. "full" and
     // "compact" are the two type sizes; "off" is the heading above the stage.
     const setOne = (size: 'off' | 'full' | 'compact') => {
       if (!intro || !inner) return;
@@ -734,11 +736,9 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
         return;
       }
       if (!enabled) enable();
-      if (phone.matches) {
-        setOne('full');
-        if (!fits()) setOne('compact');
-        if (!fits()) setOne('off');
-      } else setOne('off');
+      setOne('full');
+      if (!fits()) setOne('compact');
+      if (!fits()) setOne('off');
       if (!fits()) disable();
       else setSpare();
     };
@@ -746,9 +746,11 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
     // A phone fires resize every time its address bar slides in or out. That
     // changes nothing here (the stage is sized in svh), and re-deciding the
     // layout then made the section jump, so only a change of width (a real
-    // resize or a rotation) re-decides it. Positions are re-measured either way.
+    // resize or a rotation) re-decides it there. On a computer the window's
+    // height counts too. Positions are re-measured either way.
     let resizeQueued = false;
     let lastWidth = window.innerWidth;
+    let lastHeight = window.innerHeight;
     let spareTimer = 0;
     const onResize = () => {
       // Once the browser's bars have settled, not at every step of their slide.
@@ -758,8 +760,9 @@ const pad = (i: number) => String(i + 1).padStart(2, '0');
       resizeQueued = true;
       requestAnimationFrame(() => {
         resizeQueued = false;
-        if (window.innerWidth !== lastWidth) {
+        if (window.innerWidth !== lastWidth || (!touch.matches && window.innerHeight !== lastHeight)) {
           lastWidth = window.innerWidth;
+          lastHeight = window.innerHeight;
           evaluate();
         }
         if (enabled) {

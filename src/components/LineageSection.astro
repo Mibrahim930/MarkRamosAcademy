@@ -53,9 +53,9 @@ const { teaser = false } = Astro.props;
       opacity: 0;
       pointer-events: none;
     }
-    /* Links to #lineage land on the pinned screen itself. */
-    .lineage-pin:has(:global([data-lxs-one])) {
-      scroll-margin-top: calc(-1 * (var(--header-h) + 1rem));
-    }
+  }
+  /* Links to #lineage land on the pinned screen itself. */
+  .lineage-pin:has(:global([data-lxs-one])) {
+    scroll-margin-top: calc(-1 * (var(--header-h) + 1rem));
   }
 </style>
