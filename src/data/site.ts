@@ -39,7 +39,11 @@ export const site = {
    * on the timetable. One short line each, e.g. 'Closed Thursday, December 24.'
    * While the list is empty the panel says "No updates currently."
    */
-  holidayUpdates: [] as string[],
+  // Owner, 2026-12-22. Take these out after January 1.
+  holidayUpdates: [
+    'Closed Thursday, December 24 and Friday, December 25.',
+    'Friday, January 1: open mat. Time to be announced.',
+  ] as string[],
   founded: 2012,
 } as const;
 
