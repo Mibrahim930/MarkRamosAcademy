@@ -117,21 +117,14 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   }
   .vxh-root[data-vxh-playing] .vxh-video { opacity: 1; }
 
-  /* On a laptop the reel is a tall phone video: stretched over the full width
-     it shows a quarter of the picture, too close to tell what is happening.
-     So it plays beside the headline, fading into black behind it, and the
-     photo leaves once it plays. White text stays at AA contrast over it. */
+  /* Wide screens: the reel fills the whole width (owner, 2026-12-23: no black
+     on the left), a little brighter than on phones. White text stays at AA
+     contrast over it. */
   @media (width >= 64rem) {
     .vxh-video {
-      left: auto;
-      width: 66%;
       object-position: 50% 46%;
       filter: grayscale(1) contrast(1.1) brightness(0.75);
-      -webkit-mask-image: linear-gradient(to right, transparent, black 45%);
-      mask-image: linear-gradient(to right, transparent, black 45%);
     }
-    .vxh-poster { transition: opacity var(--dur-slow) var(--ease-out); }
-    .vxh-root[data-vxh-playing] .vxh-poster { opacity: 0; }
   }
 
   .vxh-scrim {
@@ -241,8 +234,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .vxh-video,
-    .vxh-poster { transition: none; }
+    .vxh-video { transition: none; }
   }
 </style>
 
