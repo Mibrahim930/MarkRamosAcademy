@@ -11,6 +11,7 @@
 // for one) still leave closed days out because upcomingSlots falls back to it.
 // POST /api/book does not rely on it: it reads the table afresh.
 import { addDays, isIsoDate } from './time';
+import { builtInClosedDays } from '../data/schedule';
 
 /** One closed academy-local day. */
 export interface ClosedDay {
@@ -18,14 +19,25 @@ export interface ClosedDay {
   reason: string | null; // short, e.g. "Christmas Day"
 }
 
+/** Whether the website itself closes this day (src/data/schedule.ts): staff cannot open it again. */
+export const isBuiltInClosure = (date: string) => builtInClosedDays.some((c) => c.date === date);
+
+/** The staff's closed days plus the built-in ones from `from` on, soonest first. Staff's reason wins. */
+export function withBuiltInClosures(list: readonly ClosedDay[], from: string): ClosedDay[] {
+  const staff = new Set(list.map((c) => c.date));
+  return [...list, ...builtInClosedDays.filter((c) => c.date >= from && !staff.has(c.date))].sort((a, b) =>
+    a.date < b.date ? -1 : 1,
+  );
+}
+
 /** Longest reason staff may give, in characters. */
 export const CLOSED_REASON_MAX = 60;
 /** Most days one "close a range" request may add, so a typo cannot close a year. */
 export const CLOSED_RANGE_MAX_DAYS = 31;
 
-let known: readonly ClosedDay[] = [];
+let known: readonly ClosedDay[] = builtInClosedDays;
 
-/** The closed days content.ts last read. Empty with no database. */
+/** The closed days content.ts last read. Only the built-in ones with no database. */
 export const knownClosures = (): readonly ClosedDay[] => known;
 
 /** Called by content.ts after every read or change of the table. */

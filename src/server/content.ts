@@ -19,7 +19,7 @@
 // The closed days (table `closed_dates`, edited on /admin/closed/) are read in
 // the same pass and kept the same way; each read also refreshes the copy in
 // closures.ts that the slot rules use.
-import { setKnownClosures, type ClosedDay } from './closures';
+import { setKnownClosures, withBuiltInClosures, type ClosedDay } from './closures';
 import { defaultClasses, defaultScheduleIsSample } from '../data/schedule';
 import { ensureSchema, hasDb, sql, TimeoutError, withTimeout } from './db';
 import { AnnouncementContent, ScheduleContent } from './schemas';
@@ -38,7 +38,7 @@ type ContentKey = Exclude<keyof Content, 'closed'>;
 const defaults: Content = {
   schedule: { classes: defaultClasses, isSample: defaultScheduleIsSample },
   announcement: { enabled: false, text: '', href: null },
-  closed: [],
+  closed: withBuiltInClosures([], ''),
 };
 
 const schemas = { schedule: ScheduleContent, announcement: AnnouncementContent };
@@ -154,14 +154,18 @@ export const getAnnouncement = () => read('announcement');
    is cast to text so a date never passes through a JavaScript Date.
 ---------------------------------------------------------------- */
 
-/** Closed days from today (academy time) on, soonest first, straight from the database. */
+/** Closed days from today (academy time) on, soonest first, straight from the database, with the built-in ones. */
 async function readClosedDays(now: Date = new Date()): Promise<ClosedDay[]> {
+  const from = academyParts(now).date;
   const rows = await sql()<{ date: string; reason: string | null }[]>`
     select date::text as date, reason from closed_dates
-    where date >= ${academyParts(now).date}::date
+    where date >= ${from}::date
     order by date
   `;
-  return rows.map((r) => ({ date: r.date, reason: r.reason }));
+  return withBuiltInClosures(
+    rows.map((r) => ({ date: r.date, reason: r.reason })),
+    from,
+  );
 }
 
 /** After a change: read the list again and show it everywhere at once. */
@@ -173,16 +177,16 @@ async function refreshClosedDays(): Promise<ClosedDay[]> {
   return closed;
 }
 
-/** Closed days from today on, from the kept copy (empty with no database). For pages. */
+/** Closed days from today on, from the kept copy (the built-in ones with no database). For pages. */
 export const getClosedDays = () => read('closed');
 
 /**
  * Closed days from today on, read afresh. For the final check in POST
  * /api/book and for the admin page, where a 30-second-old copy will not do.
- * Empty with no database.
+ * Only the built-in ones with no database.
  */
 export async function listClosedDays(now: Date = new Date()): Promise<ClosedDay[]> {
-  if (!hasDb()) return [];
+  if (!hasDb()) return withBuiltInClosures([], academyParts(now).date);
   await ensureSchema();
   return readClosedDays(now);
 }

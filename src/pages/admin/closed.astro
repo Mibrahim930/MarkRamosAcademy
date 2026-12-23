@@ -10,7 +10,13 @@ import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
 import { isSameOrigin } from '../../server/auth';
 import { bookedOnDates } from '../../server/bookings';
-import { CLOSED_RANGE_MAX_DAYS, CLOSED_REASON_MAX, parseClosedDaysInput, type ClosedDay } from '../../server/closures';
+import {
+  CLOSED_RANGE_MAX_DAYS,
+  CLOSED_REASON_MAX,
+  isBuiltInClosure,
+  parseClosedDaysInput,
+  type ClosedDay,
+} from '../../server/closures';
 import { addClosedDays, listClosedDays, pruneClosedDays, removeClosedDay } from '../../server/content';
 import { hasDb } from '../../server/db';
 import { academyParts, formatDateLong, isIsoDate } from '../../server/time';
@@ -171,13 +177,17 @@ const people = (n: number) => (n === 1 ? '1 person is' : `${n} people are`);
                     <span class="font-semibold">{formatDateLong(c.date)}</span>
                     {c.reason && <span class="text-muted"> · {c.reason}</span>}
                   </p>
-                  <form method="post">
-                    <input type="hidden" name="intent" value="remove" />
-                    <input type="hidden" name="date" value={c.date} />
-                    <button type="submit" class="btn btn-outline">
-                      Open again<span class="sr-only"> on {formatDateLong(c.date)}</span>
-                    </button>
-                  </form>
+                  {isBuiltInClosure(c.date) ? (
+                    <p class="text-sm text-muted">Set in the website. Ask the developer to open it again.</p>
+                  ) : (
+                    <form method="post">
+                      <input type="hidden" name="intent" value="remove" />
+                      <input type="hidden" name="date" value={c.date} />
+                      <button type="submit" class="btn btn-outline">
+                        Open again<span class="sr-only"> on {formatDateLong(c.date)}</span>
+                      </button>
+                    </form>
+                  )}
                 </div>
                 {list.length > 0 && (
                   <div class="mt-3">

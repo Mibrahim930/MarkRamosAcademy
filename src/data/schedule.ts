@@ -38,6 +38,18 @@ export interface ClassSlot {
   coach?: CoachSlug;
 }
 
+/**
+ * Days with no regular classes that are set here, in the website, as well as
+ * the ones staff enter on /admin/closed/. Nobody can book a class on them.
+ * Owner, 2026-12-22: no class December 24 and 25; January 1 is an open mat,
+ * time to come. Past days are ignored and can be deleted.
+ */
+export const builtInClosedDays: { date: string; reason: string }[] = [
+  { date: '2026-12-24', reason: 'Christmas Eve' },
+  { date: '2026-12-25', reason: 'Christmas Day' },
+  { date: '2027-01-01', reason: 'Open mat only, time TBD' },
+];
+
 export const defaultClasses: ClassSlot[] = [
   { day: 'Mon', start: '16:30', end: '17:30', name: 'Kids Class', program: 'kids', style: 'Gi', trial: true },
   { day: 'Mon', start: '18:30', end: '19:30', name: 'No-Gi (All Levels)', program: 'no-gi', style: 'No-Gi', trial: true },

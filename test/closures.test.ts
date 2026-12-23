@@ -52,3 +52,23 @@ test('closedLabel', () => {
   assert.equal(closedLabel({ reason: 'Christmas Day' }), 'Closed: Christmas Day');
   assert.equal(closedLabel({ reason: null }), 'Closed');
 });
+
+test('built-in closed days join the staff list in date order, and staff reasons win', async () => {
+  const { withBuiltInClosures, isBuiltInClosure } = await import('../src/server/closures');
+  const staff = [
+    { date: '2026-12-25', reason: 'Merry Christmas' },
+    { date: '2026-12-31', reason: null },
+  ];
+  assert.deepEqual(
+    withBuiltInClosures(staff, '2026-12-24').map((c) => [c.date, c.reason]),
+    [
+      ['2026-12-24', 'Christmas Eve'],
+      ['2026-12-25', 'Merry Christmas'],
+      ['2026-12-31', null],
+      ['2027-01-01', 'Open mat only, time TBD'],
+    ],
+  );
+  assert.deepEqual(withBuiltInClosures([], '2027-01-02'), []);
+  assert.equal(isBuiltInClosure('2026-12-24'), true);
+  assert.equal(isBuiltInClosure('2026-12-31'), false);
+});
