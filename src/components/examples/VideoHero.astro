@@ -5,7 +5,7 @@
 // slow connection, the visitor sees a still photo with the same grey
 // treatment instead. There is no pause button: the owner asked for it to be
 // removed (2026-12-11), so reduced motion is the way to keep the reel still.
-// The reel (v3) is the plain rolling footage cut from the academy's Instagram
+// The reel (v4) is the plain rolling footage cut from the academy's Instagram
 // edit, without its split screens, flashes and film frames; it loops unseen.
 //
 // Colours here are fixed, not themed: the footage is greyed and darkened in
@@ -49,7 +49,7 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     <video
       class="vxh-video"
       data-vxh-video
-      data-vxh-src="/video/mra-reel.v3.mp4"
+      data-vxh-src="/video/mra-reel.v4.mp4"
       poster={posterSrc}
       muted
       loop
@@ -263,11 +263,19 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
     const slowLink = ['slow-2g', '2g', '3g'].includes(conn?.effectiveType ?? '');
 
     // wantsPlay: whether the reel may play at all. False when reduced motion,
-    // Save-Data or a slow connection is set, and once the browser refuses
-    // autoplay or the file fails; the poster stays then.
+    // Save-Data or a slow connection is set, and once the file fails; the
+    // poster stays then.
     let wantsPlay = !reducedMotion.matches && !saveData && !slowLink;
     let onScreen = false;
     let loaded = false;
+
+    // A tap anywhere on the page is what the browser wants to see first.
+    const waitForTap = (on: boolean) => {
+      for (const type of ['touchend', 'click', 'keydown']) {
+        if (on) document.addEventListener(type, sync, { passive: true });
+        else document.removeEventListener(type, sync);
+      }
+    };
 
     const stop = () => {
       if (!video.paused) video.pause();
@@ -277,7 +285,8 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       if (!loaded) {
         // H.264 only: an AV1 encode stopped playing on the owner's iPhone
         // (Safari said it could play it, then showed only the poster). Do not
-        // add AV1 back without testing on a real iPhone.
+        // add AV1 back without testing on a real iPhone. Keep the encode light
+        // too: H.264 High, level 4.0, 4 reference frames.
         const src = video.dataset.vxhSrc;
         if (!src) return;
         video.src = src;
@@ -289,9 +298,11 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
           // pause() while the first play() is pending rejects with AbortError;
           // that is our own stop, not a refusal.
           if (err && err.name === 'AbortError') return;
-          // Autoplay refused by the browser: show the poster.
-          wantsPlay = false;
           root.removeAttribute('data-vxh-playing');
+          // Autoplay refused (an iPhone in Low Power Mode does this): the
+          // poster shows, and the reel starts at the visitor's first tap.
+          if (err && err.name === 'NotAllowedError') waitForTap(true);
+          else wantsPlay = false;
         });
       }
     };
@@ -305,7 +316,10 @@ const headingId = `vxh-heading-${Math.random().toString(36).slice(2, 8)}`;
       else stop();
     };
 
-    video.addEventListener('playing', () => root.setAttribute('data-vxh-playing', ''));
+    video.addEventListener('playing', () => {
+      waitForTap(false);
+      root.setAttribute('data-vxh-playing', '');
+    });
     video.addEventListener('error', () => {
       // The reel could not load or decode: keep the poster and hide the button.
       root.removeAttribute('data-vxh-playing');
