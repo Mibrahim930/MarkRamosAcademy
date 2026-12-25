@@ -1,29 +1,40 @@
 ---
-// The student area's home: the move of the day, announcements, and videos
-// from recent classes. Signed-in students only (src/middleware.ts); staff may
-// look too. Staff post all of it on /admin/student-posts/.
+// The student area's home: the next classes, the move of the day,
+// announcements, and videos from recent classes. Signed-in students only
+// (src/middleware.ts); staff may look too. Staff post all of it on
+// /admin/student-posts/. Only the move of the day has a player here; every
+// other video plays on its post's own page, so nothing else is loaded.
 import Base from '../../layouts/Base.astro';
+import LinkedText from '../../components/students/LinkedText.astro';
+import NextClasses from '../../components/students/NextClasses.astro';
 import PostCard from '../../components/students/PostCard.astro';
+import PostThumb from '../../components/students/PostThumb.astro';
 import PostVideo from '../../components/students/PostVideo.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
-import { listPosts, type StudentPost } from '../../server/studentPosts';
+import { isLongNote, newMark, shortDate } from '../../lib/studentCards';
+import { countNew, listFeed, pinnedAnnouncement, type FeedPost } from '../../server/studentFeed';
 import { academyParts, formatDateLong } from '../../server/time';
 import { site } from '../../data/site';
 
 const student = Astro.locals.student ?? null;
 const today = academyParts().date;
+const reader = { today, newSince: student?.newSince ?? null };
 const justSetUp = Astro.url.searchParams.has('welcome');
 
-let moves: StudentPost[] = [];
-let moreMoves = false;
-let videos: StudentPost[] = [];
-let moreVideos = false;
-let announcements: StudentPost[] = [];
-let moreAnnouncements = false;
+let moves: FeedPost[] = [];
+let videos: FeedPost[] = [];
+let announcements: FeedPost[] = [];
+let pinned: FeedPost | null = null;
+let newCount = 0;
 let failed = false;
 try {
-  [{ posts: moves, more: moreMoves }, { posts: videos, more: moreVideos }, { posts: announcements, more: moreAnnouncements }] =
-    await Promise.all([listPosts(['move'], 4), listPosts(['class'], 6), listPosts(['announcement'], 4)]);
+  [{ posts: moves }, { posts: videos }, { posts: announcements }, pinned, newCount] = await Promise.all([
+    listFeed('move', reader, { limit: 4 }),
+    listFeed('class', reader, { limit: 6 }),
+    listFeed('announcement', reader, { limit: 4 }),
+    pinnedAnnouncement(reader),
+    countNew(reader),
+  ]);
 } catch (err) {
   console.error('[students] could not load the student area:', err);
   failed = true;
@@ -32,10 +43,16 @@ try {
 const [move, ...earlierMoves] = moves;
 const firstName = student?.name.split(' ')[0];
 const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.date)}` : formatDateLong(move.date));
+const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
 ---
 
 <Base title={`Students | ${site.name}`} noindex hideMobileBar hideChat>
-  <StudentBar title={firstName ? `Hi, ${firstName}` : 'Student area'} student={student} />
+  <StudentBar
+    title={firstName ? `Hi, ${firstName}` : 'Student area'}
+    student={student}
+    current="home"
+    note={newCount > 0 ? `${newCount} new since your last visit` : undefined}
+  />
 
   {
     justSetUp && (
@@ -46,10 +63,32 @@ const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.
       </div>
     )
   }
+  <NextClasses />
   {
     failed && (
       <section class="section">
         <p class="wrap text-lead" role="alert">The student area could not be loaded. Reload the page in a minute.</p>
+      </section>
+    )
+  }
+
+  {
+    pinned && (
+      <section class="border-b border-line bg-surface" aria-labelledby="pinned-heading">
+        <div class="wrap py-(--space-head) wrap-anywhere">
+          <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+            Announcement · {shortDate(pinned.date, today)}
+            {pinned.isNew && <span class={newMark}>New</span>}
+          </p>
+          <h2 class="mt-1 text-h3" id="pinned-heading">
+            <a class="hover:underline" href={postPage(pinned)}>{pinned.title}</a>
+          </h2>
+          {pinned.body && (
+            <p class="mt-2 max-w-prose whitespace-pre-line">
+              <LinkedText text={pinned.body} />
+            </p>
+          )}
+        </div>
       </section>
     )
   }
@@ -60,14 +99,30 @@ const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.
         <!-- Move of the day -->
         <section class="section section-snug" aria-labelledby="move-heading">
           <div class="wrap">
-            <p class="eyebrow text-muted" id="move-heading">Move of the day</p>
+            <p class="eyebrow text-muted" id="move-heading">{move && move.date !== today ? 'Latest move' : 'Move of the day'}</p>
             {move ? (
               <div class:list={['mt-4 grid items-start gap-(--space-head)', move.video && 'lg:grid-cols-[1.25fr_1fr]']}>
-                {move.video && <PostVideo video={move.video} label={`Video: ${move.title}`} />}
-                <div>
-                  <p class="text-sm font-semibold uppercase tracking-widest text-muted">{moveWhen}</p>
-                  <h2 class="mt-2 text-h2-sm">{move.title}</h2>
-                  {move.body && <p class="mt-4 max-w-prose whitespace-pre-line text-lead">{move.body}</p>}
+                {move.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="min-w-0" />}
+                {/* Without a still the player would have to load part of the
+                    video to show anything, so the box opens the post instead. */}
+                {move.video && !move.video.hasPoster && (
+                  <a class="pressable block overflow-hidden" href={postPage(move)} aria-label={`Play the video: ${move.title}`}>
+                    <PostThumb video={move.video} />
+                  </a>
+                )}
+                <div class="min-w-0 wrap-anywhere">
+                  <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+                    {moveWhen}
+                    {move.isNew && <span class={newMark}>New</span>}
+                  </p>
+                  <h2 class="mt-2 text-h2-sm">
+                    <a class="hover:underline" href={postPage(move)}>{move.title}</a>
+                  </h2>
+                  {move.body && (
+                    <p class="mt-4 max-w-prose whitespace-pre-line text-lead">
+                      <LinkedText text={move.body} />
+                    </p>
+                  )}
                 </div>
               </div>
             ) : (
@@ -76,19 +131,19 @@ const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.
             {earlierMoves.length > 0 && (
               <>
                 <h2 class="mt-(--section-y) text-h3">Earlier moves</h2>
-                <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+                <ul class="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
                   {earlierMoves.map((post) => (
-                    <li>
-                      <PostCard post={post} today={today} />
+                    <li class="min-w-0">
+                      <PostCard post={post} today={today} brief />
                     </li>
                   ))}
                 </ul>
-                {moreMoves && (
-                  <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/moves/">
-                    All moves
-                  </a>
-                )}
               </>
+            )}
+            {move && (
+              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/moves/">
+                All moves
+              </a>
             )}
           </div>
         </section>
@@ -101,23 +156,39 @@ const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.
             {announcements.length === 0 ? (
               <p class="mt-3 text-muted">Nothing new right now.</p>
             ) : (
-              <ul class="mt-(--space-head) grid gap-4 lg:grid-cols-2" role="list">
-                {announcements.map((post) => (
-                  <li>
-                    <article class="h-full border border-line bg-bg p-(--card-p)">
-                      <p class="text-sm font-semibold uppercase tracking-widest text-muted">{formatDateLong(post.date)}</p>
-                      <h3 class="mt-1 text-h3">{post.title}</h3>
-                      {post.body && <p class="mt-2 whitespace-pre-line">{post.body}</p>}
-                      {post.video && <PostVideo video={post.video} label={`Video: ${post.title}`} class="mt-4" />}
-                    </article>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {moreAnnouncements && (
-              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
-                All announcements
-              </a>
+              <>
+                <ul class="mt-(--space-head) grid gap-4 lg:grid-cols-2" role="list">
+                  {announcements.map((post) => (
+                    <li class="min-w-0">
+                      <article class="card-link h-full bg-bg p-(--card-p) wrap-anywhere">
+                        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+                          {shortDate(post.date, today)}
+                          {post.isNew && <span class={newMark}>New</span>}
+                        </p>
+                        <h3 class="mt-1 text-h3">
+                          <a class="stretched-link" href={postPage(post)}>{post.title}</a>
+                        </h3>
+                        {post.body && !isLongNote(post.body) && (
+                          <p class="mt-2 whitespace-pre-line">
+                            <LinkedText text={post.body} />
+                          </p>
+                        )}
+                        {/* No links inside notes that are cut: one could sit in the hidden part. */}
+                        {post.body && isLongNote(post.body) && (
+                          <>
+                            <p class="mt-2 line-clamp-3 whitespace-pre-line">{post.body}</p>
+                            <p class="mt-2 font-semibold underline" aria-hidden="true">Read all of it</p>
+                          </>
+                        )}
+                        {post.video && <PostThumb video={post.video} class="mt-4 rounded-lg" />}
+                      </article>
+                    </li>
+                  ))}
+                </ul>
+                <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
+                  All announcements
+                </a>
+              </>
             )}
           </div>
         </section>
@@ -130,18 +201,18 @@ const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.
             {videos.length === 0 ? (
               <p class="mt-3 text-muted">No class videos yet.</p>
             ) : (
-              <ul class="mt-(--space-head) grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
-                {videos.map((post) => (
-                  <li>
-                    <PostCard post={post} today={today} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {moreVideos && (
-              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/videos/">
-                All class videos
-              </a>
+              <>
+                <ul class="mt-(--space-head) grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
+                  {videos.map((post) => (
+                    <li class="min-w-0">
+                      <PostCard post={post} today={today} brief />
+                    </li>
+                  ))}
+                </ul>
+                <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/videos/">
+                  All class videos
+                </a>
+              </>
             )}
           </div>
         </section>
@@ -149,16 +220,3 @@ const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.
     )
   }
 </Base>
-
-<script>
-  // One video at a time: starting one pauses any other that is playing.
-  document.addEventListener(
-    'play',
-    (event) => {
-      for (const video of document.querySelectorAll<HTMLVideoElement>('[data-student-video]')) {
-        if (video !== event.target) video.pause();
-      }
-    },
-    true,
-  );
-</script>

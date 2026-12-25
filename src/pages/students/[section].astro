@@ -1,51 +1,127 @@
 ---
 // The full list behind each part of the student home: every move of the day,
-// every class video or every announcement, newest first, twelve to a page.
+// every class video or every announcement, newest first, twelve to a page,
+// with a search over the titles and the coach's notes.
 import Base from '../../layouts/Base.astro';
 import PostCard from '../../components/students/PostCard.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
-import { listPosts, type PostKind, type StudentPost } from '../../server/studentPosts';
+import type { StudentPage } from '../../components/students/StudentNav.astro';
+import { cleanSearch, countMatches, listFeed, SEARCH_MAX, type FeedPost } from '../../server/studentFeed';
+import type { PostKind } from '../../server/studentPosts';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
-const sections: Record<string, { kind: PostKind; title: string; empty: string }> = {
-  moves: { kind: 'move', title: 'Moves of the day', empty: 'No move has been posted yet.' },
-  videos: { kind: 'class', title: 'Class videos', empty: 'No class videos yet.' },
-  announcements: { kind: 'announcement', title: 'Announcements', empty: 'No announcements yet.' },
-};
-const name = Astro.params.section ?? '';
-const section = sections[name];
-if (!section) return Astro.rewrite('/404');
+interface Section {
+  kind: PostKind;
+  title: string;
+  empty: string;
+  /** The search box's label, and what it finds, one and many. */
+  find: string;
+  nouns: [string, string];
+}
+const sections = {
+  moves: {
+    kind: 'move',
+    title: 'Moves of the day',
+    empty: 'No move has been posted yet.',
+    find: 'Find a move',
+    nouns: ['move', 'moves'],
+  },
+  videos: {
+    kind: 'class',
+    title: 'Class videos',
+    empty: 'No class videos yet.',
+    find: 'Find a class video',
+    nouns: ['class video', 'class videos'],
+  },
+  announcements: {
+    kind: 'announcement',
+    title: 'Announcements',
+    empty: 'No announcements yet.',
+    find: 'Find an announcement',
+    nouns: ['announcement', 'announcements'],
+  },
+} satisfies Partial<Record<StudentPage, Section>>;
+
+// hasOwn, or /students/constructor/ would find a property every object has.
+const param = Astro.params.section ?? '';
+if (!Object.hasOwn(sections, param)) return Astro.rewrite('/404');
+const name = param as keyof typeof sections;
+const section: Section = sections[name];
 
 const PER_PAGE = 12;
 const pageParam = Number(Astro.url.searchParams.get('page') ?? '1');
 const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+const search = cleanSearch(Astro.url.searchParams.get('q'));
 const student = Astro.locals.student ?? null;
 const today = academyParts().date;
+const reader = { today, newSince: student?.newSince ?? null };
 
-let posts: StudentPost[] = [];
+const base = `/students/${name}/`;
+/** This list at another page, with the same search. */
+const pageHref = (n: number) => {
+  const query = new URLSearchParams();
+  if (search) query.set('q', search);
+  if (n > 1) query.set('page', String(n));
+  return query.size ? `${base}?${query}` : base;
+};
+
+let posts: FeedPost[] = [];
 let more = false;
+let found = 0;
 let failed = false;
 try {
-  ({ posts, more } = await listPosts([section.kind], PER_PAGE, (page - 1) * PER_PAGE));
+  [{ posts, more }, found] = await Promise.all([
+    listFeed(section.kind, reader, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE, search }),
+    search ? countMatches(section.kind, reader, search) : 0,
+  ]);
 } catch (err) {
   console.error('[students] could not load posts:', err);
   failed = true;
   Astro.response.status = 503;
 }
+const nothingHere = !failed && posts.length === 0;
 ---
 
-<Base title={`${section.title} | Students | ${site.name}`} noindex hideMobileBar hideChat>
-  <StudentBar title={section.title} student={student} current="archive" />
+<Base
+  title={`${section.title}${page > 1 ? `, page ${page}` : ''} | Students | ${site.name}`}
+  noindex
+  hideMobileBar
+  hideChat
+>
+  <StudentBar title={section.title} student={student} current={name} note={page > 1 ? `Page ${page}` : undefined} />
   <section class="section section-snug">
-    <div class="wrap">
+    <div class="wrap wrap-anywhere">
       {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
-      {!failed && posts.length === 0 && <p class="text-lead text-muted">{page > 1 ? 'There is nothing further back.' : section.empty}</p>}
+      {/* Nothing to search on a list that has never had a post. */}
+      {
+        !failed && (search || page > 1 || posts.length > 0) && (
+          <form method="get" action={base} role="search" class="field mb-(--space-head) max-w-xl">
+            <label for="q">{section.find}</label>
+            <div class="flex gap-2">
+              <input class="min-w-0" id="q" name="q" type="search" value={search} maxlength={SEARCH_MAX} enterkeyhint="search" autocomplete="off" />
+              <button type="submit" class="btn btn-outline shrink-0">Search</button>
+            </div>
+          </form>
+        )
+      }
+      {
+        !failed && search && (
+          <p class="mb-5" role="status">
+            {found === 0
+              ? `No ${section.nouns[1]} found for "${search}".`
+              : `${found} ${section.nouns[found === 1 ? 0 : 1]} found for "${search}".`}{' '}
+            <a class="link inline-flex min-h-11 items-center" href={base}>Clear search</a>
+          </p>
+        )
+      }
+      {nothingHere && page > 1 && <p class="text-lead text-muted">There is nothing further back.</p>}
+      {nothingHere && page === 1 && !search && <p class="text-lead text-muted">{section.empty}</p>}
       {
         posts.length > 0 && (
-          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+          <ul class="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
             {posts.map((post) => (
-              <li>
+              <li class="min-w-0">
                 <PostCard post={post} today={today} headingLevel="h2" />
               </li>
             ))}
@@ -56,12 +132,12 @@ try {
         (page > 1 || more) && (
           <nav class="mt-(--space-head) btn-row" aria-label="Pages">
             {page > 1 && (
-              <a class="btn btn-outline" href={page === 2 ? `/students/${name}/` : `/students/${name}/?page=${page - 1}`}>
+              <a class="btn btn-outline" href={pageHref(page - 1)}>
                 Newer
               </a>
             )}
             {more && (
-              <a class="btn btn-outline" href={`/students/${name}/?page=${page + 1}`}>
+              <a class="btn btn-outline" href={pageHref(page + 1)}>
                 Older
               </a>
             )}
@@ -71,16 +147,3 @@ try {
     </div>
   </section>
 </Base>
-
-<script>
-  // One video at a time: starting one pauses any other that is playing.
-  document.addEventListener(
-    'play',
-    (event) => {
-      for (const video of document.querySelectorAll<HTMLVideoElement>('[data-student-video]')) {
-        if (video !== event.target) video.pause();
-      }
-    },
-    true,
-  );
-</script>

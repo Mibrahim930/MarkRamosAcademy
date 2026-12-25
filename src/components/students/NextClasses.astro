@@ -1,0 +1,43 @@
+---
+// The next three classes, in a strip under the greeting. From the timetable
+// and the closed days staff keep on /admin/schedule/ and /admin/closed/.
+import { formatTime } from '../../data/schedule';
+import { nextClasses, type NextClass } from '../../lib/nextClasses';
+import { shortDate } from '../../lib/studentCards';
+import { closedLabel } from '../../server/closures';
+import { getClosedDays, getSchedule } from '../../server/content';
+import { academyParts, addDays } from '../../server/time';
+
+const now = new Date();
+const today = academyParts(now).date;
+const [{ classes }, closed] = await Promise.all([getSchedule(), getClosedDays()]);
+const items = nextClasses(classes, closed, now);
+
+const dayOf = (date: string) => (date === addDays(today, 1) ? 'Tomorrow' : shortDate(date, today));
+const whenOf = (item: NextClass) => {
+  if (item.type === 'closed') return item.until === item.date ? dayOf(item.date) : `${dayOf(item.date)} to ${dayOf(item.until)}`;
+  return item.now ? `Now, until ${formatTime(item.end)}` : `${dayOf(item.date)} ${formatTime(item.start)}`;
+};
+// "No-Gi (All Levels)" already says its style.
+const whatOf = (item: NextClass) => {
+  if (item.type === 'closed') return closedLabel(item);
+  return item.name.includes(item.style) ? item.name : `${item.name} · ${item.style}`;
+};
+---
+
+<section class="border-b border-line" aria-labelledby="next-classes-heading">
+  <div class="wrap flex flex-wrap items-baseline gap-x-8 py-3">
+    <h2 id="next-classes-heading" class="font-sans text-base font-semibold normal-case leading-normal tracking-normal">
+      Your next classes
+    </h2>
+    <ul class="flex flex-wrap gap-x-8 gap-y-1 wrap-anywhere max-md:order-last max-md:w-full max-md:flex-col md:flex-1" role="list">
+      {items.map((item) => (
+        <li class="min-w-0">
+          <strong class="font-semibold">{whenOf(item)}</strong> · {whatOf(item)}
+        </li>
+      ))}
+      {items.length === 0 && <li class="text-muted">No classes in the coming weeks.</li>}
+    </ul>
+    <a class="link ml-auto inline-flex min-h-11 items-center" href="/schedule/">Full schedule</a>
+  </div>
+</section>
