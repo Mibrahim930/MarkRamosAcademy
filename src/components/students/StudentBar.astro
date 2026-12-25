@@ -12,8 +12,14 @@ interface Props {
   current?: StudentPage | 'archive';
   /** A short line under the title, such as "Page 2". */
   note?: string;
+  /**
+   * Staff looking around are told that this is what students see. A page that
+   * shows staff something students cannot see yet says so itself and sets this
+   * to false.
+   */
+  asStudentsSee?: boolean;
 }
-const { title, student, current = 'home', note } = Astro.props;
+const { title, student, current = 'home', note, asStudentsSee = true } = Astro.props;
 ---
 
 <section class="on-hero bg-hero text-hero-ink">
@@ -27,7 +33,9 @@ const { title, student, current = 'home', note } = Astro.props;
 {
   !student && (
     <div class="border-b border-line bg-surface">
-      <p class="wrap py-3 font-semibold">You are signed in as staff. This is what students see.</p>
+      <p class="wrap py-3 font-semibold">
+        You are signed in as staff.{asStudentsSee && ' This is what students see.'}
+      </p>
     </div>
   )
 }

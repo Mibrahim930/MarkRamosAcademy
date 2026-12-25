@@ -15,11 +15,12 @@ import { isSaved, neighboursOf, postDateLabel, postFor, viewerFor, type Neighbou
 import { academyParts, formatDateLong } from '../../../server/time';
 import { site } from '../../../data/site';
 
-const lists: Record<PostKind, { href: string; label: string }> = {
-  move: { href: '/students/moves/', label: 'All moves' },
-  class: { href: '/students/videos/', label: 'All class videos' },
-  announcement: { href: '/students/announcements/', label: 'All announcements' },
-};
+// Each kind's full list, and the link in the row at the top that stays marked while one of its posts is open.
+const lists = {
+  move: { href: '/students/moves/', label: 'All moves', page: 'moves' },
+  class: { href: '/students/videos/', label: 'All class videos', page: 'videos' },
+  announcement: { href: '/students/announcements/', label: 'All announcements', page: 'announcements' },
+} as const satisfies Record<PostKind, { href: string; label: string; page: string }>;
 
 const id = Astro.params.id ?? '';
 if (!isUuid(id)) return Astro.rewrite('/404');
@@ -55,7 +56,12 @@ const besides = [
 
 <Base title={`${post?.title ?? 'Student area'} | Students | ${site.name}`} noindex hideMobileBar hideChat>
   <div class="pp-page">
-    <StudentBar title={post?.title ?? 'Student area'} student={student} current="archive" />
+    <StudentBar
+      title={post?.title ?? 'Student area'}
+      student={student}
+      current={list ? list.page : 'archive'}
+      asStudentsSee={!waiting}
+    />
     <section class="section section-snug">
       <div class="wrap">
         {!post && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
