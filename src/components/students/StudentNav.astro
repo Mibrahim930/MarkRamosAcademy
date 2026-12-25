@@ -268,8 +268,8 @@ const here = links.findIndex(({ page }) => page === current);
       tabs[next]?.focus({ preventScroll: true });
     });
     bar.addEventListener('focusin', (event) => {
-      // The bar is in view wherever the page is; Base.astro would scroll the page for it.
-      event.stopPropagation();
+      // While the bar follows the page it is in view already; Base.astro would scroll the page for it.
+      if (getComputedStyle(nav).position === 'sticky') event.stopPropagation();
       // Not for a tap, which gives focus too, between the press and the click.
       if ((event.target as Element).matches(':focus-visible')) settle();
     });
@@ -591,10 +591,10 @@ const here = links.findIndex(({ page }) => page === current);
     color: var(--sn-word);
     cursor: pointer;
     -webkit-user-drag: none;
-    /* The bar is always in view, but it stands where the page keeps clear
-       (scroll-padding, students.css 9), and the keyboard would scroll the page
-       up to it. For that sum the tab counts as lying below the bar. */
-    scroll-margin: -88px 0 88px;
+    /* A bar that follows the page is always in view, but it stands where the
+       page keeps clear (scroll-padding, students.css 9), and the keyboard would
+       scroll the page up to it. For that sum the tab counts as lying below it. */
+    scroll-margin: calc(-1 * var(--sn-below, 0px)) 0 var(--sn-below, 0px);
   }
   .sn-word { opacity: var(--sn-quiet); transition: opacity var(--dur), scale 200ms var(--ease-out); }
   /* The word the lens is on, or on its way to; without a script, the open page's. */
