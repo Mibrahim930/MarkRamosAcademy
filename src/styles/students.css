@@ -104,6 +104,13 @@
   font-size: var(--sa-t-body);
   line-height: 1.5;
 }
+/* The site's footer is far below what a student opens a page for: the browser
+   lays it out when it comes near, not before the page can be shown. The
+   heights are about the footer's own, so the page is as long as it was. */
+body > footer { content-visibility: auto; contain-intrinsic-height: auto 916px; }
+@media (width >= 40rem) { body > footer { contain-intrinsic-height: auto 611px; } }
+@media (width >= 48rem) { body > footer { contain-intrinsic-height: auto 482px; } }
+@media (width >= 64rem) { body > footer { contain-intrinsic-height: auto 400px; } }
 /* One page's content under the band. */
 .sa .sa-main { padding-block: var(--sa-page-top) var(--sa-8); }
 .sa .sa-section { margin-top: var(--sa-section); }
