@@ -186,6 +186,8 @@ alter table student_posts add column if not exists pin_until date;
 alter table student_posts add column if not exists updated_at timestamptz;
 -- One video belongs to one post: deleting a post deletes its video.
 create unique index if not exists student_posts_video_idx on student_posts (video_id) where video_id is not null;
+-- Staff no longer want this video, but the store has not deleted the file yet: never shown, tried again.
+alter table student_videos add column if not exists discarded_at timestamptz;
 
 
 

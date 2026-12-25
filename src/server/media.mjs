@@ -14,9 +14,9 @@
 //
 // Nothing here checks who is asking. The pages do that, and only then hand out
 // a signed address (src/pages/api/students/video/[id].ts).
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 /** How long an upload address works. A phone on a slow connection needs a while. */
@@ -360,7 +360,13 @@ async function receive(req, res, file, size) {
   if (Number(req.headers['content-length']) !== size) {
     return reply(res, 400, 'The file is not the size that was announced.');
   }
-  const partial = `${file}.part`;
+  // An address works for hours. Once its video has been accepted, the same
+  // address must not put another one in its place.
+  const taken = () => stat(file).then(() => true, () => false);
+  if (await taken()) return reply(res, 409, 'This video has already arrived.');
+  // A name of its own: a second try can start before the server has noticed
+  // that the first connection is dead, and the two must not write to one file.
+  const partial = `${file}.${randomUUID()}.part`;
   try {
     await mkdir(path.dirname(file), { recursive: true });
     await new Promise((resolve, reject) => {
@@ -376,6 +382,10 @@ async function receive(req, res, file, size) {
       out.on('finish', () => (received === size ? resolve(undefined) : reject(new Error('upload cut off'))));
       req.pipe(out);
     });
+    if (await taken()) {
+      await rm(partial, { force: true });
+      return reply(res, 409, 'This video has already arrived.');
+    }
     await rename(partial, file);
     reply(res, 200, 'Saved');
   } catch (err) {
@@ -426,15 +436,25 @@ export async function storedSize(key) {
   return null;
 }
 
-/** Deletes a stored video. A video that is already gone is not an error. */
+/**
+ * Deletes a stored video. A video that is already gone is not an error; a
+ * store that refuses, does not answer or is not set up (any more) is.
+ */
 export async function deleteStored(key) {
   const store = mediaStore();
   if (!KEY_PATTERN.test(key)) return;
   if (store.kind === 'disk') {
-    await rm(fileFor(store.dir, key), { force: true });
-    await rm(`${fileFor(store.dir, key)}.part`, { force: true });
+    const file = fileFor(store.dir, key);
+    await rm(file, { force: true });
+    // Pieces of uploads that were cut off by a restart.
+    const names = await readdir(path.dirname(file)).catch(() => []);
+    for (const name of names) {
+      if (name.startsWith(`${path.basename(file)}.`) && name.endsWith('.part')) await rm(path.join(path.dirname(file), name), { force: true });
+    }
   } else if (store.kind === 'bucket') {
     const res = await fetch(presign(store, 'DELETE', key, 60), { method: 'DELETE', signal: AbortSignal.timeout(15_000) });
     if (!res.ok && res.status !== 404) throw new Error(`The video store answered ${res.status}`);
+  } else {
+    throw new Error('Video storage is not set up');
   }
 }

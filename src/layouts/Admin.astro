@@ -78,6 +78,16 @@ const nav = [
     <main id="main" class="mx-auto max-w-4xl px-4 pb-16 pt-6">
       <slot />
     </main>
+    <script>
+      // On a phone the tabs are wider than the screen and open at the left:
+      // bring the current one into view. Only the bar moves, never the page.
+      const tab = document.querySelector<HTMLElement>('.admin-tab[aria-current="page"]');
+      const bar = tab?.closest('nav');
+      if (tab && bar) {
+        const offset = tab.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+        bar.scrollLeft += offset - (bar.clientWidth - tab.offsetWidth) / 2;
+      }
+    </script>
   </body>
 </html>
 

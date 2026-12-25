@@ -7,7 +7,7 @@ import { hasDb } from '../../../../server/db';
 import { fail, json, readText } from '../../../../server/http';
 import { config } from '../../../../server/config';
 import { allowUploadsFrom, maxVideoBytes, mediaEnabled } from '../../../../server/media.mjs';
-import { prepareVideo, VideoInput, VideoTooLargeError } from '../../../../server/studentPosts';
+import { prepareVideo, sentLabel, tooLargeMessage, VideoInput, VideoTooLargeError } from '../../../../server/studentPosts';
 
 export const POST: APIRoute = async ({ request, url }) => {
   if (!isSameOrigin(request, url)) return fail(403, 'Cross-site request refused');
@@ -26,11 +26,11 @@ export const POST: APIRoute = async ({ request, url }) => {
     // The bucket must know this site may upload to it (once per server start).
     await allowUploadsFrom([...new Set([url.origin, new URL(config.siteUrl).origin])]);
     const { id, uploadUrl } = await prepareVideo(parsed.data);
-    return json(200, { ok: true, id, uploadUrl, contentType: parsed.data.type });
+    // `sent` names the video on the page if staff take it off the form again.
+    return json(200, { ok: true, id, uploadUrl, contentType: parsed.data.type, sent: sentLabel(new Date()) });
   } catch (err) {
     if (err instanceof VideoTooLargeError) {
-      const limit = Math.round(maxVideoBytes() / (1024 * 1024));
-      return fail(413, `That video is too large. The limit is ${limit >= 1024 ? `${(limit / 1024).toFixed(limit % 1024 ? 1 : 0)} GB` : `${limit} MB`}.`);
+      return fail(413, tooLargeMessage(parsed.data.size, maxVideoBytes()));
     }
     console.error('[admin] could not prepare a video upload:', err);
     return fail(500, 'The upload could not be started. Try again in a moment.');

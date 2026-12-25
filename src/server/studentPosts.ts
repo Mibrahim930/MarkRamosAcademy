@@ -2,10 +2,13 @@
 // classes, and announcements. Staff write them on /admin/student-posts/.
 // A post may carry one uploaded video (src/server/media.mjs keeps the file).
 import { randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
 import { z } from 'zod';
-import { ensureSchema, sql } from './db';
-import { deleteStored, maxVideoBytes, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
-import { isIsoDate } from './time';
+import type { ClassSlot, Day } from '../data/schedule';
+import { POST_FUTURE_DAYS_MAX } from '../lib/studentText';
+import { ensureSchema, sql, withTimeout } from './db';
+import { deleteStored, maxVideoBytes, mediaEnabled, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
+import { academyParts, addDays, formatDateLong, isIsoDate } from './time';
 
 export const POST_KINDS = ['move', 'class', 'announcement'] as const;
 export type PostKind = (typeof POST_KINDS)[number];
@@ -19,6 +22,8 @@ export const KIND_LABELS: Record<PostKind, string> = {
 
 export const POST_TITLE_MAX = 100;
 export const POST_BODY_MAX = 2000;
+/** How many days ahead an announcement may be kept at the top of the student home. */
+export const PIN_DAYS_MAX = 60;
 /** The largest still picture kept with a video, in bytes. */
 export const POSTER_MAX_BYTES = 80 * 1024;
 
@@ -44,17 +49,124 @@ export interface StudentPost {
   updatedAt: Date | null;
 }
 
+/** Pasted text can carry null characters, which nobody sees and the database refuses. */
+export const cleanTitle = (text: string): string => text.replaceAll('\0', '').trim();
+
+/**
+ * Notes as they are stored. A form sends every line break as two characters
+ * (CR LF) while the browser counts it as one, so notes the page accepted
+ * would be too long here unless they are put back to one.
+ */
+export const cleanNotes = (text: string): string => cleanTitle(text.replace(/\r\n?/g, '\n'));
+
 /** The post form as staff fill it in. The messages are written for staff. */
 export const PostInput = z.object({
   kind: z.enum(POST_KINDS, { error: 'Choose what kind of post this is.' }),
   date: z.string().refine(isIsoDate, 'Choose a date.'),
   title: z
     .string()
+    .transform(cleanTitle)
+    .pipe(z.string().min(1, 'Enter a title.').max(POST_TITLE_MAX, `Keep the title to ${POST_TITLE_MAX} characters or fewer.`)),
+  body: z
+    .string()
+    .transform(cleanNotes)
+    .pipe(z.string().max(POST_BODY_MAX, `Keep the text to ${POST_BODY_MAX} characters or fewer.`)),
+  /** Only an announcement keeps it (see pinFor); '' for none. */
+  pinUntil: z
+    .string()
     .trim()
-    .min(1, 'Enter a title.')
-    .max(POST_TITLE_MAX, `Keep the title to ${POST_TITLE_MAX} characters or fewer.`),
-  body: z.string().trim().max(POST_BODY_MAX, `Keep the text to ${POST_BODY_MAX} characters or fewer.`),
+    .refine((value) => value === '' || isIsoDate(value), 'Choose a real date for the top of the student home, or leave it empty.')
+    .default(''),
 });
+export type PostFields = z.output<typeof PostInput>;
+
+/* ---------------------------------------------------------------
+   Rules about dates. All dates are academy-local 'YYYY-MM-DD' strings, which
+   compare as text; `today` is academyParts().date.
+---------------------------------------------------------------- */
+
+/** The same day in another year. Only ever compared as text, so February 29 needs no care. */
+const yearsFrom = (date: string, years: number) => `${String(Number(date.slice(0, 4)) + years).padStart(4, '0')}${date.slice(4)}`;
+
+/** 'Monday, January 4', with the year added when it is not this year. */
+export const formatPostDate = (date: string, today: string): string =>
+  formatDateLong(date) + (date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`);
+
+/** 'January 9', with the year added when it is not this year. */
+export const formatPostDay = (date: string, today: string): string => formatPostDate(date, today).replace(/^\w+, /, '');
+
+/**
+ * What is wrong with a post's date, in words for staff, or null. A date far
+ * ahead would keep a move first in the list for years. `kept` is the date the
+ * post already has: correcting the title of an old post must stay possible.
+ */
+export function postDateProblem(kind: PostKind, date: string, today: string, kept?: string): string | null {
+  if (kind === 'announcement') {
+    if (date > yearsFrom(today, 1)) return 'An announcement can be dated up to a year ahead. Check the year.';
+  } else {
+    const last = addDays(today, POST_FUTURE_DAYS_MAX);
+    if (date > last) {
+      const what = kind === 'move' ? 'A move' : 'A class video';
+      return `${what} can be dated up to ${POST_FUTURE_DAYS_MAX} days ahead. The last day you can choose is ${formatPostDate(last, today)}.`;
+    }
+  }
+  if (date < yearsFrom(today, -1) && date !== kept) return 'That date is more than a year ago. Check the year.';
+  return null;
+}
+
+/** What is wrong with the last day an announcement is to stay at the top, or null. '' means it is not kept there. */
+export function pinProblem(pinUntil: string, today: string): string | null {
+  if (pinUntil === '') return null;
+  if (pinUntil < today) return 'The last day at the top has already passed. Choose today or later, or leave it empty.';
+  const last = addDays(today, PIN_DAYS_MAX);
+  if (pinUntil > last) {
+    return `An announcement can stay at the top for up to ${PIN_DAYS_MAX} days. The last day you can choose is ${formatPostDate(last, today)}.`;
+  }
+  return null;
+}
+
+/**
+ * What saving an edited post does to its video. `change` is what staff chose
+ * on a post that showed a video, '' on a form that showed none; `videoId` is
+ * the video sent with the form, `current` the one on the post now, which may
+ * differ from what the form showed: another tab, or a first try that was
+ * saved and whose answer got lost.
+ */
+export function videoPlan(
+  change: string,
+  videoId: string,
+  current: string | null,
+): { video: string | null } | { problem: 'choose' | 'changed' } {
+  if (change === 'remove') return { video: null };
+  if (change === 'keep') return { video: current };
+  if (change === 'replace') return videoId ? { video: videoId } : { problem: 'choose' };
+  if (!videoId || videoId === current) return { video: current };
+  // Staff never saw the video that is there now, so they cannot have meant to replace it.
+  return current ? { problem: 'changed' } : { video: videoId };
+}
+
+/** The day to store: only an announcement is kept at the top. */
+const pinFor = (input: PostFields): string | null => (input.kind === 'announcement' && input.pinUntil ? input.pinUntil : null);
+
+/**
+ * Today's classes as titles for a class video: the class that finished most
+ * recently first (the one just filmed), then the rest in the order they start.
+ * Two classes with the same name are one title.
+ */
+export function classTitles(classes: readonly ClassSlot[], weekday: Day, time: string): string[] {
+  const todays = classes.filter((c) => c.day === weekday);
+  const finished = todays.filter((c) => c.end <= time).sort((a, b) => b.end.localeCompare(a.end));
+  const others = todays.filter((c) => c.end > time).sort((a, b) => a.start.localeCompare(b.start));
+  return [...new Set([...finished, ...others].map((c) => c.name))];
+}
+
+/** When a video was sent, for "Your video from ...": '7:42 pm', or with the weekday when that was not today. */
+export function sentLabel(sentAt: Date, now: Date = new Date()): string {
+  const sent = academyParts(sentAt);
+  const [hours, minutes] = sent.time.split(':');
+  const time = `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) >= 12 ? 'pm' : 'am'}`;
+  return sent.date === academyParts(now).date ? time : `${formatDateLong(sent.date).split(',')[0]}, ${time}`;
+}
 
 interface Row {
   id: string;
@@ -103,19 +215,136 @@ export async function listPosts(kinds: readonly PostKind[], limit: number, offse
   return { posts: rows.slice(0, limit).map(toPost), more: rows.length > limit };
 }
 
-export async function createPost(input: z.infer<typeof PostInput>, videoId: string | null): Promise<void> {
+/** One post, or null when it is not there (any more). */
+export async function getPost(id: string): Promise<StudentPost | null> {
   await ensureSchema();
-  await sql()`
-    insert into student_posts (kind, post_date, title, body, video_id)
-    values (${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId})`;
+  const [row] = await sql()<Row[]>`
+    select p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
+           to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
+           v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height
+    from student_posts p
+    left join student_videos v on v.id = p.video_id and v.status = 'ready'
+    where p.id = ${id}`;
+  return row ? toPost(row) : null;
 }
 
-/** Deletes a post and, with it, its video. */
+/** True when the post with this id is already exactly this: the same form, sent twice. */
+export async function isSamePost(id: string, input: PostFields, videoId: string | null): Promise<boolean> {
+  const post = await getPost(id);
+  return (
+    post !== null &&
+    post.kind === input.kind &&
+    post.date === input.date &&
+    post.title === input.title &&
+    post.body === input.body &&
+    post.pinUntil === pinFor(input) &&
+    (post.video?.id ?? null) === videoId
+  );
+}
+
+type VideoProblem = 'video-missing' | 'video-used';
+
+/**
+ * Claims a video for a post, inside the transaction that saves the post. The
+ * row is locked first and the posts are asked afterwards, so a discard or
+ * another post at the same moment waits and then sees the outcome.
+ */
+async function claimVideo(tx: postgres.TransactionSql, videoId: string, postId: string): Promise<VideoProblem | null> {
+  const [video] = await tx`
+    select 1 from student_videos where id = ${videoId} and status = 'ready' and discarded_at is null for update`;
+  if (!video) return 'video-missing';
+  const [post] = await tx`select 1 from student_posts where video_id = ${videoId} and id <> ${postId}`;
+  return post ? 'video-used' : null;
+}
+
+/**
+ * Saves a new post. The id comes with the form, so a form that arrives twice
+ * (a double tap, or a second try because the answer to the first was lost)
+ * finds its own post: 'exists'.
+ */
+export async function createPost(
+  input: PostFields,
+  videoId: string | null,
+  id: string = randomUUID(),
+): Promise<'saved' | 'exists' | VideoProblem> {
+  await ensureSchema();
+  return sql().begin(async (tx) => {
+    if (videoId) {
+      const problem = await claimVideo(tx, videoId, id);
+      if (problem) return problem;
+    }
+    const rows = await tx`
+      insert into student_posts (id, kind, post_date, title, body, video_id, pin_until)
+      values (${id}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)})
+      on conflict (id) do nothing
+      returning id`;
+    return rows.length > 0 ? 'saved' : 'exists';
+  });
+}
+
+/**
+ * Saves an edited post with `videoId` as its video (null for none). `seen` is
+ * the video the decision was based on: if the post has another one by now, it
+ * is left alone ('changed'). The old video is deleted only once the post is
+ * saved without it; 'video-left' says the post is saved but the store refused
+ * to delete the old file (pruneUnusedVideos tries again).
+ *
+ * Without `seen` the post is made exactly what the form says, and a video
+ * taken off is not deleted but offered again (waitingVideos): this is a form
+ * sent again after its first answer got lost, with corrections.
+ */
+export async function updatePost(
+  id: string,
+  input: PostFields,
+  videoId: string | null,
+  seen?: { video: string | null },
+): Promise<'saved' | 'video-left' | 'gone' | 'changed' | VideoProblem> {
+  await ensureSchema();
+  const result = await sql().begin(async (tx) => {
+    const [row] = await tx<{ video_id: string | null }[]>`select video_id from student_posts where id = ${id} for update`;
+    if (!row) return 'gone' as const;
+    if (seen && row.video_id !== seen.video && row.video_id !== videoId) return 'changed' as const;
+    if (videoId && videoId !== row.video_id) {
+      const problem = await claimVideo(tx, videoId, id);
+      if (problem) return problem;
+    }
+    await tx`
+      update student_posts
+      set kind = ${input.kind}, post_date = ${input.date}, title = ${input.title}, body = ${input.body},
+          pin_until = ${pinFor(input)}, video_id = ${videoId}, updated_at = now()
+      where id = ${id}`;
+    return row;
+  });
+  if (typeof result === 'string') return result;
+  if (!seen || !result.video_id || result.video_id === videoId) return 'saved';
+  return (await discardVideo(result.video_id)) === 'later' ? 'video-left' : 'saved';
+}
+
+/** The video store refused to delete a file, so nothing was deleted. */
+export class VideoNotDeletedError extends Error {}
+
+/**
+ * Deletes a post and, with it, its video. The stored file goes first: if the
+ * store refuses, the post stays, so the file is never left behind with
+ * nothing pointing to it (a parent may have asked for it to come down).
+ * Throws VideoNotDeletedError then. False when the post was already gone.
+ */
 export async function deletePost(id: string): Promise<boolean> {
   await ensureSchema();
-  const [row] = await sql()<{ video_id: string | null }[]>`delete from student_posts where id = ${id} returning video_id`;
+  const [row] = await sql()<{ video_id: string | null; storage_key: string | null }[]>`
+    select p.video_id, v.storage_key from student_posts p left join student_videos v on v.id = p.video_id
+    where p.id = ${id}`;
   if (!row) return false;
-  if (row.video_id) await deleteVideo(row.video_id);
+  if (row.storage_key && !(await removeFile(row.storage_key))) throw new VideoNotDeletedError();
+  await sql().begin(async (tx) => {
+    await tx`delete from student_posts where id = ${id}`;
+    if (row.video_id) {
+      await tx`
+        update student_videos v set discarded_at = now(), poster = null
+        where v.id = ${row.video_id} and not exists (select 1 from student_posts p where p.video_id = v.id)`;
+    }
+  });
+  if (row.video_id) await forgetOldRow(row.video_id);
   return true;
 }
 
@@ -134,6 +363,16 @@ export const VideoInput = z.object({
 
 export class VideoTooLargeError extends Error {}
 
+/** A file's size for staff: '412 MB', '2.4 GB', '2 GB'. */
+export function sizeLabel(bytes: number): string {
+  const mb = bytes / 1024 ** 2;
+  if (mb >= 1000) return `${(mb / 1024).toFixed(1).replace(/\.0$/, '')} GB`;
+  return `${Math.max(1, Math.round(mb))} MB`;
+}
+
+export const tooLargeMessage = (size: number, limit: number): string =>
+  `That video is too large: ${sizeLabel(size)}, and the limit is ${sizeLabel(limit)}. Trim it in Photos, then choose it again.`;
+
 /** Records a video that is about to be uploaded and returns where to send it. */
 export async function prepareVideo(input: { type: string; size: number }): Promise<{ id: string; uploadUrl: string }> {
   if (input.size > maxVideoBytes()) throw new VideoTooLargeError();
@@ -147,74 +386,164 @@ export async function prepareVideo(input: { type: string; size: number }): Promi
 }
 
 /**
+ * How far an upload got, so a browser that lost the connection sends the file
+ * again only when it has to: 'ready' (checked), 'arrived' (the whole file is
+ * in the store, not checked yet), 'waiting' (not there), 'gone' (forgotten).
+ */
+export async function uploadState(id: string): Promise<'ready' | 'arrived' | 'waiting' | 'gone'> {
+  await ensureSchema();
+  const [row] = await sql()<{ storage_key: string; size_bytes: string; status: string }[]>`
+    select storage_key, size_bytes, status from student_videos where id = ${id} and discarded_at is null`;
+  if (!row) return 'gone';
+  if (row.status === 'ready') return 'ready';
+  return (await storedSize(row.storage_key)) === Number(row.size_bytes) ? 'arrived' : 'waiting';
+}
+
+/**
  * Marks an uploaded video ready once the store holds exactly the announced
- * number of bytes. Returns false (and forgets the video) otherwise.
+ * number of bytes. Returns false (and forgets the video) otherwise. A video
+ * that is ready already is a yes: the browser asks again when our first
+ * answer was lost on the way.
  */
 export async function completeVideo(
   id: string,
   details: { poster: Buffer | null; width: number | null; height: number | null },
 ): Promise<boolean> {
   await ensureSchema();
-  const [row] = await sql()<{ storage_key: string; size_bytes: string }[]>`
-    select storage_key, size_bytes from student_videos where id = ${id} and status = 'pending'`;
+  const [row] = await sql()<{ storage_key: string; size_bytes: string; status: string }[]>`
+    select storage_key, size_bytes, status from student_videos where id = ${id} and discarded_at is null`;
   if (!row) return false;
-  const size = await storedSize(row.storage_key);
-  if (size === null || size !== Number(row.size_bytes)) {
-    await deleteVideo(id);
-    return false;
+  if (row.status !== 'ready') {
+    const size = await storedSize(row.storage_key);
+    if (size === null || size !== Number(row.size_bytes)) {
+      await discardVideo(id);
+      return false;
+    }
   }
-  await sql()`
+  // What is already known stays: a repeated or late call only fills gaps.
+  const done = await sql()`
     update student_videos
-    set status = 'ready', poster = ${details.poster}, width = ${details.width}, height = ${details.height}
-    where id = ${id}`;
-  return true;
+    set status = 'ready', poster = coalesce(poster, ${details.poster}),
+        width = coalesce(width, ${details.width}), height = coalesce(height, ${details.height})
+    where id = ${id} and discarded_at is null
+    returning id`;
+  return done.length > 0;
 }
 
-/** True when the id names a finished upload that no post uses yet. */
-export async function isUnusedReadyVideo(id: string): Promise<boolean> {
+/** A finished upload whose post was never saved, offered again on the posts page. */
+export interface WaitingVideo {
+  id: string;
+  sentAt: Date;
+  hasPoster: boolean;
+}
+
+/**
+ * Finished uploads no post uses, newest first. The page may have been closed
+ * after the file arrived and before the browser could say so: those are
+ * looked up in the store and finished here (without a still picture).
+ */
+export async function waitingVideos(): Promise<WaitingVideo[]> {
   await ensureSchema();
-  const rows = await sql()`
-    select 1 from student_videos v
-    where v.id = ${id} and v.status = 'ready' and not exists (select 1 from student_posts p where p.video_id = v.id)`;
-  return rows.length > 0;
+  const pending = await sql()<{ id: string }[]>`
+    select id from student_videos where status = 'pending' and discarded_at is null
+      and created_at > now() - interval '1 day'
+    order by created_at desc limit 3`;
+  const none = { poster: null, width: null, height: null };
+  // Best effort, and only for a moment: a slow store must not hold up the page.
+  await withTimeout(
+    Promise.all(pending.map(async ({ id }) => ((await uploadState(id)) === 'arrived' ? completeVideo(id, none) : false))),
+    3000,
+    'looking for arrived videos',
+  ).catch((err) => console.warn('[students] could not look for arrived videos:', err instanceof Error ? err.message : err));
+  const rows = await sql()<{ id: string; created_at: Date; has_poster: boolean }[]>`
+    select v.id, v.created_at, (v.poster is not null) as has_poster from student_videos v
+    where v.status = 'ready' and v.discarded_at is null and v.created_at > now() - interval '1 day'
+      and not exists (select 1 from student_posts p where p.video_id = v.id)
+    order by v.created_at desc`;
+  return rows.map((row) => ({ id: row.id, sentAt: row.created_at, hasPoster: row.has_poster }));
 }
 
 /** Where a ready video is stored, or null. */
 export async function videoKey(id: string): Promise<string | null> {
   await ensureSchema();
   const [row] = await sql()<{ storage_key: string }[]>`
-    select storage_key from student_videos where id = ${id} and status = 'ready'`;
+    select storage_key from student_videos where id = ${id} and status = 'ready' and discarded_at is null`;
   return row?.storage_key ?? null;
 }
 
 export async function videoPoster(id: string): Promise<Buffer | null> {
   await ensureSchema();
   const [row] = await sql()<{ poster: Buffer | null }[]>`
-    select poster from student_videos where id = ${id} and status = 'ready'`;
+    select poster from student_videos where id = ${id} and status = 'ready' and discarded_at is null`;
   return row?.poster ?? null;
 }
 
-async function deleteVideo(id: string): Promise<void> {
-  const [row] = await sql()<{ storage_key: string }[]>`delete from student_videos where id = ${id} returning storage_key`;
-  if (!row) return;
-  // The row is gone either way; a file left behind costs a little storage, not a broken page.
-  await deleteStored(row.storage_key).catch((err) =>
-    console.error('[students] could not delete a stored video:', err instanceof Error ? err.message : err),
-  );
+/** Said when staff discard a video that somebody has posted meanwhile. */
+export const VIDEO_IN_USE = 'That video is on a post, so it was not discarded. To take it down, edit or delete the post.';
+
+/** Deletes a stored file. False when the store refused. With no store set up there is no file to delete. */
+async function removeFile(key: string): Promise<boolean> {
+  if (!mediaEnabled()) return true;
+  try {
+    await deleteStored(key);
+    return true;
+  } catch (err) {
+    console.error('[students] could not delete a stored video:', err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/**
+ * Deletes the row of a discarded video whose file is gone, but not within a
+ * day of the upload's start. An upload address works for hours
+ * (UPLOAD_TTL_SECONDS), a slow upload begun just before it ends takes hours
+ * more, and a store may finish saving a file after the browser gave up on it.
+ * Without the row, a file that lands late would stay for ever with no record
+ * of it; with it, pruneUnusedVideos deletes the file once more.
+ */
+async function forgetOldRow(id: string): Promise<void> {
+  await sql()`
+    delete from student_videos
+    where id = ${id} and discarded_at is not null and created_at < now() - interval '1 day'`;
+}
+
+/**
+ * Takes a video that no post uses out of use, and deletes its file. It is
+ * marked first, so it is not offered, posted or played again whatever the
+ * store answers. 'later': the store refused, and pruneUnusedVideos tries
+ * again. 'in-use': it is on a post, so nothing was done.
+ */
+export async function discardVideo(id: string): Promise<'deleted' | 'later' | 'in-use'> {
+  await ensureSchema();
+  const found = await sql().begin(async (tx) => {
+    // Lock first, ask second: a post being saved with this video is waited for (claimVideo).
+    const [video] = await tx<{ storage_key: string }[]>`select storage_key from student_videos where id = ${id} for update`;
+    if (!video) return 'deleted' as const;
+    const [post] = await tx`select 1 from student_posts where video_id = ${id}`;
+    if (post) return 'in-use' as const;
+    await tx`update student_videos set discarded_at = coalesce(discarded_at, now()), poster = null where id = ${id}`;
+    return video;
+  });
+  if (typeof found === 'string') return found;
+  if (!(await removeFile(found.storage_key))) return 'later';
+  await forgetOldRow(id);
+  return 'deleted';
 }
 
 /**
  * Forgets uploads that were started and never used: an upload that was
- * abandoned, or one that finished but whose post was never saved. Run when
- * staff open the posts page.
+ * abandoned, or one that finished but whose post was never saved within a
+ * day. Also deletes the files of discarded videos again: the store may have
+ * refused before, or the file may have landed after it was deleted (see
+ * forgetOldRow). Run when staff open the posts page.
  */
 export async function pruneUnusedVideos(): Promise<void> {
   await ensureSchema();
   const rows = await sql()<{ id: string }[]>`
     select v.id from student_videos v
-    where v.created_at < now() - interval '1 day'
+    where (v.created_at < now() - interval '1 day' or v.discarded_at is not null)
       and not exists (select 1 from student_posts p where p.video_id = v.id)`;
-  for (const row of rows) await deleteVideo(row.id);
+  for (const row of rows) await discardVideo(row.id);
 }
 
 /**
