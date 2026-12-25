@@ -110,12 +110,16 @@ that large browser text does not blow the bar up.
     Tabs 8rem wide.
   - **On a phone** (under 768px) it is fixed at the foot of the screen, 12px clear of it and of the browser's own bar, and
     as wide as the cards, with five tabs and with three (a visitor on the preview): a shorter capsule would leave the ends of
-    the lines behind it sticking out. Tabs are never wider than 8rem, so on a small tablet it stands in the middle. It is light, and turns dark when the site's black footer comes up behind it. There the clear glass is
-    smoked, because of the red button and the white logo in the footer. Without a script it stays light: 5.9:1 over the footer.
+    the lines behind it sticking out. From 640px a tab is never wider than 8rem, and the bar stands in the middle.
+  - **There it has two states and no scale between them**: light, and dark over the site's black footer (`data-dark`). An
+    observer on the footer tells it, never a scroll listener. While the footer's edge is behind the bar the glass is closed
+    (`data-edge`, `.is-solid`: the colour the light glass has over the page anyway), so it cannot come to rest half black and
+    half white. It turns once there is nothing but black behind it and 24px above. The dark glass is smoked, because of the
+    red button and the white logo in the footer. Without a script it stays light: 5.9:1 over the footer.
   - **Without the height for that** (under 416px: a phone held sideways, a page zoomed in far) it stays in the band and
     scrolls away with it. Narrower than 244px, where five tabs in a row would be under 44px, they stand in rows of three.
-  - The query for the phone's bar is the same in `students.css` 9, `StudentNav.astro` and `StudentBar.astro`. The script asks
-    the page (`position: fixed`), so it needs no copy.
+  - The query for the phone's bar is the same in `students.css` 9, `StudentNav.astro` (style and script) and
+    `StudentBar.astro`. It says `screen`: paper is narrower than 768px too.
 - Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
   Plain links with the view in the address (`?show=notes`, `?show=competition`); the first view has the plain address. On
   a phone the full width, one half each. The library's switch comes first, then the search and its lists, 12px apart. From
@@ -154,20 +158,37 @@ that large browser text does not blow the bar up.
 ## 9. Motion
 - Hover and press colours `--dur` 160 ms; card shadow and anything that appears 200 ms (`--sa-dur`); `--ease-out`.
   Only opacity, transform, translate, scale and colours. Something that appears: opacity 0 to 1 with 4px of rise.
+- **On a touch screen a rule holds that keeps all of it smooth: what moves, moves by `transform`, `translate`, `scale` and
+  `opacity` alone.** Those a phone runs by itself, also while the page is busy (Safari runs them outside the page's own
+  thread, and at the screen's full rate). Three things quietly take that away: a width or a height animated on the
+  same element, `linear()` or `steps()`, and before Safari 27.3 an easing that swings past its end (`cubic-bezier` with a
+  value above 1). A swing is written as keyframes instead (`tabLens.ts`). And nothing listens while the page scrolls;
+  what needs to know is told by an `IntersectionObserver`, or listens only while it waits for one thing.
+- **No `:has()` for a state that changes under a finger** (pressed, lit, focused): the browser looks the whole page over for
+  it, every link and button. The script sets an attribute on the bar.
 - **The lens** is the one thing that moves for its own sake. It leans a little towards the tab under the mouse, gives when
   pressed, rises out of the bar under a finger that slides along it, and travels to the tab that was chosen on two springs,
-  one for each edge (`src/lib/tabLens.ts`): one tab in 0.15 s, four in 0.2 s. It really changes width and height, it is not
-  scaled, so its ends stay round. Letting go on a tab opens it; moving it and putting it back opens nothing.
-- Between student pages the browser cross-fades (180 ms). The tab bar takes no part in the fade: the next page carries on
-  with the same trip of the lens, with or without view transitions. On a computer the bar glides back to its place in the band
-  while its glass clears; on a phone it does not move (`students.css` 9). Give nothing else a `view-transition-name`.
+  one for each edge (`src/lib/tabLens.ts`): one tab in 0.15 s, four in 0.2 s. With a mouse it really changes width and height,
+  so its ends stay round however long it grows (`pose`). On a touch screen the same trip is one capsule moved and stretched by
+  a seventh at most (`glide`): more, and its ends would show it. Under a finger it is where the finger is, in the same frame.
+  Letting go on a tab opens it; moving it and putting it back opens nothing. A tap opens the page as the finger lifts, by
+  script: an iPhone gives the click itself only 32 ms later at the least.
+- Between student pages a computer cross-fades (180 ms). A phone does not: there the fade cost 65 ms before the next page was
+  seen at all and 180 ms until it was whole, and a phone's own tabs do not fade either. The tab bar takes no part in the fade:
+  the next page carries on with the same trip of the lens, with or without view transitions. On a computer the bar glides back
+  to its place in the band while its glass clears; on a phone it does not move (`students.css` 9). Give nothing else a `view-transition-name`.
 - On a computer the bar stays under the site's header while the page scrolls, except where the room is worth more: beside a
   sticky video in a short window. On a phone it stays where it is while the page scrolls (it takes no more of the screen than
-  it did under the header) and slides out below for two things: typing in a field, and a video that is playing on the screen.
-  It is back half a second after the video stops. Under a tall video a press of a study control while the video stands still
-  moves it aside too, until the page is scrolled: the line that answers is just where the bar floats. The Tab key always brings it back.
-- Nothing ends up under it: an anchor or a focused control lands clear of it (`scroll-padding` on `html`), and the footer has
-  room for it under its last links.
+  it did under the header) and slides out below for two things (`data-away`):
+  - an on-screen keyboard that is really up. A field with the focus is not enough: that is so with a hardware keyboard, in a
+    narrow window and after a wrong password too. The keyboard shows in the visual viewport, which it makes shorter;
+  - a video that has been started and is on the screen, playing or paused. Pausing and then marking a part is what the study
+    controls are for, and they stand where the bar would be. The line that answers a press there, or "Save notes", keeps it
+    away too when it stands behind it.
+  It is back when the page is scrolled on, when the video has ended or gone out of sight, or the keyboard has gone: but never
+  while a finger is down, nor within a second of one. The Tab key always brings it back.
+- Nothing ends up under it: an anchor or a focused control lands clear of it (`scroll-padding` on `html`; a card as a whole,
+  by the bar's script), and the footer has room for it under its last links.
 - Hover styles only inside `@media (hover: hover)`. With `prefers-reduced-motion: reduce` nothing moves; the global rule
   does not reach `::before` and `::after`, so switch those off yourself.
 
