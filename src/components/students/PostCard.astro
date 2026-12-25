@@ -6,7 +6,7 @@
 // one white surface on a phone, cards with the picture on top from 40rem; add
 // .is-list for rows at every width. The look is in src/styles/students.css.
 import PostThumb from './PostThumb.astro';
-import type { StudentPost } from '../../server/studentPosts';
+import { KIND_LABELS, type StudentPost } from '../../server/studentPosts';
 import { positionLabel, programLabel } from '../../lib/library';
 import { firstLines, shortDate } from '../../lib/studentCards';
 
@@ -20,10 +20,18 @@ interface Props {
   brief?: boolean;
   /** The student's own notes under the post: shown in place of the coach's. */
   note?: string;
+  /** Say that a post is a competition video. Not needed in a list of nothing else. */
+  sayKind?: boolean;
 }
-const { post, today, headingLevel: Heading = 'h3', brief = false, note } = Astro.props;
+const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true } = Astro.props;
 // "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
-const facts = [shortDate(post.date, today), positionLabel(post.position), programLabel(post.program)].filter(Boolean);
+// A match among moves says what it is: "Today · Competition video · No-Gi".
+const facts = [
+  shortDate(post.date, today),
+  sayKind && post.kind === 'competition' && KIND_LABELS.competition,
+  positionLabel(post.position),
+  programLabel(post.program),
+].filter(Boolean);
 ---
 
 <article class:list={['sa-card', !post.video && 'is-text']}>

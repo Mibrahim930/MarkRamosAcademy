@@ -2,8 +2,8 @@
 // they saved and the notes they wrote under posts.
 //
 // Two rules hold everywhere here. A student is only ever given what
-// visibleToStudents() allows: a move or class video dated ahead stays hidden
-// until its day, its page and its files alike. And a student only ever reads
+// visibleToStudents() allows: a move or a video dated ahead stays hidden until
+// its day, its page and its files alike. And a student only ever reads
 // or changes their own saves and notes: the student's id is always the
 // signed-in one (Astro.locals.student), never anything the request says.
 import type { AstroCookies } from 'astro';
@@ -11,8 +11,8 @@ import { fullDate } from '../lib/studentCards';
 import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
-import { visibleSql } from './studentFeed';
-import { postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import { feedSql, visibleSql } from './studentFeed';
+import { postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
 /** Who is looking. Staff see every post; students only those whose day has come. */
@@ -48,24 +48,25 @@ export interface Neighbour {
 
 /**
  * The posts either side of this one that the viewer may see, in the order the
- * lists use: the next announcement for an announcement, the next post in the
- * library (a move of the day or a class video) for either of those.
+ * lists use and from the same list: the announcements, or the post's own
+ * section of the library.
  */
 export async function neighboursOf(
   viewer: Viewer,
-  id: string,
+  { id, kind }: Pick<StudentPost, 'id' | 'kind'>,
   today: string,
 ): Promise<{ newer: Neighbour | null; older: Neighbour | null }> {
   await ensureSchema();
+  const sameList = () => feedSql(sectionOf(kind) ?? 'announcement');
   // Compared in the database: its times are finer than a JavaScript Date.
   const [[newer], [older]] = await Promise.all([
     sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and (p.kind = 'announcement') = (here.kind = 'announcement')
-      where (p.post_date, p.created_at, p.id) > (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
+      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id}
+      where ${sameList()} and (p.post_date, p.created_at, p.id) > (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
       order by p.post_date, p.created_at, p.id limit 1`,
     sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and (p.kind = 'announcement') = (here.kind = 'announcement')
-      where (p.post_date, p.created_at, p.id) < (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
+      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id}
+      where ${sameList()} and (p.post_date, p.created_at, p.id) < (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
       order by p.post_date desc, p.created_at desc, p.id desc limit 1`,
   ]);
   return { newer: newer ?? null, older: older ?? null };

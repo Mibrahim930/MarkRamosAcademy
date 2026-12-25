@@ -3,8 +3,8 @@
 // student's page makes for a list or a count is here, so that the rule for
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
-import { labelMatches } from '../lib/library';
-import { LIBRARY_KINDS, postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import { labelMatches, type LibrarySection } from '../lib/library';
+import { POST_KINDS, postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { academyParts } from './time';
 
 /** Who is reading, and when. */
@@ -66,7 +66,7 @@ const newSql = (reader: Reader) =>
 /**
  * Every word of the search must be in the title or the notes, or in the name
  * of the post's position or program: "takedown" finds what is filed under
- * Takedowns, whatever its title.
+ * Takedowns, whatever its title. "Competition" finds every competition video.
  */
 const matchSql = (search: string) => {
   const words = search.split(' ').filter(Boolean);
@@ -74,21 +74,27 @@ const matchSql = (search: string) => {
   return patterns.reduce((all, pattern, i) => {
     const labelled = labelMatches(words[i]);
     return sql()`${all} and ((p.title || ' ' || p.body) ilike ${pattern}
-      or p.position = any(${labelled.positions}::text[]) or p.program = any(${labelled.programs}::text[]))`;
+      or p.position = any(${labelled.positions}::text[]) or p.program = any(${labelled.programs}::text[])
+      or p.kind = any(${labelled.kinds}::text[]))`;
   }, sql()`true`);
 };
 
-/** One kind of post, or the library: the moves of the day and the class videos together. */
-export type Feed = PostKind | 'library';
+/** One kind of post, one section of the library (src/lib/library.ts), or the whole library. */
+export type Feed = PostKind | LibrarySection | 'library';
 
-/** Which posts of a feed to list or count: a search, and the library's two filters (src/lib/library.ts). */
+/** Which posts of a feed to list or count: a search, and the library's filters (src/lib/library.ts). */
 export interface FeedFilter {
   search?: string;
   position?: string;
   program?: string;
 }
 
-const feedSql = (feed: Feed) => (feed === 'library' ? sql()`p.kind in ${sql()([...LIBRARY_KINDS])}` : sql()`p.kind = ${feed}`);
+/** The kinds of post a feed lists. */
+export const kindsIn = (feed: Feed): PostKind[] =>
+  POST_KINDS.filter((kind) => kind === feed || sectionOf(kind) === feed || (feed === 'library' && sectionOf(kind) !== null));
+
+/** The posts of a feed, as a condition on a post `p`. */
+export const feedSql = (feed: Feed) => sql()`p.kind in ${sql()(kindsIn(feed))}`;
 
 const filterSql = ({ search = '', position = '', program = '' }: FeedFilter) => sql()`
   ${matchSql(search)}

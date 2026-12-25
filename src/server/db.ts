@@ -154,7 +154,8 @@ create table if not exists student_videos (
   poster bytea
 );
 
--- What staff post to the student area on /admin/student-posts/.
+-- What staff post to the student area on /admin/student-posts/. The kinds it
+-- may hold are in the "[posts]" block below.
 create table if not exists student_posts (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -201,10 +202,19 @@ where p.video_id is not null and exists (
 create unique index if not exists student_posts_video_idx on student_posts (video_id) where video_id is not null;
 -- Staff no longer want this video, but the store has not deleted the file yet: never shown, tried again.
 alter table student_videos add column if not exists discarded_at timestamptz;
--- How a move or class video is sorted in the library (src/lib/library.ts): what
+-- How a move or a video is sorted in the library (src/lib/library.ts): what
 -- it teaches and who it is for. Null for none, and on every announcement.
 alter table student_posts add column if not exists position text;
 alter table student_posts add column if not exists program text;
+-- The kinds of post (POST_KINDS). The table is created with the first three
+-- only, so the list is put in place here, on every start: a new kind is added
+-- to this one. "not valid": the rows that are there are not looked at, so this
+-- can never fail on them (a later version may have stored a kind this one does
+-- not know). Whatever is written from now on is checked as usual. Everything
+-- here is sent as one transaction, so the table is never without a check.
+alter table student_posts drop constraint if exists student_posts_kind_check;
+alter table student_posts add constraint student_posts_kind_check
+  check (kind in ('move','class','competition','announcement')) not valid;
 
 
 
