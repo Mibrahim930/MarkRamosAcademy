@@ -2,7 +2,8 @@
 // The top of every signed-in student page: a dark band with where you are, the
 // way out and, at its foot, the glass tab bar. In the markup the bar comes
 // after the band, not in it, so that it can stay in view while the whole page
-// scrolls (StudentNav.astro); the band keeps the room for it.
+// scrolls (StudentNav.astro); the band keeps the room for it. On a phone the
+// bar floats at the foot of the screen instead, and the band is that much lower.
 import Belt from './Belt.astro';
 import StudentNav, { type StudentPage } from './StudentNav.astro';
 import { isAdminSession } from '../../server/auth';
@@ -100,6 +101,14 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
   }
   .sb-main :global(.sb-belt) { width: 9rem; margin-left: auto; }
   .sb-note { font-size: var(--sa-t-small); line-height: 1.35; }
+  /* The bar is at the foot of the screen (students.css 9): no room for it here. */
+  @media (width >= 244px) and (width < 48rem) and (height >= 26rem) {
+    .sb { padding-bottom: var(--sa-bar-foot); }
+  }
+  /* Or straight under the band, on a page zoomed in very far. */
+  @media (width < 244px) {
+    .sb { padding-bottom: 0.625rem; }
+  }
   /* On a phone the belt has the place beside the title. */
   .sb-note.is-under { flex-basis: 100%; }
   /* A full finger high; what shows is a small quiet pill. */
