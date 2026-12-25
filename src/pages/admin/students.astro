@@ -669,6 +669,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   .student.is-changed .row-message { border-left: 0; padding: 0; }
   .row-message.is-error { border-color: var(--brand); }
 
+  /* The name for screen readers inside a button takes no room, and no gap either. */
+  .student .btn { gap: 0; }
+
   /* The two buttons share a line. What "More" opens is as wide as the row and
      pushes the next one down, so the opener takes the full width and "Send
      set-up link" stands on its line. On a wide screen both move up beside the
@@ -784,6 +787,8 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
     }
     box.querySelector('[data-close]')!.addEventListener('click', close);
     panel.replaceChildren(box);
+    // Tall enough to show the whole message, the address at its end included.
+    text.style.height = `${text.scrollHeight + 4}px`;
     (share.hidden ? copy : share).focus();
 
     const line = row.querySelector<HTMLElement>('[data-status]');
