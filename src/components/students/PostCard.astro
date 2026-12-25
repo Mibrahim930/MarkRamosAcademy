@@ -1,0 +1,25 @@
+---
+// One post in the student area, as a card: the video (if any), its date,
+// title and the coach's notes.
+import PostVideo from './PostVideo.astro';
+import type { StudentPost } from '../../server/studentPosts';
+import { formatDateLong } from '../../server/time';
+
+interface Props {
+  post: StudentPost;
+  /** The academy's date today ('YYYY-MM-DD'), to say "Today". */
+  today: string;
+  headingLevel?: 'h2' | 'h3';
+}
+const { post, today, headingLevel: Heading = 'h3' } = Astro.props;
+const when = post.date === today ? `Today · ${formatDateLong(post.date)}` : formatDateLong(post.date);
+---
+
+<article class="card flex h-full flex-col">
+  {post.video && <PostVideo video={post.video} label={`Video: ${post.title}`} fit="card" />}
+  <div class="flex flex-1 flex-col p-(--card-p)">
+    <p class="text-sm font-semibold uppercase tracking-widest text-muted">{when}</p>
+    <Heading class="mt-1 text-h3">{post.title}</Heading>
+    {post.body && <p class="mt-2 whitespace-pre-line text-muted">{post.body}</p>}
+  </div>
+</article>

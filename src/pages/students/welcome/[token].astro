@@ -1,0 +1,129 @@
+---
+// The one-time set-up link staff give a student (/admin/students/). The
+// student chooses a password here; the link then stops working. A forgotten
+// password is replaced the same way, with a fresh link.
+import Base from '../../../layouts/Base.astro';
+import { isHttps, isSameOrigin } from '../../../server/auth';
+import {
+  completeSetup,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  passwordProblem,
+  startStudentSession,
+  studentForSetupToken,
+  studentsEnabled,
+  type Student,
+} from '../../../server/students';
+import { site } from '../../../data/site';
+
+const token = Astro.params.token ?? '';
+let student: Student | null = null;
+let error: string | null = null;
+let failed = false;
+
+if (studentsEnabled()) {
+  try {
+    student = await studentForSetupToken(token);
+    if (student && Astro.request.method === 'POST') {
+      if (!isSameOrigin(Astro.request, Astro.url)) {
+        Astro.response.status = 403;
+        error = 'This form must be sent from this page. Reload the page and try again.';
+      } else {
+        const form = await Astro.request.formData().catch(() => null);
+        const password = String(form?.get('password') ?? '');
+        const again = String(form?.get('again') ?? '');
+        error = passwordProblem(password, again);
+        if (error) {
+          Astro.response.status = 400;
+        } else {
+          const signedIn = await completeSetup(token, password);
+          if (signedIn) {
+            startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
+            return Astro.redirect('/students/?welcome', 303);
+          }
+          student = null; // used or expired between the two requests
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[students] set-up link failed:', err);
+    failed = true;
+    Astro.response.status = 503;
+  }
+}
+if (!student && !failed) Astro.response.status = 404;
+// Never send the address of this page (it holds the token) to another site.
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+---
+
+<Base title={`Set your password | ${site.name}`} noindex hideMobileBar hideChat>
+  <section class="section">
+    <div class="wrap">
+      <div class="mx-auto max-w-md">
+        <p class="eyebrow text-muted">Students</p>
+        {
+          student ? (
+            <>
+              <h1 class="mt-2 text-h2">Welcome, {student.name.split(' ')[0]}</h1>
+              <p class="mt-3 text-muted">
+                Choose a password for the student area. You will sign in with <strong class="text-ink">{student.email}</strong> and
+                this password.
+              </p>
+              {error && (
+                <p id="setup-error" class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold" role="alert">
+                  {error}
+                </p>
+              )}
+              <form method="post" class="mt-6 space-y-5">
+                {/* Lets a password manager save the email with the new password. */}
+                <input type="email" name="email" value={student.email} autocomplete="username" readonly hidden />
+                <div class="field">
+                  <label for="password">New password</label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    required
+                    minlength={PASSWORD_MIN}
+                    maxlength={PASSWORD_MAX}
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? 'setup-error password-help' : 'password-help'}
+                  />
+                  <p id="password-help" class="mt-1 text-sm text-muted">At least {PASSWORD_MIN} characters.</p>
+                </div>
+                <div class="field">
+                  <label for="again">Type it again</label>
+                  <input
+                    id="again"
+                    name="again"
+                    type="password"
+                    autocomplete="new-password"
+                    required
+                    minlength={PASSWORD_MIN}
+                    maxlength={PASSWORD_MAX}
+                  />
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Save password and sign in</button>
+              </form>
+            </>
+          ) : failed ? (
+            <>
+              <h1 class="mt-2 text-h2">Try again in a minute</h1>
+              <p class="mt-3 text-muted">This page is not working right now. Your link is still good: open it again shortly.</p>
+            </>
+          ) : (
+            <>
+              <h1 class="mt-2 text-h2">This link no longer works</h1>
+              <p class="mt-3 text-muted">
+                A set-up link works once and for 7 days. Ask a coach at the academy for a new one, or sign in if you
+                already chose a password.
+              </p>
+              <a href="/students/login/" class="btn btn-primary mt-6">Student sign in</a>
+            </>
+          )
+        }
+      </div>
+    </div>
+  </section>
+</Base>

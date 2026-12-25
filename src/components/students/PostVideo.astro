@@ -1,0 +1,72 @@
+---
+// A student-area video: the browser asks /api/students/video/<id>, which
+// checks the sign-in and sends it on to the video store. Nothing is fetched
+// until the student presses play when there is a still picture to show;
+// without one the browser reads just enough to show the first frame.
+import type { PostVideo } from '../../server/studentPosts';
+
+interface Props {
+  video: PostVideo;
+  /** Said to screen readers: what the video shows. */
+  label: string;
+  /**
+   * 'card': a 16:9 box whatever the video's shape, so a row of cards lines
+   * up (a tall phone video sits in the middle with black either side).
+   * 'natural' (default): the video's own shape, up to most of the screen.
+   */
+  fit?: 'natural' | 'card';
+  class?: string;
+}
+const { video, label, fit = 'natural', class: className } = Astro.props;
+const ratio = video.width && video.height ? `${video.width} / ${video.height}` : '16 / 9';
+const src = `/api/students/video/${video.id}`;
+---
+
+<div class:list={['sv-box', fit === 'card' && 'sv-card', className]}>
+  <video
+    class="sv-video"
+    controls
+    playsinline
+    preload={video.hasPoster ? 'none' : 'metadata'}
+    poster={video.hasPoster ? `/api/students/poster/${video.id}` : undefined}
+    src={video.hasPoster ? src : `${src}#t=0.1`}
+    style={fit === 'card' ? undefined : `aspect-ratio: ${ratio}`}
+    aria-label={label}
+    data-student-video></video>
+</div>
+
+<style>
+  .sv-box {
+    display: flex;
+    justify-content: center;
+    background: #000;
+  }
+  /* A phone video is often taller than it is wide: it never grows past most
+     of the screen, and the box's black fills the sides. */
+  .sv-video {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: min(78svh, 46rem);
+    background: #000;
+  }
+  /* Out of the flow, so a tall video cannot stretch the box past 16:9. */
+  .sv-card {
+    position: relative;
+    aspect-ratio: 16 / 9;
+  }
+  .sv-card .sv-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+  }
+  /* On its own (not the top of a card) the box takes the site's rounded corners. */
+  :global(html[data-round]) .sv-box:not(.sv-card) {
+    border-radius: var(--r-card);
+    overflow: hidden;
+  }
+</style>

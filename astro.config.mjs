@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import tailwindcss from '@tailwindcss/vite';
+import { handleLocalMedia } from './src/server/media.mjs';
 import { MAX_REQUEST_BODY_BYTES } from './src/server/policy.mjs';
 
 // Pages render on the server so staff edits (schedule, announcement) appear
@@ -55,5 +56,20 @@ export default defineConfig({
     '/challenge-page/[...rest]': '/programs/',
     '/account/[...rest]': '/',
   },
+  integrations: [
+    {
+      // `astro dev` only: the student area's videos kept in a folder
+      // (VIDEO_DIR). In production server.mjs serves the same addresses.
+      name: 'mra-local-media',
+      hooks: {
+        'astro:server:setup': ({ server }) => {
+          server.middlewares.use((req, res, next) => {
+            if (!(req.url ?? '').startsWith('/media/')) return next();
+            handleLocalMedia(req, res).catch(next);
+          });
+        },
+      },
+    },
+  ],
   vite: { plugins: [tailwindcss()] },
 });

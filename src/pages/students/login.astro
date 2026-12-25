@@ -1,0 +1,152 @@
+---
+// Student sign-in: the student's own email address and password. Accounts are
+// made by staff (/admin/students/); there is no sign-up here.
+import Base from '../../layouts/Base.astro';
+import {
+  clearLoginFailures,
+  isAdminSession,
+  isHttps,
+  isSameOrigin,
+  loginLockedMinutes,
+  recordLoginFailure,
+} from '../../server/auth';
+import { clientIp } from '../../server/ratelimit';
+import { currentStudent, signIn, startStudentSession, studentsEnabled } from '../../server/students';
+import { site } from '../../data/site';
+
+const enabled = studentsEnabled();
+if (enabled && Astro.request.method === 'GET' && (await currentStudent(Astro.cookies).catch(() => null))) {
+  return Astro.redirect('/students/');
+}
+
+let error: string | null = null;
+let badDetails = false;
+let email = '';
+const signedOut = Astro.url.searchParams.has('signed-out');
+const passwordSet = Astro.url.searchParams.has('password-changed');
+
+if (Astro.request.method === 'POST') {
+  if (!enabled) {
+    Astro.response.status = 503;
+  } else if (!isSameOrigin(Astro.request, Astro.url)) {
+    Astro.response.status = 403;
+    error = 'This form must be sent from the sign-in page. Reload the page and try again.';
+  } else {
+    const form = await Astro.request.formData().catch(() => null);
+    const emailField = form?.get('email');
+    const password = form?.get('password');
+    email = typeof emailField === 'string' ? emailField.trim().slice(0, 200) : '';
+    // Counted per visitor and per account, so neither one address nor one
+    // account can be guessed at without limit.
+    const keys = [`student:${clientIp(Astro.request, () => Astro.clientAddress)}`, `student-email:${email.toLowerCase()}`];
+    const locked = Math.max(...keys.map((key) => loginLockedMinutes(key)));
+    if (locked) {
+      Astro.response.status = 429;
+      Astro.response.headers.set('Retry-After', String(locked * 60));
+      error = `Too many attempts. Try again in ${locked} minute${locked === 1 ? '' : 's'}.`;
+    } else {
+      try {
+        const signedIn =
+          email && typeof password === 'string' && password.length <= 500 ? await signIn(email, password) : null;
+        if (signedIn) {
+          keys.forEach(clearLoginFailures);
+          startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
+          return Astro.redirect('/students/', 303);
+        }
+        keys.forEach((key) => recordLoginFailure(key));
+        Astro.response.status = 401;
+        error = 'That email or password is not right. Check them and try again.';
+        badDetails = true;
+      } catch (err) {
+        console.error('[students] sign-in failed:', err);
+        Astro.response.status = 503;
+        error = 'Sign-in is not working right now. Try again in a minute.';
+      }
+    }
+  }
+}
+const staff = isAdminSession(Astro.cookies);
+---
+
+<Base title={`Student sign in | ${site.name}`} noindex hideMobileBar hideChat>
+  <section class="section">
+    <div class="wrap">
+      <div class="mx-auto max-w-md">
+        <p class="eyebrow text-muted">Students</p>
+        <h1 class="mt-2 text-h2">Student sign in</h1>
+        {
+          enabled ? (
+            <>
+              <p class="mt-3 text-muted">
+                For students of the academy: the move of the day, videos from class and announcements.
+              </p>
+              {signedOut && (
+                <p class="mt-5 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
+                  You have been signed out.
+                </p>
+              )}
+              {passwordSet && (
+                <p class="mt-5 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
+                  Your password was changed. Sign in with the new one.
+                </p>
+              )}
+              {error && (
+                <p id="login-error" class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold" role="alert">
+                  {error}
+                </p>
+              )}
+              <form method="post" class="mt-6 space-y-5">
+                <div class="field">
+                  <label for="email">Email</label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    inputmode="email"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    required
+                    maxlength="200"
+                    value={email}
+                    aria-invalid={badDetails ? 'true' : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
+                  />
+                </div>
+                <div class="field">
+                  <label for="password">Password</label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                    maxlength="500"
+                    aria-invalid={badDetails ? 'true' : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
+                  />
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Sign in</button>
+              </form>
+              <p class="mt-6 text-muted">
+                No account yet, or forgot your password? Ask a coach at the academy. They will give you a link to set
+                one.
+              </p>
+            </>
+          ) : (
+            <p class="mt-5 border-l-4 border-line bg-surface px-4 py-3">
+              The student area is not open yet. Ask a coach at the academy.
+            </p>
+          )
+        }
+        {
+          staff && (
+            <p class="mt-6">
+              <a class="link" href="/students/">You are signed in as staff: see the student area</a>
+            </p>
+          )
+        }
+      </div>
+    </div>
+  </section>
+</Base>

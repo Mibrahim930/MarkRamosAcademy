@@ -98,6 +98,8 @@ const WINDOW_MS = 15 * 60 * 1000;
 const failures = new Map<string, { count: number; since: number }>();
 
 // The client IP for these counters comes from clientIp() in ./ratelimit.
+// The student sign-in (src/pages/students/login.astro) uses the same counters
+// under its own keys ("student:<ip>", "student-email:<address>").
 
 function prune(now: number) {
   for (const [ip, entry] of failures) if (now - entry.since >= WINDOW_MS) failures.delete(ip);

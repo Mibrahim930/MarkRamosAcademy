@@ -1,0 +1,47 @@
+---
+// The top band of every signed-in student page: who is signed in, and the way
+// to the account page and out.
+import type { Student } from '../../server/students';
+
+interface Props {
+  title: string;
+  /** Null when staff are looking around. */
+  student: Student | null;
+  /** The account page itself links back instead. */
+  current?: 'home' | 'account' | 'archive';
+}
+const { title, student, current = 'home' } = Astro.props;
+---
+
+<section class="on-hero bg-hero text-hero-ink">
+  <div class="wrap flex flex-wrap items-end justify-between gap-x-8 gap-y-4 py-(--space-head)">
+    <div>
+      <p class="eyebrow hero-muted">Students</p>
+      <h1 class="mt-2 text-h2">{title}</h1>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {current !== 'home' && <a class="link inline-flex min-h-11 items-center" href="/students/">Student home</a>}
+      {
+        student ? (
+          <>
+            {current !== 'account' && (
+              <a class="link inline-flex min-h-11 items-center" href="/students/account/">Account</a>
+            )}
+            <form method="post" action="/api/students/logout">
+              <button type="submit" class="btn btn-outline">Sign out</button>
+            </form>
+          </>
+        ) : (
+          <a class="btn btn-outline" href="/admin/student-posts/">Back to staff pages</a>
+        )
+      }
+    </div>
+  </div>
+</section>
+{
+  !student && (
+    <div class="border-b border-line bg-surface">
+      <p class="wrap py-3 font-semibold">You are signed in as staff. This is what students see.</p>
+    </div>
+  )
+}

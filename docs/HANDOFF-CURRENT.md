@@ -32,7 +32,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 92 tests, build) before every deploy.
+`npm run check` (type check, 119 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -141,6 +141,44 @@ string from the new version appears (some strings are in the linked CSS, not the
   10 to 11:30am; coaches Christopher Torres and Jonas; Instagram photos for Kids and Competition;
   footer without class times; belt notes on two title stats ("Purple & Brown Belt", "Brown Belt");
   the two program one-liners.
+
+## Student section (built 2026-12-25, NOT deployed anywhere yet)
+
+The user: "add a student login section where students can go in and see the move of the day, videos
+from the class, and other announcements". His choices: **each student has an account**, **videos are
+uploaded to the site**, **the way in is a footer link only** ("Student login", bottom of every page).
+On branch `claude/vibrant-galileo-32whf9`; he has seen pictures (in `site-comments-preview/students/`,
+made with test-pattern videos) but nothing is on the preview or the live site.
+
+- **Students** (`/students/`, `src/pages/students/`, `src/server/students.ts`): sign in with email and
+  password. No sign-up and no email is sent: staff add a student on `/admin/students/` and the page
+  shows a one-time set-up link (7 days) to text or email; the student chooses the password there. A
+  forgotten password is a new link. Pause locks a student out at once; Remove deletes the account.
+  Passwords are scrypt hashes; the 30-day session cookie is tied to a per-student key.
+- **Posts** (`/admin/student-posts/`, `src/server/studentPosts.ts`): move of the day, class video
+  (needs a video), announcement. The student home shows the newest move large, three earlier moves,
+  announcements, then class videos; `/students/moves|videos|announcements/` list everything.
+  Posts are deleted, not edited. Staff signed in to `/admin` can open `/students/` to look.
+- **Videos** (`src/server/media.mjs`): the browser sends the file straight to the video store through
+  a signed address and plays it from there (`/api/students/video/<id>` checks the sign-in, then
+  redirects to an address that works for 6 hours). The store is a Railway bucket in production
+  (`VIDEO_BUCKET*` variables) or a folder (`VIDEO_DIR`) locally. Limit 2 GB a video (`VIDEO_MAX_MB`).
+  Videos are stored as uploaded: nothing is converted or shrunk.
+- **To put it on the preview** (needs his word, and it adds a small storage cost):
+  1. Create a bucket in the Railway project; give `web-preview` `VIDEO_BUCKET`,
+     `VIDEO_BUCKET_ENDPOINT`, `VIDEO_BUCKET_ACCESS_KEY_ID`, `VIDEO_BUCKET_SECRET_ACCESS_KEY`.
+  2. Add a CORS rule to the bucket allowing `PUT` from the preview's address (the upload is
+     cross-origin). **Not yet tried against a real bucket**: the signature is tested against Amazon's
+     published example, the rest only against the folder store. Upload one video and play it first.
+  3. `web-preview` has no staff password, and the student area needs `SESSION_SECRET`: set
+     `ADMIN_PASSWORD` and `SESSION_SECRET` there (ask him for the password he wants).
+  The live site needs its own bucket and the same variables.
+- **Not done, told to him:** no email to students (set-up links are handed over by staff); the privacy
+  policy does not mention student accounts or class videos yet; no check on a real iPhone (upload
+  from the Photos app, playback in Safari); staff cannot edit a post or a student's name or email.
+- Local run: Postgres 16 from `/usr/lib/postgresql/16/bin` with its data under `/tmp` (run it as the
+  `postgres` user), then `DATABASE_URL=... ADMIN_PASSWORD=... SESSION_SECRET=... VIDEO_DIR=/tmp/...
+  SITE_VARIANT=interactive node server.mjs`.
 
 ## Built but switched OFF, waiting for a decision
 

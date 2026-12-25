@@ -30,6 +30,8 @@ export const MAX_REQUEST_BODY_BYTES = 128 * 1024;
  * External origins, and why each is here:
  *   https://challenges.cloudflare.com  Turnstile spam check (script and iframe)
  *   https://www.google.com             the Google map (home, /contact/, booking page)
+ *   https://*.storageapi.dev           Railway's storage buckets: the student area's videos
+ *                                      are uploaded to and played from there (media.mjs)
  */
 export const contentSecurityPolicy = [
   "default-src 'self'",
@@ -39,8 +41,8 @@ export const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "media-src 'self'",
-  "connect-src 'self'",
+  "media-src 'self' https://*.storageapi.dev",
+  "connect-src 'self' https://*.storageapi.dev",
   'frame-src https://www.google.com https://challenges.cloudflare.com',
   "frame-ancestors 'self'",
   "base-uri 'self'",

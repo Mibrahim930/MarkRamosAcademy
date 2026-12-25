@@ -44,8 +44,11 @@ Set these in `.env` locally and as service variables on Railway. `.env.example` 
 | `RESEND_API_KEY` | Sending email | Without it emails are logged (dry run). |
 | `EMAIL_FROM` | Sending email | Sender name and address on a domain verified in Resend. |
 | `OWNER_EMAIL` | Booking alerts, morning digest | Comma-separated for several people. |
-| `ADMIN_PASSWORD`, `SESSION_SECRET` | Staff admin at `/admin` | Admin stays disabled until both are set. Use a long random `SESSION_SECRET`. |
+| `ADMIN_PASSWORD`, `SESSION_SECRET` | Staff admin at `/admin` | Admin stays disabled until both are set. Use a long random `SESSION_SECRET`. The student area at `/students` needs `SESSION_SECRET` and the database. |
 | `CRON_SECRET` | Optional | Lets an external scheduler trigger jobs over HTTP. |
+| `VIDEO_BUCKET`, `VIDEO_BUCKET_ENDPOINT`, `VIDEO_BUCKET_ACCESS_KEY_ID`, `VIDEO_BUCKET_SECRET_ACCESS_KEY` | Student area videos | A Railway storage bucket (or any S3-compatible one). Staff upload straight to it and students play straight from it through signed addresses. Optional: `VIDEO_BUCKET_REGION` (default `auto`), `VIDEO_BUCKET_PATH_STYLE=true` for an older bucket. The bucket needs a CORS rule that allows `PUT` from the site's address. Without a bucket, posts are text only. |
+| `VIDEO_DIR` | Development | A folder to keep student area videos in when there is no bucket. Needs `SESSION_SECRET`. |
+| `VIDEO_MAX_MB` | Optional | Largest video staff may upload, in MB. Default 2048. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional | Cloudflare Turnstile spam check on the booking form. |
 | `ALLOW_INDEXING` | Search engines | `false` until launch. While false, every page has `noindex`, `robots.txt` disallows everything and `/sitemap.xml` returns 404. |
 | `ANTHROPIC_API_KEY` | Chat assistant | Claude API key. Without it the chat button still opens, with quick links and FAQs, and says the assistant is offline. |

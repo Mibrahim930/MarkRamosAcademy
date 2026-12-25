@@ -1,0 +1,309 @@
+---
+// Student accounts. Staff add a student by name and email and hand over the
+// one-time set-up link this page shows (the site sends no email for it); the
+// student chooses their own password there. The same link, made afresh,
+// replaces a forgotten password. Pausing or removing a student signs them out
+// at once.
+import Admin from '../../layouts/Admin.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { isSameOrigin } from '../../server/auth';
+import { config } from '../../server/config';
+import { hasDb } from '../../server/db';
+import {
+  createStudent,
+  DuplicateStudentError,
+  isUuid,
+  listStudents,
+  newSetupLink,
+  removeStudent,
+  SETUP_LINK_DAYS,
+  setStudentActive,
+  StudentInput,
+  type Student,
+} from '../../server/students';
+
+const doneMessages: Record<string, string> = {
+  paused: 'Paused. They have been signed out and cannot sign in until you resume them.',
+  resumed: 'Resumed. They can sign in again with the password they had.',
+  removed: 'Removed. They have been signed out and their account is gone.',
+};
+
+const db = hasDb();
+const ready = db && Boolean(config.sessionSecret);
+let errors: string[] = [];
+let formValues = { name: '', email: '' };
+// A set-up link is shown once, straight after it is made: only its hash is kept.
+let link: { student: Student; url: string; fresh: boolean } | null = null;
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!ready) {
+    Astro.response.status = 503;
+    errors = ['The student area is not set up, so nothing was saved.'];
+  } else {
+    const form = await Astro.request.formData();
+    const text = (name: string) => {
+      const v = form.get(name);
+      return typeof v === 'string' ? v : '';
+    };
+    const intent = text('intent');
+    const id = text('id');
+    const linkFor = (token: string) => new URL(`/students/welcome/${token}/`, Astro.url).href;
+    try {
+      if (intent === 'add') {
+        formValues = { name: text('name'), email: text('email') };
+        const parsed = StudentInput.safeParse(formValues);
+        if (!parsed.success) {
+          errors = [...new Set(parsed.error.issues.map((i) => i.message))];
+        } else {
+          const made = await createStudent(parsed.data);
+          link = { student: made.student, url: linkFor(made.token), fresh: true };
+          formValues = { name: '', email: '' };
+        }
+      } else if (!isUuid(id)) {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      } else if (intent === 'link') {
+        const made = await newSetupLink(id);
+        if (made) link = { student: made.student, url: linkFor(made.token), fresh: false };
+        else errors = ['That student was not found. Reload the page.'];
+      } else if (intent === 'pause' || intent === 'resume') {
+        if (await setStudentActive(id, intent === 'resume')) {
+          return Astro.redirect(`/admin/students/?done=${intent === 'pause' ? 'paused' : 'resumed'}`, 303);
+        }
+        errors = ['That student was not found. Reload the page.'];
+      } else if (intent === 'remove') {
+        await removeStudent(id);
+        return Astro.redirect('/admin/students/?done=removed', 303);
+      } else {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      }
+    } catch (err) {
+      if (err instanceof DuplicateStudentError) {
+        errors = ['A student with that email address already has an account. Use "New set-up link" on their row instead.'];
+      } else {
+        console.error('[admin] students save failed:', err);
+        errors = ['The change could not be saved. Try again in a moment.'];
+      }
+    }
+    if (errors.length) Astro.response.status = 400;
+  }
+}
+
+let students: Student[] = [];
+let loadFailed = false;
+if (ready) {
+  try {
+    students = await listStudents();
+  } catch (err) {
+    console.error('[admin] could not load students:', err);
+    loadFailed = true;
+  }
+}
+const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
+const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' });
+const status = (s: Student) =>
+  !s.active
+    ? 'Paused'
+    : s.hasPassword
+      ? s.lastLoginAt
+        ? `Last signed in ${shortDate.format(s.lastLoginAt)}`
+        : 'Has not signed in yet'
+      : s.setupExpiresAt
+        ? `Waiting for them to set a password (link works until ${shortDate.format(s.setupExpiresAt)})`
+        : 'Set-up link ran out: make a new one';
+---
+
+<Admin title="Students" section="students">
+  <h1>Students</h1>
+  <p class="mt-1 text-muted">
+    Who can sign in to the student area. Add a student, then send them the set-up link this page gives you. They choose
+    their own password; you never see it.
+  </p>
+
+  {done && <Notice kind="success" title="Saved">{done}</Notice>}
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+  {!db && <DbMissing what="Students cannot be added right now." />}
+  {
+    db && !ready && (
+      <Notice kind="info" title="The student area is not set up">
+        <p>
+          Whoever manages the hosting needs to set <code>SESSION_SECRET</code> on the server before students can sign
+          in.
+        </p>
+      </Notice>
+    )
+  }
+  {
+    loadFailed && (
+      <Notice kind="error" title="Students could not be loaded">
+        <p>Something went wrong reading the list. Reload the page in a minute.</p>
+      </Notice>
+    )
+  }
+
+  {
+    link && (
+      <section class="card my-6 border-2 border-ink p-4" aria-labelledby="link-heading" id="setup-link">
+        <h2 id="link-heading">
+          {link.fresh ? `${link.student.name} was added.` : `New link for ${link.student.name}.`} Send them this link
+        </h2>
+        <p class="mt-1 text-muted">
+          Text or email it to {link.student.name.split(' ')[0]}. It lets them choose a
+          password, works once, and stops working after {SETUP_LINK_DAYS} days.
+          <strong class="text-ink">It is shown only now:</strong> if you lose it, make a new one from their row.
+        </p>
+        <div class="field mt-3">
+          <label for="link-url">Set-up link</label>
+          <input id="link-url" type="text" readonly value={link.url} data-setup-link />
+        </div>
+        <div class="mt-3 flex flex-wrap gap-3">
+          <button type="button" class="btn btn-primary" data-copy-link>Copy link</button>
+          <button type="button" class="btn btn-outline" data-share-link data-share-name={link.student.name} hidden>
+            Share
+          </button>
+        </div>
+        <p class="mt-2 text-sm font-semibold" role="status" data-copy-status></p>
+      </section>
+    )
+  }
+
+  {
+    ready && (
+      <form method="post" class="card mt-6 p-4">
+        <input type="hidden" name="intent" value="add" />
+        <h2>Add a student</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="field">
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" maxlength="80" value={formValues.name} required autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              inputmode="email"
+              maxlength="200"
+              value={formValues.email}
+              required
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="email-help"
+            />
+            <p id="email-help" class="mt-1 text-sm text-muted">
+              What they will sign in with. For a child, use a parent's email.
+            </p>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-4">Add student</button>
+      </form>
+    )
+  }
+
+  <section class="mt-10" aria-labelledby="list-heading">
+    <h2 id="list-heading">
+      {students.length === 1 ? '1 student' : `${students.length} students`}
+    </h2>
+    {
+      students.length === 0 ? (
+        <p class="mt-2 text-muted">Nobody has been added yet.</p>
+      ) : (
+        <ul class="mt-3 space-y-3">
+          {students.map((s) => (
+            <li class="card p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-semibold">{s.name}</p>
+                  <p class="break-words text-muted">{s.email}</p>
+                  <p class="mt-1 text-sm text-muted">{status(s)}</p>
+                </div>
+                <div class="flex flex-wrap items-start gap-2">
+                  <form method="post">
+                    <input type="hidden" name="intent" value="link" />
+                    <input type="hidden" name="id" value={s.id} />
+                    <button type="submit" class="btn btn-outline" disabled={!s.active}>
+                      New set-up link<span class="sr-only"> for {s.name}</span>
+                    </button>
+                  </form>
+                  <form method="post">
+                    <input type="hidden" name="intent" value={s.active ? 'pause' : 'resume'} />
+                    <input type="hidden" name="id" value={s.id} />
+                    <button type="submit" class="btn btn-outline">
+                      {s.active ? 'Pause' : 'Resume'}
+                      <span class="sr-only"> {s.name}</span>
+                    </button>
+                  </form>
+                  <details>
+                    <summary class="btn btn-outline">
+                      Remove<span class="sr-only"> {s.name}</span>
+                    </summary>
+                    <form method="post" class="mt-2">
+                      <input type="hidden" name="intent" value="remove" />
+                      <input type="hidden" name="id" value={s.id} />
+                      <button type="submit" class="btn btn-primary">
+                        Yes, remove {s.name.split(' ')[0]}
+                      </button>
+                    </form>
+                  </details>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    <p class="mt-6 text-sm text-muted">
+      A forgotten password: press "New set-up link" and send them the new link. "Pause" keeps the account but locks it,
+      for example while a membership is on hold.
+    </p>
+  </section>
+</Admin>
+
+<script>
+  const input = document.querySelector<HTMLInputElement>('[data-setup-link]');
+  const status = document.querySelector<HTMLElement>('[data-copy-status]');
+  const copy = document.querySelector<HTMLButtonElement>('[data-copy-link]');
+  const share = document.querySelector<HTMLButtonElement>('[data-share-link]');
+
+  if (input) {
+    input.addEventListener('focus', () => input.select());
+    copy?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(input.value);
+        if (status) status.textContent = 'Copied. Paste it into a text or an email.';
+      } catch {
+        input.focus();
+        input.select();
+        if (status) status.textContent = 'Press and hold the link to copy it.';
+      }
+    });
+    // Phones: the share sheet goes straight to Messages or Mail.
+    if (share && typeof navigator.share === 'function') {
+      share.hidden = false;
+      share.addEventListener('click', () => {
+        navigator
+          .share({
+            title: 'Mark Ramos Academy student area',
+            text: `Hi ${share.dataset.shareName?.split(' ')[0] ?? ''}, here is your link to set a password for the Mark Ramos Academy student area:`,
+            url: input.value,
+          })
+          .catch(() => {});
+      });
+    }
+  }
+</script>

@@ -1,0 +1,116 @@
+---
+// A student's own account: who they are signed in as, and changing the
+// password. Changing it signs every other device out.
+import Base from '../../layouts/Base.astro';
+import StudentBar from '../../components/students/StudentBar.astro';
+import { isHttps, isSameOrigin } from '../../server/auth';
+import { changePassword, PASSWORD_MAX, PASSWORD_MIN, passwordProblem, startStudentSession } from '../../server/students';
+import { site } from '../../data/site';
+
+const student = Astro.locals.student ?? null;
+// Staff looking around have no student account to manage.
+if (!student) return Astro.redirect('/students/');
+
+let error: string | null = null;
+let wrongCurrent = false;
+const saved = Astro.url.searchParams.has('saved');
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  const form = await Astro.request.formData().catch(() => null);
+  const current = String(form?.get('current') ?? '');
+  const password = String(form?.get('password') ?? '');
+  const again = String(form?.get('again') ?? '');
+  error = passwordProblem(password, again);
+  if (!error) {
+    try {
+      const signedIn = current.length <= 500 ? await changePassword(student.id, current, password) : null;
+      if (signedIn) {
+        startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
+        return Astro.redirect('/students/account/?saved', 303);
+      }
+      error = 'Your current password is not right. Check it and try again.';
+      wrongCurrent = true;
+    } catch (err) {
+      console.error('[students] password change failed:', err);
+      error = 'The password could not be changed. Try again in a minute.';
+    }
+  }
+  Astro.response.status = 400;
+}
+---
+
+<Base title={`Your account | Students | ${site.name}`} noindex hideMobileBar hideChat>
+  <StudentBar title="Your account" student={student} current="account" />
+  <section class="section section-snug">
+    <div class="wrap">
+      <div class="max-w-md">
+        <dl>
+          <dt class="text-sm font-semibold uppercase tracking-widest text-muted">Name</dt>
+          <dd class="mt-1 text-lead">{student.name}</dd>
+          <dt class="mt-4 text-sm font-semibold uppercase tracking-widest text-muted">Email</dt>
+          <dd class="mt-1 text-lead break-words">{student.email}</dd>
+        </dl>
+        <p class="mt-3 text-muted">To change your name or email, ask a coach.</p>
+
+        <h2 class="mt-(--section-y) text-h3">Change your password</h2>
+        {saved && (
+          <p class="mt-4 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
+            Your password was changed. Other devices have been signed out.
+          </p>
+        )}
+        {error && (
+          <p id="password-error" class="mt-4 border-l-4 border-brand bg-surface px-4 py-3 font-semibold" role="alert">
+            {error}
+          </p>
+        )}
+        <form method="post" class="mt-5 space-y-5">
+          <input type="email" name="email" value={student.email} autocomplete="username" readonly hidden />
+          <div class="field">
+            <label for="current">Current password</label>
+            <input
+              id="current"
+              name="current"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="500"
+              aria-invalid={wrongCurrent ? 'true' : undefined}
+              aria-describedby={error ? 'password-error' : undefined}
+            />
+          </div>
+          <div class="field">
+            <label for="password">New password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+              minlength={PASSWORD_MIN}
+              maxlength={PASSWORD_MAX}
+              aria-describedby="password-help"
+            />
+            <p id="password-help" class="mt-1 text-sm text-muted">At least {PASSWORD_MIN} characters.</p>
+          </div>
+          <div class="field">
+            <label for="again">Type it again</label>
+            <input
+              id="again"
+              name="again"
+              type="password"
+              autocomplete="new-password"
+              required
+              minlength={PASSWORD_MIN}
+              maxlength={PASSWORD_MAX}
+            />
+          </div>
+          <button type="submit" class="btn btn-primary max-sm:w-full">Change password</button>
+        </form>
+        <p class="mt-6 text-muted">Forgot your current password? Ask a coach for a new set-up link.</p>
+      </div>
+    </div>
+  </section>
+</Base>

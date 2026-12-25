@@ -28,6 +28,8 @@ interface Props {
   title: string;
   description?: string;
   hideMobileBar?: boolean;
+  /** The student area: the chat answers questions from people thinking of joining, so it stays out. */
+  hideChat?: boolean;
   /** Trail below Home for the BreadcrumbList, e.g. [{ name: 'Programs', path: '/programs/' }]. */
   breadcrumbs?: Crumb[];
   /** Extra schema.org nodes for this page (added to the page's JSON-LD graph). */
@@ -36,7 +38,7 @@ interface Props {
   noindex?: boolean;
 }
 
-const { title, description = site.description, hideMobileBar = false, breadcrumbs = [], schema = [], noindex = false } = Astro.props;
+const { title, description = site.description, hideMobileBar = false, hideChat = false, breadcrumbs = [], schema = [], noindex = false } = Astro.props;
 const abs = (path: string) => new URL(path, site.url).href;
 const canonical = abs(Astro.url.pathname);
 // The picture a link shows when it is texted or posted: the MRA logo. It is
@@ -188,7 +190,7 @@ const inReview = reviewing(Astro);
     </main>
     <Footer />
 
-    {config.chatEnabled && <ChatWidget liftOnMobile={!hideMobileBar} />}
+    {config.chatEnabled && !hideChat && <ChatWidget liftOnMobile={!hideMobileBar} />}
     {inReview && <ReviewMode />}
   </body>
 </html>

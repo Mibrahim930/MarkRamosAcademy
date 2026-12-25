@@ -8,9 +8,13 @@
 // - security headers on every response, including the files in public/ and
 //   /_astro/ that never pass through src/middleware.ts;
 // - cache lifetimes for the video, share image and icons (the adapter sends
-//   max-age=0 for everything outside /_astro/).
+//   max-age=0 for everything outside /_astro/);
+// - the student area's videos, when they are kept in a folder on this machine
+//   (media.mjs): sent in and played back through signed /media/ addresses,
+//   as a stream, never through Astro's 128 KB request limit.
 // The rules themselves live in policy.mjs, shared with the middleware.
 import compression from 'compression';
+import { handleLocalMedia } from './media.mjs';
 import { securityHeaders, staticCacheControl } from './policy.mjs';
 
 // Text compresses to a quarter of its size or less; below 1 KB it is not
@@ -43,6 +47,15 @@ export function createListener(handler) {
     // Railway terminates TLS and forwards plain http with X-Forwarded-Proto.
     const https = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket.encrypted);
     for (const [name, value] of Object.entries(securityHeaders(https))) res.setHeader(name, value);
+
+    if ((req.url ?? '').startsWith('/media/')) {
+      handleLocalMedia(req, res).catch((err) => {
+        console.error('[media] request failed:', err instanceof Error ? err.message : err);
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+      });
+      return;
+    }
 
     const cacheControl = staticCacheControl((req.url ?? '/').split('?')[0]);
     if (cacheControl) setStaticCaching(res, cacheControl);

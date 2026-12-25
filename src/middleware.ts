@@ -6,7 +6,7 @@
 //   2. refuses request bodies over the size limit before anything reads them;
 //   3. redirects to the one canonical address of a page (src/server/canonical.ts);
 //   4. checks and caches /_image (src/server/images.ts);
-//   5. guards the staff area;
+//   5. guards the staff area and the student area;
 //   6. adds security, caching and robots headers to the response.
 import type { MiddlewareHandler } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
@@ -18,9 +18,10 @@ import { fail, json } from './server/http';
 import { cachedImage, refusal } from './server/images';
 import { contentSecurityPolicy, MAX_REQUEST_BODY_BYTES, securityHeaders } from './server/policy.mjs';
 import { startScheduler } from './server/scheduler';
+import { currentStudent } from './server/students';
 
 const isPrivatePath = (path: string) =>
-  path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/booking/');
+  path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/booking/') || path.startsWith('/students');
 
 export const onRequest = defineMiddleware(async (context, next) => {
   startScheduler();
@@ -66,6 +67,24 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
     return context.redirect('/admin/login/');
   }
 
+  // Student area: everything under /students and /api/students needs a
+  // signed-in student, except signing in and the one-time set-up link. Staff
+  // may look around too, to see what students see.
+  const needsStudent =
+    (path.startsWith('/students') && !path.startsWith('/students/login') && !path.startsWith('/students/welcome')) ||
+    path.startsWith('/api/students');
+  if (needsStudent) {
+    const student = await currentStudent(context.cookies).catch((err) => {
+      console.error('[students] could not check the session:', err instanceof Error ? err.message : err);
+      return null;
+    });
+    if (!student && !isAdminSession(context.cookies)) {
+      if (path.startsWith('/api/')) return json(401, { ok: false, error: 'Not signed in' });
+      return context.redirect('/students/login/');
+    }
+    context.locals.student = student;
+  }
+
   return next();
 };
 
@@ -78,7 +97,10 @@ function withHeaders(response: Response, url: URL): Response {
     response.headers.set('Content-Security-Policy-Report-Only', contentSecurityPolicy);
   }
   if (isPrivatePath(path)) {
-    response.headers.set('Cache-Control', 'no-store');
+    // A signed-in viewer's own browser may keep a video's still picture; nothing else is kept.
+    if (!response.headers.get('Cache-Control')?.startsWith('private, max-age')) {
+      response.headers.set('Cache-Control', 'no-store');
+    }
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   } else if (response.status === 404) {
     // A missing page must never be indexed, whatever ALLOW_INDEXING says.

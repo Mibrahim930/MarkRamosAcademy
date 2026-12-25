@@ -1,0 +1,457 @@
+---
+// What students see in the student area: staff post the move of the day, a
+// video from a class, or an announcement, each with an optional video. The
+// video goes from this page straight to the video store (three steps, in the
+// script at the bottom); the post is saved once it has arrived.
+import Admin from '../../layouts/Admin.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { isSameOrigin } from '../../server/auth';
+import { getSchedule } from '../../server/content';
+import { hasDb } from '../../server/db';
+import { maxVideoBytes, mediaEnabled } from '../../server/media.mjs';
+import {
+  createPost,
+  deletePost,
+  isUnusedReadyVideo,
+  KIND_LABELS,
+  listPosts,
+  POST_BODY_MAX,
+  POST_KINDS,
+  POST_TITLE_MAX,
+  PostInput,
+  pruneUnusedVideos,
+  type PostKind,
+  type StudentPost,
+} from '../../server/studentPosts';
+import { isUuid } from '../../server/students';
+import { academyParts, formatDateLong } from '../../server/time';
+
+const doneMessages: Record<string, string> = {
+  posted: 'Posted. Students can see it now.',
+  deleted: 'Deleted. Students no longer see it.',
+};
+
+const db = hasDb();
+const videoOn = mediaEnabled();
+const today = academyParts().date;
+let errors: string[] = [];
+let values = { kind: 'move' as string, date: today, title: '', body: '', videoId: '' };
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!db) {
+    Astro.response.status = 503;
+    errors = ['The database is not connected, so nothing was saved.'];
+  } else {
+    const form = await Astro.request.formData();
+    const text = (name: string) => {
+      const v = form.get(name);
+      return typeof v === 'string' ? v : '';
+    };
+    const intent = text('intent');
+    try {
+      if (intent === 'add') {
+        values = { kind: text('kind'), date: text('date'), title: text('title'), body: text('body'), videoId: text('video_id') };
+        const parsed = PostInput.safeParse(values);
+        if (!parsed.success) {
+          errors = [...new Set(parsed.error.issues.map((i) => i.message))];
+        } else if (values.videoId && !(isUuid(values.videoId) && (await isUnusedReadyVideo(values.videoId)))) {
+          values.videoId = '';
+          errors = ['The video did not arrive in full. Choose the file and post again.'];
+        } else if (parsed.data.kind === 'class' && !values.videoId) {
+          errors = ['Choose the video for a class video post.'];
+        } else {
+          await createPost(parsed.data, values.videoId || null);
+          return Astro.redirect('/admin/student-posts/?done=posted', 303);
+        }
+      } else if (intent === 'delete') {
+        const id = text('id');
+        if (!isUuid(id)) {
+          errors = ['That request was not understood. Reload the page and try again.'];
+        } else {
+          await deletePost(id);
+          return Astro.redirect('/admin/student-posts/?done=deleted', 303);
+        }
+      } else {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      }
+    } catch (err) {
+      console.error('[admin] student post save failed:', err);
+      errors = ['The change could not be saved. Try again in a moment.'];
+    }
+    if (errors.length) Astro.response.status = 400;
+  }
+}
+
+const PER_PAGE = 30;
+const pageParam = Number(Astro.url.searchParams.get('page') ?? '1');
+const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+let posts: StudentPost[] = [];
+let more = false;
+let loadFailed = false;
+if (db) {
+  try {
+    await pruneUnusedVideos();
+    ({ posts, more } = await listPosts(POST_KINDS, PER_PAGE, (page - 1) * PER_PAGE));
+  } catch (err) {
+    console.error('[admin] could not load student posts:', err);
+    loadFailed = true;
+  }
+}
+const classNames = [...new Set((await getSchedule()).classes.map((c) => c.name))];
+const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
+const maxMb = Math.round(maxVideoBytes() / (1024 * 1024));
+const maxLabel = maxMb >= 1024 ? `${(maxMb / 1024).toFixed(maxMb % 1024 ? 1 : 0)} GB` : `${maxMb} MB`;
+const kindHelp: Record<PostKind, string> = {
+  move: 'The newest one is shown at the top of the student area.',
+  class: 'A video from a class, shown under "Class videos".',
+  announcement: 'News for students: a seminar, a belt test, a schedule change.',
+};
+---
+
+<Admin title="Student posts" section="student-posts">
+  <h1>Student posts</h1>
+  <p class="mt-1 text-muted">
+    What signed-in students see: the move of the day, videos from class, and announcements.
+    <a class="underline" href="/students/">See the student area</a>.
+  </p>
+
+  {done && <Notice kind="success" title="Saved">{done}</Notice>}
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+  {!db && <DbMissing what="Nothing can be posted right now." />}
+  {
+    db && !videoOn && (
+      <Notice kind="info" title="Video upload is not set up yet">
+        <p>
+          You can post text now. To add videos, whoever manages the hosting needs to connect the video storage (see
+          <code>VIDEO_BUCKET</code> in the README).
+        </p>
+      </Notice>
+    )
+  }
+  {
+    loadFailed && (
+      <Notice kind="error" title="The posts could not be loaded">
+        <p>Something went wrong reading the list. Reload the page in a minute.</p>
+      </Notice>
+    )
+  }
+
+  {
+    db && (
+      <form method="post" class="card mt-6 p-4" id="post-form" data-max-bytes={maxVideoBytes()} data-max-label={maxLabel}>
+        <input type="hidden" name="intent" value="add" />
+        <input type="hidden" name="video_id" value={values.videoId} data-video-id />
+        <h2>New post</h2>
+        <fieldset class="field mt-4">
+          <legend>What is it?</legend>
+          <div class="grid gap-2 sm:grid-cols-3">
+            {POST_KINDS.map((kind) => (
+              <label class="choice">
+                <input type="radio" name="kind" value={kind} checked={values.kind === kind} required />
+                {KIND_LABELS[kind]}
+              </label>
+            ))}
+          </div>
+          {POST_KINDS.map((kind) => (
+            <p class="mt-1 text-sm text-muted" data-kind-help={kind} hidden={values.kind !== kind}>
+              {kindHelp[kind]}
+            </p>
+          ))}
+        </fieldset>
+        <div class="mt-4 grid gap-4 sm:grid-cols-[12rem_1fr]">
+          <div class="field">
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" value={values.date} required />
+          </div>
+          <div class="field">
+            <label for="title">Title</label>
+            <input
+              id="title"
+              name="title"
+              type="text"
+              maxlength={POST_TITLE_MAX}
+              value={values.title}
+              required
+              autocomplete="off"
+              list="class-names"
+              aria-describedby="title-help"
+            />
+            <p id="title-help" class="mt-1 text-sm text-muted">
+              The move's name, the class it was filmed in, or the headline of the announcement.
+            </p>
+            <datalist id="class-names">
+              {classNames.map((n) => (
+                <option value={n} />
+              ))}
+            </datalist>
+          </div>
+        </div>
+        <div class="field mt-4">
+          <label for="body">Notes (optional)</label>
+          <textarea id="body" name="body" rows="4" maxlength={POST_BODY_MAX}>{values.body}</textarea>
+        </div>
+        {
+          videoOn && (
+            <div class="field mt-4">
+              <label for="video">Video <span data-video-optional>(optional)</span></label>
+              <input
+                id="video"
+                type="file"
+                accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm"
+                aria-describedby="video-help"
+                data-video-file
+              />
+              <p id="video-help" class="mt-1 text-sm text-muted">
+                A video from your phone or computer, up to {maxLabel}. A long video takes a few minutes to send: keep
+                this page open until it says "Posted".
+              </p>
+              {values.videoId && (
+                <p class="mt-1 text-sm font-semibold" data-video-kept>
+                  The video you sent is kept. Fix the problem above and press Post.
+                </p>
+              )}
+              <div class="mt-3" hidden data-upload-box>
+                <progress class="h-3 w-full" max="100" value="0" data-upload-bar aria-label="Video upload" />
+                <p class="mt-1 text-sm font-semibold" role="status" data-upload-text></p>
+              </div>
+              <p class="mt-2 border-l-4 border-brand bg-bg px-3 py-2 font-semibold" role="alert" hidden data-upload-error></p>
+            </div>
+          )
+        }
+        <button type="submit" class="btn btn-primary mt-4" data-post-button>Post</button>
+      </form>
+    )
+  }
+
+  <section class="mt-10" aria-labelledby="list-heading">
+    <h2 id="list-heading">Posted</h2>
+    {
+      posts.length === 0 ? (
+        <p class="mt-2 text-muted">{page > 1 ? 'There is nothing further back.' : 'Nothing has been posted yet.'}</p>
+      ) : (
+        <ul class="mt-3 space-y-3">
+          {posts.map((post) => (
+            <li class="card p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+                <div class="min-w-0">
+                  <p class="text-sm text-muted">
+                    <span class="font-semibold text-ink">{KIND_LABELS[post.kind]}</span> · {formatDateLong(post.date)}
+                    {post.video ? ' · with video' : ''}
+                  </p>
+                  <p class="mt-1 font-semibold">{post.title}</p>
+                  {post.body && <p class="mt-1 line-clamp-3 whitespace-pre-line text-muted">{post.body}</p>}
+                </div>
+                <details class="shrink-0">
+                  <summary class="btn btn-outline">
+                    Delete<span class="sr-only"> {post.title}</span>
+                  </summary>
+                  <form method="post" class="mt-2">
+                    <input type="hidden" name="intent" value="delete" />
+                    <input type="hidden" name="id" value={post.id} />
+                    <button type="submit" class="btn btn-primary">
+                      Yes, delete it{post.video ? ' and its video' : ''}
+                    </button>
+                  </form>
+                </details>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    {
+      (page > 1 || more) && (
+        <nav class="mt-4 flex flex-wrap gap-3" aria-label="Pages">
+          {page > 1 && (
+            <a class="btn btn-outline" href={page === 2 ? '/admin/student-posts/' : `/admin/student-posts/?page=${page - 1}`}>
+              Newer
+            </a>
+          )}
+          {more && (
+            <a class="btn btn-outline" href={`/admin/student-posts/?page=${page + 1}`}>
+              Older
+            </a>
+          )}
+        </nav>
+      )
+    }
+  </section>
+</Admin>
+
+<script>
+  // Sending a video, in three steps:
+  //   1. POST /api/admin/videos           what the file is -> where to send it
+  //   2. PUT  <that address>              the file itself, straight to the video store
+  //   3. POST /api/admin/videos/<id>/complete   "it is there" (+ a still picture)
+  // Then the form is sent as usual with the video's id. Without a file, or
+  // without JavaScript, the form posts text only.
+  const form = document.getElementById('post-form') as HTMLFormElement | null;
+  const fileInput = form?.querySelector<HTMLInputElement>('[data-video-file]') ?? null;
+  const idInput = form?.querySelector<HTMLInputElement>('[data-video-id]') ?? null;
+  const button = form?.querySelector<HTMLButtonElement>('[data-post-button]') ?? null;
+  const box = form?.querySelector<HTMLElement>('[data-upload-box]') ?? null;
+  const bar = form?.querySelector<HTMLProgressElement>('[data-upload-bar]') ?? null;
+  const statusText = form?.querySelector<HTMLElement>('[data-upload-text]') ?? null;
+  const errorText = form?.querySelector<HTMLElement>('[data-upload-error]') ?? null;
+  const optional = form?.querySelector<HTMLElement>('[data-video-optional]') ?? null;
+
+  // The line under "What is it?" follows the choice; a class video needs its video.
+  function showKind() {
+    const kind = form?.querySelector<HTMLInputElement>('input[name="kind"]:checked')?.value;
+    form?.querySelectorAll<HTMLElement>('[data-kind-help]').forEach((p) => (p.hidden = p.dataset.kindHelp !== kind));
+    if (optional) optional.hidden = kind === 'class';
+  }
+  form?.addEventListener('change', showKind);
+  showKind();
+
+  const TYPES: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm' };
+  const mb = (bytes: number) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`);
+
+  let sending = false;
+  window.addEventListener('beforeunload', (event) => {
+    if (sending) event.preventDefault();
+  });
+
+  function fail(message: string) {
+    sending = false;
+    if (errorText) {
+      errorText.textContent = message;
+      errorText.hidden = false;
+    }
+    if (box) box.hidden = true;
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Post';
+    }
+  }
+
+  async function api(path: string, body: unknown): Promise<any> {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) throw new Error(data?.error ?? 'Something went wrong. Try again in a moment.');
+    return data;
+  }
+
+  function send(url: string, file: File, contentType: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', url);
+      xhr.setRequestHeader('Content-Type', contentType);
+      xhr.upload.addEventListener('progress', (event) => {
+        if (!event.lengthComputable) return;
+        const percent = Math.floor((event.loaded / event.total) * 100);
+        if (bar) bar.value = percent;
+        if (statusText) statusText.textContent = `Sending the video: ${percent}% (${mb(event.loaded)} of ${mb(event.total)}). Keep this page open.`;
+      });
+      xhr.addEventListener('load', () =>
+        xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('The video store refused the video. Try again in a moment.')),
+      );
+      xhr.addEventListener('error', () => reject(new Error('The connection dropped while sending the video. Check the internet connection and press Post again.')));
+      xhr.addEventListener('abort', () => reject(new Error('The upload was stopped.')));
+      xhr.send(file);
+    });
+  }
+
+  /** A small still of the video and its size on screen, made here in the browser. Best effort. */
+  function still(file: File): Promise<{ poster?: string; width?: number; height?: number }> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      let settled = false;
+      const finish = (result: { poster?: string; width?: number; height?: number }) => {
+        if (settled) return;
+        settled = true;
+        URL.revokeObjectURL(url);
+        resolve(result);
+      };
+      const size = () => (video.videoWidth && video.videoHeight ? { width: video.videoWidth, height: video.videoHeight } : {});
+      // A browser that cannot read this video (or is slow to) still posts it, without a still.
+      setTimeout(() => finish(size()), 12_000);
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.addEventListener('error', () => finish({}));
+      video.addEventListener('loadeddata', () => {
+        video.currentTime = Math.min(1, (video.duration || 2) / 2);
+      });
+      video.addEventListener('seeked', () => {
+        try {
+          const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+          // The server keeps at most 80 KB (about 106,000 characters as text).
+          for (const quality of [0.72, 0.55, 0.4, 0.25]) {
+            const poster = canvas.toDataURL('image/jpeg', quality);
+            if (poster.startsWith('data:image/jpeg') && poster.length < 104_000) return finish({ poster, ...size() });
+          }
+          finish(size());
+        } catch {
+          finish(size());
+        }
+      });
+      video.src = url;
+      video.load();
+    });
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    const file = fileInput?.files?.[0];
+    if (!file || !idInput || idInput.value) return; // text only, or the video is already there
+    event.preventDefault();
+    if (sending) return;
+    if (!form.reportValidity()) return;
+    if (errorText) errorText.hidden = true;
+
+    const type = TYPES[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? file.type;
+    const maxBytes = Number(form.dataset.maxBytes);
+    if (file.size > maxBytes) return fail(`That video is ${mb(file.size)}. The limit is ${form.dataset.maxLabel}. Trim it or record a shorter one.`);
+
+    sending = true;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Sending…';
+    }
+    if (box) box.hidden = false;
+    if (bar) bar.value = 0;
+    if (statusText) statusText.textContent = 'Starting…';
+    try {
+      const prepared = await api('/api/admin/videos', { type, size: file.size });
+      await send(prepared.uploadUrl, file, prepared.contentType);
+      if (statusText) statusText.textContent = 'Checking the video…';
+      const picture = await still(file);
+      await api(`/api/admin/videos/${prepared.id}/complete`, picture);
+      idInput.value = prepared.id;
+      sending = false;
+      if (statusText) statusText.textContent = 'Video sent. Posting…';
+      form.submit();
+    } catch (err) {
+      fail(err instanceof Error ? err.message : 'Something went wrong. Try again in a moment.');
+    }
+  });
+
+  // Choosing a different file after an upload: the new one is sent instead.
+  fileInput?.addEventListener('change', () => {
+    if (idInput) idInput.value = '';
+    form?.querySelector<HTMLElement>('[data-video-kept]')?.remove();
+  });
+</script>

@@ -119,6 +119,52 @@ create table if not exists review_notes (
   note text not null,
   done boolean not null default false
 );
+
+-- Student accounts for the student area (src/server/students.ts). Staff add
+-- each one on /admin/students/; the student sets the password from a one-time
+-- link, of which only the hash is kept.
+create table if not exists students (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  name text not null,
+  email text not null,
+  password_hash text,
+  -- Part of every session cookie's signature; replaced to sign the student out everywhere.
+  session_key text not null,
+  active boolean not null default true,
+  setup_token_hash text,
+  setup_expires_at timestamptz,
+  last_login_at timestamptz
+);
+create unique index if not exists students_email_idx on students (lower(email));
+
+-- A video uploaded for the student area. The file itself is in the video
+-- store (src/server/media.mjs) under storage_key; 'pending' until the upload
+-- has been checked.
+create table if not exists student_videos (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  storage_key text not null unique,
+  content_type text not null,
+  size_bytes bigint not null,
+  status text not null default 'pending' check (status in ('pending','ready')),
+  width int,
+  height int,
+  -- A small JPEG still of the video, made in the uploader's browser.
+  poster bytea
+);
+
+-- What staff post to the student area on /admin/student-posts/.
+create table if not exists student_posts (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  kind text not null check (kind in ('move','class','announcement')),
+  post_date date not null,
+  title text not null,
+  body text not null default '',
+  video_id uuid references student_videos(id) on delete set null
+);
+create index if not exists student_posts_date_idx on student_posts (post_date desc, created_at desc);
 `;
 
 /** Create tables if they do not exist. Safe to call on every request; runs once. */

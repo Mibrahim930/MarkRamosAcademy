@@ -60,7 +60,10 @@ const footerLink = 'link inline-flex min-h-11 items-center md:min-h-9';
   <div class="wrap" data-footer-base>
     <div class="dark-muted flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-dark-line py-4 text-sm">
       <p>© {year} {site.name}. All rights reserved.</p>
-      <p><a class={footerLink} href="/privacy/">Privacy policy</a></p>
+      <p class="flex flex-wrap gap-x-6">
+        <a class={footerLink} href="/students/">Student login</a>
+        <a class={footerLink} href="/privacy/">Privacy policy</a>
+      </p>
     </div>
   </div>
 </footer>

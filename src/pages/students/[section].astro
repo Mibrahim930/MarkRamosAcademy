@@ -1,0 +1,86 @@
+---
+// The full list behind each part of the student home: every move of the day,
+// every class video or every announcement, newest first, twelve to a page.
+import Base from '../../layouts/Base.astro';
+import PostCard from '../../components/students/PostCard.astro';
+import StudentBar from '../../components/students/StudentBar.astro';
+import { listPosts, type PostKind, type StudentPost } from '../../server/studentPosts';
+import { academyParts } from '../../server/time';
+import { site } from '../../data/site';
+
+const sections: Record<string, { kind: PostKind; title: string; empty: string }> = {
+  moves: { kind: 'move', title: 'Moves of the day', empty: 'No move has been posted yet.' },
+  videos: { kind: 'class', title: 'Class videos', empty: 'No class videos yet.' },
+  announcements: { kind: 'announcement', title: 'Announcements', empty: 'No announcements yet.' },
+};
+const name = Astro.params.section ?? '';
+const section = sections[name];
+if (!section) return Astro.rewrite('/404');
+
+const PER_PAGE = 12;
+const pageParam = Number(Astro.url.searchParams.get('page') ?? '1');
+const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+const student = Astro.locals.student ?? null;
+const today = academyParts().date;
+
+let posts: StudentPost[] = [];
+let more = false;
+let failed = false;
+try {
+  ({ posts, more } = await listPosts([section.kind], PER_PAGE, (page - 1) * PER_PAGE));
+} catch (err) {
+  console.error('[students] could not load posts:', err);
+  failed = true;
+  Astro.response.status = 503;
+}
+---
+
+<Base title={`${section.title} | Students | ${site.name}`} noindex hideMobileBar hideChat>
+  <StudentBar title={section.title} student={student} current="archive" />
+  <section class="section section-snug">
+    <div class="wrap">
+      {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+      {!failed && posts.length === 0 && <p class="text-lead text-muted">{page > 1 ? 'There is nothing further back.' : section.empty}</p>}
+      {
+        posts.length > 0 && (
+          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+            {posts.map((post) => (
+              <li>
+                <PostCard post={post} today={today} headingLevel="h2" />
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      {
+        (page > 1 || more) && (
+          <nav class="mt-(--space-head) btn-row" aria-label="Pages">
+            {page > 1 && (
+              <a class="btn btn-outline" href={page === 2 ? `/students/${name}/` : `/students/${name}/?page=${page - 1}`}>
+                Newer
+              </a>
+            )}
+            {more && (
+              <a class="btn btn-outline" href={`/students/${name}/?page=${page + 1}`}>
+                Older
+              </a>
+            )}
+          </nav>
+        )
+      }
+    </div>
+  </section>
+</Base>
+
+<script>
+  // One video at a time: starting one pauses any other that is playing.
+  document.addEventListener(
+    'play',
+    (event) => {
+      for (const video of document.querySelectorAll<HTMLVideoElement>('[data-student-video]')) {
+        if (video !== event.target) video.pause();
+      }
+    },
+    true,
+  );
+</script>
