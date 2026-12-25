@@ -25,8 +25,8 @@ interface Spring {
   speed: number;
   damping: number;
 }
-const FRONT: Spring = { speed: 27, damping: 0.86 };
-const BACK: Spring = { speed: 17, damping: 0.88 };
+const FRONT: Spring = { speed: 28, damping: 0.86 };
+const BACK: Spring = { speed: 19, damping: 0.88 };
 /** While a finger holds it the lens hardly trails. */
 const HELD_FRONT: Spring = { speed: 60, damping: 0.95 };
 const HELD_BACK: Spring = { speed: 34, damping: 0.95 };

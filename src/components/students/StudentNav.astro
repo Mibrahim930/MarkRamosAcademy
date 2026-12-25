@@ -87,8 +87,9 @@ const here = links.findIndex(({ page }) => page === current);
   import { heldAt, leaning, lensAt, onTab, pose, still, tabUnder, trip, type Lens, type Spot } from '../../lib/tabLens';
 
   const bar = document.querySelector<HTMLElement>('[data-student-tabs]');
+  const nav = bar?.closest('nav');
   const lens = bar?.querySelector<HTMLElement>('[data-tab-lens]');
-  if (bar && lens) {
+  if (bar && nav && lens) {
     const tabs = [...bar.querySelectorAll<HTMLAnchorElement>('.sn-tab')];
     /** The open page's tab; -1 on a page that is not in the row. */
     const home = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
@@ -180,9 +181,19 @@ const here = links.findIndex(({ page }) => page === current);
     addEventListener('beforeunload', (event) => {
       if (leaving) setTimeout(() => event.defaultPrevented && stay(), 400);
     });
+    // How the bar takes part in the browser's fade to the next page.
+    addEventListener('pageswap', ({ viewTransition, activation }) => {
+      if (!viewTransition) return;
+      // No bar on that page (signing out): it fades with everything else.
+      if (/^\/students\/(login|welcome)\//.test(new URL(activation?.entry?.url ?? location.href).pathname)) bar.style.viewTransitionName = 'none';
+      // Scrolled out of sight (students.css 9): it comes from under the header, not over it.
+      else if (bar.getBoundingClientRect().bottom < 0) nav.setAttribute('data-pinned', '');
+    });
     // Back to this page as it was left (the browser kept it).
     addEventListener('pageshow', (event) => {
       if (!event.persisted) return;
+      bar.style.viewTransitionName = '';
+      nav.removeAttribute('data-pinned');
       clearTimeout(giveUp);
       leaving = false;
       letGo();
@@ -342,12 +353,12 @@ const here = links.findIndex(({ page }) => page === current);
 
 <style>
   /* The strip the bar floats in. It lies across the lower edge of the dark
-     band and stops under the site's header (56px and its 2px rule on a phone).
-     Only the glass takes clicks, never the empty strip beside it. */
+     band and stops under the site's header and its 2px rule; where it does not
+     follow the page at all is in students.css, section 9. Only the glass takes
+     clicks, never the empty strip beside it. */
   .sn {
     --sn-gutter: 1.25rem; /* the page's own edge, as .wrap */
     --sn-edge: 4px;
-    position: sticky;
     top: calc(var(--header-h) + 2px + var(--sa-bar-gap));
     z-index: calc(var(--z-header) - 1);
     display: flex;

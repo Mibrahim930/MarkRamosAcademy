@@ -590,21 +590,29 @@
 .sa .sa-empty-title { font-size: var(--sa-t-lead); font-weight: 600; color: var(--ink); }
 
 /* 9. The tab bar and motion --------------------------------------- */
-/* What an anchor or the keyboard brings into view stops clear of the site's
-   header and of the tab bar under it. */
+/* Under the site's header while the page scrolls, except where the room is
+   needed for something better. Then it goes back to its place at the top of
+   the page, which moves nothing: a sticky box always keeps its place. */
+.sa .sn { position: sticky; }
+/* What an anchor or the keyboard brings into view stops clear of both. */
 html:has(.sn) { scroll-padding-top: calc(var(--header-h) + 5rem); }
-/* A video that stays in view beside long notes (post/[id].astro) stands under the bar. */
-@media (width >= 64rem) {
+/* A phone held sideways. */
+@media (height < 26rem) {
+  .sa.sa .sn:not([data-pinned]) { position: relative; top: 0; }
+  html:has(.sn) { scroll-padding-top: calc(var(--header-h) + 1rem); }
+}
+/* A phone whose keyboard takes half the screen. */
+@media (width < 48rem) {
+  .sa.sa:has(:is(textarea, select, input):focus) .sn { position: relative; top: 0; }
+}
+/* A video that stays in view beside long notes (post/[id].astro): in a tall
+   window it stands under the bar, in a short one it has the height to itself. */
+@media (width >= 64rem) and (height >= 48rem) {
   .sa.sa .pp-with-video > .pp-video { top: calc(var(--header-h) + 2px + 2 * var(--sa-bar-gap) + var(--sa-bar-h)); }
 }
-/* A phone's keyboard takes half the screen: while a student types, and on a
-   phone held sideways, the bar goes back to its place at the top of the page. */
-@media (width < 48rem) {
-  .sa:has(:is(textarea, select, input):focus) .sn { position: relative; top: 0; }
-}
-@media (height < 26rem) {
-  .sa .sn { position: relative; top: 0; }
-  html:has(.sn) { scroll-padding-top: calc(var(--header-h) + 1rem); }
+@media (width >= 64rem) and (height < 48rem) {
+  .sa.sa:has(.pp-with-video) .sn:not([data-pinned]) { position: relative; top: 0; }
+  html:has(.sn):has(.pp-with-video) { scroll-padding-top: calc(var(--header-h) + 1rem); }
 }
 
 /* From one student page to the next: a short cross-fade in browsers that can.
@@ -623,8 +631,6 @@ html:has(.sn) { scroll-padding-top: calc(var(--header-h) + 5rem); }
   ::view-transition-group(sa-tabs) { border-radius: 999px; }
   ::view-transition-old(sa-tabs) { display: none; }
   ::view-transition-new(sa-tabs) { animation: none; }
-  /* Signing out: there is no bar on the next page, so it fades with the rest. */
-  ::view-transition-old(sa-tabs):only-child { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sa .btn:active { scale: 1; }
