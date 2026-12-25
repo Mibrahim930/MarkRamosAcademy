@@ -75,6 +75,7 @@ if (student) {
 <style>
   .sn {
     --sn-gutter: 1.25rem;
+    --sn-pad: 0.5rem; /* either side of a link: room for a finger and the focus ring */
     display: flex;
     max-width: 72rem;
     margin-inline: auto;
@@ -96,28 +97,32 @@ if (student) {
     width: max-content;
     min-width: 100%;
     /* The words, not their padding, line up with the page's edge. */
-    padding-inline: calc(var(--sn-gutter) - 0.5rem);
+    padding-inline: calc(var(--sn-gutter) - var(--sn-pad));
   }
   .sn-last { margin-left: auto; }
-  .sn-end { padding-right: calc(var(--sn-gutter) - 0.5rem); }
+  .sn-end { padding-right: calc(var(--sn-gutter) - var(--sn-pad)); }
   .sn-item {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
-    /* Room for a finger and the focus ring. */
-    padding-inline: 0.5rem;
+    padding-inline: var(--sn-pad);
     font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
   }
   .sn-item[aria-current] {
-    background: linear-gradient(currentColor, currentColor) 50% 100% / calc(100% - 1rem) 3px no-repeat;
+    background: linear-gradient(currentColor, currentColor) 50% 100% / calc(100% - 2 * var(--sn-pad)) 3px no-repeat;
   }
   .sn-item:not([aria-current]) { color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg)); }
   .sn-quiet { font-weight: 400; }
   /* The scrolling row cuts off anything outside it, the focus ring too. */
   .sn-item:focus-visible { outline-offset: -3px; }
+  /* The smallest phones: a little closer, so the start of the next link shows. */
+  @media (width < 22.5rem) {
+    .sn { --sn-pad: 0.3125rem; }
+    .sn-item { font-size: 0.875rem; }
+  }
   /* The same side margins as .wrap. */
   @media (width >= 40rem) {
     .sn { --sn-gutter: 2rem; }
