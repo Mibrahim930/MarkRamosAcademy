@@ -59,11 +59,11 @@ const goesUpOn = query.get('on') ?? '';
 const doneMessages: Record<string, string> = {
   posted: 'Posted. Students can see it now.',
   scheduled: isIsoDate(goesUpOn)
-    ? `Saved. It goes up on ${formatPostDate(goesUpOn, today)}. Until then only staff see it.`
-    : 'Saved. It goes up on its date. Until then only staff see it.',
-  saved: 'Saved. Students see the changed post now.',
+    ? `It goes up on ${formatPostDate(goesUpOn, today)}. Until then only staff see it.`
+    : 'It goes up on its date. Until then only staff see it.',
+  saved: 'Students see the changed post now.',
   'video-left':
-    'Saved. The old video is off the post, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
+    'The old video is off the post, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
   deleted: 'Deleted. Students no longer see it.',
   discarded: 'The video was discarded.',
 };
@@ -472,7 +472,7 @@ const kindHelp: Record<PostKind, string> = {
             />
             <p id="video-help" class="mt-1 text-sm text-muted">
               A video from your phone or computer, up to {maxLabel}. It starts sending as soon as you choose it, so you can
-              fill in the rest meanwhile. Keep this page open until it says "Posted".
+              fill in the rest meanwhile. Keep this page open until it says "{editing ? 'Saved' : 'Posted'}".
             </p>
             <noscript>
               <p class="mt-1 text-sm font-semibold">Adding a video needs JavaScript, which is off in this browser.</p>
@@ -800,6 +800,7 @@ const kindHelp: Record<PostKind, string> = {
           there = data.ok && (data.state === 'arrived' || data.state === 'ready');
         }
         if (!there) {
+          const first = !u.triedToSend;
           u.triedToSend = true;
           const began = Date.now();
           try {
@@ -807,12 +808,13 @@ const kindHelp: Record<PostKind, string> = {
           } catch (err) {
             stopIfDropped();
             // Refused within seconds: the video store was not ready for this site
-            // yet. Nothing much was sent, so wait a moment and send once more.
-            if (Date.now() - began > 8000) throw err;
+            // yet. Nothing much was sent, so wait a moment and go through this
+            // step once more (which first asks whether the file is there).
+            if (!first || Date.now() - began > 8000) throw err;
             showUpload('Starting again…');
             await pause(4000);
             stopIfDropped();
-            await send(u);
+            return doSteps(u);
           }
         }
         u.step = 'finish';
