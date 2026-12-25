@@ -1,16 +1,17 @@
 ---
-// The top band of every signed-in student page: who is signed in, and the
-// links to the other student pages.
+// The top band of every signed-in student page: where you are, the links to
+// the other student pages, and the way out.
 import StudentNav, { type StudentPage } from './StudentNav.astro';
+import { isAdminSession } from '../../server/auth';
 import type { Student } from '../../server/students';
 
 interface Props {
   title: string;
   /** Null when staff are looking around. */
   student: Student | null;
-  /** The page to mark in the row of links. 'archive': a page that is not in the row, such as one post. */
+  /** The page to mark in the row of links. 'archive': a page that is not in the row. */
   current?: StudentPage | 'archive';
-  /** A short line under the title, such as "Page 2". */
+  /** A short line beside the title, such as "2 new since your last visit" or "Page 2". */
   note?: string;
   /**
    * Staff looking around are told that this is what students see. A page that
@@ -20,22 +21,59 @@ interface Props {
   asStudentsSee?: boolean;
 }
 const { title, student, current = 'home', note, asStudentsSee = true } = Astro.props;
+// Also in a browser that is signed in as a student too: a coach trying both
+// sides comes here from "View" on the staff pages and needs the way back.
+const staff = isAdminSession(Astro.cookies);
 ---
 
 <section class="on-hero bg-hero text-hero-ink">
-  <div class="wrap pt-(--space-head) pb-2 wrap-anywhere">
-    <p class="eyebrow hero-muted">Students</p>
-    <h1 class="mt-2 text-h2">{title}</h1>
-    {note && <p class="hero-muted mt-2 font-semibold">{note}</p>}
+  <div class="wrap flex items-end justify-between gap-x-4 pt-(--space-head) pb-2">
+    <div class="min-w-0 wrap-anywhere">
+      <p class="eyebrow hero-muted">Students</p>
+      {/* Beside the title where there is room, so the page's own content starts sooner. */}
+      <div class="mt-2 md:flex md:flex-wrap md:items-baseline md:gap-x-5">
+        <h1 class="text-h2">{title}</h1>
+        {note && <p class="hero-muted mt-1 font-semibold md:mt-0">{note}</p>}
+      </div>
+    </div>
+    {
+      student && (
+        <form method="post" action="/api/students/logout" class="shrink-0">
+          <button type="submit" class="sb-out inset-focus">Sign out</button>
+        </form>
+      )
+    }
   </div>
   <StudentNav student={student} current={current === 'archive' ? undefined : current} />
 </section>
 {
-  !student && (
+  staff && (
     <div class="border-b border-line bg-surface">
-      <p class="wrap py-3 font-semibold">
-        You are signed in as staff.{asStudentsSee && ' This is what students see.'}
+      <p class="wrap flex flex-wrap items-center gap-x-4 font-semibold">
+        <span class="py-2.5">
+          {student ? 'You are also signed in as staff.' : `You are signed in as staff.${asStudentsSee ? ' This is what students see.' : ''}`}
+        </span>
+        <a class="link inline-flex min-h-11 items-center" href="/admin/student-posts/">Back to staff pages</a>
       </p>
     </div>
   )
 }
+
+<style>
+  /* Quiet, but a full finger high and always on the screen. */
+  .sb-out {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.25rem;
+    font-size: 0.9375rem;
+    color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg));
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  @media (hover: hover) {
+    .sb-out:hover { color: var(--hero-ink); }
+  }
+</style>

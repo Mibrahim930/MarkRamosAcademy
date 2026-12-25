@@ -1,5 +1,5 @@
 ---
-// The next three classes, in a strip under the greeting. From the timetable
+// The next three classes, in a strip under the move of the day. From the timetable
 // and the closed days staff keep on /admin/schedule/ and /admin/closed/.
 import { formatTime } from '../../data/schedule';
 import { nextClasses, type NextClass } from '../../lib/nextClasses';
@@ -25,10 +25,10 @@ const whatOf = (item: NextClass) => {
 };
 ---
 
-<section class="border-b border-line" aria-labelledby="next-classes-heading">
+<section class="border-y border-line" aria-labelledby="next-classes-heading">
   <div class="wrap flex flex-wrap items-baseline gap-x-8 py-3">
     <h2 id="next-classes-heading" class="font-sans text-base font-semibold normal-case leading-normal tracking-normal">
-      Your next classes
+      Next classes
     </h2>
     <ul class="flex flex-wrap gap-x-8 gap-y-1 wrap-anywhere max-md:order-last max-md:w-full max-md:flex-col md:flex-1" role="list">
       {items.map((item) => (

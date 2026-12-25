@@ -6,13 +6,13 @@
 // or changes their own saves: the student's id is always the signed-in one
 // (Astro.locals.student), never anything the request says.
 import type { AstroCookies } from 'astro';
+import { fullDate } from '../lib/studentCards';
 import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
 import { visibleSql } from './studentFeed';
 import { postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
-import { formatDateLong } from './time';
 
 /** Who is looking. Staff see every post; students only those whose day has come. */
 export type Viewer = 'student' | 'staff';
@@ -41,6 +41,8 @@ export async function postFor(viewer: Viewer, id: string, today: string): Promis
 export interface Neighbour {
   id: string;
   title: string;
+  /** 'YYYY-MM-DD'. Two class videos often share a title; the date tells them apart. */
+  date: string;
 }
 
 /** The posts of the same kind either side of this one that the viewer may see, in the order the lists use. */
@@ -53,11 +55,11 @@ export async function neighboursOf(
   // Compared in the database: its times are finer than a JavaScript Date.
   const [[newer], [older]] = await Promise.all([
     sql()<Neighbour[]>`
-      select p.id, p.title from student_posts p join student_posts here on here.id = ${id} and p.kind = here.kind
+      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and p.kind = here.kind
       where (p.post_date, p.created_at, p.id) > (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
       order by p.post_date, p.created_at, p.id limit 1`,
     sql()<Neighbour[]>`
-      select p.id, p.title from student_posts p join student_posts here on here.id = ${id} and p.kind = here.kind
+      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and p.kind = here.kind
       where (p.post_date, p.created_at, p.id) < (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
       order by p.post_date desc, p.created_at desc, p.id desc limit 1`,
   ]);
@@ -129,9 +131,5 @@ export function parseSave(form: URLSearchParams): { postId: string; save: boolea
   return { postId, save: save === '1' };
 }
 
-/** 'Thursday, December 24', with "Today" in front on the day and the year when it is another year. */
-export function postDateLabel(date: string, today: string): string {
-  const year = date.slice(0, 4);
-  const full = year === today.slice(0, 4) ? formatDateLong(date) : `${formatDateLong(date)}, ${year}`;
-  return date === today ? `Today · ${full}` : full;
-}
+/** A post's date in full, as its own page and the home page show it (fullDate in src/lib/studentCards.ts). */
+export const postDateLabel = fullDate;

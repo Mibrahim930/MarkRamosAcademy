@@ -22,7 +22,8 @@ test('the Save form names a post and says save or remove', () => {
 });
 
 test('a date is given in full, with the year only when it is another one', () => {
-  assert.equal(postDateLabel('2026-12-24', '2026-12-25'), 'Thursday, December 24');
+  assert.equal(postDateLabel('2026-12-24', '2026-12-25'), 'Yesterday · Thursday, December 24');
+  assert.equal(postDateLabel('2026-12-21', '2026-12-25'), 'Monday, December 21');
   assert.equal(postDateLabel('2026-12-25', '2026-12-25'), 'Today · Friday, December 25');
   assert.equal(postDateLabel('2025-12-24', '2026-12-25'), 'Wednesday, December 24, 2025');
   assert.equal(postDateLabel('2027-01-04', '2026-12-25'), 'Monday, January 4, 2027');

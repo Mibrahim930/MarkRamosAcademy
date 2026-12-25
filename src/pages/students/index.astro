@@ -1,9 +1,11 @@
 ---
-// The student area's home: the next classes, the move of the day,
-// announcements, and videos from recent classes. Signed-in students only
-// (src/middleware.ts); staff may look too. Staff post all of it on
-// /admin/student-posts/. Only the move of the day has a player here; every
-// other video plays on its post's own page, so nothing else is loaded.
+// The student area's home. The move of the day comes first: it is what a
+// student opens the page for. A pinned announcement is one short strip above
+// it; then the next classes, the other announcements and the videos from
+// recent classes. Signed-in students only (src/middleware.ts); staff may look
+// too. Staff post all of it on /admin/student-posts/. Only the move of the day
+// has a player here; every other video plays on its post's own page, so
+// nothing else is loaded.
 import Base from '../../layouts/Base.astro';
 import LinkedText from '../../components/students/LinkedText.astro';
 import NextClasses from '../../components/students/NextClasses.astro';
@@ -11,9 +13,9 @@ import PostCard from '../../components/students/PostCard.astro';
 import PostThumb from '../../components/students/PostThumb.astro';
 import PostVideo from '../../components/students/PostVideo.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
-import { fitsThreeLines, isLongNote, newMark, shortDate } from '../../lib/studentCards';
+import { firstLines, fullDate, newMark, shortDate } from '../../lib/studentCards';
 import { countNew, listFeed, pinnedAnnouncement, type FeedPost } from '../../server/studentFeed';
-import { academyParts, formatDateLong } from '../../server/time';
+import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
 const student = Astro.locals.student ?? null;
@@ -41,10 +43,9 @@ try {
   Astro.response.status = 503;
 }
 // The pinned announcement stands at the top of the page already.
-announcements = announcements.filter((post) => post.id !== pinned?.id);
+announcements = announcements.filter((post) => post.id !== pinned?.id).slice(0, 3);
 const [move, ...earlierMoves] = moves;
 const firstName = student?.name.split(' ')[0];
-const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.date)}` : formatDateLong(move.date));
 const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
 ---
 
@@ -65,7 +66,6 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
       </div>
     )
   }
-  <NextClasses />
   {
     failed && (
       <section class="section">
@@ -75,40 +75,21 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   }
 
   {
+    /* One short strip: the title, and a line of the notes where there is room.
+       The move of the day must still start on the first screen under it. */
     pinned && (
       <section class="border-b border-line bg-surface" aria-labelledby="pinned-heading">
-        <div class="wrap flex gap-3 py-3 wrap-anywhere sm:gap-5">
-          {/* For the eye and the finger; the title is the same link in words. */}
-          {pinned.video && (
-            <a class="mt-1 w-28 shrink-0 self-start sm:w-48" href={postPage(pinned)} tabindex="-1" aria-hidden="true">
-              <PostThumb video={pinned.video} crop class="rounded-lg" />
-            </a>
-          )}
-          <div class="min-w-0 flex-1">
-            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-              Announcement · {shortDate(pinned.date, today)}
-              {pinned.video && <span class="sr-only">Video</span>}
-              {pinned.isNew && <span class={newMark}>New</span>}
-            </p>
-            <h2 class="text-h3" id="pinned-heading">
-              <a class="link inline-block py-2 leading-tight" href={postPage(pinned)}>{pinned.title}</a>
+        <div class="wrap py-2 wrap-anywhere">
+          <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+            Announcement · {shortDate(pinned.date, today)}
+            {pinned.video && <span>· Video</span>}
+            {pinned.isNew && <span class={newMark}>New</span>}
+          </p>
+          <div class="sm:flex sm:items-baseline sm:gap-x-5">
+            <h2 class="shrink-0 font-sans text-lg font-semibold normal-case leading-snug tracking-normal sm:max-w-[50%]" id="pinned-heading">
+              <a class="link inline-block py-2" href={postPage(pinned)}>{pinned.title}</a>
             </h2>
-            {pinned.body && (
-              /* Beside the notes where there is room, so the band stays short. */
-              <div class="sm:flex sm:items-end sm:gap-x-6">
-                <p
-                  class:list={['max-w-prose min-w-0 whitespace-pre-line', !fitsThreeLines(pinned.body) && 'line-clamp-3']}
-                  data-pinned-notes={!fitsThreeLines(pinned.body)}
-                >
-                  <LinkedText text={pinned.body} />
-                </p>
-                {!fitsThreeLines(pinned.body) && (
-                  <a class="link -mb-2 inline-flex min-h-11 shrink-0 items-center font-semibold" href={postPage(pinned)} data-pinned-more>
-                    Read all of it
-                  </a>
-                )}
-              </div>
-            )}
+            {pinned.body && <p class="min-w-0 flex-1 truncate text-muted max-sm:hidden">{firstLines(pinned.body).split('\n')[0]}</p>}
           </div>
         </div>
       </section>
@@ -135,7 +116,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                 )}
                 <div class="min-w-0 wrap-anywhere">
                   <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-                    {moveWhen}
+                    {fullDate(move.date, today)}
                     {move.video && !move.video.hasPoster && <span class="sr-only">Video</span>}
                     {move.isNew && <span class={newMark}>New</span>}
                   </p>
@@ -172,55 +153,28 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
           </div>
         </section>
 
+        <NextClasses />
+
         <!-- Announcements -->
         <section class="section bg-surface" aria-labelledby="news-heading">
           <div class="wrap">
             <p class="eyebrow text-muted">From the academy</p>
             <h2 class="mt-2 text-h2-sm" id="news-heading">Announcements</h2>
             {announcements.length === 0 ? (
-              <>
-                <p class="mt-3 text-muted">{pinned ? 'Nothing else right now.' : 'Nothing new right now.'}</p>
-                {pinned && (
-                  <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
-                    All announcements
-                  </a>
-                )}
-              </>
+              <p class="mt-3 text-muted">{pinned ? 'Nothing else right now.' : 'No announcements yet.'}</p>
             ) : (
-              <>
-                <ul class="mt-(--space-head) grid gap-4 lg:grid-cols-2" role="list">
-                  {announcements.map((post) => (
-                    <li class="min-w-0">
-                      <article class="card-link h-full bg-bg p-(--card-p) wrap-anywhere">
-                        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-                          {shortDate(post.date, today)}
-                          {post.video && <span class="sr-only">Video</span>}
-                          {post.isNew && <span class={newMark}>New</span>}
-                        </p>
-                        <h3 class="mt-1 text-h3">
-                          <a class="stretched-link" href={postPage(post)}>{post.title}</a>
-                        </h3>
-                        {post.body && !isLongNote(post.body) && (
-                          <p class="mt-2 whitespace-pre-line">
-                            <LinkedText text={post.body} />
-                          </p>
-                        )}
-                        {/* No links inside notes that are cut: one could sit in the hidden part. */}
-                        {post.body && isLongNote(post.body) && (
-                          <>
-                            <p class="mt-2 line-clamp-3 whitespace-pre-line">{post.body}</p>
-                            <p class="mt-2 font-semibold underline" aria-hidden="true">Read all of it</p>
-                          </>
-                        )}
-                        {post.video && <PostThumb video={post.video} class="mt-4 rounded-lg" />}
-                      </article>
-                    </li>
-                  ))}
-                </ul>
-                <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
-                  All announcements
-                </a>
-              </>
+              <ul class="mt-(--space-head) grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
+                {announcements.map((post) => (
+                  <li class="min-w-0">
+                    <PostCard post={post} today={today} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(announcements.length > 0 || pinned) && (
+              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
+                All announcements
+              </a>
             )}
           </div>
         </section>
@@ -257,20 +211,4 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   // "Your password is saved" belongs to the visit that saved it: a reload, or
   // the page kept on a Home Screen, must not say it again.
   if (new URLSearchParams(location.search).has('welcome')) history.replaceState(history.state, '', location.pathname);
-
-  // The pinned announcement's notes are cut to three lines. How many lines
-  // they take depends on the screen, so: "Read all of it" shows only when
-  // something is cut, and a web address in the part that is cut cannot take
-  // the keyboard's focus out of sight.
-  const notes = document.querySelector<HTMLElement>('[data-pinned-notes]');
-  const more = document.querySelector<HTMLElement>('[data-pinned-more]');
-  if (notes && more) {
-    const measure = () => {
-      more.hidden = notes.scrollHeight <= notes.clientHeight + 1;
-      const end = notes.getBoundingClientRect().bottom;
-      for (const link of notes.querySelectorAll('a')) link.tabIndex = link.getBoundingClientRect().top >= end - 1 ? -1 : 0;
-    };
-    new ResizeObserver(measure).observe(notes);
-    document.fonts.ready.then(measure);
-  }
 </script>

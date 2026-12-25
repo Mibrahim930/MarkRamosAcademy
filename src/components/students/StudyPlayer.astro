@@ -25,9 +25,9 @@ const { video, label, class: className } = Astro.props;
       </div>
       <div class="sp-row" role="group" aria-labelledby="sp-loop-label">
         <p class="sp-label" id="sp-loop-label">Loop a part</p>
+        <button type="button" class="btn btn-outline" data-study-stop hidden>Stop loop</button>
         <button type="button" class="btn btn-outline" data-study-start>Start here</button>
         <button type="button" class="btn btn-outline" data-study-end>End here</button>
-        <button type="button" class="btn btn-outline" data-study-stop hidden>Stop loop</button>
       </div>
     </div>
     <p class="sp-status" role="status" data-study-status></p>
@@ -235,8 +235,13 @@ const { video, label, class: className } = Astro.props;
       display: grid;
       grid-template-columns: 1fr 1fr;
     }
-    .sp-row :is(.sp-label, [data-study-back], [data-study-stop]) {
+    .sp-row :is(.sp-label, [data-study-back]) {
       grid-column: 1 / -1;
+    }
+    /* "Stop loop" stands beside the words "Loop a part", so a running loop
+       does not push the video and its buttons off a phone's screen. */
+    .sp-row .sp-label:has(+ [data-study-stop]:not([hidden])) {
+      grid-column: 1;
     }
     .sp-row .btn {
       padding-inline: 0.5rem;

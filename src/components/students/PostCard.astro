@@ -5,7 +5,7 @@
 // On a phone it is a row: a small still on the left, the words on the right.
 import PostThumb from './PostThumb.astro';
 import type { StudentPost } from '../../server/studentPosts';
-import { newMark, shortDate } from '../../lib/studentCards';
+import { firstLines, newMark, shortDate } from '../../lib/studentCards';
 
 interface Props {
   /** `isNew` (studentFeed.ts) adds the "New" mark. */
@@ -28,12 +28,15 @@ const { post, today, headingLevel: Heading = 'h3', brief = false } = Astro.props
       {post.isNew && <span class={newMark}>New</span>}
     </p>
     <Heading class="mt-1 text-h3 max-sm:text-xl max-sm:leading-tight">
-      <a class="stretched-link" href={`/students/post/${post.id}/`}>{post.title}</a>
+      {/* The date is said with the title: two class videos often share one. */}
+      <a class="stretched-link" href={`/students/post/${post.id}/`}>
+        {post.title}<span class="sr-only">, {shortDate(post.date, today)}</span>
+      </a>
     </Heading>
     {
       post.body && (
         <p class:list={['mt-2 line-clamp-3 whitespace-pre-line text-muted max-sm:text-sm', brief && post.video && 'max-sm:hidden']}>
-          {post.body}
+          {firstLines(post.body)}
         </p>
       )
     }

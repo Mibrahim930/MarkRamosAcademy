@@ -20,24 +20,29 @@ export function shortDate(date: string, today: string): string {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-/** Longer than this, or with more lines, an announcement is cut short on the home page. */
-const SHORT_NOTE_CHARS = 320;
-const SHORT_NOTE_LINES = 6;
+/**
+ * A post's date in full: "Today · Friday, December 25", "Yesterday · Thursday,
+ * December 24", "Monday, December 21", with the year when it is not this
+ * year's. The same words on the home page and on the post's own page.
+ */
+export function fullDate(date: string, today: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const day = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+  if (date === today) return `Today · ${day}`;
+  return date === addDays(today, -1) ? `Yesterday · ${day}` : day;
+}
 
 /**
- * Whether an announcement's notes are too long to show whole on the home page.
- * Most are a sentence or two, often ending in a link to sign up, and are
- * worth reading there; a long one is cut and read on its own page.
+ * Notes for a place that shows only their first lines: an empty line between
+ * paragraphs would use up one of the lines, and can leave "…" alone on the last.
  */
-export const isLongNote = (text: string) =>
-  text.length > SHORT_NOTE_CHARS || text.split('\n').length > SHORT_NOTE_LINES;
-
-/**
- * Whether notes are certain to fit three lines on the narrowest phone (about
- * 30 characters to a line). Longer ones are measured in the browser.
- */
-export const fitsThreeLines = (text: string) =>
-  text.split('\n').reduce((lines, line) => lines + Math.max(1, Math.ceil(line.length / 30)), 0) <= 3;
+export const firstLines = (text: string): string => text.replace(/\n\s*\n+/g, '\n').trim();
 
 /** The look of the small "New" mark, the same on every card. */
 export const newMark =

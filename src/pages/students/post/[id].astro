@@ -8,6 +8,7 @@ import LinkedText from '../../../components/students/LinkedText.astro';
 import SaveButton from '../../../components/students/SaveButton.astro';
 import StudentBar from '../../../components/students/StudentBar.astro';
 import StudyPlayer from '../../../components/students/StudyPlayer.astro';
+import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
 import { KIND_LABELS, type PostKind, type StudentPost } from '../../../server/studentPosts';
 import { isUuid } from '../../../server/students';
@@ -55,13 +56,15 @@ if (missing) Astro.response.status = 404;
 const list = post && lists[post.kind];
 const waiting = post && !visibleToStudents(post.kind, post.date, today);
 const problem = Astro.url.searchParams.has('not-changed') ? 'This could not be changed. Try again in a minute.' : undefined;
+// Two class videos often share a title: the date tells their browser tabs apart.
+const tabTitle = post ? `${post.title}, ${shortDate(post.date, today)}` : missing ? 'Post not found' : 'Student area';
 const besides = [
   { label: 'Newer', to: newer },
   { label: 'Older', to: older },
 ];
 ---
 
-<Base title={`${post?.title ?? (missing ? 'Post not found' : 'Student area')} | Students | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${tabTitle} | Students | ${site.name}`} noindex hideMobileBar hideChat>
   <div class="pp-page">
     <StudentBar
       title={post?.title ?? (missing ? 'This post is not here' : 'Student area')}
@@ -117,7 +120,7 @@ const besides = [
                       to && (
                         <li class="min-w-0">
                           <a class="card card-link flex h-full flex-col p-(--card-p)" href={`/students/post/${to.id}/`}>
-                            <span class="eyebrow text-muted">{label}</span>
+                            <span class="eyebrow text-muted">{label} · {shortDate(to.date, today)}</span>
                             <span class="mt-1 font-semibold">{to.title}</span>
                           </a>
                         </li>
@@ -160,7 +163,7 @@ const besides = [
   }
   /* A tall phone video leaves room on the screen for the study controls. */
   .pp-with-video {
-    --sv-max-h: min(58svh, 46rem);
+    --sv-max-h: min(52svh, 46rem);
   }
   /* On a laptop the video takes the left side, with its controls under it, and
      the date, the Save button and the notes stand beside it. */
@@ -172,9 +175,11 @@ const besides = [
     .pp-with-video .pp-head {
       grid-area: head;
     }
+    /* Short enough that a tall phone video and the buttons under it fit a
+       laptop window together (the owner's is 576 px high). */
     .pp-with-video > :global(.pp-video) {
       grid-area: video;
-      --sv-max-h: min(78svh, 46rem);
+      --sv-max-h: min(58svh, 46rem);
     }
     .pp-with-video .pp-notes {
       grid-area: notes;

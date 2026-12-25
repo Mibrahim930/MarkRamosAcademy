@@ -2,7 +2,7 @@
 // (src/lib/studentCards.ts). Nothing here touches the database.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { fitsThreeLines, isLongNote, shortDate } from '../src/lib/studentCards';
+import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
 import { cleanSearch, SEARCH_MAX, searchPatterns, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
@@ -65,16 +65,18 @@ describe('dates on cards', () => {
   });
 });
 
-describe('announcements on the home page', () => {
-  test('three lines on the narrowest phone', () => {
-    assert.equal(fitsThreeLines('No class tonight: the heating is broken.'), true);
-    assert.equal(fitsThreeLines('x'.repeat(91)), false);
-    assert.equal(fitsThreeLines('one\ntwo\n\nfour'), false);
+describe('dates and notes in full', () => {
+  test('the same words on the home page and on the post page', () => {
+    assert.equal(fullDate('2026-12-25', '2026-12-25'), 'Today · Friday, December 25');
+    assert.equal(fullDate('2026-12-24', '2026-12-25'), 'Yesterday · Thursday, December 24');
+    assert.equal(fullDate('2026-12-21', '2026-12-25'), 'Monday, December 21');
+    assert.equal(fullDate('2025-12-26', '2026-12-25'), 'Friday, December 26, 2025');
+    assert.equal(fullDate('2026-12-31', '2027-01-01'), 'Yesterday · Thursday, December 31, 2026');
   });
 
-  test('a sentence or two is shown whole; a long one is cut', () => {
-    assert.equal(isLongNote('Bring a clean gi. Sign up here: https://example.com/form'), false);
-    assert.equal(isLongNote('x'.repeat(400)), true);
-    assert.equal(isLongNote('one\ntwo\nthree\nfour\nfive\nsix\nseven'), true);
+  test('notes that are cut to their first lines lose their empty lines', () => {
+    assert.equal(firstLines('Grip the collar.\n\nDrill it 10 times.\n \n\nThen roll.'), 'Grip the collar.\nDrill it 10 times.\nThen roll.');
+    assert.equal(firstLines('One line only'), 'One line only');
+    assert.equal(firstLines('\n\nLeading and trailing\n\n'), 'Leading and trailing');
   });
 });
