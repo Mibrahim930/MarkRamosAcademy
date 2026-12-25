@@ -54,6 +54,7 @@ const said =
     // aloud, it would talk over the typing; leaving the page asks anyway.)
     const now = form.querySelector<HTMLElement>('[data-note-now]')!;
     function showNow() {
+      askBeforeLeaving();
       now.textContent = busy ? 'Saving' : box.value !== kept ? 'Not saved yet' : '';
     }
     // Typing again after a save: the line about the last save no longer holds.
@@ -61,10 +62,13 @@ const said =
       if (!busy) status.textContent = '';
       showNow();
     });
-    // Leaving with notes that were typed and not saved asks first.
-    addEventListener('beforeunload', (event) => {
-      if (box.value !== kept) event.preventDefault();
-    });
+    // Leaving with notes that were typed and not saved asks first. Only then is
+    // there anything to ask: otherwise the browser leaves without stopping here.
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    function askBeforeLeaving() {
+      if (box.value !== kept) addEventListener('beforeunload', ask);
+      else removeEventListener('beforeunload', ask);
+    }
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (busy) return; // a second tap while the first is on its way

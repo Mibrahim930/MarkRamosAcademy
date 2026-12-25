@@ -514,21 +514,6 @@ export async function waitingVideos(): Promise<WaitingVideo[]> {
   return rows.map((row) => ({ id: row.id, sentAt: row.created_at, hasPoster: row.has_poster }));
 }
 
-/** Where a ready video is stored, or null. */
-export async function videoKey(id: string): Promise<string | null> {
-  await ensureSchema();
-  const [row] = await sql()<{ storage_key: string }[]>`
-    select storage_key from student_videos where id = ${id} and status = 'ready' and discarded_at is null`;
-  return row?.storage_key ?? null;
-}
-
-export async function videoPoster(id: string): Promise<Buffer | null> {
-  await ensureSchema();
-  const [row] = await sql()<{ poster: Buffer | null }[]>`
-    select poster from student_videos where id = ${id} and status = 'ready' and discarded_at is null`;
-  return row?.poster ?? null;
-}
-
 /** Said when staff discard a video that somebody has posted meanwhile. */
 export const VIDEO_IN_USE = 'That video is on a post, so it was not discarded. To take it down, edit or delete the post.';
 

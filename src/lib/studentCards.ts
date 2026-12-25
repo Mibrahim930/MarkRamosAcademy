@@ -2,6 +2,18 @@
 // database, no Astro.
 import { addDays } from '../server/time';
 
+// Made once and kept: making one takes a server about as long as the rest of
+// a card, and a page asks for two dates a card.
+const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', day: 'numeric', ...options });
+const SHORT = { thisYear: format({ weekday: 'short', month: 'short' }), otherYear: format({ weekday: 'short', month: 'short', year: 'numeric' }) };
+const FULL = { thisYear: format({ weekday: 'long', month: 'long' }), otherYear: format({ weekday: 'long', month: 'long', year: 'numeric' }) };
+
+/** A 'YYYY-MM-DD' in words, with the year when it is not this year's. */
+function inWords(date: string, today: string, words: typeof SHORT): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return words[date.slice(0, 4) === today.slice(0, 4) ? 'thisYear' : 'otherYear'].format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 /**
  * A post's date as its card shows it: "Today", "Yesterday", "Mon, Dec 21",
  * with the year when it is not this year's. Both dates are academy-local
@@ -10,14 +22,7 @@ import { addDays } from '../server/time';
 export function shortDate(date: string, today: string): string {
   if (date === today) return 'Today';
   if (date === addDays(today, -1)) return 'Yesterday';
-  const [y, m, d] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
-  }).format(new Date(Date.UTC(y, m - 1, d)));
+  return inWords(date, today, SHORT);
 }
 
 /**
@@ -26,14 +31,7 @@ export function shortDate(date: string, today: string): string {
  * year's. The same words on the home page and on the post's own page.
  */
 export function fullDate(date: string, today: string): string {
-  const [y, m, d] = date.split('-').map(Number);
-  const day = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'UTC',
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
-  }).format(new Date(Date.UTC(y, m - 1, d)));
+  const day = inWords(date, today, FULL);
   if (date === today) return `Today · ${day}`;
   return date === addDays(today, -1) ? `Yesterday · ${day}` : day;
 }

@@ -12,7 +12,7 @@ import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
 import { feedSql, visibleSql } from './studentFeed';
-import { postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import { postColumns, postsWithVideo, sectionOf, toPost, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
 /** Who is looking. Staff see every post; students only those whose day has come. */
@@ -73,17 +73,29 @@ export async function neighboursOf(
 }
 
 /**
- * Whether this viewer may have a video's file and still picture. A student:
- * only when a post they may see carries it, so not one that staff uploaded
- * and have not posted. Staff: any.
+ * A finished video `v` that this viewer may have the file and the still picture
+ * of. A student: only when a post they may see carries it, so not one that
+ * staff uploaded and have not posted. Staff: any.
  */
-export async function mayFetchVideo(viewer: Viewer, videoId: string, today: string): Promise<boolean> {
-  if (!isUuid(videoId)) return false;
-  if (viewer === 'staff') return true;
+const fetchable = (viewer: Viewer, videoId: string, today: string) => sql()`
+  v.id = ${videoId} and v.status = 'ready' and v.discarded_at is null
+  and ${viewer === 'staff' ? sql()`true` : sql()`exists (select 1 from student_posts p where p.video_id = v.id and ${visibleSql({ today })})`}`;
+
+/** The still picture of a video, for this viewer. Null when there is none, or it is not for them. */
+export async function stillFor(viewer: Viewer, videoId: string, today: string): Promise<Buffer | null> {
+  if (!isUuid(videoId)) return null;
   await ensureSchema();
-  const rows = await sql()<{ kind: PostKind; post_date: string }[]>`
-    select kind, to_char(post_date, 'YYYY-MM-DD') as post_date from student_posts where video_id = ${videoId}`;
-  return rows.some((row) => visibleToStudents(row.kind, row.post_date, today));
+  const [row] = await sql()<{ poster: Buffer | null }[]>`select v.poster from student_videos v where ${fetchable(viewer, videoId, today)}`;
+  return row?.poster ?? null;
+}
+
+/** Where a video's file is in the store, for this viewer. Null when there is none, or it is not for them. */
+export async function fileFor(viewer: Viewer, videoId: string, today: string): Promise<string | null> {
+  if (!isUuid(videoId)) return null;
+  await ensureSchema();
+  const [row] = await sql()<{ storage_key: string }[]>`
+    select v.storage_key from student_videos v where ${fetchable(viewer, videoId, today)}`;
+  return row?.storage_key ?? null;
 }
 
 /** Whether the student has saved this post. */
