@@ -32,13 +32,14 @@ if (student) {
 }
 // Sent here by the Save button or the notes box, without JavaScript, on a post that has gone.
 const gone = Astro.url.searchParams.has('gone');
-const empty = !student
-  ? 'Saving and notes are for students. Each student sees their own here.'
+/** An empty list: what is so, and how to fill it. */
+const empty: [string, string?] = !student
+  ? ['Saving and notes are for students.', 'Each student sees their own here.']
   : page > 1
-    ? 'There are no older posts.'
+    ? ['There are no older posts.']
     : notes
-      ? 'No notes yet. Open a move or a class video and write what you want to remember under "Your notes".'
-      : 'Nothing saved yet. Press Save on a move, class video or announcement to keep it here.';
+      ? ['No notes yet.', 'Open a move or a class video and write what you want to remember under "Your notes".']
+      : ['Nothing saved yet.', 'Press Save on a move, class video or announcement to keep it here.'];
 /** This list at another page. */
 const pageHref = (n: number, which = notes) => {
   const query = new URLSearchParams();
@@ -54,78 +55,116 @@ const tabs = [
 
 <StudentLayout title={`${notes ? 'Your notes' : 'Saved'} | Students | ${site.name}`}>
   <StudentBar title="Saved" student={student} current="saved" note={page > 1 && posts.length > 0 ? `Page ${page}` : undefined} />
-  <section class="section section-snug">
-    <div class="wrap">
-      {student && (
-        <nav class="sv-tabs mb-(--space-head)" aria-label="What to show">
-          {tabs.map(({ label, href, current }) => (
-            <a class="sv-tab inset-focus" href={href} aria-current={current ? 'page' : undefined}>
-              {label}
-            </a>
+  <div class="wrap sa-main">
+    {gone && <p class="sa-notice mb-4" role="status">That post is no longer here.</p>}
+    {student && (
+      <nav class="sa-tabs sv-tabs" aria-label="What to show">
+        {tabs.map(({ label, href, current }) => (
+          <a href={href} aria-current={current ? 'page' : undefined}>{label}</a>
+        ))}
+      </nav>
+    )}
+    {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+    {
+      !failed && posts.length === 0 && (
+        <div class="sa-empty">
+          <p class="sa-empty-title">{empty[0]}</p>
+          {empty[1] && <p>{empty[1]}</p>}
+          {page > 1 && <a class="btn btn-outline" href={pageHref(1)}>Back to the first page</a>}
+        </div>
+      )
+    }
+    {
+      posts.length > 0 && (
+        <ul class:list={['sa-cards', notes && 'sv-notes']} role="list">
+          {posts.map((post) => (
+            <li>
+              <PostCard post={post} today={today} headingLevel="h2" note={post.note} brief />
+            </li>
           ))}
+        </ul>
+      )
+    }
+    {
+      posts.length > 0 && (page > 1 || more) && (
+        <nav class="sv-pages" aria-label="Pages">
+          {page > 1 && (
+            <a class="btn btn-outline is-newer" href={pageHref(page - 1)}>
+              Newer
+            </a>
+          )}
+          {more && (
+            <a class="btn btn-outline is-older" href={pageHref(page + 1)}>
+              Older
+            </a>
+          )}
         </nav>
-      )}
-      {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
-      {gone && (
-        <p class="mb-(--space-head) border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
-          That post is no longer here.
-        </p>
-      )}
-      {!failed && posts.length === 0 && <p class="text-lead text-muted">{empty}</p>}
-      {
-        posts.length > 0 && (
-          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
-            {posts.map((post) => (
-              <li class="min-w-0">
-                <PostCard post={post} today={today} headingLevel="h2" note={post.note} />
-              </li>
-            ))}
-          </ul>
-        )
-      }
-      {
-        (page > 1 || more) && (
-          <nav class="mt-(--space-head) btn-row" aria-label="Pages">
-            {page > 1 && posts.length === 0 && (
-              <a class="btn btn-outline" href={pageHref(1)}>
-                Back to the first page
-              </a>
-            )}
-            {page > 1 && posts.length > 0 && (
-              <a class="btn btn-outline" href={pageHref(page - 1)}>
-                Newer
-              </a>
-            )}
-            {more && (
-              <a class="btn btn-outline" href={pageHref(page + 1)}>
-                Older
-              </a>
-            )}
-          </nav>
-        )
-      }
-    </div>
-  </section>
+      )
+    }
+  </div>
 </StudentLayout>
 
 <style>
-  /* Two plain tabs: the list that is showing is underlined in ink. */
-  .sv-tabs {
-    display: flex;
-    gap: 1.5rem;
-    border-bottom: 1px solid var(--line);
+  /* Phones: the two halves of the screen, a thumb wide each. */
+  .sv-tabs { display: flex; margin-bottom: var(--sa-4); }
+  .sv-tabs > a { flex-basis: 0; }
+
+  /* The student's own words, on a quiet block with their name on it, so they
+     are never taken for the coach's. The edge is drawn as a shadow: a shortened
+     text with padding would show the top of the line it cuts off. */
+  .sv-notes :global(.sa-card-text) {
+    --_edge: 0.75rem;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    margin: calc(var(--sa-3) + var(--_edge)) var(--_edge) var(--_edge);
+    border-radius: 3px; /* with the edge round it: the 12px of an inset */
+    background: var(--sa-inset);
+    box-shadow: 0 0 0 var(--_edge) var(--sa-inset);
   }
-  .sv-tab {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    margin-bottom: -1px;
-    border-bottom: 3px solid transparent;
+  .sv-notes :global(.sa-card-text > .sr-only) {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+    font-size: var(--sa-t-small);
     font-weight: 600;
     color: var(--muted);
   }
-  .sv-tab[aria-current='page'] {
-    border-bottom-color: var(--ink);
-    color: var(--ink);
+  /* Phones: the note runs under the picture too, the whole width of the row. */
+  @media (width < 40rem) {
+    .sv-notes > :global(li + li:has(.sa-card-thumb)::before) { left: var(--sa-pad); }
+    .sv-notes :global(.sa-card:not(.is-text)) {
+      display: grid;
+      grid-template-columns: 6.25rem minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      gap: 0 var(--sa-3);
+    }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-card-thumb) { grid-row: 1 / 3; align-self: start; }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-card-words) { display: contents; }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-card-title) { grid-column: 2; align-self: end; }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-meta) { grid-column: 2; align-self: start; }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-card-text) { grid-column: 1 / -1; }
+  }
+
+  /* Newer at the left end, Older at the right, as in the library. */
+  .sv-pages { display: flex; gap: var(--sa-2); margin-top: var(--sa-5); }
+  .sv-pages .btn { flex: 1; }
+  .sv-pages .btn::before,
+  .sv-pages .btn::after {
+    width: 1rem;
+    height: 1rem;
+    background: var(--muted);
+    mask: var(--sa-i-chevron) center / contain no-repeat;
+  }
+  .sv-pages .is-newer::before { content: ''; margin-left: -0.375rem; rotate: 180deg; }
+  .sv-pages .is-older::after { content: ''; margin-right: -0.375rem; }
+
+  @media (width >= 40rem) {
+    .sv-tabs { width: fit-content; margin-bottom: var(--sa-5); }
+    .sv-tabs > a { flex-basis: auto; }
+    .sv-pages .btn { flex: none; }
+    .sv-pages .is-older { margin-left: auto; }
   }
 </style>

@@ -16,7 +16,8 @@ import { site } from '../../data/site';
 interface Section {
   feed: Feed;
   title: string;
-  empty: string;
+  /** A list with nothing in it yet: what is so, and what to do. */
+  empty: [string, string?];
   /** The search box's label, and what it finds, one and many. */
   find: string;
   nouns: [string, string];
@@ -25,14 +26,14 @@ const sections = {
   library: {
     feed: 'library',
     title: 'Library',
-    empty: 'Nothing has been posted yet. Check back after class.',
+    empty: ['Nothing has been posted yet.', 'Check back after class.'],
     find: 'Find a move or a class',
     nouns: ['post', 'posts'],
   },
   announcements: {
     feed: 'announcement',
     title: 'Announcements',
-    empty: 'No announcements yet.',
+    empty: ['No announcements yet.'],
     find: 'Find an announcement',
     nouns: ['announcement', 'announcements'],
   },
@@ -93,86 +94,111 @@ const noneFound = nothingHere && narrowed && found === 0;
 const shownPage = noneFound ? 1 : page;
 // What the list was narrowed to, in words: "sweep", Guard, No-Gi.
 const narrowedTo = [search && `"${search}"`, positionLabel(position), programLabel(program)].filter(Boolean).join(', ');
+const showAll = search && !position && !program ? 'Clear search' : 'Show everything';
 ---
 
 <StudentLayout
   title={`${section.title}${shownPage > 1 ? `, page ${shownPage}` : ''} | Students | ${site.name}`}
 >
   <StudentBar title={section.title} student={student} current={name} note={shownPage > 1 ? `Page ${shownPage}` : undefined} />
-  <section class="section section-snug">
-    <div class="wrap wrap-anywhere">
-      {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
-      {/* Nothing to search on a list that has never had a post. */}
-      {
-        !failed && (narrowed || page > 1 || posts.length > 0) && (
-          <form method="get" action={base} role="search" class="mb-(--space-head) max-w-xl" data-find>
-            <div class="field">
-              <label for="q">{section.find}</label>
-              <div class="flex gap-2">
-                <input class="min-w-0" id="q" name="q" type="search" value={search} maxlength={SEARCH_MAX} enterkeyhint="search" autocomplete="off" />
-                <button type="submit" class="btn btn-outline shrink-0">Search</button>
+  <div class="wrap sa-main wrap-anywhere">
+    {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+    {/* Nothing to search on a list that has never had a post. */}
+    {
+      !failed && (narrowed || page > 1 || posts.length > 0) && (
+        /* One group of controls: the box and its button, then the two lists.
+           In this order in the page too, so the Tab key follows the eye. */
+        <form method="get" action={base} role="search" class:list={['lb-find', isLibrary ? 'has-lists' : 'lb-narrow']} data-find>
+          <div class="field">
+            <label class="sr-only" for="q">{section.find}</label>
+            <input id="q" name="q" type="search" value={search} placeholder={section.find} maxlength={SEARCH_MAX} enterkeyhint="search" autocomplete="off" />
+          </div>
+          <button type="submit" class="btn btn-outline">Search</button>
+          {isLibrary && (
+            /* Choosing one shows the list at once; without JavaScript, Search does. */
+            <div class="lb-lists">
+              <div class="field">
+                <label class="sr-only" for="position">Position</label>
+                <select id="position" name="position" data-find-now>
+                  <option value="">All positions</option>
+                  {POSITIONS.map(({ id, label }) => (
+                    <option value={id} selected={position === id}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div class="field">
+                <label class="sr-only" for="program">Program</label>
+                <select id="program" name="program" data-find-now>
+                  <option value="">All programs</option>
+                  {LIBRARY_PROGRAMS.map(({ id, label }) => (
+                    <option value={id} selected={program === id}>{label}</option>
+                  ))}
+                </select>
               </div>
             </div>
-            {isLibrary && (
-              /* Choosing one shows the list at once; without JavaScript, Search does. */
-              <div class="mt-3 grid grid-cols-2 gap-2">
-                <div class="field min-w-0">
-                  <label for="position">Position</label>
-                  <select id="position" name="position" data-find-now>
-                    <option value="">All</option>
-                    {POSITIONS.map(({ id, label }) => (
-                      <option value={id} selected={position === id}>{label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div class="field min-w-0">
-                  <label for="program">Program</label>
-                  <select id="program" name="program" data-find-now>
-                    <option value="">All</option>
-                    {LIBRARY_PROGRAMS.map(({ id, label }) => (
-                      <option value={id} selected={program === id}>{label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
-          </form>
+          )}
+        </form>
+      )
+    }
+    <div class:list={['lb-shown', !isLibrary && 'lb-narrow']}>
+      {
+        !failed && narrowed && !noneFound && (
+          <div class="lb-count">
+            <p class="sa-meta" role="status">
+              {`${found} ${section.nouns[found === 1 ? 0 : 1]} found for ${narrowedTo}.`}
+            </p>
+            <a class="link" href={base}>{showAll}</a>
+          </div>
         )
       }
       {
-        !failed && narrowed && (
-          <p class="mb-5" role="status">
-            {found === 0
-              ? `No ${section.nouns[1]} found for ${narrowedTo}.`
-              : `${found} ${section.nouns[found === 1 ? 0 : 1]} found for ${narrowedTo}.`}{' '}
-            <a class="link inline-flex min-h-11 items-center" href={base}>{search && !position && !program ? 'Clear search' : 'Show everything'}</a>
-          </p>
+        noneFound && (
+          <div class="sa-empty">
+            <p class="sa-empty-title" role="status">{`No ${section.nouns[1]} found for ${narrowedTo}.`}</p>
+            <a class="btn btn-outline" href={base}>{showAll}</a>
+          </div>
         )
       }
-      {nothingHere && shownPage > 1 && <p class="text-lead text-muted">There are no older posts.</p>}
-      {nothingHere && page === 1 && !narrowed && <p class="text-lead text-muted">{section.empty}</p>}
+      {
+        nothingHere && shownPage > 1 && (
+          <div class="sa-empty">
+            <p class="sa-empty-title">There are no older posts.</p>
+            {/* Past the end, one step back may be just as empty. */}
+            <a class="btn btn-outline" href={pageHref(1)}>Back to the first page</a>
+          </div>
+        )
+      }
+      {
+        nothingHere && page === 1 && !narrowed && (
+          <div class="sa-empty">
+            <p class="sa-empty-title">{section.empty[0]}</p>
+            {section.empty[1] && <p>{section.empty[1]}</p>}
+          </div>
+        )
+      }
       {
         posts.length > 0 && (
-          <ul class="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
+          <ul class:list={['sa-cards', !isLibrary && 'is-list']} role="list">
             {posts.map((post) => (
-              <li class="min-w-0">
-                <PostCard post={post} today={today} headingLevel="h2" />
+              <li>
+                {/* On a phone the library is titles and pictures, to look through fast. A
+                    search also finds words in the notes, so then the notes show. */}
+                <PostCard post={post} today={today} headingLevel="h2" brief={isLibrary && !search} />
               </li>
             ))}
           </ul>
         )
       }
       {
-        (shownPage > 1 || more) && (
-          <nav class="mt-(--space-head) btn-row" aria-label="Pages">
+        posts.length > 0 && (shownPage > 1 || more) && (
+          <nav class="lb-pages" aria-label="Pages">
             {shownPage > 1 && (
-              /* Past the end, one step back may be just as empty. */
-              <a class="btn btn-outline" href={pageHref(nothingHere ? 1 : page - 1)}>
-                {nothingHere ? 'Back to the first page' : 'Newer'}
+              <a class="btn btn-outline is-newer" href={pageHref(page - 1)}>
+                Newer
               </a>
             )}
             {more && (
-              <a class="btn btn-outline" href={pageHref(page + 1)}>
+              <a class="btn btn-outline is-older" href={pageHref(page + 1)}>
                 Older
               </a>
             )}
@@ -180,8 +206,90 @@ const narrowedTo = [search && `"${search}"`, positionLabel(position), programLab
         )
       }
     </div>
-  </section>
+  </div>
 </StudentLayout>
+
+<style>
+  /* Phone: the box with its button, and the two lists sharing the row under it. */
+  .lb-find {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sa-2);
+    margin-bottom: var(--sa-4);
+  }
+  .lb-find .field { min-width: 0; }
+  .lb-find input { width: 100%; text-overflow: ellipsis; }
+  .lb-lists {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); /* the program names are longer */
+    gap: var(--sa-2);
+  }
+  /* Little room at the sides, so that "Judo & Wrestling" is whole on a phone. */
+  .lb-lists select { padding-inline: 0.875rem 2.125rem; background-position-x: right 0.625rem; }
+  /* A list that narrows what is shown says so: black edge, heavier words. */
+  .lb-find select:has(option:checked:not([value=''])) { border-color: var(--ink); font-weight: 600; }
+
+  /* Announcements are text: a column that is easy to read. */
+  .lb-narrow { max-width: 46rem; }
+
+  /* What was found, straight above it, with the way back to everything. */
+  .lb-count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--sa-3);
+    margin-block: calc(-1 * var(--sa-2)) var(--sa-1);
+  }
+  .lb-count .link { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--sa-t-small); font-weight: 600; }
+
+  /* The answer is on its way: what is shown now steps back. */
+  .lb-shown { transition: opacity var(--sa-dur) var(--ease-out); }
+  .lb-find:has([aria-busy='true']) + .lb-shown { opacity: 0.55; transition-delay: 120ms; }
+
+  /* Newer at the left end, Older at the right: each where it leads. */
+  .lb-pages { display: flex; gap: var(--sa-2); margin-top: var(--sa-5); }
+  .lb-pages .btn { flex: 1; }
+  .lb-pages .btn::before,
+  .lb-pages .btn::after {
+    width: 1rem;
+    height: 1rem;
+    background: var(--muted);
+    mask: var(--sa-i-chevron) center / contain no-repeat;
+  }
+  .lb-pages .is-newer::before { content: ''; margin-left: -0.375rem; rotate: 180deg; }
+  .lb-pages .is-older::after { content: ''; margin-right: -0.375rem; }
+
+  @media (width < 23rem) {
+    /* The smallest phones: as many of the words as will go in. */
+    .lb-lists select { padding-inline: 0.75rem 1.625rem; background-position-x: right 0.375rem; }
+    .lb-find .btn { padding-inline: 1rem; }
+    .lb-find input { padding-inline: 2.375rem 0.5rem; background-position-x: 0.625rem; }
+  }
+  @media (width < 21rem) {
+    .lb-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* A phone set to very large text: one control to a row. */
+  @media (width < 17.5rem) {
+    .lb-find { grid-template-columns: minmax(0, 1fr); }
+    .lb-find .lb-lists { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (width >= 40rem) {
+    .lb-find { margin-bottom: var(--sa-5); }
+    .lb-count { margin-block: calc(-1 * var(--sa-3)) var(--sa-1); }
+    .lb-pages .btn { flex: none; }
+    .lb-pages .is-older { margin-left: auto; }
+  }
+  /* One row: the box takes what is left. */
+  @media (width >= 48rem) {
+    .lb-find.has-lists { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .lb-lists { grid-column: auto; grid-template-columns: 9.75rem 11rem; margin-left: var(--sa-2); }
+  }
+  /* Over three cards the two lists stand exactly above the third. */
+  @media (width >= 72rem) {
+    .lb-lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); width: calc((72rem - 4rem - 2 * var(--sa-5)) / 3); margin-left: var(--sa-4); }
+  }
+</style>
 
 <script>
   // The two lists of the library show their result as soon as one is chosen
@@ -191,12 +299,15 @@ const narrowedTo = [search && `"${search}"`, positionLabel(position), programLab
   for (const form of document.querySelectorAll<HTMLFormElement>('[data-find]')) {
     // An empty box or "All" has nothing to say in the address.
     const fields = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]')];
+    const button = form.querySelector('button');
     form.addEventListener('submit', () => {
+      button?.setAttribute('aria-busy', 'true');
       for (const field of fields) field.disabled = field.value === '';
     });
     // Back to this page from a result: the fields work again, and say what
     // this page's list shows, not what was chosen before leaving it.
     addEventListener('pageshow', () => {
+      button?.removeAttribute('aria-busy');
       const shown = new URLSearchParams(location.search);
       for (const field of fields) {
         field.disabled = false;

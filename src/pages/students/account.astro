@@ -35,6 +35,7 @@ if (!student) return Astro.redirect('/students/');
 let error: string | null = null;
 // Which field the error is about; null when it is about neither.
 let wrong: 'current' | 'new' | null = null;
+const words = beltWords(student.belt, student.stripes);
 const saved = Astro.url.searchParams.has('saved');
 
 if (Astro.request.method === 'POST') {
@@ -91,37 +92,44 @@ if (Astro.request.method === 'POST') {
 
 <StudentLayout title={`${error ? 'Error: ' : ''}Your account | Students | ${site.name}`}>
   <StudentBar title="Your account" student={student} current="account" />
-  <section class="section section-snug">
-    <div class="wrap">
-      <div class="max-w-md">
-        <dl>
-          <dt class="text-sm font-semibold uppercase tracking-widest text-muted">Name</dt>
-          <dd class="mt-1 text-lead [overflow-wrap:anywhere]">{student.name}</dd>
-          <dt class="mt-4 text-sm font-semibold uppercase tracking-widest text-muted">Email</dt>
-          <dd class="mt-1 text-lead [overflow-wrap:anywhere]">{student.email}</dd>
-          <dt class="mt-4 text-sm font-semibold uppercase tracking-widest text-muted">Belt</dt>
-          {beltWords(student.belt, student.stripes) ? (
-            <dd class="mt-2">
-              <Belt belt={student.belt} stripes={student.stripes} />
-              <p class="mt-2 text-lead">{beltWords(student.belt, student.stripes)}</p>
-              {student.promotedOn && <p class="text-muted">Last promoted {formatPostDay(student.promotedOn, academyParts().date)}</p>}
-            </dd>
-          ) : (
-            <dd class="mt-1 text-muted">Your coach has not set your belt here yet.</dd>
-          )}
+  <div class="wrap sa-main">
+    {/* At the top: the page opens there after the change. */}
+    {saved && !error && (
+      <p class="sa-notice is-done mb-4" role="status">Your password was changed. Other devices have been signed out.</p>
+    )}
+    <div class="ac-pair">
+      <div>
+        <dl class="sa-surface">
+          <div class="sa-row ac-row">
+            <dt class="text-muted">Name</dt>
+            <dd class="font-semibold">{student.name}</dd>
+          </div>
+          <div class="sa-row ac-row">
+            <dt class="text-muted">Email</dt>
+            <dd class="font-semibold">{student.email}</dd>
+          </div>
+          <div class="sa-row ac-row">
+            <dt class="text-muted">Belt</dt>
+            {words ? (
+              <dd>
+                <p class="font-semibold">{words}</p>
+                {student.promotedOn && <p class="sa-meta">Last promoted {formatPostDay(student.promotedOn, academyParts().date)}</p>}
+                <Belt belt={student.belt} stripes={student.stripes} class="ac-belt" />
+              </dd>
+            ) : (
+              <dd class="text-muted">Your coach has not set your belt here yet.</dd>
+            )}
+          </div>
         </dl>
-        <p class="mt-3 text-muted">To change your name, email or belt, ask a coach.</p>
+        <p class="sa-help ac-help">To change your name, email or belt, ask a coach.</p>
+      </div>
 
-        <h2 class="mt-(--section-y) text-h3">Change your password</h2>
-        {saved && !error && (
-          <p class="mt-4 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
-            Your password was changed. Other devices have been signed out.
-          </p>
-        )}
+      <section class="sa-surface ac-password" aria-labelledby="password-heading">
+        <h2 class="sa-title" id="password-heading">Change your password</h2>
         {error && (
           <p
             id="password-error"
-            class="mt-4 border-l-4 border-brand bg-surface px-4 py-3 font-semibold outline-none"
+            class="sa-notice is-error outline-none"
             role="alert"
             tabindex="-1"
             autofocus={!wrong}
@@ -129,7 +137,7 @@ if (Astro.request.method === 'POST') {
             {error}
           </p>
         )}
-        <form method="post" class="mt-5 space-y-5">
+        <form method="post">
           <input type="email" name="email" value={student.email} autocomplete="username" readonly hidden />
           <PasswordField
             id="current"
@@ -160,10 +168,59 @@ if (Astro.request.method === 'POST') {
             maxlength={PASSWORD_MAX}
             errorId={wrong === 'new' ? 'password-error' : undefined}
           />
-          <button type="submit" class="btn btn-primary max-sm:w-full">Change password</button>
+          <button type="submit" class="btn btn-primary">Change password</button>
         </form>
-        <p class="mt-6 text-muted">Forgot your current password? Ask a coach for a new set-up link.</p>
-      </div>
+        <p class="sa-help">Forgot your current password? Ask a coach for a new set-up link.</p>
+      </section>
     </div>
-  </section>
+  </div>
 </StudentLayout>
+
+<style>
+  /* Who you are, then the one thing to do here; side by side where there is room. */
+  .ac-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sa-6); max-width: 36rem; }
+  .ac-pair > * { min-width: 0; }
+
+  .ac-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: 0 var(--sa-4);
+    align-items: baseline;
+    overflow-wrap: anywhere;
+  }
+  .ac-row + .ac-row::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto var(--sa-pad);
+    height: 1px;
+    background: var(--sa-hair);
+  }
+  .ac-row :global(.ac-belt) { width: 100%; margin-block: var(--sa-3) var(--sa-1); }
+  /* Phones: the belt has the whole width of the row, under its name too. */
+  @media (width < 40rem) {
+    .ac-row :global(.ac-belt) { width: calc(100% + 6rem); max-width: none; margin-left: -6rem; }
+  }
+  /* A phone set to very large text: the name over its value. */
+  @media (width < 17.5rem) {
+    .ac-row { grid-template-columns: minmax(0, 1fr); }
+    .ac-row :global(.ac-belt) { width: 100%; margin-left: 0; }
+  }
+  .ac-help { margin-top: var(--sa-3); }
+
+  .ac-password { padding: var(--sa-5) var(--sa-4); }
+  .ac-password form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sa-4); margin-top: var(--sa-4); }
+  .ac-password .sa-notice { margin-top: var(--sa-4); }
+  .ac-password .btn { margin-top: var(--sa-1); }
+  .ac-password > .sa-help { margin-top: var(--sa-4); }
+
+  @media (width >= 40rem) {
+    .ac-row { grid-template-columns: 7rem minmax(0, 1fr); }
+    .ac-password { padding: var(--sa-5); }
+    .ac-password form { gap: 1.25rem; }
+    .ac-password .btn { justify-self: start; }
+  }
+  @media (width >= 56rem) {
+    .ac-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; max-width: none; }
+  }
+</style>
