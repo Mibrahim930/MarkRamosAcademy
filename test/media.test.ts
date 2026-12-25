@@ -16,6 +16,7 @@ import {
   localUrl,
   corsRulesXml,
   mediaStore,
+  originsInCorsXml,
   parseRange,
   presign,
   signedBucketRequest,
@@ -117,6 +118,8 @@ describe('bucket addresses', () => {
     assert.equal((xml.match(/<AllowedMethod>/g) ?? []).length, 1);
     assert.match(xml, /<AllowedMethod>PUT<\/AllowedMethod>/);
     assert.ok(!xml.includes('<y>'), 'markup in an address is escaped');
+    assert.deepEqual(originsInCorsXml(xml), ['https://www.markramosacademy.com', 'https://a.example/?x=<y>'], 'and reads back');
+    assert.deepEqual(originsInCorsXml('<Error><Code>NoSuchCORSConfiguration</Code></Error>'), []);
   });
 
   test('path style puts the bucket in the path', () => {

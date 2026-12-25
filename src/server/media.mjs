@@ -169,32 +169,71 @@ export function corsRulesXml(origins) {
   );
 }
 
-// The sites the bucket has been told about since this server started.
+/** The origins a stored cross-origin rule names (read back from the bucket's own XML). */
+export function originsInCorsXml(xml) {
+  return [...xml.matchAll(/<AllowedOrigin>([^<]*)<\/AllowedOrigin>/g)].map((match) =>
+    match[1].replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code))).replace(/&amp;/g, '&'),
+  );
+}
+
+/** Asks the bucket what a browser on `origin` would ask before uploading: may I PUT here? */
+async function uploadAllowed(store, origin) {
+  const address = presign(store, 'PUT', 'videos/upload-check', 60).split('?')[0];
+  const res = await fetch(address, {
+    method: 'OPTIONS',
+    headers: { Origin: origin, 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'content-type' },
+    signal: AbortSignal.timeout(10_000),
+  });
+  await res.body?.cancel();
+  const allowed = res.headers.get('access-control-allow-origin');
+  return res.ok && (allowed === origin || allowed === '*');
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// The sites known to be allowed since this server started.
 const allowedOrigins = new Set();
 
 /**
  * A browser on our site uploads straight to the bucket, which is another
- * site to it: the bucket has to say that is allowed. Sent the first time
- * staff upload from an address (once per server start), so it follows the
- * site from the preview address to the real domain with nothing to set by
- * hand. A failure is logged and the upload is tried anyway.
+ * site to it: the bucket has to say that is allowed. Checked the first time
+ * staff upload from an address (once per server start) and set when missing,
+ * keeping any address already in the rule, so it follows the site from the
+ * preview address to the real domain with nothing to set by hand. A new rule
+ * takes the bucket a moment to apply, so this waits until the bucket answers
+ * yes. A failure is logged and the upload is tried anyway.
  * @param {string[]} origins e.g. ['https://www.markramosacademy.com']
  */
 export async function allowUploadsFrom(origins) {
   const store = mediaStore();
   if (store.kind !== 'bucket') return;
-  const fresh = origins.filter((origin) => /^https?:\/\/[^/\s]+$/.test(origin) && !allowedOrigins.has(origin));
-  if (fresh.length === 0) return;
-  const all = [...new Set([...allowedOrigins, ...fresh])];
-  const body = corsRulesXml(all);
-  const { url, headers } = signedBucketRequest(store, 'PUT', 'cors', body, {
-    'content-md5': createHash('md5').update(body, 'utf8').digest('base64'),
-    'content-type': 'application/xml',
-  });
+  const asked = origins.filter((origin) => /^https?:\/\/[^/\s<>]+$/.test(origin) && !allowedOrigins.has(origin));
+  if (asked.length === 0) return;
   try {
+    const missing = [];
+    for (const origin of asked) {
+      if (await uploadAllowed(store, origin)) allowedOrigins.add(origin);
+      else missing.push(origin);
+    }
+    if (missing.length === 0) return;
+
+    const current = signedBucketRequest(store, 'GET', 'cors');
+    const existing = await fetch(current.url, { headers: current.headers, signal: AbortSignal.timeout(10_000) });
+    const kept = existing.ok ? originsInCorsXml(await existing.text()) : [];
+    const body = corsRulesXml([...new Set([...kept, ...allowedOrigins, ...missing])]);
+    const { url, headers } = signedBucketRequest(store, 'PUT', 'cors', body, {
+      'content-md5': createHash('md5').update(body, 'utf8').digest('base64'),
+      'content-type': 'application/xml',
+    });
     const res = await fetch(url, { method: 'PUT', headers, body, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`the video store answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    all.forEach((origin) => allowedOrigins.add(origin));
+    for (let attempt = 0; attempt < 10; attempt++) {
+      if (await uploadAllowed(store, missing[0])) {
+        missing.forEach((origin) => allowedOrigins.add(origin));
+        return;
+      }
+      await pause(1000);
+    }
+    throw new Error('the rule was accepted but is not in force yet');
   } catch (err) {
     console.error('[media] could not set the upload rule on the bucket:', err instanceof Error ? err.message : err);
   }

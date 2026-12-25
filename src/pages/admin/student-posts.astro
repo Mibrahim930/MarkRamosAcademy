@@ -436,7 +436,17 @@ const kindHelp: Record<PostKind, string> = {
     if (statusText) statusText.textContent = 'Starting…';
     try {
       const prepared = await api('/api/admin/videos', { type, size: file.size });
-      await send(prepared.uploadUrl, file, prepared.contentType);
+      const started = Date.now();
+      try {
+        await send(prepared.uploadUrl, file, prepared.contentType);
+      } catch (err) {
+        // Refused within seconds: the video store was not ready for this site
+        // yet. Nothing much was sent, so wait a moment and send once more.
+        if (Date.now() - started > 8000) throw err;
+        if (statusText) statusText.textContent = 'Starting again…';
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        await send(prepared.uploadUrl, file, prepared.contentType);
+      }
       if (statusText) statusText.textContent = 'Checking the video…';
       const picture = await still(file);
       await api(`/api/admin/videos/${prepared.id}/complete`, picture);
