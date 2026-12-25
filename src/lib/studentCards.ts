@@ -43,7 +43,3 @@ export function fullDate(date: string, today: string): string {
  * paragraphs would use up one of the lines, and can leave "…" alone on the last.
  */
 export const firstLines = (text: string): string => text.replace(/\n\s*\n+/g, '\n').trim();
-
-/** The look of the small "New" mark, the same on every card. */
-export const newMark =
-  'inline-block bg-ink px-1.5 py-0.5 text-xs font-semibold uppercase leading-none tracking-widest text-bg rounded';

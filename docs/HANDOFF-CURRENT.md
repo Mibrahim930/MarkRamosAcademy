@@ -248,6 +248,30 @@ had two Opus agents at high effort review it independently: one the code, one by
 - Something to ask Mark: a move **of the day** means a coach posts daily. Two of the five products
   use a weekly focus instead.
 
+### Third round, 2026-12-25: the look ("premium polish")
+His words: "go through it with the goal of making it look as premium and as polished as possible, almost
+as if this was an Apple or Google product." It changed how the student area looks and feels, not what
+it does. Run with Opus agents at high effort: a design lead (audit, the visual system, the band, the
+cards and the home page), then three builders from the lead's commit (library/saved/account/sign-in;
+the post page with the study player, notes and Save; the two staff pages), then a design critic and a
+regression tester on the merged result, then one fixer for the critic's list.
+- **The system is written down in `docs/STUDENT-DESIGN.md`. Read it before changing a student page.**
+  In short: a light grey page, white surfaces, hairlines, one black band, one red; Anton capitals for
+  titles only; controls 48 px high and still native.
+- Every student page is wrapped in `src/layouts/Student.astro`, which puts it inside `<div class="sa">`
+  and loads `src/styles/students.css`. That stylesheet is scoped under `.sa` and is not in a cascade
+  layer, so it beats Tailwind utilities on the same element (the trap is explained in the design doc).
+- **The public site was not to change, and did not**: 14 pictures of 7 public pages at phone and
+  desktop size were byte-identical before and after. Nothing in `global.css`, `Base.astro`,
+  `Admin.astro`, `src/server`, `src/lib` or the tests was edited for the look.
+- The staff pages keep the plain staff style of the other tabs, only tidier.
+- Small things that came with it: a "Normal" speed button beside Half and Quarter; one large play mark
+  on every video until play is pressed; a still of the chosen clip beside a staff upload; a short
+  cross-fade between student pages in browsers that can (only with scripting on and motion allowed).
+- Left as it was on purpose, his call: the phone link says "News" where the page says "Announcements";
+  the three "see all" links are worded three ways ("The whole library", "Full schedule",
+  "All announcements").
+
 ### On the preview
 Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), wired to `web-preview`
 by variable references; `web-preview` has `ADMIN_PASSWORD` and `SESSION_SECRET` (he was given the

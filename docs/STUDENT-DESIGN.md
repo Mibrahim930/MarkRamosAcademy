@@ -1,0 +1,146 @@
+# The student area: visual system
+
+How the signed-in student pages look, and why. Written by the design lead of the 2026-12-25 polish round as the
+rule for everyone who built the pages; kept here for whoever changes them next. The reference is the student home
+(`src/pages/students/index.astro`), the band (`StudentBar.astro`, `StudentNav.astro`) and `PostCard.astro`.
+When this file and the code disagree, the code wins.
+
+**The idea.** A light grey page, white things on it, hairlines, one black band on top, one red. The poster typeface
+(Anton capitals) is for titles only; everything else is Barlow in sentence case. Red is a signal, never decoration.
+
+## 1. How a page gets the look
+- Every page under `src/pages/students/` is wrapped in `src/layouts/Student.astro` (imported as `StudentLayout`). It wraps
+  Base, puts the page inside `<div class="sa">`, and loads `src/styles/students.css`. 
+- Everything in `students.css` is scoped under `.sa` and is **not in a cascade layer**: it beats Tailwind utilities on
+  the same element. `class="btn px-2"` or `class="sa-meta mt-4"` will NOT do what it says if students.css sets that
+  property. Put spacing on a wrapper or on the next element, or write a rule in the component's own `<style>`:
+  `.x-row .btn { ... }` there wins (three classes with Astro's scoping).
+- `html[data-round]` (rounded.css) sets radius and side padding on `.btn`, `.card`, `.field` controls. To override those
+  two inside students.css start the selector with `.sa.sa`.
+- Inside `.sa` these site tokens already have calmer values, so old markup using them is right: `--section-y`,
+  `--space-head` (24px), `--card-p`, `--btn-h` (48px), `--r-card` (18px), `--r-inner` (12px); nothing lifts on hover.
+
+## 2. Page skeleton
+```astro
+<StudentLayout title="...">
+  <StudentBar title="Library" student={student} current="library" />
+  <div class="wrap sa-main">            <!-- replaces <section class="section section-snug"><div class="wrap"> -->
+    ...first thing, no heading if the band already names it...
+    <section class="sa-section" aria-labelledby="x">
+      <div class="sa-head"><h2 class="sa-title" id="x">Change your password</h2><a class="sa-more" href="...">See all</a></div>
+      ...
+    </section>
+  </div>
+</StudentLayout>
+```
+`.sa-main` gives the space under the band (16 to 32px) and 64px at the foot. `.sa-section` gives 36 to 56px above.
+A form or a page of settings is at most 28rem to 36rem wide; reading text at most 38rem.
+
+## 3. Space
+Only these: `--sa-1` 4, `--sa-2` 8, `--sa-3` 12, `--sa-4` 16, `--sa-5` 24, `--sa-6` 32, `--sa-7` 48, `--sa-8` 64 px.
+| Between | Use |
+|---|---|
+| A label and its field; a title and its meta line | 4 to 6 |
+| Things that belong together (buttons in a row, chips) | 8 |
+| Icon and text; two surfaces that are one group on a phone | 12 |
+| Fields in a form; a notice and what follows; two surfaces on a desktop | 16 to 20 |
+| Cards in a grid; blocks inside a surface | 24 |
+| Two sections | `--sa-section` |
+Inside a card or row: `--sa-pad` (16 on a phone, 20 from 640px). A larger panel (a form): 16 on a phone, 24 from 640px.
+
+## 4. Type (no other sizes)
+| What | Class / token | Size | Face |
+|---|---|---|---|
+| Page title (h1, one a page) | `sa-page-title` | 28 to 44 | Anton capitals |
+| Section title (h2) | `sa-title` | 22 to 28 | Anton capitals |
+| Card, row and small-panel title | `sa-card-title` | 17, 18 on a grid card | Barlow 600, sentence case |
+| Coach's notes, opening sentence | `sa-lead` | 18 / 1.55 | Barlow 400 |
+| Body | none | 16 / 1.5 | Barlow 400 |
+| Card text, `.sa-more`, `.btn-sm` | (built in) | 15 | |
+| Date, facts, status | `sa-meta` | 14, muted, even-width figures | Barlow 400 |
+| Help under a field | `sa-help` | 14, muted | Barlow 400 |
+| Field label | `.field label` | 14, ink | Barlow 600, sentence case |
+| Eyebrow | `eyebrow` + `text-muted` | 12 tracked capitals | above a page or feature title only |
+- Meta line order: `New`, date, then facts, joined with ` · `: "Yesterday · Submissions · Gi". Title first, meta under it.
+- Coach's notes are `<div class="sa-lead sa-paras">` with one `<p>` per paragraph:
+  `text.trim().split(/\n\s*\n/).map((t) => <p><LinkedText text={t} /></p>)`. Never a whole empty line.
+- An `h2` that should not be Anton needs `sa-card-title`: the site's base style makes every h1 to h3 Anton.
+
+## 5. Surfaces, corners, depth
+- Page `--sa-page` #f5f5f5. White surface: `sa-surface` (white, radius 18, `--sa-rest`: a 1px ring and a breath of
+  shadow). You set its padding. Quiet block inside a white surface: `sa-inset` (5% ink, radius 12).
+- Hairline: 1px `--sa-hair`; on a control `--sa-hair-strong`. Never a 2px border, never `border-l-4`.
+- Radii: surface 18 (`--sa-r-card`), field, notice and inset 12 (`--sa-r-inner`), small picture 8 (`--sa-r-thumb`),
+  buttons, tabs and chips pill. Something 12px inside a surface takes the 12px radius, so the curves run parallel.
+- Two shadows only: `--sa-rest`, and `--sa-lift` on a grid card under the mouse. No surface inside a surface.
+- Do not put a lone line of text on the grey page where a surface is expected (see empty states). Exceptions that sit
+  directly on the page: titles, the search form, the tabs, one line of help under a form.
+
+## 6. Controls
+| | Class | Rest | Hover | Press | Other |
+|---|---|---|---|---|---|
+| Primary, one a screen | `btn btn-primary` | red, white words | darker | darker, 98% size | |
+| Secondary | `btn btn-outline` | white, hairline | 5% ink | 10% ink, 98% | `aria-pressed="true"`: black, white words |
+| Quiet | `btn btn-quiet` | words only | 5% tint | 10% tint | |
+| Compact | add `btn-sm` | 44px high, 15px | | | for a set of tools (study controls) |
+- 48px high; sentence case; pill. Busy: `aria-busy="true"` on the button (dims after 120 ms; remove any other busy
+  style and never change the button's width). Disabled: `disabled`, grey.
+- On a phone a form's one button is full width; pairs share the row equally. From 640px buttons take their own width.
+- Red belongs to: the primary button, the mark under the open page, the "Move of the day" eyebrow, `New`, errors.
+  "Save notes", "Search", "Older" are secondary.
+- Fields: keep `<div class="field"><label><input|select|textarea>`; they are done (48px, 1px grey edge, 12px corners,
+  own arrow on a select, magnifier in `type="search"`, black focus, red edge for `aria-invalid="true"`). Help goes
+  under the field as `<p class="sa-help">`. Fields 16 to 20px apart. A field and a button side by side are both 48px.
+- A button inside a field (Show on a password): 14px 600 words, no underline, muted, ink on hover, at least 44px wide
+  and as high as the field, ring inside the field's corners.
+- Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
+- Chips (what a post is sorted as): `<a class="sa-chip">Guard</a>`, 8px apart.
+- Links: in a sentence `link` (thin grey underline). A link that leads on: `sa-more` (words and a chevron). The title of
+  the one feature on a page: `sa-go` on the link (chevron after the last word; see `.hm-title` in index.astro).
+- Focus ring: the site's 3px ring, always visible; do not remove it. Fields use black (red would read as an error).
+  Where the parent hides overflow draw it inside (`outline-offset: -3px`).
+- Icons: inline SVG, 24 box, no fill, stroke 2 to 2.5, round caps, 18 to 24px, `aria-hidden="true"`, always with words.
+
+## 7. Lists and cards
+- **Posts:** `<ul class="sa-cards" role="list"><li><PostCard .../></li></ul>` and no grid classes. Phone: rows on one white
+  surface with hairlines, picture 100px on the left. From 640px cards two across, from 1024px three, picture on top.
+  This replaces `grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3`.
+- **Text posts (announcements), or a narrow column:** `sa-cards is-list`: rows at every width, chevron at the end. On a
+  full page keep it to about 46rem wide.
+- **Facts (account, timetable):** `<ul class="sa-list" role="list"><li class="sa-row">`; label or time in a first column
+  of 7rem, value in the second. See `NextClasses.astro`. For a `<dl>` use the same look with `<div>`s as rows.
+- The whole card is the link: `stretched-link` on the title's `<a>`; the ring goes round the card.
+- Pictures always have their box (16:9) before they load. Tall videos sit on a blurred copy of themselves (PostThumb).
+- Newer / Older posts under a post: two rows of one `sa-surface` or `sa-cards is-list` look, not big grey boxes.
+
+## 8. Messages and states
+- Happened: `<p class="sa-notice is-done" role="status">`. Wrong: `<p class="sa-notice is-error" role="alert">`. News or
+  "not up yet": `<p class="sa-notice">`. They replace every `border-l-4 ...` paragraph. The icon comes with the class.
+  Keep id, role, tabindex, autofocus and the words. Place 16px above what they are about.
+- A notice's content must be ONE element or plain text (it is a flex row): wrap mixed text and links in a `<span>`.
+- Empty: `<div class="sa-empty"><p class="sa-empty-title">No posts found for "zebra".</p><p>...</p><a class="btn
+  btn-outline">Show everything</a></div>`. One plain sentence as today; a button only if a way on exists today.
+- A small empty place in a column: `<p class="sa-surface sa-row text-muted">No announcements yet.</p>`.
+- Result of a small action (saved, notes kept): a line of 14px 600 beside the button in space that is already there;
+  errors in `--brand-text`. Nothing under it may move: reserve the line (`min-height: 1.45em`).
+- Loading: no spinners. The button dims; pictures have a grey box.
+
+## 9. Motion
+- Hover and press colours `--dur` 160 ms; card shadow and anything that appears 200 ms (`--sa-dur`); `--ease-out`.
+  Only opacity, transform, translate, scale and colours. Something that appears: opacity 0 to 1 with 4px of rise.
+- Between student pages the browser cross-fades (180 ms) and the red mark slides along the links (`students.css` 9).
+  Give nothing else a `view-transition-name`.
+- Hover styles only inside `@media (hover: hover)`. With `prefers-reduced-motion: reduce` nothing moves; the global rule
+  does not reach `::before` and `::after`, so switch those off yourself.
+
+## 10. Do / do not
+| Do | Do not |
+|---|---|
+| "Save notes" | "SAVE NOTES" in tracked capitals |
+| One red button for the page's one job | Red for a second button, a border or a heading |
+| White surface on the grey page, 1px ring | Grey card with border and shadow on white |
+| Rows of one surface on a phone | A stack of separate rounded boxes on a phone |
+| Title, then one grey meta line | Capitals meta over a shouting title |
+| Two columns from 1024px when one would leave half the window empty | A 28rem column stuck to the left of a desktop |
+| Left edges of titles, cards and text on the `.wrap` line | Indenting or centring single items (except `sa-empty`) |
+| `sa-more` at the right end of the section's head | A big outlined "see all" button under a list |
