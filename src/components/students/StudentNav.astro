@@ -327,11 +327,13 @@ const here = links.findIndex(({ page }) => page === current);
     // that repeats, or a finger on its timeline, stops it for a moment.
     const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-student-video]')];
     const inSight = new Set<Element>();
+    /** How far down the page was when a study control was pressed whose answer stands behind the bar. */
+    let askedAt: number | undefined;
     let comeBack = 0;
     const makeRoom = () => {
       clearTimeout(comeBack);
-      const watching = videos.some((video) => inSight.has(video) && !video.paused && !video.ended && !video.error && document.pictureInPictureElement !== video);
-      if (watching) nav.toggleAttribute('data-watching', true);
+      const plays = (video: HTMLVideoElement) => !video.paused && !video.ended && !video.error && document.pictureInPictureElement !== video;
+      if (videos.some((video) => inSight.has(video) && (plays(video) || askedAt !== undefined))) nav.toggleAttribute('data-watching', true);
       else comeBack = window.setTimeout(() => nav.removeAttribute('data-watching'), 500);
     };
     if (videos.length > 0) {
@@ -347,6 +349,23 @@ const here = links.findIndex(({ page }) => page === current);
         for (const event of ['playing', 'pause', 'ended', 'error', 'enterpictureinpicture', 'leavepictureinpicture']) video.addEventListener(event, makeRoom);
       }
       addEventListener('pageshow', makeRoom);
+      // Under a tall video the line that answers the study controls is the last on
+      // the screen. A press of one shows it, until the page is scrolled.
+      const answer = document.querySelector('[data-study-status]');
+      answer?.closest('[data-study-controls]')?.addEventListener('click', () => {
+        if (answer.getBoundingClientRect().bottom < nav.getBoundingClientRect().top) return;
+        askedAt = scrollY;
+        makeRoom();
+      });
+      addEventListener(
+        'scroll',
+        () => {
+          if (askedAt === undefined || Math.abs(scrollY - askedAt) < 16) return;
+          askedAt = undefined;
+          makeRoom();
+        },
+        { passive: true },
+      );
     }
     // For the keyboard the style sees to it: while a field has the focus. But
     // Android can put the keyboard away and leave the focus where it is.
