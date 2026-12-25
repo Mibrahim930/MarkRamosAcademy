@@ -369,7 +369,9 @@ const here = links.findIndex(({ page }) => page === current);
     const MOVED = 24;
     /** A browser may not count a longer press as a tap. Letting go of it opens the tab all the same. */
     const LONG_PRESS = 400;
-    let held: { id: number; start: number; at: number; x: number; far: number; box: DOMRect; row: boolean; sliding: boolean; frame: number } | undefined;
+    /** A page zoomed in very far: the tabs are in rows, with no lens to slide (see the style). */
+    const stacked = matchMedia('(width < 244px)');
+    let held: { id: number; start: number; at: number; x: number; far: number; box: DOMRect; sliding: boolean; frame: number } | undefined;
     /** Until then, or the next press, a click by the browser itself is an echo of one that has been dealt with. */
     let echo = 0;
 
@@ -408,10 +410,7 @@ const here = links.findIndex(({ page }) => page === current);
       const tab = tabs.findIndex((el) => el.contains(event.target as Node));
       if (tab < 0) return;
       letGo();
-      const box = bar.getBoundingClientRect();
-      // Only along one row: on a page zoomed in very far there are two, and a tap is a tap.
-      const row = box.height < 2 * tabs[tab]!.offsetHeight;
-      held = { id: event.pointerId, start: event.clientX, at: event.timeStamp, x: event.clientX, far: 0, box, row, sliding: false, frame: 0 };
+      held = { id: event.pointerId, start: event.clientX, at: event.timeStamp, x: event.clientX, far: 0, box: bar.getBoundingClientRect(), sliding: false, frame: 0 };
       bar.toggleAttribute('data-press', true);
       // It sets off as the finger lands; the page it opens is a moment behind.
       if (!event.ctrlKey && !event.metaKey && !event.shiftKey) send(tab);
@@ -425,7 +424,7 @@ const here = links.findIndex(({ page }) => page === current);
         settle();
         return;
       }
-      if (!held.row) return;
+      if (stacked.matches) return;
       held.far = Math.max(held.far, Math.abs(event.clientX - held.start));
       if (!held.sliding) {
         if (held.far < SLOP) return;
