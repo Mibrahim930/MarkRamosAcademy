@@ -32,7 +32,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 212 tests, build) before every deploy.
+`npm run check` (type check, 223 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -164,16 +164,19 @@ and accessibility), then the lead's own review and fixes. Agents were started wi
 (stop it and start again). Every builder committed checkpoints and kept a PROGRESS.md.
 
 ### What students have (`/students/`, `src/pages/students/`, `src/components/students/`)
-- Sign in with email and password. A band at the top of every page: the title, Sign out, and six
-  links (Home, Moves, Class videos, Announcements, Saved, Account; "Videos" and "News" on phones).
+- Sign in with email and password. A band at the top of every page: the title, Sign out, and five
+  links (Home, Library, Announcements, Saved, Account; "News" on phones).
 - **Home**: a pinned announcement as one short strip, then the **move of the day** (the one inline
-  player; "Latest move" when it is not today's), three earlier moves, the next classes (from the
-  timetable and closed days), announcements, class videos. Everything but the move of the day is a
-  still picture that opens the post's page, so a phone loads no video until play is pressed.
+  player; "Latest move" when it is not today's), "Latest in the library" (six newest), the next
+  classes (from the timetable and closed days), announcements. Everything but the move of the day is
+  a still picture that opens the post's page, so a phone loads no video until play is pressed.
   "N new since your last visit" and "New" marks come from `students.previous_seen_at`.
+- **The library** (`/students/library/`): every move of the day and class video in one list, with a
+  search and two filters, Position and Program. See "Second round" below.
 - **A page per post** (`/students/post/<id>/`) with a study player: Half speed, Quarter speed, Back 5
-  seconds, loop a part. **Save** and a Saved page (`student_saves`, private to the student).
-- **Lists** with search and paging; an account page to change the password.
+  seconds, loop a part. **Save**, **Your notes** (private), and a Saved page with both lists.
+- The announcements list with search and paging; an account page with the student's **belt** and the
+  form to change the password.
 - A move or class video **dated ahead is hidden from students everywhere** (pages, lists, counts,
   search, its video file and still) until its day in New Jersey. The rule is `visibleToStudents` in
   `src/lib/studentText.ts`, written once in SQL as `visibleSql` in `src/server/studentFeed.ts`.
@@ -211,6 +214,33 @@ and accessibility), then the lead's own review and fixes. Agents were started wi
   schema can never fail on old data (that would take the bookings and timetable with it).
 - The privacy page has a section "The student area" and corrected sentences. **He and Mark have not
   read the wording.** It makes no claim about parents' permission for filming.
+
+### Second round, 2026-12-25: one library, belts, notes
+His words: "I feel like the moves and videos section is the samething. go through other student
+portals and think of ideas we can really add useful features". I read the member features of five
+jiu-jitsu academy products (BJJLink, Gradr, BJJ-US, MatGoat, Gymdesk) and gave him seven ideas; he
+answered **"Build your top three"**, then "use as many agents as you need to help you" (I built it and
+had two Opus agents at high effort review it independently: one the code, one by hand in a browser).
+- **One library.** A post keeps its kind (`move`, `class`), which only decides whether it is the move
+  of the day on the home page. Both are listed together and sorted by two labels staff choose on the
+  post form: `position` (what it teaches) and `program` (who it is for), both optional, never on an
+  announcement. The lists of labels are in `src/lib/library.ts`; the programs come from
+  `src/data/programs.ts` under short names. `/students/moves/` and `/students/videos/` redirect.
+  The Newer and Older links on a post's page run through the whole library.
+- **Belts.** `students.belt`, `stripes`, `promoted_on`, set on the student's Edit form on
+  `/admin/students/` (`src/lib/belts.ts`: nine belts, the children's colours included, 0 to 4
+  stripes). The student sees it drawn under the greeting on the home page and on the account page.
+  There is no history, only the last promotion. One account holds one belt: a family that shares an
+  account has one belt on it (told to him).
+- **Notes.** `student_notes`, one per student and post, up to 2000 characters, saved by
+  `/api/students/note`. Only that student is ever shown them: no staff page reads the table. An
+  empty note removes it. Listed under "Your notes" on the Saved page (`?show=notes`).
+- The four ideas he did not pick, in case he asks: a beginner's first-month course with "watched"
+  ticks; an email when something new is posted; events with "I'm coming"; check-in and a class
+  count since the last stripe (needs coaches to confirm attendance at every class: Mark's call).
+  Left out on purpose: payments and a shop, chat between students, a round timer, a glossary.
+- Something to ask Mark: a move **of the day** means a coach posts daily. Two of the five products
+  use a weekly focus instead.
 
 ### On the preview
 Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), wired to `web-preview`
