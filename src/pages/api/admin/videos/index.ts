@@ -5,7 +5,8 @@ import type { APIRoute } from 'astro';
 import { isSameOrigin } from '../../../../server/auth';
 import { hasDb } from '../../../../server/db';
 import { fail, json, readText } from '../../../../server/http';
-import { maxVideoBytes, mediaEnabled } from '../../../../server/media.mjs';
+import { config } from '../../../../server/config';
+import { allowUploadsFrom, maxVideoBytes, mediaEnabled } from '../../../../server/media.mjs';
 import { prepareVideo, VideoInput, VideoTooLargeError } from '../../../../server/studentPosts';
 
 export const POST: APIRoute = async ({ request, url }) => {
@@ -22,6 +23,8 @@ export const POST: APIRoute = async ({ request, url }) => {
   const parsed = VideoInput.safeParse(body);
   if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? 'That file cannot be used.');
   try {
+    // The bucket must know this site may upload to it (once per server start).
+    await allowUploadsFrom([...new Set([url.origin, new URL(config.siteUrl).origin])]);
     const { id, uploadUrl } = await prepareVideo(parsed.data);
     return json(200, { ok: true, id, uploadUrl, contentType: parsed.data.type });
   } catch (err) {

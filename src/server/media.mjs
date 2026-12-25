@@ -114,6 +114,92 @@ export function presign(store, method, key, expiresSeconds, now = new Date()) {
   return `${endpoint.protocol}//${host}${objectPath}?${query}&X-Amz-Signature=${signature}`;
 }
 
+/**
+ * A request to the bucket itself (not to one object), signed in its headers.
+ * Used once, to tell the bucket which sites may upload to it.
+ * @param {{ bucket: string, endpoint: string, region: string, accessKeyId: string, secretAccessKey: string, pathStyle?: boolean }} store
+ * @param {string} method
+ * @param {string} subresource e.g. 'cors'
+ * @param {string} body
+ * @param {Record<string, string>} [extraHeaders] signed along with the standard ones
+ * @param {Date} [now]
+ * @returns {{ url: string, headers: Record<string, string> }}
+ */
+export function signedBucketRequest(store, method, subresource, body = '', extraHeaders = {}, now = new Date()) {
+  const endpoint = new URL(store.endpoint);
+  const host = store.pathStyle ? endpoint.host : `${store.bucket}.${endpoint.host}`;
+  const bucketPath = store.pathStyle ? `/${encode(store.bucket)}` : '/';
+  const stamp = now.toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const day = stamp.slice(0, 8);
+  const scope = `${day}/${store.region}/s3/aws4_request`;
+  const payloadHash = sha256Hex(body);
+  const headers = { ...extraHeaders, host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': stamp };
+  const names = Object.keys(headers).map((name) => name.toLowerCase()).sort();
+  const lower = Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
+  const request = [
+    method,
+    bucketPath,
+    `${encode(subresource)}=`,
+    names.map((name) => `${name}:${String(lower[name]).trim()}\n`).join(''),
+    names.join(';'),
+    payloadHash,
+  ].join('\n');
+  const toSign = ['AWS4-HMAC-SHA256', stamp, scope, sha256Hex(request)].join('\n');
+  const signingKey = hmac(hmac(hmac(hmac(`AWS4${store.secretAccessKey}`, day), store.region), 's3'), 'aws4_request');
+  const signature = hmac(signingKey, toSign).toString('hex');
+  const { host: _host, ...sent } = lower;
+  return {
+    url: `${endpoint.protocol}//${host}${bucketPath}?${encode(subresource)}`,
+    headers: {
+      ...sent,
+      Authorization: `AWS4-HMAC-SHA256 Credential=${store.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,
+    },
+  };
+}
+
+const xmlEscape = (text) => text.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The bucket's cross-origin rule: these sites' pages may PUT (upload) to it. */
+export function corsRulesXml(origins) {
+  return (
+    '<CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><CORSRule>' +
+    origins.map((origin) => `<AllowedOrigin>${xmlEscape(origin)}</AllowedOrigin>`).join('') +
+    '<AllowedMethod>PUT</AllowedMethod><AllowedHeader>*</AllowedHeader><MaxAgeSeconds>3600</MaxAgeSeconds>' +
+    '</CORSRule></CORSConfiguration>'
+  );
+}
+
+// The sites the bucket has been told about since this server started.
+const allowedOrigins = new Set();
+
+/**
+ * A browser on our site uploads straight to the bucket, which is another
+ * site to it: the bucket has to say that is allowed. Sent the first time
+ * staff upload from an address (once per server start), so it follows the
+ * site from the preview address to the real domain with nothing to set by
+ * hand. A failure is logged and the upload is tried anyway.
+ * @param {string[]} origins e.g. ['https://www.markramosacademy.com']
+ */
+export async function allowUploadsFrom(origins) {
+  const store = mediaStore();
+  if (store.kind !== 'bucket') return;
+  const fresh = origins.filter((origin) => /^https?:\/\/[^/\s]+$/.test(origin) && !allowedOrigins.has(origin));
+  if (fresh.length === 0) return;
+  const all = [...new Set([...allowedOrigins, ...fresh])];
+  const body = corsRulesXml(all);
+  const { url, headers } = signedBucketRequest(store, 'PUT', 'cors', body, {
+    'content-md5': createHash('md5').update(body, 'utf8').digest('base64'),
+    'content-type': 'application/xml',
+  });
+  try {
+    const res = await fetch(url, { method: 'PUT', headers, body, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`the video store answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    all.forEach((origin) => allowedOrigins.add(origin));
+  } catch (err) {
+    console.error('[media] could not set the upload rule on the bucket:', err instanceof Error ? err.message : err);
+  }
+}
+
 /* ---------------------------------------------------------------
    Folder: addresses on this site, /media/<key>?e=<expiry>&s=<signature>.
 ---------------------------------------------------------------- */

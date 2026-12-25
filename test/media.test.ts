@@ -14,9 +14,11 @@ import {
   handleLocalMedia,
   KEY_PATTERN,
   localUrl,
+  corsRulesXml,
   mediaStore,
   parseRange,
   presign,
+  signedBucketRequest,
 } from '../src/server/media.mjs';
 
 const KEY = 'videos/3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b.mp4';
@@ -95,6 +97,26 @@ describe('bucket addresses', () => {
     const put = new URL(presign(store, 'PUT', KEY, 3600, now));
     assert.equal(get.pathname, `/${KEY}`);
     assert.notEqual(get.searchParams.get('X-Amz-Signature'), put.searchParams.get('X-Amz-Signature'));
+  });
+
+  // https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html ("GET Bucket Lifecycle")
+  test("a request to the bucket itself matches Amazon's own example", () => {
+    const { url, headers } = signedBucketRequest(store, 'GET', 'lifecycle', '', {}, new Date('2013-05-24T00:00:00Z'));
+    assert.equal(url, 'https://examplebucket.s3.amazonaws.com/?lifecycle');
+    assert.equal(
+      headers.Authorization,
+      'AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, ' +
+        'SignedHeaders=host;x-amz-content-sha256;x-amz-date, ' +
+        'Signature=fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543',
+    );
+  });
+
+  test('the upload rule names each site and allows only PUT', () => {
+    const xml = corsRulesXml(['https://www.markramosacademy.com', 'https://a.example/?x=<y>']);
+    assert.match(xml, /<AllowedOrigin>https:\/\/www\.markramosacademy\.com<\/AllowedOrigin>/);
+    assert.equal((xml.match(/<AllowedMethod>/g) ?? []).length, 1);
+    assert.match(xml, /<AllowedMethod>PUT<\/AllowedMethod>/);
+    assert.ok(!xml.includes('<y>'), 'markup in an address is escaped');
   });
 
   test('path style puts the bucket in the path', () => {
