@@ -11,14 +11,15 @@
 import type { MiddlewareHandler } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { site } from './data/site';
-import { isAdminSession } from './server/auth';
+import { isAdminSession, isHttps } from './server/auth';
 import { canonicalRedirect } from './server/canonical';
 import { config, warnEmailSetupOnce } from './server/config';
+import { withTimeout } from './server/db';
 import { fail, json } from './server/http';
 import { cachedImage, refusal } from './server/images';
 import { contentSecurityPolicy, MAX_REQUEST_BODY_BYTES, securityHeaders } from './server/policy.mjs';
 import { startScheduler } from './server/scheduler';
-import { currentStudent } from './server/students';
+import { currentStudent, studentReturnPath, type Student } from './server/students';
 
 const isPrivatePath = (path: string) =>
   path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/booking/') || path.startsWith('/students');
@@ -74,19 +75,64 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
     (path.startsWith('/students') && !path.startsWith('/students/login') && !path.startsWith('/students/welcome')) ||
     path.startsWith('/api/students');
   if (needsStudent) {
-    const student = await currentStudent(context.cookies).catch((err) => {
+    const isApi = path.startsWith('/api/');
+    const opensPage = !isApi && request.method === 'GET';
+    let student: Student | null = null;
+    let unreachable = false;
+    try {
+      // The visit is written down and the session kept going only when a page is opened.
+      const visit = opensPage ? { secure: isHttps(request, url) } : undefined;
+      student = await withTimeout(currentStudent(context.cookies, visit), 5000, 'the student session check');
+    } catch (err) {
       console.error('[students] could not check the session:', err instanceof Error ? err.message : err);
-      return null;
-    });
+      unreachable = true;
+    }
     if (!student && !isAdminSession(context.cookies)) {
-      if (path.startsWith('/api/')) return json(401, { ok: false, error: 'Not signed in' });
-      return context.redirect('/students/login/');
+      // Whoever holds a session cookie may well be signed in: sending them to
+      // the sign-in page would only have them type a password that cannot be checked.
+      if (unreachable) return isApi ? fail(503, studentAreaDown, undefined, { 'Retry-After': '60' }) : studentAreaDownPage();
+      if (isApi) return json(401, { ok: false, error: 'Not signed in' });
+      // Come back to the page asked for after signing in. A form that was posted
+      // is gone by then, so its page is opened without the query.
+      const wanted = studentReturnPath(opensPage ? path + url.search : path);
+      return context.redirect(`/students/login/${wanted === '/students/' ? '' : `?next=${encodeURIComponent(wanted)}`}`);
     }
     context.locals.student = student;
   }
 
   return next();
 };
+
+const studentAreaDown = 'The student area is not working right now. Try again in a minute.';
+
+// Plain HTML, because the site's own layout reads the timetable from the same
+// database that has just failed to answer.
+function studentAreaDownPage(): Response {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Not working right now | ${site.name}</title>
+<style>
+body { margin: 0; padding: 3rem 1.25rem; font: 1.125rem/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+main { max-width: 28rem; margin: 0 auto; }
+h1 { font-size: 1.75rem; line-height: 1.2; }
+a { display: inline-block; padding: 0.6rem 0; color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<p>${site.name}</p>
+<h1>Student area</h1>
+<p>${studentAreaDown}</p>
+<p><a href="">Try again</a><br><a href="/">Back to the website</a></p>
+</main>
+</body>
+</html>`;
+  return new Response(html, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'Retry-After': '60' } });
+}
 
 function withHeaders(response: Response, url: URL): Response {
   const path = url.pathname;

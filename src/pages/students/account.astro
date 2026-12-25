@@ -2,9 +2,26 @@
 // A student's own account: who they are signed in as, and changing the
 // password. Changing it signs every other device out.
 import Base from '../../layouts/Base.astro';
+import PasswordField from '../../components/students/PasswordField.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
-import { isHttps, isSameOrigin } from '../../server/auth';
-import { changePassword, PASSWORD_MAX, PASSWORD_MIN, passwordProblem, startStudentSession } from '../../server/students';
+import {
+  clearLoginAttempts,
+  giveBackLoginAttempt,
+  isHttps,
+  isSameOrigin,
+  MAX_ATTEMPTS,
+  takeLoginAttempt,
+} from '../../server/auth';
+import { clientIp } from '../../server/ratelimit';
+import {
+  BusyError,
+  changePassword,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  passwordProblem,
+  passwordWorkFor,
+  startStudentSession,
+} from '../../server/students';
 import { site } from '../../data/site';
 
 const student = Astro.locals.student ?? null;
@@ -12,7 +29,8 @@ const student = Astro.locals.student ?? null;
 if (!student) return Astro.redirect('/students/');
 
 let error: string | null = null;
-let wrongCurrent = false;
+// Which field the error is about; null when it is about neither.
+let wrong: 'current' | 'new' | null = null;
 const saved = Astro.url.searchParams.has('saved');
 
 if (Astro.request.method === 'POST') {
@@ -24,89 +42,109 @@ if (Astro.request.method === 'POST') {
   const password = String(form?.get('password') ?? '');
   const again = String(form?.get('again') ?? '');
   error = passwordProblem(password, again);
-  if (!error) {
-    try {
-      const signedIn = current.length <= 500 ? await changePassword(student.id, current, password) : null;
-      if (signedIn) {
-        startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
-        return Astro.redirect('/students/account/?saved', 303);
+  if (error) {
+    wrong = 'new';
+    Astro.response.status = 400;
+  } else {
+    // Counted per student and before the check, like the sign-in: a phone left
+    // unlocked must not be a way to guess the password.
+    const limit = { key: `student-password:${student.id}`, max: MAX_ATTEMPTS };
+    const wait = takeLoginAttempt([limit]);
+    if (wait) {
+      Astro.response.status = 429;
+      Astro.response.headers.set('Retry-After', String(wait * 60));
+      error = `Too many attempts. Try again in ${wait} minute${wait === 1 ? '' : 's'}.`;
+    } else {
+      try {
+        const sources = [`ip:${clientIp(Astro.request, () => Astro.clientAddress)}`, `student:${student.id}`];
+        const signedIn =
+          current.length <= 500
+            ? await passwordWorkFor(sources, () => changePassword(student.id, current, password))
+            : null;
+        if (signedIn) {
+          clearLoginAttempts(limit);
+          startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
+          return Astro.redirect('/students/account/?saved', 303);
+        }
+        Astro.response.status = 400;
+        error = 'Your current password is not right. Check it and try again.';
+        wrong = 'current';
+      } catch (err) {
+        giveBackLoginAttempt(limit);
+        Astro.response.status = 503;
+        if (err instanceof BusyError) {
+          Astro.response.headers.set('Retry-After', '5');
+          error = 'The site is busy right now, so your password was not changed. Try again in a moment.';
+        } else {
+          console.error('[students] password change failed:', err);
+          error = 'The password could not be changed. Try again in a minute.';
+        }
       }
-      error = 'Your current password is not right. Check it and try again.';
-      wrongCurrent = true;
-    } catch (err) {
-      console.error('[students] password change failed:', err);
-      error = 'The password could not be changed. Try again in a minute.';
     }
   }
-  Astro.response.status = 400;
 }
 ---
 
-<Base title={`Your account | Students | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${error ? 'Error: ' : ''}Your account | Students | ${site.name}`} noindex hideMobileBar hideChat>
   <StudentBar title="Your account" student={student} current="account" />
   <section class="section section-snug">
     <div class="wrap">
       <div class="max-w-md">
         <dl>
           <dt class="text-sm font-semibold uppercase tracking-widest text-muted">Name</dt>
-          <dd class="mt-1 text-lead">{student.name}</dd>
+          <dd class="mt-1 text-lead [overflow-wrap:anywhere]">{student.name}</dd>
           <dt class="mt-4 text-sm font-semibold uppercase tracking-widest text-muted">Email</dt>
-          <dd class="mt-1 text-lead break-words">{student.email}</dd>
+          <dd class="mt-1 text-lead [overflow-wrap:anywhere]">{student.email}</dd>
         </dl>
         <p class="mt-3 text-muted">To change your name or email, ask a coach.</p>
 
         <h2 class="mt-(--section-y) text-h3">Change your password</h2>
-        {saved && (
+        {saved && !error && (
           <p class="mt-4 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
             Your password was changed. Other devices have been signed out.
           </p>
         )}
         {error && (
-          <p id="password-error" class="mt-4 border-l-4 border-brand bg-surface px-4 py-3 font-semibold" role="alert">
+          <p
+            id="password-error"
+            class="mt-4 border-l-4 border-brand bg-surface px-4 py-3 font-semibold outline-none"
+            role="alert"
+            tabindex="-1"
+            autofocus={!wrong}
+          >
             {error}
           </p>
         )}
         <form method="post" class="mt-5 space-y-5">
           <input type="email" name="email" value={student.email} autocomplete="username" readonly hidden />
-          <div class="field">
-            <label for="current">Current password</label>
-            <input
-              id="current"
-              name="current"
-              type="password"
-              autocomplete="current-password"
-              required
-              maxlength="500"
-              aria-invalid={wrongCurrent ? 'true' : undefined}
-              aria-describedby={error ? 'password-error' : undefined}
-            />
-          </div>
-          <div class="field">
-            <label for="password">New password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              required
-              minlength={PASSWORD_MIN}
-              maxlength={PASSWORD_MAX}
-              aria-describedby="password-help"
-            />
-            <p id="password-help" class="mt-1 text-sm text-muted">At least {PASSWORD_MIN} characters.</p>
-          </div>
-          <div class="field">
-            <label for="again">Type it again</label>
-            <input
-              id="again"
-              name="again"
-              type="password"
-              autocomplete="new-password"
-              required
-              minlength={PASSWORD_MIN}
-              maxlength={PASSWORD_MAX}
-            />
-          </div>
+          <PasswordField
+            id="current"
+            label="Current password"
+            autocomplete="current-password"
+            maxlength={500}
+            invalid={wrong === 'current'}
+            errorId={wrong === 'current' ? 'password-error' : undefined}
+            autofocus={wrong === 'current'}
+          />
+          <PasswordField
+            id="password"
+            label="New password"
+            autocomplete="new-password"
+            minlength={PASSWORD_MIN}
+            maxlength={PASSWORD_MAX}
+            help={`At least ${PASSWORD_MIN} characters.`}
+            invalid={wrong === 'new'}
+            errorId={wrong === 'new' ? 'password-error' : undefined}
+            autofocus={wrong === 'new'}
+          />
+          <PasswordField
+            id="again"
+            label="Type it again"
+            autocomplete="new-password"
+            minlength={PASSWORD_MIN}
+            maxlength={PASSWORD_MAX}
+            errorId={wrong === 'new' ? 'password-error' : undefined}
+          />
           <button type="submit" class="btn btn-primary max-sm:w-full">Change password</button>
         </form>
         <p class="mt-6 text-muted">Forgot your current password? Ask a coach for a new set-up link.</p>

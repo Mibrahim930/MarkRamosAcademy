@@ -1,100 +1,209 @@
 ---
-// Student accounts. Staff add a student by name and email and hand over the
-// one-time set-up link this page shows (the site sends no email for it); the
+// Student accounts. Staff add students one at a time or as a pasted list, then
+// send each one a one-time set-up link (the site sends no email for it); the
 // student chooses their own password there. The same link, made afresh,
 // replaces a forgotten password. Pausing or removing a student signs them out
 // at once.
+//
+// Every change is a form post that redirects back here, so reloading the page
+// repeats nothing. The one thing that needs JavaScript is the set-up link: it
+// is made by a button (src/pages/api/admin/students/link.ts) and shown once.
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
-import { isSameOrigin } from '../../server/auth';
+import { isHttps, isSameOrigin } from '../../server/auth';
 import { config } from '../../server/config';
 import { hasDb } from '../../server/db';
 import {
   createStudent,
+  createStudents,
   DuplicateStudentError,
   isUuid,
   listStudents,
-  newSetupLink,
+  MAX_STUDENT_LINES,
+  parseStudentLines,
   removeStudent,
-  SETUP_LINK_DAYS,
   setStudentActive,
   StudentInput,
+  studentState,
+  studentStatus,
+  updateStudent,
+  type LineProblem,
   type Student,
+  type StudentLine,
 } from '../../server/students';
 
-const doneMessages: Record<string, string> = {
-  paused: 'Paused. They have been signed out and cannot sign in until you resume them.',
-  resumed: 'Resumed. They can sign in again with the password they had.',
-  removed: 'Removed. They have been signed out and their account is gone.',
-};
-
+const HERE = '/admin/students/';
 const db = hasDb();
 const ready = db && Boolean(config.sessionSecret);
+
+/* ---- What the list shows: ?q=<name or email>&show=<filter> ---- */
+const filters = [
+  { id: 'all', label: 'All' },
+  { id: 'needs-link', label: 'Needs a link' },
+  { id: 'waiting', label: 'Waiting' },
+  { id: 'paused', label: 'Paused' },
+] as const;
+const query = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
+const show = filters.find((f) => f.id === Astro.url.searchParams.get('show'))?.id ?? 'all';
+const address = (changes: Record<string, string> = {}, anchor = '') => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ q: query, show, ...changes })) {
+    if (value && !(key === 'show' && value === 'all')) params.set(key, value);
+  }
+  const search = params.toString();
+  return HERE + (search ? `?${search}` : '') + anchor;
+};
+
+/* ---- What just happened, carried over the redirect ----
+   In a cookie the next page view uses up, not in the address: the message names
+   the student, and names stay out of the address bar and the server's log. */
+type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number; linkCancelled?: boolean };
+const DONE_COOKIE = 'mra_students_done';
+const doneCookie = {
+  path: '/admin/students',
+  httpOnly: true,
+  sameSite: 'strict' as const,
+  secure: isHttps(Astro.request, Astro.url),
+};
+const redirectDone = (done: Done, to: string) => {
+  Astro.cookies.set(DONE_COOKIE, done, { ...doneCookie, maxAge: 60 });
+  return Astro.redirect(to, 303);
+};
+
 let errors: string[] = [];
-let formValues = { name: '', email: '' };
-// A set-up link is shown once, straight after it is made: only its hash is kept.
-let link: { student: Student; url: string; fresh: boolean } | null = null;
+/** The field an error belongs to, in the "Add a student" form or a row's edit form. */
+let wrongField = null as 'name' | 'email' | null;
+let addValues = { name: '', email: '' };
+/** The row whose name and email are being edited. */
+let editing: { id: string; name?: string; email?: string } | null = null;
+const editId = Astro.url.searchParams.get('edit') ?? '';
+if (isUuid(editId)) editing = { id: editId };
+/** The row a failed change was about, when it was not an edit. */
+let failedId = '';
+let severalText = '';
+let severalError: string | null = null;
+let check: { ready: StudentLine[]; known: (StudentLine & { owner: string })[]; problems: LineProblem[] } | null = null;
 
 if (Astro.request.method === 'POST') {
   if (!isSameOrigin(Astro.request, Astro.url)) {
     return new Response('Cross-site request refused', { status: 403 });
   }
-  if (!ready) {
+  const form = await Astro.request.formData().catch(() => null);
+  const text = (name: string) => {
+    const v = form?.get(name);
+    return typeof v === 'string' ? v : '';
+  };
+  const intent = text('intent');
+  const id = text('id');
+  if (!form) {
+    Astro.response.status = 400;
+    errors = ['That request was not understood. Reload the page and try again.'];
+  } else if (!ready) {
     Astro.response.status = 503;
     errors = ['The student area is not set up, so nothing was saved.'];
   } else {
-    const form = await Astro.request.formData();
-    const text = (name: string) => {
-      const v = form.get(name);
-      return typeof v === 'string' ? v : '';
+    const read = (values: { name: string; email: string }) => {
+      const parsed = StudentInput.safeParse(values);
+      if (parsed.success) return parsed.data;
+      errors = [...new Set(parsed.error.issues.map((i) => i.message))];
+      wrongField = parsed.error.issues[0]?.path[0] === 'name' ? 'name' : 'email';
+      return null;
     };
-    const intent = text('intent');
-    const id = text('id');
-    const linkFor = (token: string) => new URL(`/students/welcome/${token}/`, Astro.url).href;
+    const missing = 'That student was not found. Reload the page.';
     try {
       if (intent === 'add') {
-        formValues = { name: text('name'), email: text('email') };
-        const parsed = StudentInput.safeParse(formValues);
-        if (!parsed.success) {
-          errors = [...new Set(parsed.error.issues.map((i) => i.message))];
+        addValues = { name: text('name'), email: text('email') };
+        const input = read(addValues);
+        if (input) {
+          const student = await createStudent(input);
+          return redirectDone({ what: 'added', id: student.id }, `${HERE}#student-${student.id}`);
+        }
+      } else if (intent === 'check-several') {
+        severalText = text('several');
+        const parsed = parseStudentLines(severalText);
+        if (!parsed.lines) {
+          severalError = 'Paste or type at least one student.';
+        } else if (parsed.lines > MAX_STUDENT_LINES) {
+          severalError = `That is ${parsed.lines} lines. Add at most ${MAX_STUDENT_LINES} at a time.`;
         } else {
-          const made = await createStudent(parsed.data);
-          link = { student: made.student, url: linkFor(made.token), fresh: true };
-          formValues = { name: '', email: '' };
+          const owners = new Map((await listStudents()).map((s) => [s.email.toLowerCase(), s.name]));
+          check = {
+            ready: parsed.ready.filter((s) => !owners.has(s.email)),
+            known: parsed.ready.flatMap((s) => (owners.has(s.email) ? [{ ...s, owner: owners.get(s.email)! }] : [])),
+            problems: parsed.problems,
+          };
+        }
+        if (severalError) Astro.response.status = 400;
+      } else if (intent === 'add-several') {
+        // The lines the check screen found ready, read again: nothing a form sends is taken on trust.
+        const parsed = parseStudentLines(text('ready'));
+        if (!parsed.ready.length || parsed.lines > MAX_STUDENT_LINES) {
+          errors = ['That list was not understood, so nobody was added. Paste it again.'];
+        } else {
+          const count = await createStudents(parsed.ready);
+          return redirectDone(
+            { what: 'several', count, left: parsed.ready.length - count },
+            `${HERE}?show=needs-link#list-heading`,
+          );
         }
       } else if (!isUuid(id)) {
         errors = ['That request was not understood. Reload the page and try again.'];
-      } else if (intent === 'link') {
-        const made = await newSetupLink(id);
-        if (made) link = { student: made.student, url: linkFor(made.token), fresh: false };
-        else errors = ['That student was not found. Reload the page.'];
-      } else if (intent === 'pause' || intent === 'resume') {
-        if (await setStudentActive(id, intent === 'resume')) {
-          return Astro.redirect(`/admin/students/?done=${intent === 'pause' ? 'paused' : 'resumed'}`, 303);
+      } else if (intent === 'edit') {
+        editing = { id, name: text('name'), email: text('email') };
+        const input = read({ name: text('name'), email: text('email') });
+        if (input) {
+          const saved = await updateStudent(id, input);
+          if (saved) {
+            return redirectDone({ what: 'edited', id, linkCancelled: saved.linkCancelled }, address({}, `#student-${id}`));
+          }
+          errors = [missing];
+          editing = null;
         }
-        errors = ['That student was not found. Reload the page.'];
+      } else if (intent === 'pause' || intent === 'resume') {
+        failedId = id;
+        const student = await setStudentActive(id, intent === 'resume');
+        if (student) {
+          return redirectDone({ what: intent === 'pause' ? 'paused' : 'resumed', id }, address({}, `#student-${id}`));
+        }
+        errors = [missing];
       } else if (intent === 'remove') {
-        await removeStudent(id);
-        return Astro.redirect('/admin/students/?done=removed', 303);
+        failedId = id;
+        const student = await removeStudent(id);
+        // The row is gone, so the message takes its place, above the row that followed it.
+        if (student) return redirectDone({ what: 'removed', name: student.name, next: text('next') }, address({}, '#removed'));
+        errors = [missing];
       } else {
         errors = ['That request was not understood. Reload the page and try again.'];
       }
+      if (errors.length) Astro.response.status = 400;
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
-        errors = ['A student with that email address already has an account. Use "New set-up link" on their row instead.'];
+        Astro.response.status = 400;
+        errors = [err.owner ? `Already used by ${err.owner}. An email can have only one account.` : 'That email address already has an account.'];
+        wrongField = 'email';
       } else {
         console.error('[admin] students save failed:', err);
+        Astro.response.status = 500;
         errors = ['The change could not be saved. Try again in a moment.'];
       }
     }
-    if (errors.length) Astro.response.status = 400;
   }
+}
+
+let done: Done | null = null;
+if (Astro.request.method === 'GET' && Astro.cookies.has(DONE_COOKIE)) {
+  try {
+    done = Astro.cookies.get(DONE_COOKIE)!.json() as Done;
+  } catch {
+    // Not one of ours: ignore it.
+  }
+  Astro.cookies.delete(DONE_COOKIE, doneCookie);
 }
 
 let students: Student[] = [];
 let loadFailed = false;
-if (ready) {
+if (ready && !check) {
   try {
     students = await listStudents();
   } catch (err) {
@@ -102,36 +211,78 @@ if (ready) {
     loadFailed = true;
   }
 }
-const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
-const shortDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' });
-const status = (s: Student) =>
-  !s.active
-    ? 'Paused'
-    : s.hasPassword
-      ? s.lastLoginAt
-        ? `Last signed in ${shortDate.format(s.lastLoginAt)}`
-        : 'Has not signed in yet'
-      : s.setupExpiresAt
-        ? `Waiting for them to set a password (link works until ${shortDate.format(s.setupExpiresAt)})`
-        : 'Set-up link ran out: make a new one';
+
+const people = (n: number) => (n === 1 ? '1 student' : `${n} students`);
+
+/** A message that belongs to one row, shown inside it: the page returns to the row, not to the top. */
+const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | null => {
+  if (errors.length && (s.id === editing?.id || s.id === failedId)) return { kind: 'error', text: errors.join(' ') };
+  if (!done || done.id !== s.id) return null;
+  const messages: Record<string, string> = {
+    added: `${s.name} was added. Send them a set-up link so they can choose a password.`,
+    edited: `Saved. ${s.name} signs in with ${s.email}.${
+      done.linkCancelled ? ` The link made before no longer works. Send ${s.name} a new link.` : ''
+    }`,
+    paused: `${s.name} was paused and signed out. They cannot sign in until you resume them.`,
+    resumed: s.hasPassword
+      ? `${s.name} was resumed and can sign in again with the password they had.`
+      : `${s.name} was resumed. Send them a set-up link so they can choose a password.`,
+  };
+  return messages[done.what] ? { kind: 'success', text: messages[done.what] } : null;
+};
+const removedMessage = done?.what === 'removed' && `${done.name} was removed. They have been signed out and their account is gone.`;
+const addedSeveral =
+  done?.what === 'several' &&
+  `${people(done.count ?? 0)} added. ${
+    done.left ? `${people(done.left)} got an account in the meantime and ${done.left === 1 ? 'was' : 'were'} left out. ` : ''
+  }Send each one a set-up link: they are under "Needs a link".`;
+const editError = errors.length > 0 && editing !== null && students.some((s) => s.id === editing?.id);
+const topErrors = errors.length > 0 && !editError && !students.some((s) => s.id === failedId);
+const addError = topErrors && wrongField !== null;
+
+// Search ignores case and accents: "joao" finds "João". The script below does the same.
+const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const wanted = fold(query);
+const rows = students.map((s, i) => {
+  const state = studentState(s);
+  const search = fold(`${s.name} ${s.email}`);
+  const matches = search.includes(wanted) && (show === 'all' || show === state);
+  return {
+    s,
+    state,
+    search,
+    message: rowMessage(s),
+    // The row somebody has just worked on stays in view even when the filter no longer covers it.
+    visible: matches || s.id === done?.id || s.id === editing?.id || s.id === failedId,
+    // Where the page returns to when this row is removed.
+    next: students[i + 1]?.id ?? '',
+  };
+});
+const shown = rows.filter((r) => r.visible).length;
+const removedBefore = removedMessage ? (rows.find((r) => r.s.id === done?.next)?.s.id ?? 'end') : null;
+const countText = (n: number) => (n === students.length ? people(n) : `${n} of ${people(students.length)}`);
+const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) => r.state === id).length);
 ---
 
-<Admin title="Students" section="students">
+<Admin title={`${errors.length || severalError ? 'Error: ' : ''}Students`} section="students">
   <h1>Students</h1>
   <p class="mt-1 text-muted">
-    Who can sign in to the student area. Add a student, then send them the set-up link this page gives you. They choose
-    their own password; you never see it.
+    Who can sign in to the student area. Add students, then send each one a set-up link. They choose their own
+    password; you never see it.
   </p>
 
-  {done && <Notice kind="success" title="Saved">{done}</Notice>}
   {
-    errors.length > 0 && (
+    topErrors && (
       <Notice kind="error" title="Not saved">
-        <ul class="list-disc pl-5">
-          {errors.map((e) => (
-            <li>{e}</li>
-          ))}
-        </ul>
+        {errors.length === 1 ? (
+          <p id="top-error">{errors[0]}</p>
+        ) : (
+          <ul id="top-error" class="list-disc pl-5">
+            {errors.map((e) => (
+              <li>{e}</li>
+            ))}
+          </ul>
+        )}
       </Notice>
     )
   }
@@ -155,155 +306,602 @@ const status = (s: Student) =>
   }
 
   {
-    link && (
-      <section class="card my-6 border-2 border-ink p-4" aria-labelledby="link-heading" id="setup-link">
-        <h2 id="link-heading">
-          {link.fresh ? `${link.student.name} was added.` : `New link for ${link.student.name}.`} Send them this link
-        </h2>
-        <p class="mt-1 text-muted">
-          Text or email it to {link.student.name.split(' ')[0]}. It lets them choose a
-          password, works once, and stops working after {SETUP_LINK_DAYS} days.
-          <strong class="text-ink">It is shown only now:</strong> if you lose it, make a new one from their row.
+    check && (
+      <section class="card mt-6 scroll-mt-4 p-4" id="several" aria-labelledby="check-heading">
+        <h2 id="check-heading">Check the list. Nobody has been added yet</h2>
+        <p class="mt-3 font-semibold">
+          {check.ready.length === 0
+            ? 'Nobody on this list can be added.'
+            : check.ready.length === 1
+              ? '1 student is ready to add.'
+              : `${check.ready.length} students are ready to add.`}
         </p>
-        <div class="field mt-3">
-          <label for="link-url">Set-up link</label>
-          <input id="link-url" type="text" readonly value={link.url} data-setup-link />
-        </div>
-        <div class="mt-3 flex flex-wrap gap-3">
-          <button type="button" class="btn btn-primary" data-copy-link>Copy link</button>
-          <button type="button" class="btn btn-outline" data-share-link data-share-name={link.student.name} hidden>
-            Share
-          </button>
-        </div>
-        <p class="mt-2 text-sm font-semibold" role="status" data-copy-status></p>
+        {check.ready.length > 0 && (
+          <>
+            <details class="mt-1">
+              <summary class="disclose inline-flex items-center font-semibold">See who</summary>
+              <ul class="space-y-1 border-l-4 border-line pl-3">
+                {check.ready.map((r) => (
+                  <li class="[overflow-wrap:anywhere]">
+                    {r.name} <span class="text-muted">{r.email}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+            <form method="post" action={HERE} class="mt-3">
+              <input type="hidden" name="intent" value="add-several" />
+              <input type="hidden" name="ready" value={check.ready.map((r) => `${r.name}\t${r.email}`).join('\n')} />
+              <button type="submit" class="btn btn-primary">Add {people(check.ready.length)}</button>
+            </form>
+          </>
+        )}
+        {check.known.length > 0 && (
+          <>
+            <h3 class="mt-6">
+              {check.known.length === 1 ? '1 line already has an account' : `${check.known.length} lines already have an account`}
+            </h3>
+            <p class="text-muted">These are left out. Nothing changes for them.</p>
+            <ul class="mt-2 space-y-2">
+              {check.known.map((k) => (
+                <li class="[overflow-wrap:anywhere]">
+                  <span class="font-semibold">Line {k.line}:</span> {k.email} is already used by {k.owner}
+                  {fold(k.owner) !== fold(k.name) && ` (the list says ${k.name})`}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {check.problems.length > 0 && (
+          <>
+            <h3 class="mt-6">
+              {check.problems.length === 1 ? '1 line has a problem' : `${check.problems.length} lines have a problem`}
+            </h3>
+            <p class="text-muted">These are left out. Correct them below and check again, or add the rest now.</p>
+            <ul class="mt-2 space-y-2">
+              {check.problems.map((p) => (
+                <li class="[overflow-wrap:anywhere]">
+                  <span class="font-semibold">Line {p.line}:</span> {p.problem} <span class="block text-muted">{p.text}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <form method="post" action={`${HERE}#several`} class="mt-6">
+          <input type="hidden" name="intent" value="check-several" />
+          <div class="field">
+            <label for="several-text">The list</label>
+            <textarea id="several-text" name="several" rows="8" maxlength="40000" required spellcheck="false">{severalText}</textarea>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button type="submit" class="btn btn-outline">Check again</button>
+            <a class="link inline-flex min-h-11 items-center" href={HERE}>Cancel</a>
+          </div>
+        </form>
       </section>
     )
   }
 
   {
-    ready && (
-      <form method="post" class="card mt-6 p-4">
-        <input type="hidden" name="intent" value="add" />
-        <h2>Add a student</h2>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
-          <div class="field">
-            <label for="name">Name</label>
-            <input id="name" name="name" type="text" maxlength="80" value={formValues.name} required autocomplete="off" />
+    ready && !check && (
+      <>
+        <form method="post" action={HERE} class="card mt-6 p-4">
+          <input type="hidden" name="intent" value="add" />
+          <h2>Add a student</h2>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div class="field min-w-0">
+              <label for="name">Name</label>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                maxlength="80"
+                value={addValues.name}
+                required
+                autocomplete="off"
+                aria-invalid={addError && wrongField === 'name' ? 'true' : undefined}
+                aria-describedby={addError && wrongField === 'name' ? 'top-error' : undefined}
+                autofocus={addError && wrongField === 'name'}
+              />
+            </div>
+            <div class="field min-w-0">
+              <label for="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                inputmode="email"
+                maxlength="200"
+                value={addValues.email}
+                required
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                aria-invalid={addError && wrongField === 'email' ? 'true' : undefined}
+                aria-describedby={addError && wrongField === 'email' ? 'top-error email-help' : 'email-help'}
+                autofocus={addError && wrongField === 'email'}
+              />
+              <p id="email-help" class="mt-1 text-sm text-muted">
+                What they will sign in with. When a parent and a child, or two children, share an email, one account for
+                the family is fine.
+              </p>
+            </div>
           </div>
-          <div class="field">
-            <label for="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              inputmode="email"
-              maxlength="200"
-              value={formValues.email}
-              required
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              aria-describedby="email-help"
-            />
-            <p id="email-help" class="mt-1 text-sm text-muted">
-              What they will sign in with. For a child, use a parent's email.
-            </p>
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary mt-4">Add student</button>
-      </form>
+          <button type="submit" class="btn btn-primary mt-4">Add student</button>
+        </form>
+
+        <details class="card mt-4 scroll-mt-4 px-4" id="several" open={severalError !== null}>
+          <summary class="disclose flex items-center font-semibold">Add several students</summary>
+          <form method="post" action={`${HERE}#several`} class="pb-4">
+            <input type="hidden" name="intent" value="check-several" />
+            <div class="field">
+              <label for="several-text">One student per line</label>
+              <textarea
+                id="several-text"
+                name="several"
+                rows="6"
+                maxlength="40000"
+                required
+                spellcheck="false"
+                autocapitalize="words"
+                aria-invalid={severalError ? 'true' : undefined}
+                aria-describedby={severalError ? 'several-error several-help' : 'several-help'}
+              >{severalText}</textarea>
+              {severalError && (
+                <p id="several-error" class="mt-1 font-semibold" role="alert">{severalError}</p>
+              )}
+              <p id="several-help" class="mt-1 text-sm text-muted">
+                Name, then email, like: Ana Silva, ana@example.com. You can paste two columns from a spreadsheet, or
+                names like Ana Silva &lt;ana@example.com&gt;. At most {MAX_STUDENT_LINES} lines at a time. You see what
+                will be added before anything is.
+              </p>
+            </div>
+            <button type="submit" class="btn btn-outline mt-3">Check the list</button>
+          </form>
+        </details>
+
+        <section class="mt-10" aria-labelledby="list-heading">
+          <h2 id="list-heading" class="scroll-mt-4" data-count data-total={students.length}>{countText(shown)}</h2>
+          {addedSeveral && <Notice kind="success" title="Saved">{addedSeveral}</Notice>}
+          {students.length === 0 && !loadFailed && !removedMessage && <p class="mt-2 text-muted">Nobody has been added yet.</p>}
+
+          {students.length > 0 && (
+            <>
+              <form method="get" action={HERE} role="search" class="mt-3 flex items-end gap-2" data-search>
+                {show !== 'all' && <input type="hidden" name="show" value={show} />}
+                <div class="field min-w-0 flex-1">
+                  <label for="q">Find a student</label>
+                  <input id="q" name="q" type="search" maxlength="100" value={query} placeholder="Name or email" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                </div>
+                <button type="submit" class="btn btn-outline">Find</button>
+              </form>
+              <ul class="mt-3 flex flex-wrap gap-2" aria-label="Show">
+                {filters.map((f) => (
+                  <li>
+                    <a
+                      class="filter"
+                      href={address({ show: f.id }, '#list-heading')}
+                      data-filter={f.id}
+                      aria-current={f.id === show ? 'true' : undefined}
+                    >
+                      {f.label} <span data-filter-count>{countOf(f.id)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <noscript>
+            <p class="mt-3 font-semibold">Set-up links need JavaScript, which is off in this browser. Turn it on to send one.</p>
+          </noscript>
+          <p class="mt-3 text-muted" data-nobody hidden={shown > 0 || students.length === 0}>
+            No student matches. <a class="link" href={HERE}>Show everyone</a>
+          </p>
+          <p class="sr-only" role="status" data-count-status></p>
+
+          <ul class="mt-3 space-y-2">
+            {rows.map(({ s, state, search, message, visible, next }) => (
+              <>
+                {removedMessage && removedBefore === s.id && (
+                  <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
+                )}
+                <li
+                  id={`student-${s.id}`}
+                  class:list={['card student', message?.kind === 'success' && 'is-changed']}
+                  data-student={s.id}
+                  data-state={state}
+                  data-search={search}
+                  hidden={!visible}
+                >
+                  {message && (
+                    <p class:list={['row-message mb-3', message.kind === 'error' && 'is-error']} id={`message-${s.id}`} role={message.kind === 'error' ? 'alert' : undefined} tabindex="-1" data-row-message>
+                      {message.text}
+                    </p>
+                  )}
+                  {editing?.id === s.id ? (
+                    <form method="post" action={address({}, `#student-${s.id}`)} class="space-y-4">
+                      <input type="hidden" name="intent" value="edit" />
+                      <input type="hidden" name="id" value={s.id} />
+                      <div class="field">
+                        <label for="edit-name">Name</label>
+                        <input
+                          id="edit-name"
+                          name="name"
+                          type="text"
+                          maxlength="80"
+                          value={editing.name ?? s.name}
+                          required
+                          autocomplete="off"
+                          aria-invalid={editError && wrongField === 'name' ? 'true' : undefined}
+                          aria-describedby={editError && wrongField === 'name' ? `message-${s.id}` : undefined}
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="edit-email">Email</label>
+                        <input
+                          id="edit-email"
+                          name="email"
+                          type="email"
+                          inputmode="email"
+                          maxlength="200"
+                          value={editing.email ?? s.email}
+                          required
+                          autocomplete="off"
+                          autocapitalize="none"
+                          spellcheck="false"
+                          aria-invalid={editError && wrongField === 'email' ? 'true' : undefined}
+                          aria-describedby={`${editError && wrongField === 'email' ? `message-${s.id} ` : ''}edit-email-help`}
+                        />
+                        <p id="edit-email-help" class="mt-1 text-sm text-muted">
+                          This is what they sign in with. If you change it, tell them: the old one stops working, and so
+                          does a set-up link they have not used. Their password stays the same.
+                        </p>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                        <a class="link inline-flex min-h-11 items-center" href={address({}, `#student-${s.id}`)}>Cancel</a>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div class="student-body">
+                        <div class="student-text">
+                          <p class="font-semibold">{s.name}</p>
+                          <p class="text-muted">{s.email}</p>
+                          <p class="text-sm text-muted" data-status>{studentStatus(s)}</p>
+                        </div>
+                        <div class="student-actions">
+                          {/* Shown by the script: without it there is no way to hand the link over. */}
+                          {s.active && (
+                            <button type="button" class="btn btn-outline student-send" data-send hidden>
+                              Send set-up link<span class="sr-only"> to {s.name}</span>
+                            </button>
+                          )}
+                          <details>
+                            <summary class="btn btn-outline student-more">
+                              More<span class="sr-only"> for {s.name}</span>
+                            </summary>
+                            <div class="flex flex-wrap items-start gap-2 pt-3">
+                              <a class="btn btn-outline" href={address({ edit: s.id }, `#student-${s.id}`)} data-edit>
+                                Edit<span class="sr-only"> {s.name}</span>
+                              </a>
+                              <form method="post">
+                                <input type="hidden" name="intent" value={s.active ? 'pause' : 'resume'} />
+                                <input type="hidden" name="id" value={s.id} />
+                                <button type="submit" class="btn btn-outline">
+                                  {s.active ? 'Pause' : 'Resume'}
+                                  <span class="sr-only"> {s.name}</span>
+                                </button>
+                              </form>
+                              <details>
+                                <summary class="btn btn-outline">
+                                  Remove<span class="sr-only"> {s.name}</span>
+                                </summary>
+                                <form method="post" class="mt-2">
+                                  <input type="hidden" name="intent" value="remove" />
+                                  <input type="hidden" name="id" value={s.id} />
+                                  <input type="hidden" name="next" value={next} />
+                                  <button type="submit" class="btn btn-primary">Yes, remove</button>
+                                </form>
+                              </details>
+                            </div>
+                          </details>
+                        </div>
+                      </div>
+                      <div data-panel></div>
+                    </>
+                  )}
+                </li>
+              </>
+            ))}
+            {removedMessage && removedBefore === 'end' && (
+              <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
+            )}
+          </ul>
+          <p class="mt-6 text-sm text-muted">
+            A forgotten password: press "Send set-up link" and send them the new link. "Pause" keeps the account but
+            locks it, for example while a membership is on hold. "Remove" deletes the account.
+          </p>
+        </section>
+      </>
     )
   }
 
-  <section class="mt-10" aria-labelledby="list-heading">
-    <h2 id="list-heading">
-      {students.length === 1 ? '1 student' : `${students.length} students`}
-    </h2>
-    {
-      students.length === 0 ? (
-        <p class="mt-2 text-muted">Nobody has been added yet.</p>
-      ) : (
-        <ul class="mt-3 space-y-3">
-          {students.map((s) => (
-            <li class="card p-4">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="font-semibold">{s.name}</p>
-                  <p class="break-words text-muted">{s.email}</p>
-                  <p class="mt-1 text-sm text-muted">{status(s)}</p>
-                </div>
-                <div class="flex flex-wrap items-start gap-2">
-                  <form method="post">
-                    <input type="hidden" name="intent" value="link" />
-                    <input type="hidden" name="id" value={s.id} />
-                    <button type="submit" class="btn btn-outline" disabled={!s.active}>
-                      New set-up link<span class="sr-only"> for {s.name}</span>
-                    </button>
-                  </form>
-                  <form method="post">
-                    <input type="hidden" name="intent" value={s.active ? 'pause' : 'resume'} />
-                    <input type="hidden" name="id" value={s.id} />
-                    <button type="submit" class="btn btn-outline">
-                      {s.active ? 'Pause' : 'Resume'}
-                      <span class="sr-only"> {s.name}</span>
-                    </button>
-                  </form>
-                  <details>
-                    <summary class="btn btn-outline">
-                      Remove<span class="sr-only"> {s.name}</span>
-                    </summary>
-                    <form method="post" class="mt-2">
-                      <input type="hidden" name="intent" value="remove" />
-                      <input type="hidden" name="id" value={s.id} />
-                      <button type="submit" class="btn btn-primary">
-                        Yes, remove {s.name.split(' ')[0]}
-                      </button>
-                    </form>
-                  </details>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )
-    }
-    <p class="mt-6 text-sm text-muted">
-      A forgotten password: press "New set-up link" and send them the new link. "Pause" keeps the account but locks it,
-      for example while a membership is on hold.
-    </p>
-  </section>
+  {/* What "Send set-up link" opens inside a row. */}
+  <template id="ask-panel">
+    <div class="panel">
+      <p class="font-semibold outline-none" tabindex="-1" data-question></p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline" data-yes>Make a new link</button>
+        <button type="button" class="btn btn-outline" data-close>Cancel</button>
+      </div>
+    </div>
+  </template>
+  <template id="error-panel">
+    <div class="panel" role="alert"><p class="font-semibold"></p></div>
+  </template>
+  <template id="link-panel">
+    <div class="panel">
+      <p class="font-semibold">The link is ready. Send it now: it is not shown again.</p>
+      <div class="field mt-3">
+        <label for="link-message">Text to send</label>
+        <textarea id="link-message" rows="3" readonly data-message></textarea>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" data-share hidden>Share</button>
+        <button type="button" class="btn btn-primary" data-copy>Copy</button>
+        <button type="button" class="btn btn-outline" data-close>Close</button>
+      </div>
+      <p class="mt-2 text-sm font-semibold" role="status" data-panel-status></p>
+    </div>
+  </template>
 </Admin>
 
-<script>
-  const input = document.querySelector<HTMLInputElement>('[data-setup-link]');
-  const status = document.querySelector<HTMLElement>('[data-copy-status]');
-  const copy = document.querySelector<HTMLButtonElement>('[data-copy-link]');
-  const share = document.querySelector<HTMLButtonElement>('[data-share-link]');
+<style>
+  .student {
+    padding: 0.75rem 1rem;
+    scroll-margin-top: 1rem;
+    overflow-wrap: anywhere;
+  }
+  /* The row somebody has just added or changed. The bar and the sentence in it say so as well. */
+  .student.is-changed { background: var(--surface); box-shadow: inset 4px 0 0 var(--ink); }
+  .row-message {
+    border-left: 4px solid var(--ink);
+    background: var(--surface);
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .student.is-changed .row-message { border-left: 0; padding: 0; }
+  .row-message.is-error { border-color: var(--brand); }
 
-  if (input) {
-    input.addEventListener('focus', () => input.select());
-    copy?.addEventListener('click', async () => {
+  /* The name for screen readers inside a button takes no room, and no gap either. */
+  .student .btn { gap: 0; }
+
+  /* The two buttons share a line. What "More" opens is as wide as the row and
+     pushes the next one down, so the opener takes the full width and "Send
+     set-up link" stands on its line. On a wide screen both move up beside the
+     name, which keeps a list of 200 short. */
+  .student-actions { position: relative; margin-top: 0.5rem; }
+  .student-send { position: absolute; left: 0; top: 0; }
+  .student-more { display: flex; width: fit-content; margin-left: auto; }
+  @media (min-width: 40rem) {
+    .student-body { position: relative; }
+    .student-text { min-height: 44px; padding-right: 17rem; }
+    .student-actions { position: static; margin-top: 0; }
+    .student-more { position: absolute; right: 0; top: 0; }
+    .student-send { left: auto; right: 5.5rem; }
+  }
+
+  .filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 2px solid var(--line);
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .filter[aria-current='true'] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+
+  .panel { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+</style>
+
+<style is:global>
+  /* After a change the page returns to its row: go straight there, not gliding past 150 others. */
+  html { scroll-behavior: auto; }
+</style>
+
+<script>
+  /* ---- Set-up links ---- */
+  type Answer = { ok?: boolean; error?: string; question?: string; message?: string; status?: string; state?: string };
+
+  const fromTemplate = (id: string) =>
+    (document.getElementById(id) as HTMLTemplateElement).content.firstElementChild!.cloneNode(true) as HTMLElement;
+
+  function showError(panel: HTMLElement, message: string) {
+    const box = fromTemplate('error-panel');
+    panel.replaceChildren(box);
+    box.querySelector('p')!.textContent = message;
+  }
+
+  async function makeLink(row: HTMLElement, send: HTMLButtonElement, replace: boolean) {
+    const panel = row.querySelector<HTMLElement>('[data-panel]')!;
+    let answer: Answer;
+    try {
+      const response = await fetch('/api/admin/students/link', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: row.dataset.student, replace }),
+      });
+      if (response.status === 401) return showError(panel, 'You have been signed out. Reload the page and sign in again.');
+      answer = await response.json();
+    } catch {
+      return showError(panel, 'The link could not be made. Check your connection and try again.');
+    }
+
+    const close = () => {
+      panel.replaceChildren();
+      send.focus();
+    };
+    if (answer.question) {
+      const ask = fromTemplate('ask-panel');
+      const question = ask.querySelector<HTMLElement>('[data-question]')!;
+      question.textContent = answer.question;
+      const yes = ask.querySelector<HTMLButtonElement>('[data-yes]')!;
+      yes.addEventListener('click', async () => {
+        yes.disabled = true;
+        await makeLink(row, send, true);
+      });
+      ask.querySelector('[data-close]')!.addEventListener('click', close);
+      panel.replaceChildren(ask);
+      question.focus();
+      return;
+    }
+    if (!answer.ok || !answer.message) return showError(panel, answer.error ?? 'The link could not be made. Try again in a moment.');
+
+    const message = answer.message;
+    const box = fromTemplate('link-panel');
+    const text = box.querySelector<HTMLTextAreaElement>('[data-message]')!;
+    const share = box.querySelector<HTMLButtonElement>('[data-share]')!;
+    const copy = box.querySelector<HTMLButtonElement>('[data-copy]')!;
+    const status = box.querySelector<HTMLElement>('[data-panel-status]')!;
+    // Two of these can be open at once, in two rows.
+    text.id = `link-message-${row.dataset.student}`;
+    box.querySelector('label')!.htmlFor = text.id;
+    text.value = message;
+    text.addEventListener('focus', () => text.select());
+    copy.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(input.value);
-        if (status) status.textContent = 'Copied. Paste it into a text or an email.';
+        await navigator.clipboard.writeText(message);
+        status.textContent = 'Copied. Paste it into a text or an email.';
       } catch {
-        input.focus();
-        input.select();
-        if (status) status.textContent = 'Press and hold the link to copy it.';
+        text.focus();
+        text.select();
+        status.textContent = 'Press and hold the text to copy it.';
       }
     });
-    // Phones: the share sheet goes straight to Messages or Mail.
-    if (share && typeof navigator.share === 'function') {
+    // Phones: the share sheet goes straight to Messages or Mail. It is a tap of
+    // its own, because an iPhone refuses to open the sheet for a tap that was
+    // spent waiting for the server. The address is part of the text: some apps
+    // drop one of the two when they are handed over separately.
+    if (typeof navigator.share === 'function') {
       share.hidden = false;
+      copy.classList.replace('btn-primary', 'btn-outline');
       share.addEventListener('click', () => {
-        navigator
-          .share({
-            title: 'Mark Ramos Academy student area',
-            text: `Hi ${share.dataset.shareName?.split(' ')[0] ?? ''}, here is your link to set a password for the Mark Ramos Academy student area:`,
-            url: input.value,
-          })
-          .catch(() => {});
+        navigator.share({ text: message }).catch((err: unknown) => {
+          // AbortError: they closed the sheet themselves.
+          if (!(err instanceof DOMException && err.name === 'AbortError')) status.textContent = 'Sharing did not work. Press Copy instead.';
+        });
       });
     }
+    box.querySelector('[data-close]')!.addEventListener('click', close);
+    panel.replaceChildren(box);
+    // Tall enough to show the whole message, the address at its end included.
+    text.style.height = `${text.scrollHeight + 4}px`;
+    (share.hidden ? copy : share).focus();
+
+    const line = row.querySelector<HTMLElement>('[data-status]');
+    if (line && answer.status) line.textContent = answer.status;
+    if (answer.state) row.dataset.state = answer.state;
+    countFilters();
+  }
+
+  for (const send of document.querySelectorAll<HTMLButtonElement>('[data-send]')) {
+    send.hidden = false;
+    send.addEventListener('click', async () => {
+      const row = send.closest<HTMLElement>('[data-student]');
+      if (!row || send.getAttribute('aria-busy') === 'true') return;
+      send.setAttribute('aria-busy', 'true');
+      await makeLink(row, send, false);
+      send.removeAttribute('aria-busy');
+    });
+  }
+
+  /* ---- Search and filters: as you type, and in the address ---- */
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-student]')];
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-filter]')];
+  const search = document.querySelector<HTMLFormElement>('[data-search]');
+  const box = document.querySelector<HTMLInputElement>('#q');
+  const heading = document.querySelector<HTMLElement>('[data-count]');
+  const countStatus = document.querySelector<HTMLElement>('[data-count-status]');
+  const nobody = document.querySelector<HTMLElement>('[data-nobody]');
+  const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  let show = links.find((a) => a.getAttribute('aria-current') === 'true')?.dataset.filter ?? 'all';
+
+  function countFilters() {
+    for (const link of links) {
+      const id = link.dataset.filter;
+      const n = id === 'all' ? rows.length : rows.filter((row) => row.dataset.state === id).length;
+      link.querySelector('[data-filter-count]')!.textContent = String(n);
+    }
+  }
+
+  function listAddress(edit = '') {
+    const params = new URLSearchParams();
+    const typed = box?.value.trim() ?? '';
+    if (typed) params.set('q', typed);
+    if (show !== 'all') params.set('show', show);
+    if (edit) params.set('edit', edit);
+    const query = params.toString();
+    return location.pathname + (query ? `?${query}` : '');
+  }
+
+  function filterRows() {
+    const wanted = fold(box?.value.trim() ?? '');
+    let shown = 0;
+    for (const row of rows) {
+      const visible = (row.dataset.search ?? '').includes(wanted) && (show === 'all' || row.dataset.state === show);
+      row.hidden = !visible;
+      if (visible) shown += 1;
+    }
+    for (const link of links) {
+      if (link.dataset.filter === show) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+    const total = rows.length === 1 ? '1 student' : `${rows.length} students`;
+    const count = shown === rows.length ? total : `${shown} of ${total}`;
+    if (heading) heading.textContent = count;
+    if (countStatus) countStatus.textContent = count;
+    if (nobody) nobody.hidden = shown > 0;
+    // The forms in the rows post to the current address, so a change comes back to the same list.
+    history.replaceState(history.state, '', listAddress());
+  }
+
+  if (search && box) {
+    box.addEventListener('input', filterRows);
+    search.addEventListener('submit', (event) => {
+      event.preventDefault();
+      filterRows();
+      // Puts the phone's keyboard away, so the list can be seen.
+      box.blur();
+    });
+    for (const link of links) {
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        show = link.dataset.filter ?? 'all';
+        filterRows();
+      });
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-edit]')) {
+      link.addEventListener('click', () => {
+        const row = link.closest<HTMLElement>('[data-student]');
+        if (row) link.href = `${listAddress(row.dataset.student)}#${row.id}`;
+      });
+    }
+  }
+
+  // The page came back to one row: read its message out and start the keyboard
+  // there, or in the field that was wrong. Once the page has loaded, because
+  // going to the row's address in the page takes the focus away again.
+  const start =
+    document.querySelector<HTMLElement>('[data-student] [aria-invalid="true"]') ??
+    document.querySelector<HTMLElement>('[data-row-message]');
+  if (start) {
+    const focus = () => requestAnimationFrame(() => start.focus({ preventScroll: true }));
+    if (document.readyState === 'complete') focus();
+    else window.addEventListener('load', focus);
   }
 </script>
