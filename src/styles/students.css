@@ -13,7 +13,8 @@
    here starts with .sa.sa to outweigh it.
 
    Contents: 1 tokens, 2 page and type, 3 surfaces, 4 buttons and links,
-   5 fields, 6 tabs and chips, 7 lists and cards, 8 messages, 9 motion.
+   5 fields, 6 tabs and chips, 7 lists and cards, 8 messages, 9 the tab bar
+   and motion.
 ---------------------------------------------------------------- */
 
 /* 1. Tokens ----------------------------------------------------- */
@@ -59,6 +60,11 @@
   --sa-t-body: 1rem;
   --sa-t-small: 0.875rem;
   --sa-t-label: 0.75rem;
+
+  /* The tab bar (StudentNav.astro): its height, and the air above it once it
+     stands under the site's header. */
+  --sa-bar-h: 3.125rem;
+  --sa-bar-gap: 0.5rem;
 
   --sa-dur: 200ms;
 
@@ -162,8 +168,11 @@
 @media (hover: hover) {
   .sa.sa .card-link:hover { box-shadow: var(--sa-lift); }
 }
-/* A thin line of information across the page, straight under the dark band. */
+/* A thin line of information across the page, straight under the dark band; the
+   lower half of the tab bar hangs over it. */
 .sa .sa-strip {
+  margin-top: calc(var(--sa-bar-h) / -2);
+  padding-top: calc(var(--sa-bar-h) / 2 + var(--sa-1));
   border-bottom: 1px solid var(--sa-hair);
   background: var(--sa-card);
   font-size: var(--sa-t-small);
@@ -580,9 +589,28 @@
 .sa .sa-empty > .btn { margin-top: var(--sa-3); }
 .sa .sa-empty-title { font-size: var(--sa-t-lead); font-weight: 600; color: var(--ink); }
 
-/* 9. Motion ----------------------------------------------------- */
-/* From one student page to the next: a short cross-fade in browsers that can,
-   and the red mark under the links slides to the page just chosen. */
+/* 9. The tab bar and motion --------------------------------------- */
+/* What an anchor or the keyboard brings into view stops clear of the site's
+   header and of the tab bar under it. */
+html:has(.sn) { scroll-padding-top: calc(var(--header-h) + 5rem); }
+/* A video that stays in view beside long notes (post/[id].astro) stands under the bar. */
+@media (width >= 64rem) {
+  .sa.sa .pp-with-video > .pp-video { top: calc(var(--header-h) + 2px + 2 * var(--sa-bar-gap) + var(--sa-bar-h)); }
+}
+/* A phone's keyboard takes half the screen: while a student types, and on a
+   phone held sideways, the bar goes back to its place at the top of the page. */
+@media (width < 48rem) {
+  .sa:has(:is(textarea, select, input):focus) .sn { position: relative; top: 0; }
+}
+@media (height < 26rem) {
+  .sa .sn { position: relative; top: 0; }
+  html:has(.sn) { scroll-padding-top: calc(var(--header-h) + 1rem); }
+}
+
+/* From one student page to the next: a short cross-fade in browsers that can.
+   The tab bar takes no part in it. The next page's bar is there at once, its
+   lens still on its way (StudentNav.astro), and it glides from under the header
+   back to its place at the top of the page. */
 /* Only with scripting on: without it Chromium never finishes the fade, and
    the page that arrives takes no clicks. */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
@@ -590,6 +618,13 @@
   ::view-transition-group(*) { animation-duration: 180ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
   ::view-transition-old(root),
   ::view-transition-new(root) { animation-duration: 180ms; }
+  /* The glass keeps blurring what is behind it on the way: the browser moves
+     that blur to the group, which needs the bar's round ends for it. */
+  ::view-transition-group(sa-tabs) { border-radius: 999px; }
+  ::view-transition-old(sa-tabs) { display: none; }
+  ::view-transition-new(sa-tabs) { animation: none; }
+  /* Signing out: there is no bar on the next page, so it fades with the rest. */
+  ::view-transition-old(sa-tabs):only-child { display: block; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sa .btn:active { scale: 1; }
