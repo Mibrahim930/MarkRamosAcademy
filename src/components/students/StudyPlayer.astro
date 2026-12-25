@@ -12,28 +12,57 @@ interface Props {
   class?: string;
 }
 const { video, label, class: className } = Astro.props;
+const sized = Boolean(video.width && video.height);
+// A video filmed upright: where there is room its controls stand beside it.
+const upright = sized && video.width! < video.height!;
+const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 ---
 
-<div class:list={['sp', className]} data-study-player>
-  <PostVideo video={video} label={label} />
-  <div class="sp-controls" data-study-controls hidden>
-    <div class="sp-groups">
-      <div class="sp-row" role="group" aria-label="Speed and position">
-        <button type="button" class="btn btn-outline" data-study-speed="0.5" aria-pressed="false">Half speed</button>
-        <button type="button" class="btn btn-outline" data-study-speed="0.25" aria-pressed="false">Quarter speed</button>
-        <button type="button" class="btn btn-outline" data-study-back>Back 5 seconds</button>
-      </div>
-      <div class="sp-row" role="group" aria-labelledby="sp-loop-label">
-        <p class="sp-label" id="sp-loop-label">Loop a part</p>
-        <button type="button" class="btn btn-outline" data-study-stop hidden>Stop loop</button>
-        <button type="button" class="btn btn-outline" data-study-start>Start here</button>
-        <button type="button" class="btn btn-outline" data-study-end>End here</button>
+{/* One white surface: the video, and the study controls that belong to it. */}
+<div class:list={['sp sa-surface', upright && 'is-upright', className]} style={`--sp-ratio: ${ratio}`} data-study-player>
+  <div class="sp-in">
+    <PostVideo video={video} label={label} />
+    <div class="sp-panel">
+      <div class="sp-controls" data-study-controls hidden>
+        <div class="sp-group" role="group" aria-label="Speed and position">
+          <p class="sp-label">Speed</p>
+          <div class="sp-pair sp-pace">
+            <div class="sa-tabs sp-speeds">
+              <button type="button" data-study-speed="1" aria-pressed="true">Normal<span class="sr-only"> speed</span></button>
+              <button type="button" data-study-speed="0.5" aria-pressed="false">Half<span class="sr-only"> speed</span></button>
+              <button type="button" data-study-speed="0.25" aria-pressed="false">Quarter<span class="sr-only"> speed</span></button>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm sp-back" aria-label="Back 5 seconds" data-study-back>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12.5a7.5 7.5 0 1 0 2.6-5.7"></path><path d="M7.6 2.9L6.9 7l4.1.6"></path></svg>
+              <span>Back 5 s</span>
+            </button>
+          </div>
+        </div>
+        <div class="sp-group" role="group" aria-labelledby="sp-loop-label">
+          <div class="sp-label sp-loop-head">
+            <p id="sp-loop-label">Loop a part</p>
+            <button type="button" class="sp-stop" data-study-stop hidden><span>Stop loop</span></button>
+          </div>
+          <div class="sp-pair">
+            <button type="button" class="btn btn-outline btn-sm sp-mark" data-study-start>
+              Start here <span class="sp-time" aria-hidden="true" data-study-from></span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm sp-mark" data-study-end>
+              End here <span class="sp-time" aria-hidden="true" data-study-to></span>
+            </button>
+          </div>
+          {/* From the start on the left to the end on the right, filling as the part plays. */}
+          <div class="sp-run" aria-hidden="true"><span data-study-run></span></div>
+        </div>
+        <div class="sp-say">
+          <p class="sp-status" role="status" data-study-status></p>
+          <p class="sp-hint">Slow it down, or mark where a part starts and ends and it will repeat.</p>
+        </div>
+        <p class="sp-note" data-study-iphone hidden>
+          In full screen the iPhone shows its own controls. To use these, play the video in the page.
+        </p>
       </div>
     </div>
-    <p class="sp-status" role="status" data-study-status></p>
-    <p class="sp-note" data-study-iphone hidden>
-      In full screen the iPhone shows its own controls. To use these, play the video in the page.
-    </p>
   </div>
 </div>
 
@@ -42,6 +71,7 @@ const { video, label, class: className } = Astro.props;
     backTime,
     formatTime,
     loopReturn,
+    loopTimes,
     makeLoop,
     markStart,
     nextSpeed,
@@ -72,6 +102,25 @@ const { video, label, class: className } = Astro.props;
         button.setAttribute('aria-pressed', String(Number(button.dataset.studySpeed) === video!.playbackRate));
       }
       stopButton!.hidden = !state.loop;
+      // The two marks carry their times, the same ones the line below says.
+      const [from, to] = state.loop
+        ? loopTimes(state.loop).split(' to ')
+        : [state.start === null ? '' : formatTime(state.start), ''];
+      mark(startButton!, '[data-study-from]', from);
+      mark(endButton!, '[data-study-to]', to);
+      root.toggleAttribute('data-looping', Boolean(state.loop) && !state.waiting);
+      showRun();
+    }
+    function mark(button: HTMLElement, place: string, time: string) {
+      button.querySelector(place)!.textContent = time;
+      button.toggleAttribute('data-set', time !== '');
+    }
+    // How far the repeating part has played, drawn between its two marks.
+    const run = root.querySelector<HTMLElement>('[data-study-run]')!;
+    function showRun() {
+      const { loop } = state;
+      const played = loop ? (video!.currentTime - loop.start) / (loop.end - loop.start) : 0;
+      run.style.scale = `${Math.min(1, Math.max(0, played))} 1`;
     }
 
     const play = () => void video.play().catch(() => {});
@@ -134,11 +183,13 @@ const { video, label, class: className } = Astro.props;
     function repeat() {
       const back = loopReturn(video!.currentTime, state.loop, state.waiting);
       if (back !== null && !video!.seeking) video!.currentTime = back;
+      if (state.loop) showRun();
     }
     // Every move that is not plain playing comes through here first. The loop's
     // own jump back always lands inside the part, so going past the end can
     // only be the student's doing, and the loop waits until they are back.
     video.addEventListener('seeking', () => {
+      showRun();
       const waiting = pastLoop(video.currentTime, state.loop);
       if (waiting === state.waiting) return;
       state.waiting = waiting;
@@ -187,69 +238,298 @@ const { video, label, class: className } = Astro.props;
 </script>
 
 <style>
+  .sp {
+    --sp-h: 3.125rem; /* every control in the panel: 50px */
+    container-type: inline-size;
+    overflow: hidden;
+  }
+  /* The video runs to the surface's edges, whose corners are its corners. */
+  .sp :global(.sv-box) {
+    --r-card: 0px;
+  }
   .sp-controls {
-    margin-top: 0.75rem;
+    display: grid;
+    gap: var(--sa-3);
+    padding: 0.875rem var(--sa-4) var(--sa-3);
   }
-  /* Under the buttons, so that a longer line never moves them from under a finger. */
-  .sp-status {
-    margin-top: 0.75rem;
-    font-weight: 600;
+  /* The controls come with the script. Where scripts run, their room is kept
+     from the start, so nothing under them moves. */
+  @media (scripting: enabled) {
+    .sp:not(:has([data-failed])) .sp-panel {
+      min-height: var(--sp-room);
+    }
   }
-  .sp-status:empty {
-    margin-top: 0;
+  .sp {
+    --sp-room: 16.4rem;
   }
-  .sp-groups {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 2rem;
-  }
-  .sp-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
+
+  .sp-group {
+    display: grid;
+    align-content: start;
+    min-width: 0;
   }
   .sp-label {
-    font-size: 0.875rem;
+    min-height: 1.875rem;
+    font-size: var(--sa-t-small);
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    line-height: 1.375rem;
   }
-  .sp-row .btn {
-    padding-inline: 1rem;
-    font-size: 0.875rem;
-    letter-spacing: 0.04em;
+  .sp-loop-head {
+    display: flex;
+    justify-content: space-between;
   }
-  .sp-row .btn[aria-pressed='true'] {
-    border-color: var(--ink);
+  .sp-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sa-2);
+  }
+  .sp-pace {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  /* Speed: one of three, always one that is on. */
+  .sp-speeds {
+    display: flex;
+    height: var(--sp-h);
+  }
+  .sp-speeds.sa-tabs > button {
+    padding-inline: 0.25rem;
+    cursor: pointer;
+    transition:
+      background-color var(--dur),
+      color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Slower than normal is black, as everything that is switched on. */
+  .sp-speeds.sa-tabs > button[aria-pressed='true']:not([data-study-speed='1']) {
     background: var(--ink);
     color: var(--bg);
+    box-shadow: none;
   }
-  /* On a phone the buttons stand two and two, wide enough for a thumb. */
-  @media (width < 40rem) {
-    .sp-groups {
-      display: grid;
-      gap: 0.75rem;
+  .sp-speeds.sa-tabs > button:not([aria-pressed='true']):active {
+    background: var(--sa-tint-press);
+  }
+
+  .sp .btn {
+    min-height: var(--sp-h);
+    padding-block: 0;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sp .sp-back {
+    gap: 0.375rem;
+    padding-inline: 0.875rem 1rem;
+  }
+  .sp-back svg {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The two marks: the words on the left, the time they were set at on the
+     right. The time has its place before there is one. */
+  .sp .sp-mark {
+    justify-content: space-between;
+    padding-inline: 1rem;
+  }
+  .sp-time {
+    font-size: var(--sa-t-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-time:empty::before {
+    content: '\2013';
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .sp .sp-mark[data-set] {
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+
+  /* The repeating part, filling from its start to its end. */
+  .sp-run {
+    height: 4px;
+    margin: var(--sa-2) 1rem 0;
+    border-radius: 2px;
+    background: var(--sa-hair);
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity var(--sa-dur) var(--ease-out);
+  }
+  .sp-run > span {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    scale: 0 1;
+    transform-origin: left;
+  }
+  .sp:has([data-study-stop]:not([hidden])) .sp-run {
+    opacity: 1;
+  }
+  /* Waiting: the student went past its end by hand. */
+  .sp:not([data-looping]) .sp-run {
+    background: none;
+  }
+  .sp:not([data-looping]) .sp-run > span {
+    background: color-mix(in oklab, var(--ink) 25%, var(--bg));
+  }
+
+  /* Black, like everything that is switched on: a part is repeating. It looks
+     26px high and takes a 44px finger, clear of the marks under it. */
+  .sp-stop {
+    position: relative;
+    margin-top: -0.25rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sp-stop::before {
+    content: '';
+    position: absolute;
+    inset: -0.625rem -0.75rem -0.5rem;
+  }
+  .sp-stop > span {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.625rem;
+    padding-inline: 0.625rem 0.75rem;
+    border-radius: var(--sa-r-pill);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 0.8125rem;
+    transition: background-color var(--dur);
+    animation: sp-in var(--sa-dur) var(--ease-out);
+  }
+  .sp-stop > span::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 1.5px;
+    background: currentColor;
+  }
+  .sp-stop[hidden] {
+    display: none;
+  }
+  .sp-stop:focus-visible {
+    outline: none;
+  }
+  .sp-stop:focus-visible > span {
+    outline: 3px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+  .sp-stop:active > span {
+    background: color-mix(in oklab, var(--ink) 70%, var(--bg));
+  }
+  @media (hover: hover) {
+    .sp-stop:hover > span {
+      background: color-mix(in oklab, var(--ink) 82%, var(--bg));
     }
-    .sp-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+  }
+  @keyframes sp-in {
+    from {
+      opacity: 0;
+      translate: 0 4px;
     }
-    .sp-row :is(.sp-label, [data-study-back]) {
-      grid-column: 1 / -1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sp-stop > span {
+      animation: none;
     }
-    /* "Stop loop" stands beside the words "Loop a part", so a running loop
-       does not push the video and its buttons off a phone's screen. */
-    .sp-row .sp-label:has(+ [data-study-stop]:not([hidden])) {
-      grid-column: 1;
-    }
-    .sp-row .btn {
-      padding-inline: 0.5rem;
-    }
+  }
+
+  /* One line says how things stand. Its room is always there: until there is
+     something to say, it holds what the controls are for. */
+  .sp-say {
+    display: grid;
+    align-content: start;
+    min-height: 2.9em;
+    font-size: var(--sa-t-small);
+    line-height: 1.45;
+  }
+  .sp-say > * {
+    grid-area: 1 / 1;
+  }
+  .sp-status {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-hint {
+    color: var(--muted);
+  }
+  .sp-status:not(:empty) + .sp-hint {
+    visibility: hidden;
   }
   .sp-note {
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
+    font-size: var(--sa-t-small);
+    line-height: 1.45;
     color: var(--muted);
+  }
+
+  /* A very small phone: the step back on a row of its own, the times under the words. */
+  @container (width < 19rem) {
+    .sp .sp-mark {
+      flex-direction: column;
+      justify-content: center;
+      gap: 0;
+      line-height: 1.25;
+    }
+    .sp-time {
+      font-size: 0.8125rem;
+    }
+    .sp-pace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sp-panel {
+      --sp-room: 20rem;
+    }
+  }
+
+  /* Room for the two groups side by side. */
+  @container (width >= 37.5rem) {
+    .sp-controls {
+      grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 0.8fr);
+      gap: var(--sa-2) var(--sa-4);
+      padding: 0.875rem var(--sa-4);
+    }
+    .sp .sp-mark {
+      padding-inline: 0.875rem;
+    }
+    .sp-say,
+    .sp-note {
+      grid-column: 1 / -1;
+    }
+    .sp-say {
+      min-height: 1.45em;
+    }
+    .sp-panel {
+      --sp-room: 9.25rem;
+    }
+  }
+  /* A video filmed upright stands on the left at nearly the window's height,
+     its controls beside it. (Without scripts there are none: it stands alone.) */
+  @media (scripting: enabled) {
+    @container (width >= 35rem) {
+      .is-upright .sp-in:not(:has([data-failed])) {
+        --sv-max-h: min(100svh - var(--header-h) - 2rem, 38rem);
+        display: grid;
+        grid-template-columns: calc(var(--sv-max-h) * var(--sp-ratio)) minmax(0, 1fr);
+        align-items: center;
+      }
+      .is-upright .sp-panel {
+        --sp-room: 0px;
+      }
+      .is-upright .sp-controls {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--sa-5);
+        padding: var(--sa-4) var(--sa-5);
+      }
+      .is-upright .sp-say {
+        min-height: 4.35em;
+      }
+    }
   }
 </style>

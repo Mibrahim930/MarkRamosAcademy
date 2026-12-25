@@ -1,6 +1,6 @@
 ---
 // One post: a move of the day, a class video or an announcement, with the
-// video large, study controls under it and the coach's notes in full.
+// video large, study controls with it and the coach's notes in full.
 // Signed-in students only (src/middleware.ts); a post dated ahead is a 404 for
 // them until its day. Staff looking around may open it early.
 import StudentLayout from '../../../layouts/Student.astro';
@@ -76,6 +76,12 @@ const sortedAs = post
       { label: programLabel(post.program), href: libraryHref({ program: post.program ?? '' }) },
     ].filter((item) => item.label)
   : [];
+/** The coach's notes as paragraphs: an empty line between two is a gap, not a whole line. */
+const paragraphs = (text: string) => text.trim().split(/\n\s*\n/);
+const video = post?.video;
+/** The video's own shape: the page gives the player that much width, so that nothing stands beside the picture. */
+const ratio = video?.width && video.height ? `${video.width} / ${video.height}` : '16 / 9';
+const upright = Boolean(video?.width && video.height && video.width < video.height);
 const besides = [
   { label: 'Newer', to: newer },
   { label: 'Older', to: older },
@@ -90,90 +96,91 @@ const besides = [
       current={list ? list.page : 'archive'}
       asStudentsSee={!waiting}
     />
-    <section class="section section-snug">
-      <div class="wrap">
-        {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
-        {
-          missing && (
-            <>
-              <p class="max-w-prose text-lead">It may have been taken down, or the link is not quite right.</p>
-              <div class="mt-(--space-head) btn-row">
-                <a class="btn btn-primary" href="/students/">Student home</a>
-                <a class="btn btn-outline" href="/students/library/">Library</a>
-              </div>
-            </>
-          )
-        }
-        {
-          post && list && (
-            <>
-              <article class:list={['pp-post', post.video && 'pp-with-video']}>
+    <div class="wrap sa-main">
+      {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+      {
+        missing && (
+          <div class="sa-empty">
+            <p class="sa-empty-title">It may have been taken down, or the link is not quite right.</p>
+            <div class="pp-ways">
+              <a class="btn btn-primary" href="/students/">Student home</a>
+              <a class="btn btn-outline" href="/students/library/">Library</a>
+            </div>
+          </div>
+        )
+      }
+      {
+        post && list && (
+          <>
+            {waiting && <p class="sa-notice pp-waiting">Students will see this from {formatDateLong(post.date)}.</p>}
+            <article
+              class:list={['pp-post', video ? 'pp-with-video' : canNote && 'pp-two', upright && 'pp-upright']}
+              style={video ? `--pp-ratio: ${ratio}` : undefined}
+            >
+              {video && <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" />}
+              <div class="sa-surface pp-about">
                 <div class="pp-head">
-                  <div class="min-w-0">
-                    <p class="eyebrow text-muted">{KIND_LABELS[post.kind]}</p>
-                    <p class="mt-1 font-semibold">
-                      <time datetime={post.date}>{postDateLabel(post.date, today)}</time>
-                    </p>
-                    {/* How the library sorts it: each opens the library at the others like it. */}
-                    {(sortedAs.length > 0 || canNote) && (
-                      <p class="flex flex-wrap gap-x-4">
-                        {sortedAs.map(({ label, href }) => (
-                          <a class="link inline-flex min-h-11 items-center" href={href}>
-                            <span class="sr-only">More in </span>{label}
-                          </a>
+                  <div class="pp-what">
+                    <p class="sa-card-title">{KIND_LABELS[post.kind]}</p>
+                    <p class="sa-meta">
+                      {/* Where it needs two lines, it breaks after "Today", not inside the date. */}
+                      <time datetime={post.date}>
+                        {postDateLabel(post.date, today).split(' · ').map((part, i, all) => (
+                          <><span class="inline-block text-balance">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
                         ))}
-                        {/* Under a tall video and long notes the box is a long way down. */}
-                        {canNote && <a class="link inline-flex min-h-11 items-center" href="#your-notes">{note ? 'Your notes' : 'Add your notes'}</a>}
-                      </p>
-                    )}
+                      </time>
+                    </p>
                   </div>
                   {student && !waiting && <SaveButton postId={post.id} saved={saved} problem={problem} />}
-                  {waiting && (
-                    <p class="pp-waiting border-l-4 border-ink bg-surface px-4 py-3 font-semibold">
-                      Students will see this from {formatDateLong(post.date)}.
-                    </p>
-                  )}
                 </div>
-                {post.video && <StudyPlayer video={post.video} label={`Video: ${post.title}`} class="pp-video" />}
-                {(post.body || canNote) && (
-                  <div class="pp-notes max-w-prose">
-                    {post.body && (
-                      <p class="whitespace-pre-line text-lead">
-                        <LinkedText text={post.body} />
-                      </p>
-                    )}
-                    {canNote && (
-                      <div class:list={[post.body && 'mt-(--space-head)']}>
-                        <NoteBox postId={post.id} note={note} outcome={noteOutcome} />
-                      </div>
-                    )}
+                {/* How the library sorts it: each opens the library at the others like it. */}
+                {(sortedAs.length > 0 || canNote) && (
+                  <div class="pp-sorted">
+                    {sortedAs.map(({ label, href }) => (
+                      <a class="sa-chip" href={href}>
+                        <span class="sr-only">More in </span>{label}
+                      </a>
+                    ))}
+                    {/* Under a tall video and long notes the box is a long way down. */}
+                    {canNote && <a class="pp-jump" href="#your-notes">{note ? 'Your notes' : 'Add your notes'}</a>}
                   </div>
                 )}
-              </article>
+                {post.body && (
+                  <div class="pp-notes sa-lead sa-paras">
+                    {paragraphs(post.body).map((text) => <p><LinkedText text={text} /></p>)}
+                  </div>
+                )}
+              </div>
+              {canNote && <NoteBox postId={post.id} note={note} outcome={noteOutcome} />}
+            </article>
 
-              <nav class="mt-(--section-y)" aria-label="More posts">
-                <ul class="grid gap-4 sm:grid-cols-2" role="list">
+            <nav class="sa-section" aria-labelledby="more-posts">
+              <div class="sa-head">
+                <h2 class="sa-title" id="more-posts">More posts</h2>
+                <a class="sa-more" href={list.href}>{list.label}</a>
+              </div>
+              {(newer || older) && (
+                <ul class="sa-surface pp-besides" role="list">
                   {besides.map(
                     ({ label, to }) =>
                       to && (
-                        <li class="min-w-0">
-                          <a class="card card-link flex h-full flex-col p-(--card-p)" href={`/students/post/${to.id}/`}>
-                            <span class="eyebrow text-muted">{label} · {shortDate(to.date, today)}</span>
-                            <span class="mt-1 font-semibold">{to.title}</span>
+                        <li class:list={[label === 'Newer' && 'is-newer']}>
+                          <a href={`/students/post/${to.id}/`}>
+                            <span class="pp-beside">
+                              <span class="sa-meta">{label} · {shortDate(to.date, today)}</span>
+                              <span class="sa-card-title">{to.title}</span>
+                            </span>
                           </a>
                         </li>
                       ),
                   )}
                 </ul>
-                <a class:list={['btn btn-outline max-sm:w-full', (newer || older) && 'mt-5']} href={list.href}>
-                  {list.label}
-                </a>
-              </nav>
-            </>
-          )
-        }
-      </div>
-    </section>
+              )}
+            </nav>
+          </>
+        )
+      }
+    </div>
   </div>
 </StudentLayout>
 
@@ -182,45 +189,219 @@ const besides = [
   .pp-page {
     overflow-wrap: anywhere;
   }
+  .pp-ways {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--sa-2);
+    margin-top: var(--sa-3);
+  }
+  .pp-waiting {
+    margin-bottom: var(--sa-4);
+  }
+
   .pp-post {
     display: grid;
-    gap: var(--space-head);
+    gap: var(--sa-3);
+    /* A tall phone video leaves room on the screen for the study controls. */
+    --sv-max-h: min(50svh, 46rem);
   }
   .pp-post > :global(*) {
     min-width: 0;
+  }
+
+  /* What it is and when, whether it is saved, what it is sorted as, and the
+     coach's words. */
+  .pp-about {
+    padding: var(--sa-4);
   }
   .pp-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.5rem;
+    gap: var(--sa-2) var(--sa-4);
   }
-  .pp-waiting {
-    flex-basis: 100%;
+  .pp-what {
+    flex: 1 1 6.75rem;
+    min-width: 0;
   }
-  /* A tall phone video leaves room on the screen for the study controls. */
-  .pp-with-video {
-    --sv-max-h: min(52svh, 46rem);
+  .pp-what > .sa-meta {
+    margin-top: var(--sa-1);
   }
-  /* On a laptop the video takes the left side, with its controls under it, and
-     the date, the Save button and the notes stand beside it. */
+  .pp-sorted {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sa-2);
+    margin-top: var(--sa-3);
+  }
+  .pp-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    margin-block: -0.25rem;
+    padding-inline: var(--sa-1);
+    font-size: var(--sa-t-small);
+    font-weight: 600;
+  }
+  .pp-jump:first-child {
+    margin-left: calc(var(--sa-1) * -1);
+  }
+  .pp-jump:not(:first-child) {
+    margin-left: auto;
+  }
+  /* The arrow's point, not its box, ends on the card's edge. */
+  .pp-jump {
+    margin-right: -0.375rem;
+  }
+  .pp-jump::after {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    background: var(--muted);
+    mask: var(--sa-i-chevron) center / contain no-repeat;
+    rotate: 90deg;
+  }
+  @media (hover: hover) {
+    .pp-jump:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+  }
+  .pp-notes {
+    margin-top: var(--sa-4);
+    padding-top: var(--sa-4);
+    border-top: 1px solid var(--sa-hair);
+  }
+
+  .pp-notes > p {
+    max-width: 38rem;
+  }
+
+  /* The posts on either side: two rows of one surface, side by side where there is room. */
+  .pp-besides {
+    display: grid;
+    overflow: hidden;
+  }
+  .pp-besides > li + li {
+    border-top: 1px solid var(--sa-hair);
+  }
+  .pp-besides a {
+    display: flex;
+    align-items: center;
+    gap: var(--sa-3);
+    height: 100%;
+    padding: 0.875rem var(--sa-pad);
+    transition: background-color var(--dur);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pp-besides a:focus-visible {
+    outline-offset: -4px;
+    border-radius: var(--sa-r-card);
+  }
+  .pp-besides a:active {
+    background: var(--sa-tint);
+  }
+  .pp-beside {
+    display: grid;
+    flex: 1;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .pp-besides a::after {
+    content: '';
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    background: color-mix(in oklab, var(--ink) 40%, var(--bg));
+    mask: var(--sa-i-chevron) center / contain no-repeat;
+    transition: translate var(--dur) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .pp-besides a:hover {
+      background: var(--sa-tint);
+    }
+  }
+
+  @media (width >= 40rem) {
+    .pp-post {
+      gap: var(--sa-4);
+    }
+    .pp-about {
+      padding: var(--sa-5);
+    }
+    .pp-notes {
+      margin-top: var(--sa-5);
+      padding-top: var(--sa-5);
+    }
+    .pp-besides a {
+      padding-inline: var(--sa-5);
+    }
+    .pp-besides:has(> li + li) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pp-besides > li + li {
+      border-top: 0;
+      border-left: 1px solid var(--sa-hair);
+    }
+    /* Newer points back to the left, older on to the right. */
+    .pp-besides:has(> li + li) > .is-newer > a::after {
+      order: -1;
+      rotate: 180deg;
+    }
+    .pp-besides:has(> li + li) > li:not(.is-newer) .pp-beside {
+      text-align: right;
+    }
+  }
+  @media (width >= 40rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .pp-besides a:hover::after {
+      translate: 2px 0;
+    }
+    .pp-besides:has(> li + li) > .is-newer > a:hover::after {
+      translate: -2px 0;
+    }
+  }
+
   @media (width >= 64rem) {
+    /* The video takes the left side with its controls, as wide as its own shape
+       at the height that leaves room for them (the owner's window is 576 px
+       high). What it is and the notes stand beside it. */
     .pp-with-video {
-      grid-template: 'video head' auto 'video notes' 1fr / minmax(0, 1.7fr) minmax(0, 1fr);
-      column-gap: 2.5rem;
+      --sv-max-h: min(61svh, 46rem);
+      --_w: round(down, var(--sv-max-h) * var(--pp-ratio), 2px);
+      --_side: 22rem;
+      grid-template: 'video about' auto 'video own' 1fr / min(max(var(--_w), 36rem), 100% - var(--_side)) minmax(0, 1fr);
+      column-gap: var(--sa-5);
+      align-items: start;
     }
-    .pp-with-video .pp-head {
-      grid-area: head;
+    .pp-with-video.pp-upright {
+      --_w: calc(min(100svh - var(--header-h) - 2rem, 38rem) * var(--pp-ratio) + 24rem);
     }
-    /* Short enough that a tall phone video and the buttons under it fit a
-       laptop window together (the owner's is 576 px high). */
+    /* The video stays in view beside notes longer than the window. */
     .pp-with-video > :global(.pp-video) {
       grid-area: video;
-      --sv-max-h: min(58svh, 46rem);
+      position: sticky;
+      top: calc(var(--header-h) + 0.625rem);
     }
-    .pp-with-video .pp-notes {
-      grid-area: notes;
+    /* No video: the coach's words left, the student's own right. */
+    .pp-two {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      align-items: start;
+      gap: var(--sa-5);
+    }
+    /* The box is right beside it. */
+    .pp-two .pp-jump {
+      display: none;
+    }
+    .pp-post:not(.pp-with-video, .pp-two) {
+      max-width: 46rem;
+    }
+  }
+  @media (width >= 72rem) {
+    .pp-with-video {
+      --_side: 24rem;
     }
   }
 </style>
