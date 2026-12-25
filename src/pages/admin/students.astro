@@ -9,10 +9,11 @@
 // repeats nothing. The one thing that needs JavaScript is the set-up link: it
 // is made by a button (src/pages/api/admin/students/link.ts) and shown once.
 import Admin from '../../layouts/Admin.astro';
-import { BELTS, beltWords, cleanBelt, cleanStripes, promotedProblem, STRIPES_MAX } from '../../lib/belts';
+import { BELTS, beltOf, beltWords, cleanBelt, cleanStripes, promotedProblem, STRIPES_MAX } from '../../lib/belts';
 import { academyParts } from '../../server/time';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
+import BeltBar from '../../components/ui/BeltBar.astro';
 import { isHttps, isSameOrigin } from '../../server/auth';
 import { config } from '../../server/config';
 import { hasDb } from '../../server/db';
@@ -265,6 +266,7 @@ const rows = students.map((s, i) => {
     s,
     state,
     search,
+    belt: beltOf(s.belt),
     message: rowMessage(s),
     // The row somebody has just worked on stays in view even when the filter no longer covers it.
     visible: matches || s.id === done?.id || s.id === editing?.id || s.id === failedId,
@@ -280,7 +282,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 
 <Admin title={`${errors.length || severalError ? 'Error: ' : ''}Students`} section="students">
   <h1>Students</h1>
-  <p class="mt-1 text-muted">
+  <p class="mt-1 max-w-2xl text-muted">
     Who can sign in to the student area. Add students, then send each one a set-up link. They choose their own
     password; you never see it.
   </p>
@@ -321,74 +323,82 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 
   {
     check && (
-      <section class="card mt-6 scroll-mt-4 p-4" id="several" aria-labelledby="check-heading">
-        <h2 id="check-heading">Check the list. Nobody has been added yet</h2>
-        <p class="mt-3 font-semibold">
-          {check.ready.length === 0
-            ? 'Nobody on this list can be added.'
-            : check.ready.length === 1
-              ? '1 student is ready to add.'
-              : `${check.ready.length} students are ready to add.`}
-        </p>
-        {check.ready.length > 0 && (
-          <>
-            <details class="mt-1">
-              <summary class="disclose inline-flex items-center font-semibold">See who</summary>
-              <ul class="space-y-1 border-l-4 border-line pl-3">
-                {check.ready.map((r) => (
-                  <li class="[overflow-wrap:anywhere]">
-                    {r.name} <span class="text-muted">{r.email}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-            <form method="post" action={HERE} class="mt-3">
-              <input type="hidden" name="intent" value="add-several" />
-              <input type="hidden" name="ready" value={check.ready.map((r) => `${r.name}\t${r.email}`).join('\n')} />
-              <button type="submit" class="btn btn-primary">Add {people(check.ready.length)}</button>
-            </form>
-          </>
-        )}
+      <section class="card check mt-6 scroll-mt-4" id="several" aria-labelledby="check-heading">
+        <div class="check-part">
+          <h2 id="check-heading">Check the list. Nobody has been added yet</h2>
+          <p class="mt-2 font-semibold">
+            {check.ready.length === 0
+              ? 'Nobody on this list can be added.'
+              : check.ready.length === 1
+                ? '1 student is ready to add.'
+                : `${check.ready.length} students are ready to add.`}
+          </p>
+          {check.ready.length > 0 && (
+            <>
+              <details>
+                <summary class="disclose inline-flex items-center font-semibold">See who</summary>
+                <ul class="lines">
+                  {check.ready.map((r) => (
+                    <li class="line-who">
+                      <span>{r.name}</span> <span class="text-muted">{r.email}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <form method="post" action={HERE} class="mt-3">
+                <input type="hidden" name="intent" value="add-several" />
+                <input type="hidden" name="ready" value={check.ready.map((r) => `${r.name}\t${r.email}`).join('\n')} />
+                <button type="submit" class="btn btn-primary btn-main">Add {people(check.ready.length)}</button>
+              </form>
+            </>
+          )}
+        </div>
         {check.known.length > 0 && (
-          <>
-            <h3 class="mt-6">
+          <div class="check-part">
+            <h3>
               {check.known.length === 1 ? '1 student already has an account' : `${check.known.length} students already have an account`}
             </h3>
-            <p class="text-muted">These are left out. Nothing changes for them.</p>
-            <ul class="mt-2 space-y-2">
+            <p class="help">These are left out. Nothing changes for them.</p>
+            <ul class="lines mt-3">
               {check.known.map((k) => (
-                <li class="[overflow-wrap:anywhere]">
-                  <span class="font-semibold">Line {k.line}:</span> {k.email} is already used by {k.owner}
-                  {fold(k.owner) !== fold(k.name) && ` (the list says ${k.name})`}
+                <li class="line">
+                  <span class="font-semibold">Line {k.line}:</span>
+                  <span>
+                    {k.email} is already used by {k.owner}
+                    {fold(k.owner) !== fold(k.name) && ` (the list says ${k.name})`}
+                  </span>
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
         {check.problems.length > 0 && (
-          <>
-            <h3 class="mt-6">
+          <div class="check-part">
+            <h3>
               {check.problems.length === 1 ? '1 line has a problem' : `${check.problems.length} lines have a problem`}
             </h3>
-            <p class="text-muted">These are left out. Correct them below and check again, or add the rest now.</p>
-            <ul class="mt-2 space-y-2">
+            <p class="help">These are left out. Correct them below and check again, or add the rest now.</p>
+            <ul class="lines mt-3">
               {check.problems.map((p) => (
-                <li class="[overflow-wrap:anywhere]">
-                  <span class="font-semibold">Line {p.line}:</span> {p.problem} <span class="block text-muted">{p.text}</span>
+                <li class="line">
+                  <span class="font-semibold">Line {p.line}:</span>
+                  <span>
+                    {p.problem} <span class="block text-muted">{p.text}</span>
+                  </span>
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
-        <form method="post" action={`${HERE}#several`} class="mt-6">
+        <form method="post" action={`${HERE}#several`} class="check-part">
           <input type="hidden" name="intent" value="check-several" />
           <div class="field">
             <label for="several-text">The list</label>
             <textarea id="several-text" name="several" rows="8" maxlength="40000" required spellcheck="false">{severalText}</textarea>
           </div>
-          <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <button type="submit" class="btn btn-outline">Check again</button>
-            <a class="link inline-flex min-h-11 items-center" href={HERE}>Cancel</a>
+          <div class="form-end">
+            <button type="submit" class="btn btn-outline btn-main">Check again</button>
+            <a class="btn btn-outline btn-quiet" href={HERE}>Cancel</a>
           </div>
         </form>
       </section>
@@ -400,11 +410,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
       <>
         {/* Folded away once there are more than a few students: finding one in the list is
             the daily job, and it should start on the first screen. */}
-        <details class="card mt-6 px-4" open={students.length < 6 || Boolean(addError)}>
+        <div class="mt-6">
+        <details class="card adder" open={students.length < 6 || Boolean(addError)}>
           <summary class="disclose flex items-center font-semibold">Add a student</summary>
-          <form method="post" action={HERE} class="pb-4">
+          <form method="post" action={HERE} class="add-one">
           <input type="hidden" name="intent" value="add" />
-          <div class="grid gap-4 sm:grid-cols-2">
             <div class="field min-w-0">
               <label for="name">Name</label>
               <input
@@ -437,18 +447,17 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 aria-describedby={addError && wrongField === 'email' ? 'top-error email-help' : 'email-help'}
                 autofocus={addError && wrongField === 'email'}
               />
-              <p id="email-help" class="mt-1 text-sm text-muted">
+              <p id="email-help" class="help">
                 What they will sign in with. For a child, use a parent's email. One account can serve the whole family.
               </p>
             </div>
-          </div>
-          <button type="submit" class="btn btn-primary mt-4">Add student</button>
+          <button type="submit" class="btn btn-primary btn-main">Add student</button>
           </form>
         </details>
 
-        <details class="card mt-4 scroll-mt-4 px-4" id="several" open={severalError !== null}>
+        <details class="card adder scroll-mt-4" id="several" open={severalError !== null}>
           <summary class="disclose flex items-center font-semibold">Add several students</summary>
-          <form method="post" action={`${HERE}#several`} class="pb-4">
+          <form method="post" action={`${HERE}#several`}>
             <input type="hidden" name="intent" value="check-several" />
             <div class="field">
               <label for="several-text">One student per line</label>
@@ -464,26 +473,29 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 aria-describedby={severalError ? 'several-error several-help' : 'several-help'}
               >{severalText}</textarea>
               {severalError && (
-                <p id="several-error" class="mt-1 font-semibold" role="alert">{severalError}</p>
+                <p id="several-error" class="field-problem" role="alert">{severalError}</p>
               )}
-              <p id="several-help" class="mt-1 text-sm text-muted">
+              <p id="several-help" class="help max-w-2xl">
                 Name, then email, like: Ana Silva, ana@example.com. You can paste two columns from a spreadsheet, or
                 names like Ana Silva &lt;ana@example.com&gt;. At most {MAX_STUDENT_LINES} lines at a time. You see what
                 will be added before anything is.
               </p>
             </div>
-            <button type="submit" class="btn btn-outline mt-3">Check the list</button>
+            <div class="form-end">
+              <button type="submit" class="btn btn-outline btn-main">Check the list</button>
+            </div>
           </form>
         </details>
+        </div>
 
         <section class="mt-10" aria-labelledby="list-heading">
           <h2 id="list-heading" class="scroll-mt-4" data-count data-total={students.length}>{countText(shown)}</h2>
           {addedSeveral && <Notice kind="success" title="Saved">{addedSeveral}</Notice>}
-          {students.length === 0 && !loadFailed && !removedMessage && <p class="mt-2 text-muted">Nobody has been added yet.</p>}
+          {students.length === 0 && !loadFailed && !removedMessage && <p class="card empty mt-3">Nobody has been added yet.</p>}
 
           {students.length > 0 && (
-            <>
-              <form method="get" action={HERE} role="search" class="mt-3 flex items-end gap-2" data-search>
+            <div class="toolbar">
+              <form method="get" action={HERE} role="search" class="search" data-search>
                 {show !== 'all' && <input type="hidden" name="show" value={show} />}
                 <div class="field min-w-0 flex-1">
                   <label for="q">Find a student</label>
@@ -491,54 +503,54 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 </div>
                 <button type="submit" class="btn btn-outline">Find</button>
               </form>
-              <ul class="mt-3 flex flex-wrap gap-2" aria-label="Show">
+              <ul class="filters" aria-label="Show">
                 {filters.map((f) => (
                   <li>
                     <a
-                      class="filter"
+                      class="filter tap"
                       href={address({ show: f.id }, '#list-heading')}
                       data-filter={f.id}
                       aria-current={f.id === show ? 'true' : undefined}
                     >
-                      {f.label} <span data-filter-count>{countOf(f.id)}</span>
+                      {f.label} <span class="filter-count" data-filter-count>{countOf(f.id)}</span>
                     </a>
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
           <noscript>
             <p class="mt-3 font-semibold">Set-up links need JavaScript, which is off in this browser. Turn it on to send one.</p>
           </noscript>
-          <p class="mt-3 text-muted" data-nobody hidden={shown > 0 || students.length === 0}>
+          <p class="card empty mt-3" data-nobody hidden={shown > 0 || students.length === 0}>
             No student matches. <a class="link" href={HERE}>Show everyone</a>
           </p>
           <p class="sr-only" role="status" data-count-status></p>
 
-          <ul class="mt-3 space-y-2">
-            {rows.map(({ s, state, search, message, visible, next }) => (
+          <ul class="rows mt-3">
+            {rows.map(({ s, state, search, belt, message, visible, next }) => (
               <>
                 {removedMessage && removedBefore === s.id && (
                   <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
                 )}
                 <li
                   id={`student-${s.id}`}
-                  class:list={['card student', message?.kind === 'success' && 'is-changed']}
+                  class:list={['card student', message?.kind === 'success' && 'is-changed', editing?.id === s.id && 'is-editing']}
                   data-student={s.id}
                   data-state={state}
                   data-search={search}
                   hidden={!visible}
                 >
                   {message && (
-                    <p class:list={['row-message mb-3', message.kind === 'error' && 'is-error']} id={`message-${s.id}`} role={message.kind === 'error' ? 'alert' : undefined} tabindex="-1" data-row-message>
+                    <p class:list={['row-message', message.kind === 'error' && 'is-error']} id={`message-${s.id}`} role={message.kind === 'error' ? 'alert' : undefined} tabindex="-1" data-row-message>
                       {message.text}
                     </p>
                   )}
                   {editing?.id === s.id ? (
-                    <form method="post" action={address({}, `#student-${s.id}`)} class="space-y-4">
+                    <form method="post" action={address({}, `#student-${s.id}`)} class="edit">
                       <input type="hidden" name="intent" value="edit" />
                       <input type="hidden" name="id" value={s.id} />
-                      <div class="field">
+                      <div class="field min-w-0">
                         <label for="edit-name">Name</label>
                         <input
                           id="edit-name"
@@ -552,7 +564,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                           aria-describedby={editError && wrongField === 'name' ? `message-${s.id}` : undefined}
                         />
                       </div>
-                      <div class="field">
+                      <div class="field min-w-0">
                         <label for="edit-email">Email</label>
                         <input
                           id="edit-email"
@@ -568,12 +580,12 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                           aria-invalid={editError && wrongField === 'email' ? 'true' : undefined}
                           aria-describedby={`${editError && wrongField === 'email' ? `message-${s.id} ` : ''}edit-email-help`}
                         />
-                        <p id="edit-email-help" class="mt-1 text-sm text-muted">
+                        <p id="edit-email-help" class="help">
                           This is what they sign in with. If you change it, tell them: the old one stops working, and so
                           does a set-up link they have not used. Their password stays the same.
                         </p>
                       </div>
-                      <fieldset class="grid gap-4 sm:grid-cols-3">
+                      <fieldset class="edit-belt">
                         <legend class="sr-only">Belt</legend>
                         <input type="hidden" name="had_belt" value={s.belt ? '1' : '0'} />
                         <div class="field min-w-0">
@@ -604,24 +616,33 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                             aria-describedby={`${editError && wrongField === 'promoted' ? `message-${s.id} ` : ''}edit-belt-help`}
                           />
                         </div>
-                        <p id="edit-belt-help" class="-mt-2 text-sm text-muted sm:col-span-3">
+                        <p id="edit-belt-help" class="help edit-belt-help">
                           The student sees their belt, stripes and the date of their last promotion on their own pages.
                           Change it here after each promotion.
                         </p>
                       </fieldset>
-                      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-                        <button type="submit" class="btn btn-primary">Save</button>
-                        <a class="link inline-flex min-h-11 items-center" href={address({}, `#student-${s.id}`)}>Cancel</a>
+                      <div class="form-end">
+                        <button type="submit" class="btn btn-primary btn-main">Save</button>
+                        <a class="btn btn-outline btn-quiet" href={address({}, `#student-${s.id}`)}>Cancel</a>
                       </div>
                     </form>
                   ) : (
                     <>
                       <div class="student-body">
                         <div class="student-text">
-                          <p class="font-semibold">{s.name}</p>
-                          <p class="text-muted">{s.email}</p>
-                          {beltWords(s.belt, s.stripes) && <p class="text-sm text-muted">{beltWords(s.belt, s.stripes)}</p>}
-                          <p class="text-sm text-muted" data-status>{studentStatus(s)}</p>
+                          <div class="min-w-0">
+                            <p class="font-semibold">{s.name}</p>
+                            <p class="text-muted">{s.email}</p>
+                          </div>
+                          <div class="student-facts">
+                            <p data-status>{studentStatus(s)}</p>
+                            {belt && (
+                              <div class="student-belt">
+                                <BeltBar rank={belt.id} stripes={s.stripes} size="sm" class="student-belt-bar" />
+                                <span>{beltWords(s.belt, s.stripes)}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                         <div class="student-actions">
                           {/* Shown by the script: without it there is no way to hand the link over. */}
@@ -631,30 +652,30 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                             </button>
                           )}
                           <details>
-                            <summary class="btn btn-outline student-more">
+                            <summary class="btn btn-outline btn-quiet student-more">
                               More<span class="sr-only"> for {s.name}</span>
                             </summary>
-                            <div class="flex flex-wrap items-start gap-2 pt-3">
-                              <a class="btn btn-outline" href={address({ edit: s.id }, `#student-${s.id}`)} data-edit>
+                            <div class="trio">
+                              <a class="btn btn-outline btn-quiet" href={address({ edit: s.id }, `#student-${s.id}`)} data-edit>
                                 Edit<span class="sr-only"> {s.name}</span>
                               </a>
                               <form method="post">
                                 <input type="hidden" name="intent" value={s.active ? 'pause' : 'resume'} />
                                 <input type="hidden" name="id" value={s.id} />
-                                <button type="submit" class="btn btn-outline">
+                                <button type="submit" class="btn btn-outline btn-quiet">
                                   {s.active ? 'Pause' : 'Resume'}
                                   <span class="sr-only"> {s.name}</span>
                                 </button>
                               </form>
                               <details>
-                                <summary class="btn btn-outline">
+                                <summary class="btn btn-outline btn-quiet">
                                   Remove<span class="sr-only"> {s.name}</span>
                                 </summary>
-                                <form method="post" class="mt-2">
+                                <form method="post">
                                   <input type="hidden" name="intent" value="remove" />
                                   <input type="hidden" name="id" value={s.id} />
                                   <input type="hidden" name="next" value={next} />
-                                  <button type="submit" class="btn btn-primary">Yes, remove</button>
+                                  <button type="submit" class="btn btn-outline btn-danger">Yes, remove</button>
                                 </form>
                               </details>
                             </div>
@@ -671,7 +692,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
             )}
           </ul>
-          <p class="mt-6 text-sm text-muted">
+          <p class="help mt-4 max-w-2xl">
             A forgotten password: press "Send set-up link" and send them the new link. "Pause" keeps the account but
             locks it, for example while a membership is on hold. "Remove" deletes the account.
           </p>
@@ -684,14 +705,14 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   <template id="ask-panel">
     <div class="panel">
       <p class="font-semibold outline-none" tabindex="-1" data-question></p>
-      <div class="mt-3 flex flex-wrap gap-2">
+      <div class="panel-buttons">
         <button type="button" class="btn btn-outline" data-yes>Make a new link</button>
-        <button type="button" class="btn btn-outline" data-close>Cancel</button>
+        <button type="button" class="btn btn-outline btn-quiet" data-close>Cancel</button>
       </div>
     </div>
   </template>
   <template id="error-panel">
-    <div class="panel" role="alert"><p class="font-semibold"></p></div>
+    <div class="panel" role="alert"><p class="row-message is-error"></p></div>
   </template>
   <template id="link-panel">
     <div class="panel">
@@ -700,71 +721,215 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
         <label for="link-message">Text to send</label>
         <textarea id="link-message" rows="3" readonly data-message></textarea>
       </div>
-      <div class="mt-3 flex flex-wrap gap-2">
+      <div class="panel-buttons">
         <button type="button" class="btn btn-primary" data-share hidden>Share</button>
         <button type="button" class="btn btn-primary" data-copy>Copy</button>
-        <button type="button" class="btn btn-outline" data-close>Close</button>
+        <button type="button" class="btn btn-outline btn-quiet" data-close>Close</button>
+        <p class="panel-status" role="status" data-panel-status></p>
       </div>
-      <p class="mt-2 text-sm font-semibold" role="status" data-panel-status></p>
     </div>
   </template>
 </Admin>
 
 <style>
-  .student {
-    padding: 0.75rem 1rem;
-    scroll-margin-top: 1rem;
-    overflow-wrap: anywhere;
+  /* Shared with the Student posts page (student-posts.astro has the same names):
+     .help, .field-problem, .btn-main, .btn-quiet, .btn-danger, .form-end, .trio, .rows, .empty.
+
+     Buttons, from loud to quiet: red (the one job of a form), black outline (the
+     next step), grey outline (tools that repeat in every row), red outline (the
+     second press that deletes something). */
+  .btn-outline { background-color: var(--bg); }
+  .btn-main { min-height: 3rem; }
+  .btn-quiet { --_up: 0px; border-color: var(--line); }
+  .btn-quiet:active { background-color: var(--line); }
+  @media (hover: hover) {
+    .btn-quiet:hover { --_up: 0px; border-color: var(--ink); }
   }
-  /* The row somebody has just added or changed. The bar and the sentence in it say so as well. */
-  .student.is-changed { background: var(--surface); box-shadow: inset 4px 0 0 var(--ink); }
-  .row-message {
-    border-left: 4px solid var(--ink);
-    background: var(--surface);
-    padding: 0.5rem 0.75rem;
+  .btn-quiet:focus-visible { --_up: 0px; border-color: var(--ink); }
+  details[open] > .btn-quiet { border-color: var(--ink); background-color: var(--ink); color: var(--bg); }
+  .btn-danger { border-color: var(--brand-text); color: var(--brand-text); }
+  .btn[aria-busy='true'],
+  .btn:disabled { opacity: 0.55; cursor: progress; transition: opacity var(--dur) 120ms; }
+
+  .help { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
+  .help.mt-4 { margin-top: 1rem; }
+  .field-problem { margin-top: 0.5rem; font-size: 0.875rem; font-weight: 600; line-height: 1.45; color: var(--brand-text); }
+  .empty { padding: 1rem; color: var(--muted); }
+
+  /* The end of a form: on a phone the buttons share the row, so nothing is a small target at the edge. */
+  .form-end { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
+  .form-end .btn { min-height: 3rem; }
+  @media (width < 40rem) {
+    .form-end .btn { flex: 1 1 0; }
+    .btn-main { width: 100%; }
+  }
+
+  /* Fields: the browser's own arrow sits against the edge, and an iPhone
+     centres a date and makes its box a size of its own. */
+  .field label { line-height: 1.5rem; }
+  .field select {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b0b0b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem;
+  }
+  .field input[type='date'] { appearance: none; min-width: 0; }
+  .field input[type='date']::-webkit-date-and-time-value { text-align: left; }
+
+  /* What opens clips at its edge: leave room for the focus ring of what is inside. */
+  details::details-content { overflow-clip-margin: 8px; }
+
+  /* ---- Adding: two folds of one box ---- */
+  .adder { padding: 0 1rem; }
+  .adder + .adder { margin-top: -1px; }
+  .adder > summary { min-height: 3.25rem; }
+  .adder > form { padding: 0.25rem 0 1rem; }
+  .add-one { display: grid; gap: 1.25rem; }
+  @media (width >= 48rem) {
+    /* The button stands beside the fields: down by a label's height, and as high as they are. */
+    .add-one { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 1rem; align-items: start; }
+    .add-one .btn { margin-top: 1.875rem; min-height: var(--btn-h); }
+  }
+
+  /* ---- Checking a pasted list ---- */
+  .check-part { padding: 1.25rem 1rem; }
+  .check-part + .check-part { border-top: 1px solid var(--line); }
+  .lines > li { padding: 0.5rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .line { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); font-variant-numeric: tabular-nums; }
+  .line-who { display: grid; }
+  @media (width >= 40rem) {
+    .line-who { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; }
+  }
+
+  /* ---- Finding ---- */
+  .toolbar { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+  .search { display: flex; align-items: flex-end; gap: 0.5rem; }
+  .search .btn { min-height: var(--btn-h); }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 2px 2px; }
+  .filters li { display: grid; margin: 0 0 -2px -2px; }
+  .filter {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: var(--btn-h);
+    padding: 0 0.875rem;
+    border: 2px solid var(--line);
     font-weight: 600;
-    outline: none;
-    overflow-wrap: anywhere;
+    font-size: 0.95rem;
+    white-space: nowrap;
   }
-  .student.is-changed .row-message { border-left: 0; padding: 0; }
-  .row-message.is-error { border-color: var(--brand); }
+  .filter-count { min-width: 1ch; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .filter[aria-current='true'] { z-index: 1; border-color: var(--ink); background-color: var(--ink); color: var(--bg); }
+  .filter:focus-visible { z-index: 2; }
+  @media (width >= 40rem) {
+    .filters { grid-template-columns: repeat(4, auto); justify-content: start; }
+  }
+  @media (width >= 56rem) {
+    .toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1rem; }
+  }
+
+  /* ---- The list: one box, a hairline between two students ---- */
+  .rows > li { position: relative; }
+  .rows > li + li { margin-top: -1px; }
+  .student { padding: 0.875rem 1rem; scroll-margin-top: 1rem; overflow-wrap: anywhere; }
+  .student.is-editing { z-index: 1; border-color: var(--ink); padding: 1.25rem 1rem; }
+  /* The row somebody has just added or changed. The bar and the sentence in it say so as well. */
+  .student.is-changed { box-shadow: inset 4px 0 0 var(--ink); }
+  .row-message { font-weight: 600; outline: none; overflow-wrap: anywhere; }
+  .student > .row-message { margin-bottom: 0.75rem; }
+  .row-message.is-error { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; }
+  li.row-message { padding: 0.875rem 1rem; border: 1px solid var(--line); background: var(--surface); box-shadow: inset 4px 0 0 var(--ink); }
+
+  .student-facts { min-width: 0; margin-top: 0.25rem; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted); }
+  .student-belt { margin-top: 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
+  /* The belt drawn small: the same bar and stripes, at the size of a word. */
+  .student-belt :global(.student-belt-bar) { flex: none; width: 3.25rem; height: 0.625rem; }
+  .student-belt :global(.belt-bar) { width: 1.625rem; margin-right: 0.25rem; padding-left: 3px; gap: 3px; }
+  .student-belt :global(.belt-stripe) { width: 2px; }
+  /* Whoever still has to be sent a link stands out: in words, and by the button. */
+  .student[data-state='needs-link'] [data-status] { font-weight: 600; color: var(--ink); }
+  .student:not([data-state='needs-link']) .student-send:not(:hover, :focus-visible) { border-color: var(--line); }
 
   /* The name for screen readers inside a button takes no room, and no gap either. */
-  .student .btn { gap: 0; }
+  .student .btn { gap: 0; padding-inline: 0.5rem; }
 
   /* The two buttons share a line. What "More" opens is as wide as the row and
      pushes the next one down, so the opener takes the full width and "Send
      set-up link" stands on its line. On a wide screen both move up beside the
      name, which keeps a list of 200 short. */
-  .student-actions { position: relative; margin-top: 0.5rem; }
-  .student-send { position: absolute; left: 0; top: 0; }
-  .student-more { display: flex; width: fit-content; margin-left: auto; }
-  @media (min-width: 40rem) {
+  .student-actions { position: relative; margin-top: 0.75rem; }
+  .student-send { position: absolute; left: 0; top: 0; width: calc(100% - 5.5rem); }
+  .student-more { display: flex; width: 5rem; margin-left: auto; }
+
+  /* Three buttons in a row, the last of which opens the second press that
+     deletes. The fold lies under the whole row, so opening it moves nothing. */
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding-top: 0.5rem; }
+  .trio > * { grid-row: 1; grid-column: 2; align-self: start; z-index: var(--z-raise); }
+  .trio > :first-child { grid-column: 1; }
+  .trio .btn { width: 100%; }
+  .trio > details { grid-column: 1 / -1; z-index: 0; }
+  .trio > details > summary { display: flex; width: calc((100% - 1rem) / 3); margin-left: auto; }
+  .trio > details > form { padding-top: 0.5rem; }
+
+  @media (width >= 40rem) {
     .student-body { position: relative; }
     .student-text { min-height: 44px; padding-right: 17rem; }
     .student-actions { position: static; margin-top: 0; }
     .student-more { position: absolute; right: 0; top: 0; }
-    .student-send { left: auto; right: 5.5rem; }
+    .student-send { left: auto; right: 5.5rem; width: 10.5rem; }
+    .trio { width: 16rem; margin-left: auto; padding-top: 0.125rem; }
+  }
+  @media (width >= 52rem) {
+    .student-text { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+    .student-facts { margin-top: 0.125rem; }
   }
 
-  .filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-height: 44px;
-    padding: 0 0.85rem;
-    border: 2px solid var(--line);
-    font-weight: 600;
-    font-size: 0.95rem;
+  /* ---- Editing a student, in the row ---- */
+  .edit { display: grid; gap: 1.25rem; }
+  .edit .form-end { margin-top: 0; }
+  .edit-belt { display: grid; gap: 1.25rem 1rem; }
+  .edit-belt-help { margin-top: -0.75rem; }
+  @media (width >= 24rem) {
+    .edit-belt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .edit-belt > :nth-of-type(3),
+    .edit-belt-help { grid-column: 1 / -1; }
   }
-  .filter[aria-current='true'] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+  @media (width >= 40rem) {
+    .edit { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
+    .edit-belt,
+    .edit .form-end { grid-column: 1 / -1; }
+    .edit-belt { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .edit-belt > :nth-of-type(3) { grid-column: auto; }
+  }
+  .student .edit .btn { padding-inline: 1rem; }
 
-  .panel { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+  /* ---- What "Send set-up link" opens ---- */
+  .panel { margin-top: 0.875rem; border-top: 1px solid var(--line); padding-top: 0.875rem; }
+  .panel textarea { resize: none; }
+  .panel-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+  .student .panel .btn { padding-inline: 1.25rem; }
+  /* Room for one line from the start, so the answer to "Copy" moves nothing. */
+  .panel-status { flex: 1 1 100%; min-height: 1.5rem; font-size: 0.875rem; font-weight: 600; line-height: 1.5rem; }
+  @media (width < 40rem) {
+    .student .panel .btn { flex: 1 1 0; padding-inline: 0.5rem; }
+  }
+  @media (width >= 40rem) {
+    .panel-status { flex: 1 1 14rem; padding-left: 0.5rem; }
+  }
 </style>
 
 <style is:global>
   /* After a change the page returns to its row: go straight there, not gliding past 150 others. */
   html { scroll-behavior: auto; }
+  /* The site's rule for reduced motion does not reach this part of a <details>. */
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content { transition: none !important; }
+  }
 </style>
 
 <script>

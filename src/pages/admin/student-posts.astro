@@ -274,6 +274,8 @@ const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
 const doneTitle = ({ deleted: 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
 // Without a video store a class video cannot be posted, so it is not offered (an old one can still be edited).
 const kinds = POST_KINDS.filter((kind) => videoOn || kind !== 'class' || values.kind === 'class');
+/** The finished video the form opens with ("Use it" without JavaScript). */
+const chosenVideo = waiting.find((video) => video.id === values.videoId);
 const maxLabel = sizeLabel(maxVideoBytes());
 const submitLabel = editing ? 'Save changes' : 'Post';
 const formAction = editing ? `${HERE}?edit=${editing.id}` : HERE;
@@ -329,7 +331,7 @@ const kindHelp: Record<PostKind, string> = {
       <form
         method="post"
         action={formAction}
-        class="card mt-6 p-4"
+        class="card post-form mt-6"
         id="post-form"
         data-max-bytes={maxVideoBytes()}
         data-max-label={maxLabel}
@@ -341,41 +343,35 @@ const kindHelp: Record<PostKind, string> = {
 
         {/* The last one is empty: the script fills in a copy when staff take a finished upload off the form. */}
         {[...waiting, null].map((video) => (
-          <div
-            class="mt-4 flex items-start gap-3 border-l-4 border-ink bg-bg p-3"
-            data-waiting={video?.id ?? ''}
-            hidden={!video || video.id === values.videoId}
-          >
+          <div class="waiting" data-waiting={video?.id ?? ''} hidden={!video || video.id === values.videoId}>
             <span class="still" data-waiting-still>
               {video?.hasPoster ? <img src={`/api/students/poster/${video.id}`} alt="" loading="lazy" /> : 'No picture'}
             </span>
-            <div class="min-w-0 flex-1">
-              <p class="font-semibold">
-                Your video from <span data-waiting-sent>{video && sentLabel(video.sentAt)}</span> is ready to post
-              </p>
-              <div class="mt-2 flex flex-wrap items-start gap-2">
-                <a class="btn btn-outline" href={video ? useLink(video.id) : HERE} data-use>
-                  Use it
-                </a>
-                <details>
-                  <summary class="btn btn-outline">Discard</summary>
-                  <button
-                    type="submit"
-                    class="btn btn-outline mt-2 whitespace-normal"
-                    form={video ? `discard-${video.id}` : undefined}
-                    data-discard
-                  >
-                    Yes, delete this video
-                  </button>
-                </details>
-              </div>
+            <p class="font-semibold">
+              Your video from <span data-waiting-sent>{video && sentLabel(video.sentAt)}</span> is ready to post
+            </p>
+            <div class="trio is-duo">
+              <a class="btn btn-outline" href={video ? useLink(video.id) : HERE} data-use>
+                Use it
+              </a>
+              <details>
+                <summary class="btn btn-outline btn-quiet">Discard</summary>
+                <button
+                  type="submit"
+                  class="btn btn-outline btn-danger"
+                  form={video ? `discard-${video.id}` : undefined}
+                  data-discard
+                >
+                  Yes, delete this video
+                </button>
+              </details>
             </div>
           </div>
         ))}
 
-        <fieldset class="field mt-4">
+        <fieldset class="field">
           <legend>What is it?</legend>
-          <div class="grid gap-2 sm:grid-cols-3">
+          <div class="choices">
             {kinds.map((kind) => (
               <label class="choice">
                 <input type="radio" name="kind" value={kind} checked={values.kind === kind} required />
@@ -384,13 +380,13 @@ const kindHelp: Record<PostKind, string> = {
             ))}
           </div>
           {POST_KINDS.map((kind) => (
-            <p class="mt-1 text-sm text-muted" data-kind-help={kind} hidden={values.kind !== kind}>
+            <p class="help max-w-xl" data-kind-help={kind} hidden={values.kind !== kind}>
               {kindHelp[kind]}
             </p>
           ))}
           <p class="field-problem" data-problem="kind" hidden={!errors.kind}>{errors.kind}</p>
         </fieldset>
-        <div class="mt-4 grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
+        <div class="grid gap-x-4 gap-y-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
           <div class="field min-w-0">
             <label for="date">Date</label>
             <input
@@ -407,10 +403,10 @@ const kindHelp: Record<PostKind, string> = {
           {/* Filling in a title takes JavaScript; the script shows these when "Class video" is chosen. */}
           {todaysTitles.length > 0 && (
             <div class="min-w-0 sm:order-first sm:col-span-2" role="group" aria-labelledby="titles-label" hidden data-class-titles>
-              <p id="titles-label" class="text-sm font-semibold">Today's classes: tap one for the title</p>
+              <p id="titles-label" class="text-[0.95rem] font-semibold">Today's classes: tap one for the title</p>
               <div class="mt-2 flex flex-wrap gap-2">
                 {todaysTitles.map((name) => (
-                  <button type="button" class="btn btn-outline max-w-full whitespace-normal normal-case wrap-anywhere" data-class-title={name}>
+                  <button type="button" class="btn btn-outline btn-quiet max-w-full whitespace-normal normal-case tracking-normal wrap-anywhere" data-class-title={name}>
                     {name}
                   </button>
                 ))}
@@ -432,7 +428,7 @@ const kindHelp: Record<PostKind, string> = {
               aria-invalid={errors.title ? 'true' : undefined}
             />
             <p class="field-problem" id="title-problem" data-problem="title" hidden={!errors.title}>{errors.title}</p>
-            <p id="title-help" class="mt-1 text-sm text-muted">
+            <p id="title-help" class="help">
               The move's name, the class it was filmed in, or the headline of the announcement.
             </p>
             <datalist id="class-names">
@@ -443,7 +439,7 @@ const kindHelp: Record<PostKind, string> = {
           </div>
         </div>
         {/* How the library sorts a move or a class video. Not asked of an announcement. */}
-        <div class="sort-field mt-4 grid gap-4 sm:grid-cols-2">
+        <div class="sort-field sorting">
           <div class="field min-w-0">
             <label for="position">Position (optional)</label>
             <select id="position" name="position" aria-describedby="sort-help">
@@ -462,11 +458,11 @@ const kindHelp: Record<PostKind, string> = {
               ))}
             </select>
           </div>
-          <p id="sort-help" class="-mt-2 text-sm text-muted sm:col-span-2">
+          <p id="sort-help" class="help">
             What the video teaches and who it is for. Students use these two to find it in the library.
           </p>
         </div>
-        <div class="field pin-field mt-4">
+        <div class="field pin-field">
           <label for="pin-until">Show at the top of the student home until (optional)</label>
           <input
             id="pin-until"
@@ -478,11 +474,11 @@ const kindHelp: Record<PostKind, string> = {
             aria-invalid={errors.pinUntil ? 'true' : undefined}
           />
           <p class="field-problem" id="pin-problem" data-problem="pinUntil" hidden={!errors.pinUntil}>{errors.pinUntil}</p>
-          <p id="pin-help" class="mt-1 text-sm text-muted">
+          <p id="pin-help" class="help">
             For an announcement: the last day it stays above everything else, up to {PIN_DAYS_MAX} days ahead. Leave it empty for none.
           </p>
         </div>
-        <div class="field mt-4">
+        <div class="field">
           <label for="body">Notes (optional)</label>
           <textarea
             id="body"
@@ -495,11 +491,11 @@ const kindHelp: Record<PostKind, string> = {
         </div>
 
         {editing?.video && (
-          <fieldset class="field mt-4">
+          <fieldset class="field">
             <legend>Video</legend>
-            <div class="flex items-start gap-3">
+            <div class="now-video">
               <span class="still">{editing.video.hasPoster ? <img src={`/api/students/poster/${editing.video.id}`} alt="" loading="lazy" /> : 'No picture'}</span>
-              <div class="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
+              <div class="choices min-w-0 flex-1">
                 {[
                   ['keep', 'Keep video'],
                   ...(videoOn ? [['replace', 'Replace video']] : []),
@@ -512,11 +508,11 @@ const kindHelp: Record<PostKind, string> = {
                 ))}
               </div>
             </div>
-            <p class="mt-1 text-sm text-muted">A video that is replaced or removed is deleted when you save.</p>
+            <p class="help">A video that is replaced or removed is deleted when you save.</p>
           </fieldset>
         )}
         {videoOn && (
-          <div class="field video-field mt-4">
+          <div class="field video-field">
             <label for="video">
               {editing?.video ? 'New video' : 'Video'} <span data-video-optional hidden={Boolean(editing?.video)}>(optional)</span>
             </label>
@@ -528,20 +524,23 @@ const kindHelp: Record<PostKind, string> = {
               aria-describedby="video-problem video-help"
               data-video-file
             />
-            <p id="video-help" class="mt-1 text-sm text-muted">
+            <p id="video-help" class="help">
               A video from your phone or computer, up to {maxLabel}. It starts sending as soon as you choose it, so you can
               fill in the rest meanwhile. Keep this page open until it says "{editing ? 'Saved' : 'Posted'}".
             </p>
             <noscript>
-              <p class="mt-1 text-sm font-semibold">Adding a video needs JavaScript, which is off in this browser.</p>
+              <p class="field-problem">Adding a video needs JavaScript, which is off in this browser.</p>
             </noscript>
-            <div class="mt-3" hidden={!values.videoId} data-upload-box>
-              <p class="text-sm wrap-anywhere" data-file-info></p>
-              <progress class="mt-1 h-3 w-full" max="100" value="0" hidden data-upload-bar aria-label="Video upload"></progress>
-              <p class="mt-1 text-sm font-semibold" data-upload-text>
-                {values.videoId && `Your video is here. Press ${submitLabel} when the rest is ready.`}
-              </p>
-              <button type="button" class="btn btn-outline mt-2" hidden data-take-off>
+            <div class="upload" hidden={!values.videoId} data-upload-box>
+              <span class="still" hidden={!values.videoId} data-upload-still>
+                {chosenVideo?.hasPoster && <img src={`/api/students/poster/${chosenVideo.id}`} alt="" />}
+              </span>
+              <div class="upload-words">
+                <p class="wrap-anywhere" data-file-info></p>
+                <progress max="100" value="0" hidden data-upload-bar aria-label="Video upload"></progress>
+                <p class="upload-text" data-upload-text>{values.videoId && `Your video is here. Press ${submitLabel} when the rest is ready.`}</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-quiet" hidden data-take-off>
                 Take this video off
               </button>
             </div>
@@ -551,7 +550,7 @@ const kindHelp: Record<PostKind, string> = {
 
         {/* What a screen reader is told about the upload: a few words now and then, not every percent. */}
         <p class="sr-only" role="status" data-say></p>
-        <div class="mt-4 border-l-4 border-brand bg-bg px-3 py-2" role="alert" hidden data-form-problem>
+        <div class="problem" role="alert" hidden data-form-problem>
           <p class="font-semibold wrap-anywhere" data-form-problem-text></p>
           <p hidden data-sign-in>
             <a class="inline-flex min-h-11 items-center underline" href="/admin/login/" target="_blank" rel="noopener">
@@ -559,10 +558,10 @@ const kindHelp: Record<PostKind, string> = {
             </a>
           </p>
         </div>
-        <div class="mt-4 flex flex-wrap items-center gap-3">
-          <button type="submit" class="btn btn-primary" data-post-button>{submitLabel}</button>
+        <div class="form-end">
+          <button type="submit" class="btn btn-primary btn-main" data-post-button>{submitLabel}</button>
           {editing && (
-            <a class="btn btn-outline" href={HERE}>
+            <a class="btn btn-outline btn-quiet" href={HERE}>
               Cancel
             </a>
           )}
@@ -584,48 +583,60 @@ const kindHelp: Record<PostKind, string> = {
       <section class="mt-10" aria-labelledby="list-heading">
         <h2 id="list-heading">Posted</h2>
         {posts.length === 0 ? (
-          !loadFailed && <p class="mt-2 text-muted">{page > 1 ? 'There are no older posts.' : 'Nothing has been posted yet.'}</p>
+          !loadFailed && <p class="card empty mt-3">{page > 1 ? 'There are no older posts.' : 'Nothing has been posted yet.'}</p>
         ) : (
-          <ul class="mt-3 space-y-3">
+          <ul class="rows mt-3">
             {posts.map((post) => (
-              <li class="card posted p-4">
-                <div class="flex min-w-0 flex-1 items-start gap-3">
-                  {post.video && <span class="still">{post.video.hasPoster ? <img src={`/api/students/poster/${post.video.id}`} alt="" loading="lazy" /> : 'No picture'}</span>}
-                  <div class="min-w-0 flex-1">
-                    <p class="text-sm text-muted">
-                      <span class="font-semibold text-ink">{KIND_LABELS[post.kind]}</span>
+              <li class="card posted">
+                <div class="posted-what">
+                  {post.video ? (
+                    <span class="still">{post.video.hasPoster ? <img src={`/api/students/poster/${post.video.id}`} alt="" loading="lazy" /> : 'No picture'}</span>
+                  ) : (
+                    <span class="still is-words" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+                    </span>
+                  )}
+                  <div class="posted-words">
+                    <p class="posted-title">{post.title}</p>
+                    <p class="posted-meta text-muted">
+                      <span class="text-ink">{KIND_LABELS[post.kind]}</span>
                       {/* A post that is not up yet says its date once, in the line that matters. */}
-                      {visibleToStudents(post.kind, post.date, today) && <> · {formatPostDate(post.date, today)}</>}
+                      {visibleToStudents(post.kind, post.date, today) && <> · <span class="min-[24rem]:whitespace-nowrap">{formatPostDate(post.date, today)}</span></>}
                       {postLabels(post) && <> · {postLabels(post)}</>}
                     </p>
                     {!visibleToStudents(post.kind, post.date, today) && (
-                      <p class="text-sm font-semibold">Goes up {formatPostDate(post.date, today)}</p>
+                      <p class="posted-when">
+                        <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="10" r="6.5" /><path d="M8 6.5V10l2.5 1.5" /></svg>
+                        <span>Goes up <span class="min-[24rem]:whitespace-nowrap">{formatPostDate(post.date, today)}</span></span>
+                      </p>
                     )}
                     {post.pinUntil && post.pinUntil >= today && (
-                      <p class="text-sm font-semibold">At the top until {formatPostDay(post.pinUntil, today)}</p>
+                      <p class="posted-when">
+                        <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 4h11M8 17V7.5M4 11.5l4-4 4 4" /></svg>
+                        <span>At the top until <span class="min-[24rem]:whitespace-nowrap">{formatPostDay(post.pinUntil, today)}</span></span>
+                      </p>
                     )}
-                    <p class="mt-1 font-semibold wrap-anywhere">{post.title}</p>
-                    {post.body && <p class="mt-1 line-clamp-2 whitespace-pre-line text-muted wrap-anywhere">{firstLines(post.body)}</p>}
+                    {post.body && <p class="posted-body line-clamp-2 whitespace-pre-line text-muted">{firstLines(post.body)}</p>}
                   </div>
                 </div>
-                <div class="posted-actions">
-                  <a class="btn btn-outline" href={`/students/post/${post.id}/`}>
+                <div class="trio">
+                  <a class="btn btn-outline btn-quiet" href={`/students/post/${post.id}/`}>
                     View<span class="sr-only"> {post.title}</span>
                   </a>
-                  <a class="btn btn-outline" href={`${HERE}?edit=${post.id}`}>
+                  <a class="btn btn-outline btn-quiet" href={`${HERE}?edit=${post.id}`}>
                     Edit<span class="sr-only"> {post.title}</span>
                   </a>
                   <details>
-                    <summary class="btn btn-outline">
+                    <summary class="btn btn-outline btn-quiet">
                       Delete<span class="sr-only"> {post.title}</span>
                     </summary>
-                    <form method="post" action={HERE} class="mt-2">
+                    <form method="post" action={HERE}>
                       <input type="hidden" name="intent" value="delete" />
                       <input type="hidden" name="id" value={post.id} />
-                      <button type="submit" class="btn btn-primary whitespace-normal">
+                      <button type="submit" class="btn btn-outline btn-danger">
                         Yes, delete it{post.video ? ' and its video' : ''}
                       </button>
-                      <p class="mt-1 text-sm text-muted">It also comes off students' saved lists, with any notes they wrote under it.</p>
+                      <p class="help">It also comes off students' saved lists, with any notes they wrote under it.</p>
                     </form>
                   </details>
                 </div>
@@ -634,7 +645,7 @@ const kindHelp: Record<PostKind, string> = {
           </ul>
         )}
         {(page > 1 || more) && (
-          <nav class="mt-4 flex flex-wrap gap-3" aria-label="Pages">
+          <nav class="form-end mt-4" aria-label="Pages">
             {page > 1 && (
               <a class="btn btn-outline" href={page === 2 ? HERE : `${HERE}?page=${page - 1}`}>
                 Newer
@@ -653,51 +664,246 @@ const kindHelp: Record<PostKind, string> = {
 </Admin>
 
 <style>
-  /* On a phone the buttons stand under the post; from a tablet up they sit at
-     its right, so more posts fit a screen. */
-  .posted-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
+  /* Shared with the Students page (students.astro has the same names, and says
+     which button is which): .help, .field-problem, .btn-main, .btn-quiet,
+     .btn-danger, .form-end, .trio, .rows, .empty. */
+  .btn-outline { background-color: var(--bg); }
+  .btn-main { min-height: 3rem; }
+  .btn-quiet { --_up: 0px; border-color: var(--line); }
+  .btn-quiet:active { background-color: var(--line); }
+  @media (hover: hover) {
+    .btn-quiet:hover { --_up: 0px; border-color: var(--ink); }
   }
-  /* The hidden words that name the post for a screen reader must not push
-     the button's own word off centre. */
-  .posted-actions .btn { gap: 0; }
+  .btn-quiet:focus-visible { --_up: 0px; border-color: var(--ink); }
+  details[open] > .btn-quiet { border-color: var(--ink); background-color: var(--ink); color: var(--bg); }
+  .btn-danger { border-color: var(--brand-text); color: var(--brand-text); }
+  .btn[aria-busy='true'],
+  .btn:disabled { opacity: 0.55; cursor: progress; transition: opacity var(--dur) 120ms; }
+
+  .help { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
+  .field-problem {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--brand-text);
+    overflow-wrap: anywhere;
+  }
+  .empty { padding: 1rem; color: var(--muted); }
+
+  .form-end { display: flex; gap: 0.5rem; }
+  .form-end .btn { min-height: 3rem; }
+  /* "Post" turns into "Sending…": the button stays the size it is. */
+  .form-end .btn-main { min-width: 10rem; }
+  @media (width < 40rem) {
+    .form-end .btn { flex: 1 1 0; min-width: 0; }
+  }
+
+  .field label,
+  .field legend { line-height: 1.5rem; }
+  .field select {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b0b0b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 1rem;
+  }
+  .field input[type='date'] { appearance: none; min-width: 0; }
+  .field input[type='date']::-webkit-date-and-time-value { text-align: left; }
+
+  details::details-content { overflow-clip-margin: 8px; }
+
+  /* ---- The form: one distance between two questions, whatever is showing ---- */
+  .post-form { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.25rem 1rem; }
+  .post-form > .field-problem { margin-top: -0.75rem; }
+
+  /* One question with a few answers: one box, the chosen part filled in. */
+  .choices { display: grid; padding-bottom: 2px; }
+  .choices .choice { position: relative; margin-bottom: -2px; }
+  .choices .choice:has(input:focus-visible) { z-index: 1; }
   @media (width >= 40rem) {
-    .posted { display: flex; align-items: flex-start; gap: 1rem; }
-    .posted-actions { flex: none; justify-content: flex-end; max-width: 16rem; margin-top: 0; }
+    .choices { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 0 0 2px; }
+    .choices .choice { margin: 0 0 0 -2px; }
   }
+
+  .sorting { display: grid; gap: 1.25rem 1rem; }
+  .sorting .help { margin-top: -0.75rem; }
+  @media (width >= 24rem) {
+    .sorting { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sorting .help { grid-column: 1 / -1; }
+  }
+
+  /* ---- The video ---- */
+  .video-field input[type='file'] {
+    overflow: hidden;
+    padding: 0;
+    height: calc(3rem + 4px);
+    line-height: 3rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .video-field input[type='file']::file-selector-button {
+    height: 3rem;
+    margin: 0 0.875rem 0 0;
+    vertical-align: top;
+    border: 0;
+    border-radius: 0;
+    padding: 0 1rem;
+    background: var(--ink);
+    color: var(--bg);
+    font: 600 0.9rem/1 var(--font-sans);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .video-field input[type='file']:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* On a phone the picture and the file's name share a line, and the bar and
+     what is happening get the full width under them. */
+  .upload {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    padding: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  .upload-words p:empty { display: none; }
+  @media (width < 40rem) {
+    .upload-words { display: contents; }
+    .upload-words > [data-file-info] { align-self: center; }
+    .upload-words > :not([data-file-info]),
+    .still[hidden] + .upload-words > *,
+    .upload > .btn { grid-column: 1 / -1; }
+    /* No file name (a finished video that was chosen again): the words stand beside the picture. */
+    .still:not([hidden]) + .upload-words > [data-file-info]:is([hidden], :empty) ~ .upload-text { grid-column: 2; align-self: center; }
+  }
+  @media (width >= 40rem) {
+    .upload { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1rem; align-items: center; }
+    .upload-words { grid-column: 2; }
+    .still[hidden] + .upload-words { grid-column: 1 / 3; }
+    .upload-words progress { margin: 0.5rem 0; }
+  }
+  .upload-text { font-weight: 600; }
   /* The upload bar in the site's own colours (browsers draw it green or blue). */
-  progress[data-upload-bar] { accent-color: var(--ink); }
+  progress[data-upload-bar] {
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 0.5rem;
+    border: 0;
+    background: var(--line);
+    color: var(--ink);
+  }
+  progress[data-upload-bar]::-webkit-progress-bar { background: var(--line); }
+  progress[data-upload-bar]::-webkit-progress-value { background: var(--ink); transition: inline-size var(--dur) linear; }
+  progress[data-upload-bar]::-moz-progress-bar { background: var(--ink); }
+  @media (prefers-reduced-motion: reduce) {
+    progress[data-upload-bar]::-webkit-progress-value { transition: none; }
+  }
+  /* The post's own video beside what to do with it. */
+  .now-video { display: flex; align-items: flex-start; gap: 0.75rem; }
+  @media (width < 24rem) {
+    .now-video { flex-direction: column; align-items: stretch; }
+  }
+  @media (width >= 40rem) {
+    .now-video { align-items: center; gap: 1rem; }
+  }
+
+  .problem { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; }
+
+  /* A picture of a video: always the same box, before the picture is there too. */
   .still {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 6rem;
-    height: 4rem;
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: var(--muted);
+    align-self: start;
+    width: 6.5rem;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--bg);
     font-size: 0.75rem;
   }
   /* The whole picture, whatever its shape: staff check it is the right clip. */
-  .still img { width: 100%; height: 100%; object-fit: contain; background: #000; }
-  .field-problem {
-    margin-top: 0.25rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--brand-text);
-    overflow-wrap: anywhere;
+  .still :global(img) { width: 100%; height: 100%; object-fit: contain; }
+  /* A post of words only keeps the place, so every title starts on one line. */
+  .still.is-words { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+  .still.is-words svg { width: 1.5rem; }
+
+  /* A finished video waiting for a post. */
+  .waiting {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+    border-left: 4px solid var(--ink);
+    background: var(--bg);
+    padding: 0.75rem;
   }
+  .waiting > .trio { grid-column: 1 / -1; }
+
+  /* A few buttons in a row, the last of which opens the second press that
+     deletes. The fold lies under the whole row, so opening it moves nothing. */
+  .trio { --n: 3; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.5rem; }
+  .trio.is-duo { --n: 2; }
+  .trio > * { grid-row: 1; grid-column: 2; align-self: start; z-index: var(--z-raise); }
+  .trio > :first-child { grid-column: 1; }
+  /* The hidden words that name the post for a screen reader must not push
+     the button's own word off centre. */
+  .trio .btn { width: 100%; gap: 0; padding-inline: 0.5rem; }
+  .trio > details { grid-column: 1 / -1; z-index: 0; }
+  .trio > details > summary {
+    display: flex;
+    width: calc((100% - (var(--n) - 1) * 0.5rem) / var(--n));
+    margin-left: auto;
+  }
+  .trio .btn-danger { margin-top: 0.5rem; white-space: normal; text-wrap: balance; }
+
+  /* ---- The list: one box, a hairline between two posts ---- */
+  .rows > li + li { margin-top: -1px; }
+  .posted { display: grid; gap: 0.75rem; padding: 1rem; }
+  .posted-what { display: flex; min-width: 0; align-items: flex-start; gap: 0.875rem; }
+  .posted .still { width: 5.5rem; }
+  .posted-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .posted-title { margin-top: -0.125rem; font-weight: 600; line-height: 1.5rem; }
+  .posted-meta { font-size: 0.875rem; line-height: 1.25rem; }
+  .posted-when { display: flex; gap: 0.375rem; margin-top: 0.25rem; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
+  .posted-when svg { flex: none; width: 1rem; height: 1.25rem; }
+  .posted-body { margin-top: 0.25rem; font-size: 0.9375rem; line-height: 1.375rem; }
+
+  @media (width >= 40rem) {
+    /* In the middle of the picture's height, and still there when "Discard" opens. */
+    .waiting { grid-template-columns: auto minmax(0, 1fr) 16rem; gap: 1rem; align-items: start; }
+    .waiting > p { margin-top: 1.05rem; line-height: 1.5rem; }
+    .waiting > .trio { grid-column: auto; margin-top: 0.45rem; }
+    .posted { grid-template-columns: minmax(0, 1fr) 16rem; gap: 1rem; }
+  }
+  @media (width >= 52rem) {
+    .posted .still { width: 8rem; }
+  }
+
   /* These two depend on a choice above them. In CSS, so they follow it without
      JavaScript too; a browser that cannot do this shows them all the time. */
   @supports selector(:has(*)) {
     #post-form:not(:has([name='kind'][value='announcement']:checked)) .pin-field { display: none; }
     #post-form:has([name='kind'][value='announcement']:checked) .sort-field { display: none; }
     #post-form:has([name='video_change']):not(:has([name='video_change'][value='replace']:checked)) .video-field { display: none; }
+  }
+</style>
+
+<style is:global>
+  /* The site's rule for reduced motion does not reach this part of a <details>. */
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content { transition: none !important; }
   }
 </style>
 
@@ -730,6 +936,7 @@ const kindHelp: Record<PostKind, string> = {
     const box = find('[data-upload-box]');
     const bar = find<HTMLProgressElement>('[data-upload-bar]');
     const fileInfo = find('[data-file-info]');
+    const stillBox = find('[data-upload-still]');
     const uploadText = find('[data-upload-text]');
     const takeOff = find<HTMLButtonElement>('[data-take-off]');
     const sayBox = find('[data-say]')!;
@@ -768,6 +975,15 @@ const kindHelp: Record<PostKind, string> = {
     const showUpload = (text: string) => {
       if (uploadText) uploadText.textContent = text;
     };
+    /** The picture beside the upload: its box is there from the start, so nothing moves when it is filled. */
+    function showStill(src = '') {
+      if (!stillBox) return;
+      stillBox.hidden = false;
+      const img = new Image();
+      img.alt = '';
+      img.src = src;
+      stillBox.replaceChildren(...(src ? [img] : []));
+    }
     function showProblem(text: string, signedOut = false) {
       problemText.textContent = text;
       signIn.hidden = !signedOut;
@@ -1067,6 +1283,7 @@ const kindHelp: Record<PostKind, string> = {
       refused = '';
       if (fileInput && clearInput) fileInput.value = '';
       if (box) box.hidden = true;
+      if (stillBox) stillBox.hidden = true;
       problemBox.hidden = true;
       clearProblem('video');
       stayAwake();
@@ -1123,6 +1340,13 @@ const kindHelp: Record<PostKind, string> = {
         whenDropped,
         letGo,
       };
+      showStill();
+      const chosenNow = upload;
+      void chosenNow.picture.then(({ poster }) => {
+        if (upload !== chosenNow) return;
+        if (poster) showStill(poster);
+        else if (stillBox) stillBox.textContent = 'No picture';
+      });
       void run(upload).catch(() => {});
     }
 
@@ -1183,6 +1407,8 @@ const kindHelp: Record<PostKind, string> = {
         if (bar) bar.hidden = true;
         if (box) box.hidden = false;
         if (takeOff) takeOff.hidden = false;
+        const picture = card.querySelector<HTMLImageElement>('[data-waiting-still] img');
+        if (picture) showStill(picture.src);
         const label = `Your video from ${card.querySelector('[data-waiting-sent]')?.textContent?.trim()}`;
         showUpload(`${label} is chosen. Press ${press} when the rest is ready.`);
         say(`${label} is chosen.`);
