@@ -268,6 +268,9 @@ regression tester on the merged result, then one fixer for the critic's list.
 - Small things that came with it: a "Normal" speed button beside Half and Quarter; one large play mark
   on every video until play is pressed; a still of the chosen clip beside a staff upload; a short
   cross-fade between student pages in browsers that can (only with scripting on and motion allowed).
+- Shown to him on the preview (commit `dd22037`) with before-and-after pictures; his answer to "How does
+  the new look feel on your iPhone?" was **"Looks good"**. That is his word on the look, not on
+  publishing: the live site still needs "publish it" from him.
 - Left as it was on purpose, his call: the phone link says "News" where the page says "Announcements";
   the three "see all" links are worded three ways ("The whole library", "Full schedule",
   "All announcements").
