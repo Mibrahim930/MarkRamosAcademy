@@ -483,6 +483,19 @@ const here = links.findIndex(({ page }) => page === current);
     });
     if (isField(document.activeElement)) listen(true);
 
+    // What the Tab key comes to is brought clear of the bar by Base.astro. Of a
+    // card that is the link on its title; the ring goes round the whole card.
+    addEventListener('focusin', ({ target }) => {
+      if (!low.matches || !(target instanceof Element) || !target.matches('.stretched-link:focus-visible')) return;
+      const card = target.closest('.sa-card, .hm-pin');
+      requestAnimationFrame(() => {
+        const box = card?.getBoundingClientRect();
+        if (!box) return;
+        const under = Math.min(box.bottom + 8 - nav.getBoundingClientRect().top, box.top - 72); // and never up under the header
+        if (under > 0) scrollBy({ top: under, behavior: 'instant' });
+      });
+    });
+
     /* ---- On a phone it turns dark over the site's black footer -------------- */
     // Told by the browser, not worked out while the page scrolls. While the edge
     // of the footer passes behind the bar the glass is closed: half black, half

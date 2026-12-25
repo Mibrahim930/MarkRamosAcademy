@@ -630,10 +630,6 @@ html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 80px); }
   /* The end of the page: the footer's last links stand above the bar. */
   body:has(.sn) [data-footer-base] { padding-bottom: calc(12px + 48px + env(safe-area-inset-bottom, 0px)); }
 
-  /* A card's ring goes round the whole of it, and what the Tab key brings into
-     view is the link on its title. */
-  .sa .sa-card .stretched-link { scroll-margin-block: 1.5rem 7rem; }
-
   /* It steps aside for an on-screen keyboard and for a video the student is with
      (StudentNav.astro says when). With the Tab key or a screen reader it can
      still be reached, and is then back at once. */
