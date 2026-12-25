@@ -155,7 +155,14 @@ if (Astro.request.method === 'POST') {
         const belt = { belt: cleanBelt(text('belt')), stripes: cleanStripes(text('stripes')), promotedOn: text('promoted_on').trim() };
         editing = { id, name: text('name'), email: text('email'), ...belt };
         const input = read({ name: text('name'), email: text('email') });
-        const promotedWrong = belt.belt ? promotedProblem(belt.promotedOn, academyParts().date) : null;
+        // "Not set" takes a belt off. On a student who had none it means the belt was forgotten:
+        // stripes or a date without a belt would be dropped without a word.
+        const forgotBelt = !belt.belt && text('had_belt') !== '1' && (belt.stripes > 0 || belt.promotedOn !== '');
+        const promotedWrong = forgotBelt
+          ? 'Choose a belt first. Stripes and a promotion date are kept with a belt.'
+          : belt.belt
+            ? promotedProblem(belt.promotedOn, academyParts().date)
+            : null;
         if (input && promotedWrong) {
           errors = [promotedWrong];
           wrongField = 'promoted';
@@ -568,6 +575,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       </div>
                       <fieldset class="grid gap-4 sm:grid-cols-3">
                         <legend class="sr-only">Belt</legend>
+                        <input type="hidden" name="had_belt" value={s.belt ? '1' : '0'} />
                         <div class="field min-w-0">
                           <label for="edit-belt">Belt</label>
                           <select id="edit-belt" name="belt">

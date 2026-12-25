@@ -1,6 +1,7 @@
 // A student's belt in Brazilian jiu-jitsu, as a coach sets it on the staff
 // pages and the student sees it on their own. Pure data and words: no
 // database, no Astro.
+import { isIsoDate } from '../server/time';
 
 /** The belts in the order they are earned: the children's colours, then the adults'. */
 export const BELTS = [
@@ -44,9 +45,8 @@ export function beltWords(belt: string | null | undefined, stripes: number): str
  */
 export function promotedProblem(date: string, today: string): string | null {
   if (date === '') return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
-    return 'Choose a real date for the last promotion, or leave it empty.';
-  }
+  // February 30 is not a day: the database would refuse it.
+  if (!isIsoDate(date)) return 'Choose a real date for the last promotion, or leave it empty.';
   if (date > today) return 'The last promotion cannot be in the future.';
   if (date < '1950-01-01') return 'Check the year of the last promotion.';
   return null;

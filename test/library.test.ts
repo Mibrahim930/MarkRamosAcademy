@@ -83,6 +83,7 @@ describe('belts', () => {
     assert.equal(promotedProblem('2019-06-01', today), null);
     assert.match(promotedProblem('2026-12-26', today) ?? '', /future/);
     assert.match(promotedProblem('2026-13-40', today) ?? '', /real date/);
+    assert.match(promotedProblem('2026-02-30', today) ?? '', /real date/);
     assert.match(promotedProblem('yesterday', today) ?? '', /real date/);
     assert.match(promotedProblem('1026-12-25', today) ?? '', /year/);
   });

@@ -13,7 +13,13 @@ interface Props {
   outcome?: 'saved' | 'failed';
 }
 const { postId, note, outcome } = Astro.props;
-const said = outcome === 'saved' ? 'Your notes are saved.' : outcome === 'failed' ? 'Your notes were not saved. Try again in a minute.' : '';
+// Only a page without JavaScript is reloaded for a failure, and the box then shows the notes as they were.
+const said =
+  outcome === 'saved'
+    ? 'Your notes are saved.'
+    : outcome === 'failed'
+      ? 'Your notes were not saved. Press Back to get what you typed, and try again in a minute.'
+      : '';
 ---
 
 <form method="post" action="/api/students/note" class="nb scroll-mt-24" id="your-notes" data-note-form>

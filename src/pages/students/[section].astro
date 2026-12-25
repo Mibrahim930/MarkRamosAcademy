@@ -187,10 +187,30 @@ const narrowedTo = [search && `"${search}"`, positionLabel(position), programLab
 </Base>
 
 <script>
-  // The two lists of the library show their result as soon as one is chosen.
+  // The two lists of the library show their result as soon as one is chosen
+  // by touch or with the mouse. With the keyboard each arrow key is a change,
+  // and a page that reloads under the arrow keys cannot be used: there Enter
+  // shows the result (or the Search button).
   for (const form of document.querySelectorAll<HTMLFormElement>('[data-find]')) {
+    // An empty box or "All" has nothing to say in the address.
+    const fields = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name]')];
+    form.addEventListener('submit', () => {
+      for (const field of fields) field.disabled = field.value === '';
+    });
+    // Back to this page from the result: the fields work again.
+    addEventListener('pageshow', () => {
+      for (const field of fields) field.disabled = false;
+    });
     for (const select of form.querySelectorAll<HTMLSelectElement>('[data-find-now]')) {
-      select.addEventListener('change', () => form.requestSubmit());
+      let byKeyboard = false;
+      select.addEventListener('pointerdown', () => (byKeyboard = false));
+      select.addEventListener('keydown', (event) => {
+        byKeyboard = true;
+        if (event.key === 'Enter') form.requestSubmit();
+      });
+      select.addEventListener('change', () => {
+        if (!byKeyboard) form.requestSubmit();
+      });
     }
   }
 </script>
