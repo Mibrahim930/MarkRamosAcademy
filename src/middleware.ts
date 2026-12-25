@@ -125,7 +125,7 @@ a { display: inline-block; padding: 0.6rem 0; color: inherit; }
 <body>
 <main>
 <p>${site.name}</p>
-<h1>Try again in a minute</h1>
+<h1>Student area</h1>
 <p>${studentAreaDown}</p>
 <p><a href="">Try again</a><br><a href="/">Back to the website</a></p>
 </main>
