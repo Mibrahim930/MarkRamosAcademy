@@ -7,6 +7,11 @@
 // itself as it lands, and either can be sent somewhere else at any moment
 // without a jump. Places are counted in tabs: the first tab is from 0 to 1.
 // Times are in seconds.
+//
+// The same springs are drawn in two ways. On a computer the lens is a box that
+// really changes its size (pose). On a touch screen it is one tab wide and only
+// ever moved and scaled (glide): that a phone can do by itself, smoothly, while
+// the page is busy; a size it has to lay out and paint again for every frame.
 
 /** One edge: where it is and how fast it is going (tabs a second). */
 export interface Edge {
@@ -35,6 +40,8 @@ const HELD_BACK: Spring = { speed: 34, damping: 0.95 };
 
 /** How far the lens reaches towards the next tab when the mouse is on it, in tabs. */
 const REACH = 0.09;
+/** A lens picked up on its way closes two thirds of what is left in this time. */
+const CLOSING = 0.04;
 const FRAME = 1 / 60;
 /** Nothing takes longer than this, whatever it was doing before. */
 const LONGEST = 0.8;
@@ -94,10 +101,19 @@ export function lensAt(from: Lens, to: Spot, t: number, held = false): Lens {
   };
 }
 
-/** The lens as CSS: its size, and the transform that puts it in its place. */
+/** Held by a finger on a touch screen: under it at once, but for what is left of the way it still had to go when it was picked up. */
+export function carriedAt(finger: number, gap: number, since: number, tabs: number): Spot {
+  const [left, right] = heldAt(finger, tabs);
+  const rest = gapAfter(gap, since);
+  return heldAt((left + right) / 2 + rest, tabs);
+}
+/** That rest, `since` seconds after the lens was picked up `gap` tabs away; gone in about a tenth of a second. */
+export const gapAfter = (gap: number, since: number): number => (Math.abs(gap) * Math.exp(-since / CLOSING) < NEAR ? 0 : gap * Math.exp(-since / CLOSING));
+
+/** The lens as CSS: the transform that puts it in its place and, on a computer, its size. */
 export interface Pose {
-  width: string;
-  height: string;
+  width?: string;
+  height?: string;
   transform: string;
 }
 
@@ -122,18 +138,31 @@ export function pose(lens: Lens, tabs: number): Pose {
 }
 const round = (n: number) => Number(n.toFixed(4));
 
+/**
+ * The same on a touch screen: one tab wide, moved to the middle of the two
+ * edges, and a little longer and thinner the further they are apart. No more
+ * than a seventh: scaled further, its round ends would show that they are.
+ */
+export function glide(lens: Lens, tabs: number): Pose {
+  const apart = Math.max(lens.right.x - lens.left.x - 1, 0);
+  const wide = 1 + 0.3 * Math.min(apart, 0.5);
+  const middle = Math.min(Math.max((lens.left.x + lens.right.x) / 2, wide / 2), tabs - wide / 2);
+  return { transform: `translateX(${round((middle - 0.5) * 100)}%) scale(${round(wide)}, ${round(1 - 0.6 * (wide - 1))})` };
+}
+
 const arrived = (edge: Edge, to: number) => Math.abs(edge.x - to) < NEAR && Math.abs(edge.v) < SLOW;
 
-/** A whole trip as the frames of an animation. */
-export type Frames = Record<keyof Pose, string[]>;
-export function trip(from: Lens, to: Spot, tabs: number): { frames: Frames; ms: number } {
-  const poses = [pose(from, tabs)];
+/** A whole trip as the frames of an animation, drawn as a box (pose) or only moved (glide). */
+export type Frames = { width?: string[]; height?: string[]; transform: string[] };
+export function trip(from: Lens, to: Spot, tabs: number, draw = pose): { frames: Frames; ms: number } {
+  const poses = [draw(from, tabs)];
   for (let t = FRAME; t < LONGEST; t += FRAME) {
     const lens = lensAt(from, to, t);
     if (arrived(lens.left, to[0]) && arrived(lens.right, to[1])) break;
-    poses.push(pose(lens, tabs));
+    poses.push(draw(lens, tabs));
   }
-  poses.push(pose(still(to), tabs));
-  const of = (property: keyof Pose) => poses.map((one) => one[property]);
-  return { frames: { width: of('width'), height: of('height'), transform: of('transform') }, ms: Math.round((poses.length - 1) * FRAME * 1000) };
+  poses.push(draw(still(to), tabs));
+  const frames: Frames = { transform: poses.map((one) => one.transform) };
+  if (poses[0]!.width) Object.assign(frames, { width: poses.map((one) => one.width), height: poses.map((one) => one.height) });
+  return { frames, ms: Math.round((poses.length - 1) * FRAME * 1000) };
 }

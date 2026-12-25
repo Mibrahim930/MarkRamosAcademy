@@ -17,6 +17,10 @@
 // it) and the arrow keys, and travels on to the next page. How it moves is
 // worked out in src/lib/tabLens.ts; where the bar stands while the page scrolls
 // and how it passes from page to page is in students.css, section 9.
+//
+// On a touch screen a rule holds that keeps it smooth: what moves, moves by
+// transform and opacity alone, which the browser does by itself while the page
+// is busy, and nothing here listens while the page scrolls.
 import type { Student } from '../../server/students';
 
 export type StudentPage = 'home' | 'library' | 'announcements' | 'saved' | 'account';
@@ -42,12 +46,12 @@ const here = links.findIndex(({ page }) => page === current);
 
 <nav class="sn on-hero" aria-label="Student area" style={`--sn-tabs: ${links.length}; --sn-here: ${Math.max(here, 0)}`}>
   <div class="sn-glass" data-student-tabs>
-    <span class="sn-tone is-clear" aria-hidden="true"></span>
-    <span class="sn-tone is-light" aria-hidden="true"></span>
+    <span class="sn-tone is-clear" aria-hidden="true" data-glass></span>
+    <span class="sn-tone is-light" aria-hidden="true" data-glass></span>
     <span class:list={['sn-lens', here < 0 && 'is-away']} aria-hidden="true" data-tab-lens>
       <span class="sn-drop">
-        <span class="sn-skin is-clear"></span>
-        <span class="sn-skin is-light"></span>
+        <span class="sn-skin is-clear" data-glass></span>
+        <span class="sn-skin is-light" data-glass></span>
       </span>
     </span>
     <ul class="sn-row" role="list">
@@ -78,43 +82,36 @@ const here = links.findIndex(({ page }) => page === current);
       const remember = (name, value) => { try { sessionStorage.setItem(name, value); } catch {} };
       const recall = (name) => { try { return JSON.parse(sessionStorage.getItem(name)); } catch { return null; } };
 
-      // The tone. It turns while the edge between black and light passes behind
-      // the bar: on a computer the band's lower edge, which goes up and leaves the
-      // page behind it; on a phone, where the bar is fixed at the foot of the
-      // screen, the upper edge of the site's footer, which comes up from below.
-      // The words change colour while there is still nothing but black behind them.
-      let low = false;
+      // The tone, on a computer. It turns while the band's lower edge comes up to
+      // the bar and a little way under it, and the words change colour while
+      // there is still nothing but black behind them. A phone has no part in
+      // this: its bar does not follow the page (students.css 9), and turns over
+      // the footer in one step (below).
+      const still = matchMedia('(width < 48rem), (height < 26rem)');
       let tone = -1;
       const turn = () => {
-        const bar = nav.getBoundingClientRect();
-        let next = 1;
-        if (low) {
-          const footer = document.querySelector('body > footer'); // not there yet the first time
-          if (footer) next = 2.5 - (bar.bottom - footer.getBoundingClientRect().top) / 24;
-        } else {
-          const edge = nav.previousElementSibling.getBoundingClientRect().bottom - bar.bottom;
-          nav.toggleAttribute('data-past', edge < -58); // the band is out of sight above the bar
-          next = (12 - edge) / 24;
-        }
-        next = Math.min(Math.max(next, 0), 1);
+        const edge = nav.previousElementSibling.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom;
+        nav.toggleAttribute('data-past', edge < -58); // the band is out of sight above the bar
+        let next = Math.min(Math.max((12 - edge) / 24, 0), 1);
         // Where a word changes colour (at 0.2 and 0.65, in the style) the glass
         // steps over the greys on which neither black nor white reads well.
-        // The smoked glass of a phone is darker on the way, so there it steps further.
-        for (const [at, by] of [[0.2, 0.05], [0.65, low ? 0.1 : 0.05]]) if (Math.abs(next - at) < by) next = next < at ? at - by : at + by;
+        for (const at of [0.2, 0.65]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
         if (next === tone) return;
         if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-bar-light', next > 0.5);
         tone = next;
         nav.style.setProperty('--sn-tone', tone);
       };
-      const place = () => {
-        low = getComputedStyle(nav).position === 'fixed';
-        turn();
-      };
       const cameLight = recall('sa-bar-light');
       nav.toggleAttribute('data-live', true); // from here on it may follow the page
-      place();
-      addEventListener('scroll', turn, { passive: true });
-      for (const event of ['resize', 'pageshow']) addEventListener(event, place);
+      const follow = () => {
+        for (const event of ['scroll', 'resize', 'pageshow']) (still.matches ? removeEventListener : addEventListener)(event, turn, { passive: true });
+        if (!still.matches) return turn();
+        tone = -1;
+        nav.style.removeProperty('--sn-tone'); // the style has it
+        nav.removeAttribute('data-past');
+      };
+      follow();
+      still.addEventListener('change', follow);
 
       // The page before: carry on with its tone, put the lens where it left it
       // and let it finish the trip. The script below takes it from there.
@@ -123,15 +120,14 @@ const here = links.findIndex(({ page }) => page === current);
       const from = visit?.from?.url || document.referrer;
       if (!last || !from || new URL(from).pathname !== last.path || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       if ((visit?.navigationType ?? performance.getEntriesByType('navigation')[0]?.type) === 'reload') return;
-      if (cameLight !== tone > 0.5) nav.animate({ '--sn-tone': [Number(cameLight), tone] }, 180);
+      if (tone >= 0 && cameLight !== tone > 0.5) nav.animate({ '--sn-tone': [Number(cameLight), tone] }, 180);
       const tabs = [...nav.querySelectorAll('.sn-tab')];
       const here = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
       if (tabs.length !== last.tabs || here < 0) return;
       const gone = Date.now() - last.at;
       if (here !== last.tab) {
         // Another link brought the student here: wait there for the script, but not for ever.
-        const { width, height, transform } = last.frames;
-        const there = { width: width.at(-1), height: height.at(-1), transform: transform.at(-1) };
+        const there = Object.fromEntries(Object.entries(last.frames).map(([name, frames]) => [name, frames.at(-1)]));
         lens.animate([there, there], 600);
       } else if (gone < last.ms) lens.animate(last.frames, last.ms).currentTime = gone;
     })();
@@ -139,7 +135,7 @@ const here = links.findIndex(({ page }) => page === current);
 </nav>
 
 <script>
-  import { heldAt, leaning, lensAt, onTab, pose, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
+  import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
 
   const bar = document.querySelector<HTMLElement>('[data-student-tabs]');
   const nav = bar?.closest('nav');
@@ -149,6 +145,13 @@ const here = links.findIndex(({ page }) => page === current);
     /** The open page's tab; -1 on a page that is not in the row. */
     const home = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    /** A finger's screen: the lens is only moved and scaled, never given another size. */
+    const touch = matchMedia('(hover: none)').matches;
+    const draw = touch ? glide : pose;
+    /** Its style where it comes to rest. */
+    const rest = ([left, right]: Spot) => Object.assign(lens.style, touch ? { transform: `translateX(${left * 100}%)` } : pose(still([left, right]), tabs.length));
+    /** The bar floats at the foot of a phone's screen (the same query as in the style). */
+    const low = matchMedia('(width >= 244px) and (width < 48rem) and (height >= 26rem)');
 
     /* ---- Where the lens is and where it is going -------------------------- */
     let from: Lens = still(onTab(Math.max(home, 0)));
@@ -160,7 +163,11 @@ const here = links.findIndex(({ page }) => page === current);
     const now = (): Lens => lensAt(from, to, (performance.now() - since) / 1000);
 
     /** The tab whose word is bright, and whether there is a lens to see at all. */
+    let lit: number | undefined;
     const light = (tab: number) => {
+      if (tab === lit) return;
+      lit = tab;
+      bar.toggleAttribute('data-led', true);
       tabs.forEach((el, i) => el.toggleAttribute('data-lit', i === tab));
       lens.classList.toggle('is-away', tab < 0);
     };
@@ -172,9 +179,9 @@ const here = links.findIndex(({ page }) => page === current);
       light(tab);
       to = spot;
       since = performance.now();
-      last = { ...trip(from, to, tabs.length), at: Date.now() };
+      last = { ...trip(from, to, tabs.length, draw), at: Date.now() };
       playing?.cancel();
-      Object.assign(lens.style, pose(still(to), tabs.length));
+      rest(to);
       playing = calm.matches || last.ms < 20 ? undefined : lens.animate(last.frames, last.ms);
     };
     const goHome = () => send(home);
@@ -190,11 +197,11 @@ const here = links.findIndex(({ page }) => page === current);
     /** Carries on from where the page before had the lens. */
     const arrive = () => {
       try {
-        const word = JSON.parse(sessionStorage.getItem('sa-lens-trip') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot } | null;
+        const word = JSON.parse(sessionStorage.getItem('sa-lens-trip') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot; frames: Frames; ms: number } | null;
         if (word?.tabs !== tabs.length) return;
         [from, to] = [word.from, word.to];
         since = performance.now() - (Date.now() - word.at);
-        last = undefined;
+        last = { frames: word.frames, ms: word.ms, at: word.at };
       } catch {
         // Nothing to carry on with.
       }
@@ -203,8 +210,16 @@ const here = links.findIndex(({ page }) => page === current);
     // The few lines under the bar have started it already, if there is a trip to finish.
     const waiting = lens.getAnimations().filter((animation) => !(animation instanceof CSSTransition));
     if (waiting.length > 0) arrive();
-    goHome();
-    waiting.forEach((animation) => animation.cancel());
+    if (waiting.length > 0 && to[0] === home) {
+      // It is on its way here: leave it be, a new start could be seen.
+      light(home);
+      rest(to);
+      playing = waiting[0];
+    } else {
+      last = undefined;
+      goHome();
+      waiting.forEach((animation) => animation.cancel());
+    }
     leaveWord(home);
 
     /* ---- On the way to another page --------------------------------------- */
@@ -264,9 +279,11 @@ const here = links.findIndex(({ page }) => page === current);
       clearTimeout(giveUp);
       leaving = false;
       hovered = -1; // the mouse has moved on since
-      stale = true;
+      stale = !touch;
+      if (stale) addEventListener('pointermove', awake, { once: true });
       letGo();
       if (!calm.matches && home >= 0) arrive();
+      last = undefined;
       goHome();
       leaveWord(home);
     });
@@ -290,17 +307,18 @@ const here = links.findIndex(({ page }) => page === current);
       hovered = tab;
       settle();
     };
-    bar.addEventListener('pointerover', hover);
-    addEventListener('pointermove', (event) => {
-      if (!stale) return;
+    const awake = (event: PointerEvent) => {
       stale = false;
       hover(event);
-    });
-    bar.addEventListener('pointerleave', () => {
-      if (hovered < 0) return;
-      hovered = -1;
-      settle();
-    });
+    };
+    if (!touch) {
+      bar.addEventListener('pointerover', hover);
+      bar.addEventListener('pointerleave', () => {
+        if (hovered < 0) return;
+        hovered = -1;
+        settle();
+      });
+    }
 
     /* ---- Keyboard: arrows as well as Tab, and the lens goes along ---------- */
     bar.addEventListener('keydown', (event) => {
@@ -313,12 +331,16 @@ const here = links.findIndex(({ page }) => page === current);
     });
     bar.addEventListener('focusin', (event) => {
       // While the bar follows the page it is in view already; Base.astro would scroll the page for it.
-      if (/sticky|fixed/.test(getComputedStyle(nav).position)) event.stopPropagation();
+      if (low.matches || getComputedStyle(nav).position === 'sticky') event.stopPropagation();
       // Not for a tap, which gives focus too, between the press and the click.
-      if ((event.target as Element).matches(':focus-visible')) settle();
+      const keys = (event.target as Element).matches(':focus-visible');
+      nav.toggleAttribute('data-keys', keys);
+      if (keys) settle();
     });
     bar.addEventListener('focusout', (event) => {
-      if (!bar.contains(event.relatedTarget as Node | null)) settle();
+      if (bar.contains(event.relatedTarget as Node | null)) return;
+      nav.removeAttribute('data-keys');
+      settle();
     });
 
     /* ---- On a phone the bar steps aside (students.css 9) ------------------- */
@@ -359,30 +381,62 @@ const here = links.findIndex(({ page }) => page === current);
         if (videos.some(plays) || line!.bottom < here!.top || line!.top > here!.bottom) return;
         askedAt = scrollY;
         makeRoom();
-      });
-      addEventListener(
-        'scroll',
-        () => {
-          if (askedAt === undefined || Math.abs(scrollY - askedAt) < 16) return;
+        const scrolled = () => {
+          if (askedAt !== undefined && Math.abs(scrollY - askedAt) < 16) return;
+          removeEventListener('scroll', scrolled);
           askedAt = undefined;
           makeRoom();
-        },
-        { passive: true },
-      );
+        };
+        addEventListener('scroll', scrolled, { passive: true });
+      });
     }
-    // For the keyboard the style sees to it: while a field has the focus. But
-    // Android can put the keyboard away and leave the focus where it is.
+    // For the keyboard, while a field has the focus. But Android can put the
+    // keyboard away and leave the focus where it is: then the window grows by
+    // more than a browser's own bars come to.
     const view = window.visualViewport;
     let least = Infinity;
-    addEventListener('focusin', () => {
-      least = Infinity;
-      nav.removeAttribute('data-typed');
-    });
-    view?.addEventListener('resize', () => {
-      const height = view.height * view.scale;
+    const resized = () => {
+      const height = view!.height * view!.scale;
       least = Math.min(least, height);
-      nav.toggleAttribute('data-typed', height > least + 120); // more than a browser's own bars come to
-    });
+      nav.toggleAttribute('data-typing', height <= least + 120);
+    };
+    const typing = (on: boolean) => {
+      least = Infinity;
+      nav.toggleAttribute('data-typing', on);
+      view?.[on ? 'addEventListener' : 'removeEventListener']('resize', resized);
+    };
+    const isField = (target: EventTarget | null) => target instanceof Element && target.matches('textarea, input');
+    addEventListener('focusin', ({ target }) => isField(target) && typing(true));
+    addEventListener('focusout', ({ target, relatedTarget }) => isField(target) && !isField(relatedTarget) && typing(false));
+    if (isField(document.activeElement)) typing(true);
+
+    /* ---- On a phone it turns dark over the site's black footer -------------- */
+    // Told by the browser when the footer has come up behind the whole bar: its
+    // place at the foot of the screen, its height, and a little more.
+    const footer = document.querySelector('body > footer');
+    const CLEAR = 12 + 48 + 12;
+    /** How far the light glass is still there when it begins to go, or has come back already when it begins to come: from there on every word can be read. */
+    const SHOWN = { bar: { go: 0.5, come: 0.8 }, lens: { go: 0.15, come: 0.4 } };
+    let dark: boolean | undefined;
+    if (footer) {
+      new IntersectionObserver(
+        (entries) => {
+          const now = entries.at(-1)!.isIntersecting;
+          if (now === dark) return;
+          const first = dark === undefined;
+          dark = now;
+          nav.toggleAttribute('data-dark', dark);
+          if (first || calm.matches || !low.matches) return;
+          for (const [name, { go, come }] of Object.entries(SHOWN)) {
+            const part = name === 'bar' ? bar : lens;
+            const light = dark ? [go, 0] : [come, 1];
+            part.querySelector(`.is-light[data-glass]`)?.animate({ opacity: light }, 180);
+            part.querySelector(`.is-clear[data-glass]`)?.animate({ opacity: light.map((x) => 1 - x) }, 180);
+          }
+        },
+        { rootMargin: `0px 0px -${CLEAR}px` },
+      ).observe(footer);
+    }
 
     /* ---- Finger (or mouse button): press, slide along, let go on a tab ----- */
     /** Further than this and it is a slide, not a tap. */
@@ -393,7 +447,9 @@ const here = links.findIndex(({ page }) => page === current);
     const LONG_PRESS = 400;
     /** A page zoomed in very far: the tabs are in rows, with no lens to slide (see the style). */
     const stacked = matchMedia('(width < 244px)');
-    let held: { id: number; start: number; at: number; x: number; far: number; box: DOMRect; sliding: boolean; frame: number } | undefined;
+    let held:
+      | { id: number; start: number; at: number; x: number; far: number; box: DOMRect; sliding: boolean; frame: number; since: number; gap: number; off: AbortController }
+      | undefined;
     /** Until then, or the next press, a click by the browser itself is an echo of one that has been dealt with. */
     let echo = 0;
 
@@ -403,12 +459,34 @@ const here = links.findIndex(({ page }) => page === current);
       return ((x - left - edge) / (width - 2 * edge)) * tabs.length;
     };
     const letGo = () => {
-      if (held) cancelAnimationFrame(held.frame);
+      if (!held) return;
+      cancelAnimationFrame(held.frame);
+      held.off.abort();
       held = undefined;
       bar.removeAttribute('data-press');
       bar.removeAttribute('data-slide');
     };
-    /** One frame of following the finger. */
+    /** On a touch screen it is under the finger at once: moved once for each move the browser reports, and by itself only while it closes the gap from where it was picked up. */
+    const carry = () => {
+      if (!held) return;
+      cancelAnimationFrame(held.frame);
+      const finger = place(held.x);
+      const gone = (performance.now() - held.since) / 1000;
+      const tab = tabUnder(finger, tabs.length);
+      light(tab);
+      const spot = calm.matches ? onTab(tab) : carriedAt(finger, held.gap, gone, tabs.length);
+      // It keeps the finger's speed, so that let go it swings on into its place.
+      const before = from;
+      const time = performance.now();
+      const pace = calm.matches || held.since === since ? 0 : (spot[0] - before.left.x) / Math.max((time - since) / 1000, 0.008);
+      const v = Math.min(Math.max(pace, -12), 12);
+      from = { left: { x: spot[0], v }, right: { x: spot[1], v } };
+      to = spot;
+      since = time;
+      lens.style.transform = draw(still(spot), tabs.length).transform;
+      if (gapAfter(held.gap, gone) !== 0) held.frame = requestAnimationFrame(carry);
+    };
+    /** With a mouse: one frame of following it. */
     const follow = () => {
       if (!held) return;
       const time = performance.now();
@@ -431,14 +509,19 @@ const here = links.findIndex(({ page }) => page === current);
       if (event.button || !event.isPrimary || leaving) return;
       const tab = tabs.findIndex((el) => el.contains(event.target as Node));
       if (tab < 0) return;
+      const box = bar.getBoundingClientRect(); // before anything is changed
       letGo();
-      held = { id: event.pointerId, start: event.clientX, at: event.timeStamp, x: event.clientX, far: 0, box: bar.getBoundingClientRect(), sliding: false, frame: 0 };
+      held = { id: event.pointerId, start: event.clientX, at: event.timeStamp, x: event.clientX, far: 0, box, sliding: false, frame: 0, since: 0, gap: 0, off: new AbortController() };
+      // On the window, so that a mouse may leave the bar while it holds the lens; and only while it does.
+      const { signal } = held.off;
+      addEventListener('pointermove', moved, { signal });
+      addEventListener('pointerup', released, { signal });
+      addEventListener('pointercancel', cancelled, { signal });
       bar.toggleAttribute('data-press', true);
       // It sets off as the finger lands; the page it opens is a moment behind.
       if (!event.ctrlKey && !event.metaKey && !event.shiftKey) send(tab);
     });
-    // On the window, so that a mouse may leave the bar while it holds the lens.
-    addEventListener('pointermove', (event) => {
+    const moved = (event: PointerEvent) => {
       if (held?.id !== event.pointerId) return;
       // The button was let go where the page could not see it.
       if (event.pointerType === 'mouse' && !event.buttons) {
@@ -448,26 +531,36 @@ const here = links.findIndex(({ page }) => page === current);
       }
       if (stacked.matches) return;
       held.far = Math.max(held.far, Math.abs(event.clientX - held.start));
-      if (!held.sliding) {
-        if (held.far < SLOP) return;
-        held.sliding = true;
-        bar.toggleAttribute('data-slide', true);
-        from = now();
-        since = performance.now();
+      held.x = event.clientX;
+      if (held.sliding) {
+        if (touch) carry();
+        return;
+      }
+      if (held.far < SLOP) return;
+      held.sliding = true;
+      bar.toggleAttribute('data-slide', true);
+      from = now();
+      since = performance.now();
+      if (touch) {
+        const [left, right] = heldAt(place(held.x), tabs.length);
+        held.gap = (from.left.x + from.right.x - left - right) / 2;
+        held.since = since;
+        carry();
+        playing?.cancel();
+      } else {
         playing?.cancel();
         held.frame = requestAnimationFrame(follow);
       }
-      held.x = event.clientX;
-    });
-    addEventListener('pointerup', (event) => {
+    };
+    const released = (event: PointerEvent) => {
       if (held?.id !== event.pointerId) return;
       const { sliding, box, at, far } = held;
       const tab = tabUnder(place(event.clientX), tabs.length);
       const stray = strayed(event.clientX, event.clientY, box);
-      const touch = event.pointerType !== 'mouse';
+      const byTouch = event.pointerType !== 'mouse';
       letGo();
-      if (touch || stray) hovered = -1;
-      if (!sliding && !(touch && event.timeStamp - at > LONG_PRESS)) {
+      if (byTouch || stray) hovered = -1;
+      if (!sliding && !(byTouch && event.timeStamp - at > LONG_PRESS)) {
         // A tap. The click that follows opens the page, unless the finger left the tab.
         setTimeout(settle, 120);
         return;
@@ -475,12 +568,12 @@ const here = links.findIndex(({ page }) => page === current);
       echo = performance.now() + 350;
       if (stray || (tab === home && far > MOVED)) goHome();
       else tabs[tab]!.click();
-    });
-    addEventListener('pointercancel', (event) => {
+    };
+    const cancelled = (event: PointerEvent) => {
       if (held?.id !== event.pointerId) return;
       letGo();
       settle();
-    });
+    };
     nav.addEventListener(
       'click',
       (event) => {
@@ -701,11 +794,13 @@ const here = links.findIndex(({ page }) => page === current);
     scroll-margin: calc(-1 * var(--sn-below, 0px)) 0 var(--sn-below, 0px);
   }
   .sn-word { opacity: var(--sn-quiet); transition: opacity var(--dur), scale 200ms var(--ease-out); }
-  /* The word the lens is on, or on its way to; without a script, the open page's. */
+  /* The word the lens is on, or on its way to; until a script leads it, the open
+     page's. (No :has() for what changes under a finger: every link and button on
+     the page would be looked at again for it.) */
   .sn-tab[data-lit],
-  .sn-glass:not(:has([data-lit])) .sn-tab[aria-current] { color: var(--sn-word-lit); }
+  .sn-glass:not([data-led]) .sn-tab[aria-current] { color: var(--sn-word-lit); }
   .sn-tab[data-lit] > .sn-word,
-  .sn-glass:not(:has([data-lit])) .sn-tab[aria-current] > .sn-word { opacity: 1; }
+  .sn-glass:not([data-led]) .sn-tab[aria-current] > .sn-word { opacity: 1; }
   /* The ring lies on the lens's own edge, which comes along with it. */
   .sn-tab:focus-visible { outline: none; }
   .sn-tab:focus-visible::after {
@@ -754,6 +849,11 @@ const here = links.findIndex(({ page }) => page === current);
   @media (width >= 48rem) {
     .sn-row { grid-template-columns: repeat(var(--sn-tabs), 8rem); }
   }
+  /* A finger's screen: no easing that swings past its end, which a phone does not
+     run by itself (Safari before 27.3). */
+  @media (hover: none) {
+    .sn-drop { transition: scale 200ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  }
 
   /* On a phone, at the foot of the screen (its place is in students.css 9): as
      wide as the page's cards, with three tabs too, or the ends of the lines
@@ -766,6 +866,7 @@ const here = links.findIndex(({ page }) => page === current);
       justify-content: center;
       margin: 0;
     }
+    .sn[data-dark] { --sn-tone: 0; }
     .sn::before { content: none; }
     .sn-tone.is-clear { background-color: rgb(34 34 34 / 0.66); }
     .sn-glass { flex: 0 1 calc(var(--sn-tabs) * 8rem + 2 * var(--sn-edge)); }

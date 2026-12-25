@@ -1,12 +1,12 @@
 // How the glass lens behind the student area's tabs moves (src/lib/tabLens.ts).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { heldAt, leaning, lensAt, onTab, pose, springAt, still, strayed, tabUnder, trip, type Pose } from '../src/lib/tabLens';
+import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, springAt, still, strayed, tabUnder, trip, type Pose } from '../src/lib/tabLens';
 
 const near = (actual: number, expected: number, by = 0.01) => assert.ok(Math.abs(actual - expected) <= by, `${actual} is not within ${by} of ${expected}`);
 /** What is seen of a pose, in tabs. */
 const read = ({ width, height, transform }: Pose) => {
-  const [wide, high] = [width, height].map((size) => Number(/^calc\(([\d.]+) \* var\(--sn-(?:tab|lens)\)\)$/.exec(size)![1])) as [number, number];
+  const [wide, high] = [width, height].map((size) => Number(/^calc\(([\d.]+) \* var\(--sn-(?:tab|lens)\)\)$/.exec(size!)![1])) as [number, number];
   const [, across, down] = /^translate\((-?[\d.]+)%, (-?[\d.]+)%\)$/.exec(transform)!.map(Number);
   const left = (across! / 100) * wide;
   return { left, right: left + wide, wide, high, top: (down! / 100) * high };
@@ -14,7 +14,7 @@ const read = ({ width, height, transform }: Pose) => {
 /** The frames of a trip, one pose after another. */
 const poses = (...args: Parameters<typeof trip>): Pose[] => {
   const { width, height, transform } = trip(...args).frames;
-  return width.map((_, i) => ({ width: width[i]!, height: height[i]!, transform: transform[i]! }));
+  return transform.map((_, i) => ({ width: width![i], height: height![i], transform: transform[i]! }));
 };
 const resting = (tab: number): Pose => ({ width: 'calc(1 * var(--sn-tab))', height: 'calc(1 * var(--sn-lens))', transform: `translate(${tab * 100}%, 0%)` });
 
@@ -83,6 +83,41 @@ describe('a trip from tab to tab', () => {
   test('a lens already in its place has nowhere to go', () => {
     assert.deepEqual(poses(first, onTab(0), 5), [resting(0), resting(0)]);
     assert.ok(trip(first, onTab(0), 5).ms < 20);
+  });
+});
+
+describe('on a touch screen', () => {
+  /** What is seen of it, in tabs: where its middle is, how long and how high. */
+  const seen = ({ transform }: Pose) => {
+    const [, across, wide, high] = /^translateX\((-?[\d.]+)%\) scale\(([\d.]+), ([\d.]+)\)$/.exec(transform)!.map(Number) as [number, number, number, number];
+    return { middle: across / 100 + 0.5, wide, high };
+  };
+  test('nothing but its transform ever changes, and at rest it is exactly one tab', () => {
+    for (const [from, to] of [[0, 1], [0, 4], [4, 1]] as const) {
+      const { frames, ms } = trip(still(onTab(from)), onTab(to), 5, glide);
+      assert.deepEqual(Object.keys(frames), ['transform']);
+      assert.equal(frames.transform[0], `translateX(${from * 100}%) scale(1, 1)`);
+      assert.equal(frames.transform.at(-1), `translateX(${to * 100}%) scale(1, 1)`);
+      assert.equal(ms, trip(still(onTab(from)), onTab(to), 5).ms, 'it takes as long as on a computer');
+    }
+  });
+  test('it stretches a little on the way, never enough to spoil its round ends, and stays inside the bar', () => {
+    for (const [from, to] of [[0, 4], [4, 0], [1, 2]] as const) {
+      const all = trip(still(onTab(from)), onTab(to), 5, glide).frames.transform.map((transform) => seen({ transform }));
+      const widest = Math.max(...all.map(({ wide }) => wide));
+      assert.ok(widest > 1.05 && widest <= 1.15, String(widest));
+      for (const { middle, wide, high } of all) {
+        assert.ok(high <= 1 && high >= 0.9);
+        assert.ok(middle - wide / 2 >= -0.001 && middle + wide / 2 <= 5.001, `${middle}, ${wide}`);
+      }
+    }
+  });
+  test('picked up on its way it catches up with the finger in a moment, without a jump', () => {
+    assert.deepEqual(carriedAt(3.5, -1.5, 0, 5), [1.5, 2.5], 'where it was');
+    near(carriedAt(3.5, -1.5, 0.12, 5)[0], 3, 0.08);
+    assert.deepEqual(carriedAt(3.5, -1.5, 0.5, 5), [3, 4], 'then exactly under the finger');
+    assert.equal(gapAfter(-1.5, 0.5), 0);
+    assert.deepEqual(carriedAt(9, 0.4, 0, 5), [4, 5], 'and never outside the bar');
   });
 });
 
