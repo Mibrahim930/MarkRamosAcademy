@@ -152,10 +152,12 @@ default without his word.**
 | Shorter phone home page: a lineage teaser linking to /coaches/ | `/?lineage=teaser` | Him |
 
 **The belt screen choice is dropped** (the user, 2026-12-25: "get rid of the belt screen decision").
-The belt intro's first screen stays as it is; do not ask about options A, B or C again. Their code
-is still in the site, switched off (`/?introv=a|b|c`: `home/IntroOverlay.astro`,
-`home/IntroReplay.astro`, `index.astro` and a hook in `BeltIntro.astro`); he has not said whether to
-delete it.
+The belt intro's first screen stays as it is; do not ask about options A, B or C again. At his word
+("Delete options code") their code was removed the same day: `home/IntroOverlay.astro`,
+`home/IntroReplay.astro`, the `?introv=` switch in `index.astro` and the overlay hooks in
+`BeltIntro.astro` (nothing else in that file changed; the home page without `?introv=` is served
+the same apart from the removed script lines). This is on branch `claude/vibrant-galileo-32whf9`,
+**not yet on the preview or the live site**, where `?introv=a|b|c` still work until it is deployed.
 
 ## Waiting on him or on Mark
 
