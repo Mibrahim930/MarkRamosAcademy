@@ -5,12 +5,14 @@
 import Base from '../../../layouts/Base.astro';
 import PasswordField from '../../../components/students/PasswordField.astro';
 import { isHttps, isSameOrigin } from '../../../server/auth';
+import { clientIp } from '../../../server/ratelimit';
 import {
   BusyError,
   completeSetup,
   PASSWORD_MAX,
   PASSWORD_MIN,
   passwordProblem,
+  passwordWorkFor,
   startStudentSession,
   studentForSetupToken,
   studentsEnabled,
@@ -41,7 +43,8 @@ if (studentsEnabled()) {
           badPassword = true;
           Astro.response.status = 400;
         } else {
-          const signedIn = await completeSetup(token, password);
+          const ip = clientIp(Astro.request, () => Astro.clientAddress);
+          const signedIn = await passwordWorkFor([`ip:${ip}`], () => completeSetup(token, password));
           if (signedIn) {
             startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
             return Astro.redirect('/students/?welcome', 303);

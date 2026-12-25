@@ -7,6 +7,7 @@ import {
   hashPassword,
   isSetupToken,
   limitConcurrency,
+  limitPerSource,
   parseSession,
   parseStudentLines,
   passwordProblem,
@@ -98,10 +99,18 @@ describe('student sessions', () => {
 describe('how long a session lasts', () => {
   test('a session is renewed in the second half of its 30 days', () => {
     const now = Date.now();
-    assert.equal(sessionNeedsRenewal(now + 30 * DAY, now), false, 'a fresh one');
-    assert.equal(sessionNeedsRenewal(now + 15 * DAY, now), false, 'exactly half left');
-    assert.equal(sessionNeedsRenewal(now + 15 * DAY - 1, now), true);
-    assert.equal(sessionNeedsRenewal(now + 1000, now), true);
+    const signedIn = new Date(now - 20 * DAY);
+    assert.equal(sessionNeedsRenewal(now + 30 * DAY, signedIn, now), false, 'a fresh one');
+    assert.equal(sessionNeedsRenewal(now + 15 * DAY, signedIn, now), false, 'exactly half left');
+    assert.equal(sessionNeedsRenewal(now + 15 * DAY - 1, signedIn, now), true);
+    assert.equal(sessionNeedsRenewal(now + 1000, signedIn, now), true);
+  });
+
+  test('and no longer once the last sign-in is over 180 days ago, so every session ends', () => {
+    const now = Date.now();
+    assert.equal(sessionNeedsRenewal(now + DAY, new Date(now - 180 * DAY), now), true);
+    assert.equal(sessionNeedsRenewal(now + DAY, new Date(now - 180 * DAY - 1), now), false);
+    assert.equal(sessionNeedsRenewal(now + DAY, null, now), false);
   });
 });
 
@@ -174,6 +183,24 @@ describe('password checks at once', () => {
   });
 });
 
+describe('password checks from one connection', () => {
+  test('one source gets a few at once; others are not held up by it', async () => {
+    const run = limitPerSource(2);
+    let finish = () => {};
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    const work = () => gate;
+    const going = [run(['ip:1'], work), run(['ip:1'], work)];
+    await assert.rejects(run(['ip:1'], work), BusyError);
+    await assert.rejects(run(['ip:2', 'ip:1'], work), BusyError, 'room is needed with every source named');
+    going.push(run(['ip:2'], work), run(['ip:2'], work));
+    finish();
+    await Promise.all(going);
+    assert.equal(await run(['ip:1'], async () => 'free again'), 'free again');
+    await assert.rejects(run(['ip:1'], async () => Promise.reject(new Error('broken'))), /broken/);
+    await Promise.all([run(['ip:1'], async () => 1), run(['ip:1'], async () => 2)]);
+  });
+});
+
 describe('a pasted list of students', () => {
   const read = (text: string) => parseStudentLines(text);
 
@@ -229,6 +256,16 @@ describe('a pasted list of students', () => {
     assert.match(problems[4].problem, /Line 2 has the same/);
     assert.match(problems[5].problem, /80 characters/);
     assert.equal(problems[0].text, 'No email');
+  });
+
+  test('a line far too long is refused at once, without reading it', () => {
+    const started = performance.now();
+    const { ready, problems } = read(`Ana, ana@example.com\n${'x'.repeat(125_000)}\nBruno, bruno@example.com`);
+    assert.ok(performance.now() - started < 500, 'took seconds before there was a limit');
+    assert.deepEqual(ready.map((r) => r.line), [1, 3]);
+    assert.deepEqual(problems.map((p) => p.line), [2]);
+    assert.match(problems[0].problem, /too long/);
+    assert.equal(problems[0].text.length, 120);
   });
 
   test('the lines found ready read the same a second time', () => {

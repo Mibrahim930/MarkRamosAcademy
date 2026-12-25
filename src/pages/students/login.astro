@@ -12,10 +12,12 @@ import {
   studentLoginLimits,
   takeLoginAttempt,
 } from '../../server/auth';
+import { withTimeout } from '../../server/db';
 import { clientIp } from '../../server/ratelimit';
 import {
   BusyError,
   currentStudent,
+  passwordWorkFor,
   signIn,
   startStudentSession,
   studentReturnPath,
@@ -27,8 +29,10 @@ const enabled = studentsEnabled();
 // The page a signed-out student asked for (src/middleware.ts). The form posts
 // back to this same address, so it is still in the query then.
 const returnTo = studentReturnPath(Astro.url.searchParams.get('next'));
-if (enabled && Astro.request.method === 'GET' && (await currentStudent(Astro.cookies).catch(() => null))) {
-  return Astro.redirect(returnTo);
+if (enabled && Astro.request.method === 'GET') {
+  // A database that does not answer counts as not signed in: the form still shows.
+  const student = await withTimeout(currentStudent(Astro.cookies), 5000, 'the student session check').catch(() => null);
+  if (student) return Astro.redirect(returnTo);
 }
 
 let error: string | null = null;
@@ -50,7 +54,8 @@ if (Astro.request.method === 'POST') {
     email = typeof emailField === 'string' ? emailField.trim().slice(0, 200) : '';
     // Counted before the password is checked, so guesses sent at the same
     // moment cannot all slip in ahead of the count.
-    const limits = studentLoginLimits(email, clientIp(Astro.request, () => Astro.clientAddress));
+    const ip = clientIp(Astro.request, () => Astro.clientAddress);
+    const limits = studentLoginLimits(email, ip);
     const all = [limits.pair, limits.ip, limits.email];
     const wait = takeLoginAttempt(all);
     if (wait) {
@@ -60,7 +65,9 @@ if (Astro.request.method === 'POST') {
     } else {
       try {
         const signedIn =
-          email && typeof password === 'string' && password.length <= 500 ? await signIn(email, password) : null;
+          email && typeof password === 'string' && password.length <= 500
+            ? await passwordWorkFor([`ip:${ip}`], () => signIn(email, password))
+            : null;
         if (signedIn) {
           // The two shared counts lose only this attempt: they may hold other people's wrong guesses.
           clearLoginAttempts(limits.pair);

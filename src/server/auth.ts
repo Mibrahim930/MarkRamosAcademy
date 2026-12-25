@@ -121,7 +121,12 @@ export function studentLoginLimits(email: string, ip: string): { pair: LoginLimi
   };
 }
 
+let lastPrune = 0;
+
+/** Drops counts that no longer matter. It looks at every one, so at most once a minute and only when there are many. */
 function prune(now: number) {
+  if (attempts.size <= 5000 || now - lastPrune < 60_000) return;
+  lastPrune = now;
   for (const [key, entry] of attempts) if (now - entry.since >= WINDOW_MS) attempts.delete(key);
 }
 
@@ -144,7 +149,7 @@ export function takeLoginAttempt(limits: LoginLimit[], now = Date.now()): number
     }
   }
   if (wait) return wait;
-  if (attempts.size > 5000) prune(now);
+  prune(now);
   for (const { key } of limits) {
     const entry = attempts.get(key);
     if (!entry || now - entry.since >= WINDOW_MS) attempts.set(key, { count: 1, since: now });

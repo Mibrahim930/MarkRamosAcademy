@@ -58,7 +58,7 @@ const address = (changes: Record<string, string> = {}, anchor = '') => {
 /* ---- What just happened, carried over the redirect ----
    In a cookie the next page view uses up, not in the address: the message names
    the student, and names stay out of the address bar and the server's log. */
-type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number };
+type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number; linkCancelled?: boolean };
 const DONE_COOKIE = 'mra_students_done';
 const doneCookie = {
   path: '/admin/students',
@@ -153,8 +153,10 @@ if (Astro.request.method === 'POST') {
         editing = { id, name: text('name'), email: text('email') };
         const input = read({ name: text('name'), email: text('email') });
         if (input) {
-          const student = await updateStudent(id, input);
-          if (student) return redirectDone({ what: 'edited', id }, address({}, `#student-${id}`));
+          const saved = await updateStudent(id, input);
+          if (saved) {
+            return redirectDone({ what: 'edited', id, linkCancelled: saved.linkCancelled }, address({}, `#student-${id}`));
+          }
           errors = [missing];
           editing = null;
         }
@@ -218,7 +220,9 @@ const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | n
   if (!done || done.id !== s.id) return null;
   const messages: Record<string, string> = {
     added: `${s.name} was added. Send them a set-up link so they can choose a password.`,
-    edited: `Saved. ${s.name} signs in with ${s.email}.`,
+    edited: `Saved. ${s.name} signs in with ${s.email}.${
+      done.linkCancelled ? ` The link made before no longer works. Send ${s.name} a new link.` : ''
+    }`,
     paused: `${s.name} was paused and signed out. They cannot sign in until you resume them.`,
     resumed: s.hasPassword
       ? `${s.name} was resumed and can sign in again with the password they had.`
@@ -486,6 +490,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               </ul>
             </>
           )}
+          <noscript>
+            <p class="mt-3 font-semibold">Set-up links need JavaScript, which is off in this browser. Turn it on to send one.</p>
+          </noscript>
           <p class="mt-3 text-muted" data-nobody hidden={shown > 0 || students.length === 0}>
             No student matches. <a class="link" href={HERE}>Show everyone</a>
           </p>
@@ -545,8 +552,8 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                           aria-describedby={`${editError && wrongField === 'email' ? `message-${s.id} ` : ''}edit-email-help`}
                         />
                         <p id="edit-email-help" class="mt-1 text-sm text-muted">
-                          This is what they sign in with. If you change it, tell them: the old one stops working. Their
-                          password stays the same.
+                          This is what they sign in with. If you change it, tell them: the old one stops working, and so
+                          does a set-up link they have not used. Their password stays the same.
                         </p>
                       </div>
                       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">

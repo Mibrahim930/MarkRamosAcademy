@@ -77,6 +77,8 @@ export const StudentInput = z.object({
    Adding several students: one per line, as staff paste them.
 ---------------------------------------------------------------- */
 export const MAX_STUDENT_LINES = 300;
+/** Far longer than any name and email. Reading a line takes time that grows with the square of its length. */
+const MAX_LINE_LENGTH = 500;
 
 export interface StudentLine {
   /** The line's number in the text box, counting from 1 and counting empty lines. */
@@ -111,8 +113,10 @@ export function parseStudentLines(text: string): { lines: number; ready: Student
     lines += 1;
     const line = index + 1;
     const refuse = (problem: string) => problems.push({ line, text: shown.slice(0, 120), problem });
+    const typedLine = raw.trim();
+    if (typedLine.length > MAX_LINE_LENGTH) return refuse('This line is too long. Put one student on each line.');
 
-    const source = raw.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '');
+    const source = typedLine.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '');
     const found = [...source.matchAll(/[^\s,;<>"()]*@[^\s,;<>"()]*/g)];
     if (found.length === 0) return refuse('There is no email address on this line.');
     if (found.length > 1) return refuse('There is more than one email address on this line.');
@@ -177,6 +181,37 @@ export function limitConcurrency(running: number, waiting: number) {
     }
   };
 }
+
+/**
+ * Lets each source have at most `max` pieces of work going at once and refuses
+ * the rest with a BusyError. Give every source a piece of work counts for: it
+ * needs room with all of them.
+ */
+export function limitPerSource(max: number) {
+  const going = new Map<string, number>();
+  return async function run<T>(sources: string[], work: () => Promise<T>): Promise<T> {
+    if (sources.some((source) => (going.get(source) ?? 0) >= max)) throw new BusyError('Too many password checks from one source');
+    for (const source of sources) going.set(source, (going.get(source) ?? 0) + 1);
+    try {
+      return await work();
+    } finally {
+      for (const source of sources) {
+        const left = (going.get(source) ?? 1) - 1;
+        if (left > 0) going.set(source, left);
+        else going.delete(source);
+      }
+    }
+  };
+}
+
+/**
+ * Wrap everything that checks or sets a password for a request in this, naming
+ * the connection ("ip:...") and the student when one is signed in. The line for
+ * password checks below is shared by everybody; without this, one connection
+ * signing in over and over (rightly, so no limit on wrong guesses stops it)
+ * would keep it full and everyone else out.
+ */
+export const passwordWorkFor = limitPerSource(4);
 
 // Each check takes 32 MB and most of a tenth of a second on one of Node's four
 // worker threads, which files and the rest of the site need too. Two at a time
@@ -247,8 +282,17 @@ export function sessionMatches(session: { id: string; expires: number; signature
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** True once less than half of a session's life is left: time to issue a fresh one. */
-export const sessionNeedsRenewal = (expires: number, now = Date.now()): boolean => expires - now < SESSION_MS / 2;
+/** A session is kept going for this long after the student last typed their password, and then runs out. */
+const RENEW_FOR_MS = 180 * 24 * 60 * 60 * 1000;
+
+/**
+ * True when it is time to issue a fresh cookie: less than half of the session's
+ * life is left, and the student signed in with their password within the last
+ * 180 days. Without that end, a copied cookie would work for ever, because
+ * signing out only deletes the one in the student's own browser.
+ */
+export const sessionNeedsRenewal = (expires: number, lastSignIn: Date | null, now = Date.now()): boolean =>
+  expires - now < SESSION_MS / 2 && lastSignIn !== null && now - lastSignIn.getTime() <= RENEW_FOR_MS;
 
 /**
  * Where to go after signing in: the page the student asked for, if it is a page
@@ -397,7 +441,7 @@ export class DuplicateStudentError extends Error {
 }
 
 /** Runs an insert or update of one student, turning a taken email into a DuplicateStudentError. */
-async function savingEmail(email: string, save: () => Promise<Row[]>): Promise<Row | undefined> {
+async function savingEmail<T extends Row>(email: string, save: () => Promise<T[]>): Promise<T | undefined> {
   try {
     return (await save())[0];
   } catch (err) {
@@ -431,15 +475,32 @@ export async function createStudents(list: { name: string; email: string }[]): P
   return added.length;
 }
 
-/** Corrects a student's name or email. The email is what they sign in with; their password and sessions stay. */
-export async function updateStudent(id: string, input: { name: string; email: string }): Promise<Student | null> {
+/**
+ * Corrects a student's name or email. The email is what they sign in with;
+ * their password and sessions stay. A new email cancels a set-up link that has
+ * not been used: the usual reason for the correction is that the link went to
+ * the wrong person. `linkCancelled` says whether there was one.
+ */
+export async function updateStudent(
+  id: string,
+  input: { name: string; email: string },
+): Promise<{ student: Student; linkCancelled: boolean } | null> {
   await ensureSchema();
   const row = await savingEmail(
     input.email,
-    () => sql()<Row[]>`
-      update students set name = ${input.name}, email = ${input.email} where id = ${id} returning ${sql()(COLUMNS)}`,
+    () => sql()<(Row & { link_cancelled: boolean })[]>`
+      update students
+      set name = ${input.name}, email = ${input.email},
+          setup_token_hash = case when same_email then setup_token_hash end,
+          setup_expires_at = case when same_email then setup_expires_at end
+      from (
+        select id as old_id, lower(email) = lower(${input.email}) as same_email, coalesce(setup_expires_at > now(), false) as had_link
+        from students where id = ${id} for update
+      ) as old
+      where id = old_id
+      returning ${sql()(COLUMNS)}, had_link and not same_email as link_cancelled`,
   );
-  return row ? toStudent(row) : null;
+  return row ? { student: toStudent(row), linkCancelled: row.link_cancelled } : null;
 }
 
 export type SetupLink =
@@ -521,10 +582,12 @@ export async function changePassword(id: string, current: string, next: string):
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${id} and active`;
   if (!(await verifyPassword(current, row?.password_hash ?? null)) || !row) return null;
   const hash = await hashPassword(next);
+  // The checks above take a moment. If the student was paused meanwhile, or the
+  // password was replaced through a set-up link, that later change stands.
   const [updated] = await sql()<Row[]>`
     update students
     set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
-    where id = ${id}
+    where id = ${id} and active and password_hash = ${row.password_hash}
     returning ${sql()(COLUMNS)}`;
   return updated ? { student: toStudent(updated), sessionKey: updated.session_key } : null;
 }
@@ -575,7 +638,7 @@ export async function currentStudent(cookies: AstroCookies, visit?: { secure: bo
   if (!row || !sessionMatches(session, row.session_key)) return null;
   if (!visit) return toStudent(row);
   const student = toStudent(await recordVisit(row));
-  if (sessionNeedsRenewal(session.expires)) {
+  if (sessionNeedsRenewal(session.expires, row.last_login_at)) {
     startStudentSession(cookies, { student, sessionKey: row.session_key }, visit.secure);
   }
   return student;

@@ -12,12 +12,14 @@ import {
   MAX_ATTEMPTS,
   takeLoginAttempt,
 } from '../../server/auth';
+import { clientIp } from '../../server/ratelimit';
 import {
   BusyError,
   changePassword,
   PASSWORD_MAX,
   PASSWORD_MIN,
   passwordProblem,
+  passwordWorkFor,
   startStudentSession,
 } from '../../server/students';
 import { site } from '../../data/site';
@@ -54,7 +56,11 @@ if (Astro.request.method === 'POST') {
       error = `Too many attempts. Try again in ${wait} minute${wait === 1 ? '' : 's'}.`;
     } else {
       try {
-        const signedIn = current.length <= 500 ? await changePassword(student.id, current, password) : null;
+        const sources = [`ip:${clientIp(Astro.request, () => Astro.clientAddress)}`, `student:${student.id}`];
+        const signedIn =
+          current.length <= 500
+            ? await passwordWorkFor(sources, () => changePassword(student.id, current, password))
+            : null;
         if (signedIn) {
           clearLoginAttempts(limit);
           startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
