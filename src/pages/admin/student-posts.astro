@@ -1065,9 +1065,17 @@ const kindHelp: Record<PostKind, string> = {
       else clearVideo();
     });
     takeOff?.addEventListener('click', () => {
+      // One that has arrived is not deleted. It goes to the top of the form, which is off a phone's screen from here.
+      const kept = upload ? upload.step === 'finish' || upload.step === 'done' : idInput.value !== '';
       clearVideo();
+      const said = kept ? 'The video was taken off. It is kept at the top of the form for a day.' : 'The video was taken off.';
+      if (fileInfo) fileInfo.hidden = true;
+      if (bar) bar.hidden = true;
+      takeOff.hidden = true;
+      if (box) box.hidden = false;
+      showUpload(said);
+      say(said);
       fileInput?.focus();
-      say('The video was taken off.');
     });
     if (takeOff && idInput.value) takeOff.hidden = false;
 
