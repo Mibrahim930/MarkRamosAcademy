@@ -421,8 +421,8 @@ const here = links.findIndex(({ page }) => page === current);
     /* A word changes from white to black when the glass behind it is the
        middle grey on which either can be read. The lens, being brighter, gets
        there before the rest of the bar. */
-    --sn-word: hsl(0 0% calc((0.6 - var(--sn-tone)) * 100000%));
-    --sn-word-lit: hsl(0 0% calc((0.2 - var(--sn-tone)) * 100000%));
+    --sn-word: hsl(0 0% clamp(0%, (0.6 - var(--sn-tone)) * 100000%, 100%));
+    --sn-word-lit: hsl(0 0% clamp(0%, (0.2 - var(--sn-tone)) * 100000%, 100%));
     /* The other words are a little quieter, but not while it turns. */
     --sn-quiet: calc(0.84 + 0.16 * min(1, 12 * var(--sn-tone) * (1 - var(--sn-tone))));
     z-index: calc(var(--z-header) - 1);
@@ -565,6 +565,7 @@ const here = links.findIndex(({ page }) => page === current);
     height: 2.5px;
     border-radius: 9px;
     background: var(--brand);
+    will-change: transform; /* a layer of its own: else it is a pixel thicker in one frame than in the next */
   }
 
   .sn-row {
