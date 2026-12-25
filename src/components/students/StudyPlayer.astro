@@ -178,8 +178,10 @@ const { video, label, class: className } = Astro.props;
     });
 
     // iPhones alone have Apple's own full-screen player and not the web's.
-    const iphone =
-      !document.fullscreenEnabled && !('webkitFullscreenEnabled' in document) && 'webkitEnterFullscreen' in video;
+    // (iPads before 16.4 have the web's under its older name.)
+    const webFullScreen =
+      document.fullscreenEnabled || (document as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled;
+    const iphone = !webFullScreen && 'webkitEnterFullscreen' in video;
     root.querySelector<HTMLElement>('[data-study-iphone]')!.hidden = !iphone;
 
     controls.hidden = false;
@@ -219,6 +221,7 @@ const { video, label, class: className } = Astro.props;
     letter-spacing: 0.04em;
   }
   .sp-row .btn[aria-pressed='true'] {
+    border-color: var(--ink);
     background: var(--ink);
     color: var(--bg);
   }

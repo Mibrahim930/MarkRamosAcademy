@@ -30,6 +30,7 @@ const { postId, saved } = Astro.props;
       if (busy) return; // a second tap while the first is on its way
       busy = true;
       const save = button.value === '1';
+      let problem = true;
       let message = save ? 'Kept on your Saved page.' : 'Taken off your Saved page.';
       try {
         const response = await fetch(form.action, {
@@ -43,6 +44,7 @@ const { postId, saved } = Astro.props;
           const answer = await response.json().catch(() => null);
           message = answer?.error ?? 'This could not be changed. Try again in a minute.';
         } else {
+          problem = false;
           button.value = save ? '0' : '1';
           button.setAttribute('aria-pressed', String(save));
           label.textContent = save ? 'Saved' : 'Save';
@@ -50,6 +52,7 @@ const { postId, saved } = Astro.props;
       } catch {
         message = 'This could not be changed. Check your connection and try again.';
       }
+      status.toggleAttribute('data-problem', problem);
       status.textContent = message;
       busy = false;
     });
@@ -57,11 +60,10 @@ const { postId, saved } = Astro.props;
 </script>
 
 <style>
+  /* The page lays out the button and the line about it itself, so that a
+     problem gets a line of its own and the button never moves. */
   .sb-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
+    display: contents;
   }
   .sb-button svg {
     width: 1.125em;
@@ -72,6 +74,7 @@ const { postId, saved } = Astro.props;
   }
   /* Saved: a filled mark in a filled button, and the word changes. */
   .sb-button[aria-pressed='true'] {
+    border-color: var(--ink);
     background: var(--ink);
     color: var(--bg);
   }
@@ -79,11 +82,15 @@ const { postId, saved } = Astro.props;
     fill: currentColor;
   }
   .sb-status {
-    font-size: 0.875rem;
-    color: var(--muted);
+    flex-basis: 100%;
+    font-weight: 600;
   }
-  /* Empty, it takes no room, but stays on the page for screen readers. */
-  .sb-status:empty {
+  /* What the button already shows is only said to screen readers. */
+  .sb-status:not([data-problem]) {
     position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 </style>
