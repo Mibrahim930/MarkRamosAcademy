@@ -70,8 +70,8 @@ const toPost = (row: Row): FeedPost => ({
     : null,
 });
 
-/** visibleToStudents (src/lib/studentText.ts) in SQL: keep the two the same. */
-const visibleSql = (reader: Reader) => sql()`(p.kind = 'announcement' or p.post_date <= ${reader.today}::date)`;
+/** visibleToStudents (src/lib/studentText.ts) in SQL. test/studentFeed.test.ts holds the two together. */
+export const visibleSql = (reader: Reader) => sql()`(p.kind = 'announcement' or p.post_date <= ${reader.today}::date)`;
 
 /**
  * New since the last visit: posted after it (by when it was posted, because

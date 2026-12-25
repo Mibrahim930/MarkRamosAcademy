@@ -72,6 +72,19 @@ describe('nextClasses', () => {
     ]);
   });
 
+  test('a long closure is followed to its real last day, and the class after it is found', () => {
+    const start = Date.UTC(2026, 11, 26);
+    const closed = Array.from({ length: 62 }, (_, i) => ({
+      date: new Date(start + i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      reason: 'Repairs',
+    }));
+    // December 26 is a Saturday, with no class here, so the line starts on Sunday.
+    assert.deepEqual(words(nextClasses(classes, closed, new Date('2026-12-26T09:00:00-05:00'), 1)), [
+      '2026-12-27 to 2027-02-25 closed: Repairs',
+      '2027-02-28 11:00 Open Mat',
+    ]);
+  });
+
   test('the day is the one in New Jersey, not the server\'s UTC day', () => {
     // 7:15pm on Monday in Lodi is already Tuesday in UTC.
     const evening = new Date('2026-12-22T00:15:00Z');

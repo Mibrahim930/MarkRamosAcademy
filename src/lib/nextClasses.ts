@@ -7,8 +7,8 @@ import type { ClassSlot } from '../data/schedule';
 import type { ClosedDay } from '../server/closures';
 import { academyParts, academyToUtc, addDays, weekdayOf } from '../server/time';
 
-/** Staff can close a month at a time, so look a little further than that. */
-const LOOK_AHEAD_DAYS = 40;
+/** How far to look past today, or past the last closed day if that is later: enough for a class held once a week. */
+const LOOK_AHEAD_DAYS = 28;
 
 export type NextClass =
   | {
@@ -43,21 +43,22 @@ export function nextClasses(
   const today = academyParts(now).date;
   const closedOn = new Map([...closed].map((c) => [c.date, c]));
   const list: NextClass[] = [];
+  if (classes.length === 0) return list;
   let found = 0;
 
-  for (let offset = 0; offset <= LOOK_AHEAD_DAYS && found < count; offset++) {
-    const date = addDays(today, offset);
+  // From the last closed day, so that a long closure is followed to its end.
+  const horizon = addDays([today, ...closedOn.keys()].reduce((a, b) => (a > b ? a : b)), LOOK_AHEAD_DAYS);
+  for (let date = today; date <= horizon && found < count; date = addDays(date, 1)) {
     const weekday = weekdayOf(date);
     const ahead = classes
       .filter((c) => c.day === weekday && academyToUtc(date, c.end) > now)
       .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
-    if (ahead.length === 0) continue;
-
     const closure = closedOn.get(date);
     if (closure) {
       const last = list.at(-1);
+      // A day without classes inside a closure is part of it; on its own it is not worth a line.
       if (last?.type === 'closed' && last.reason === closure.reason) last.until = date;
-      else list.push({ type: 'closed', date, until: date, reason: closure.reason });
+      else if (ahead.length > 0) list.push({ type: 'closed', date, until: date, reason: closure.reason });
       continue;
     }
     for (const c of ahead.slice(0, count - found)) {

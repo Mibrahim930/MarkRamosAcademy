@@ -24,6 +24,7 @@ const { post, today, headingLevel: Heading = 'h3', brief = false } = Astro.props
   <div class="min-w-0 flex-1 wrap-anywhere sm:p-(--card-p)">
     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
       {shortDate(post.date, today)}
+      {post.video && <span class="sr-only">Video</span>}
       {post.isNew && <span class={newMark}>New</span>}
     </p>
     <Heading class="mt-1 text-h3 max-sm:text-xl max-sm:leading-tight">

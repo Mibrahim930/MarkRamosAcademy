@@ -81,15 +81,18 @@ try {
   Astro.response.status = 503;
 }
 const nothingHere = !failed && posts.length === 0;
+// A search that found nothing has no pages, whatever the address says.
+const noneFound = nothingHere && search !== '' && found === 0;
+const shownPage = noneFound ? 1 : page;
 ---
 
 <Base
-  title={`${section.title}${page > 1 ? `, page ${page}` : ''} | Students | ${site.name}`}
+  title={`${section.title}${shownPage > 1 ? `, page ${shownPage}` : ''} | Students | ${site.name}`}
   noindex
   hideMobileBar
   hideChat
 >
-  <StudentBar title={section.title} student={student} current={name} note={page > 1 ? `Page ${page}` : undefined} />
+  <StudentBar title={section.title} student={student} current={name} note={shownPage > 1 ? `Page ${shownPage}` : undefined} />
   <section class="section section-snug">
     <div class="wrap wrap-anywhere">
       {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
@@ -115,7 +118,7 @@ const nothingHere = !failed && posts.length === 0;
           </p>
         )
       }
-      {nothingHere && page > 1 && <p class="text-lead text-muted">There is nothing further back.</p>}
+      {nothingHere && shownPage > 1 && <p class="text-lead text-muted">There is nothing further back.</p>}
       {nothingHere && page === 1 && !search && <p class="text-lead text-muted">{section.empty}</p>}
       {
         posts.length > 0 && (
@@ -129,11 +132,12 @@ const nothingHere = !failed && posts.length === 0;
         )
       }
       {
-        (page > 1 || more) && (
+        (shownPage > 1 || more) && (
           <nav class="mt-(--space-head) btn-row" aria-label="Pages">
-            {page > 1 && (
-              <a class="btn btn-outline" href={pageHref(page - 1)}>
-                Newer
+            {shownPage > 1 && (
+              /* Past the end, one step back may be just as empty. */
+              <a class="btn btn-outline" href={pageHref(nothingHere ? 1 : page - 1)}>
+                {nothingHere ? 'Back to the first page' : 'Newer'}
               </a>
             )}
             {more && (

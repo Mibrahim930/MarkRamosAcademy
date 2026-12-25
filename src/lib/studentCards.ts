@@ -32,6 +32,13 @@ const SHORT_NOTE_LINES = 6;
 export const isLongNote = (text: string) =>
   text.length > SHORT_NOTE_CHARS || text.split('\n').length > SHORT_NOTE_LINES;
 
+/**
+ * Whether notes are certain to fit three lines on the narrowest phone (about
+ * 30 characters to a line). Longer ones are measured in the browser.
+ */
+export const fitsThreeLines = (text: string) =>
+  text.split('\n').reduce((lines, line) => lines + Math.max(1, Math.ceil(line.length / 30)), 0) <= 3;
+
 /** The look of the small "New" mark, the same on every card. */
 export const newMark =
   'inline-block bg-ink px-1.5 py-0.5 text-xs font-semibold uppercase leading-none tracking-widest text-bg rounded';

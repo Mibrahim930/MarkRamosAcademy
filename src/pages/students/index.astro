@@ -11,7 +11,7 @@ import PostCard from '../../components/students/PostCard.astro';
 import PostThumb from '../../components/students/PostThumb.astro';
 import PostVideo from '../../components/students/PostVideo.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
-import { isLongNote, newMark, shortDate } from '../../lib/studentCards';
+import { fitsThreeLines, isLongNote, newMark, shortDate } from '../../lib/studentCards';
 import { countNew, listFeed, pinnedAnnouncement, type FeedPost } from '../../server/studentFeed';
 import { academyParts, formatDateLong } from '../../server/time';
 import { site } from '../../data/site';
@@ -75,19 +75,36 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   {
     pinned && (
       <section class="border-b border-line bg-surface" aria-labelledby="pinned-heading">
-        <div class="wrap py-(--space-head) wrap-anywhere">
-          <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-            Announcement · {shortDate(pinned.date, today)}
-            {pinned.isNew && <span class={newMark}>New</span>}
-          </p>
-          <h2 class="mt-1 text-h3" id="pinned-heading">
-            <a class="hover:underline" href={postPage(pinned)}>{pinned.title}</a>
-          </h2>
-          {pinned.body && (
-            <p class="mt-2 max-w-prose whitespace-pre-line">
-              <LinkedText text={pinned.body} />
-            </p>
+        <div class="wrap flex gap-3 py-4 wrap-anywhere sm:gap-5">
+          {/* For the eye and the finger; the title is the same link in words. */}
+          {pinned.video && (
+            <a class="mt-1 w-28 shrink-0 self-start sm:w-48" href={postPage(pinned)} tabindex="-1" aria-hidden="true">
+              <PostThumb video={pinned.video} crop class="rounded-lg" />
+            </a>
           )}
+          <div class="min-w-0 flex-1">
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+              Announcement · {shortDate(pinned.date, today)}
+              {pinned.video && <span class="sr-only">Video</span>}
+              {pinned.isNew && <span class={newMark}>New</span>}
+            </p>
+            <h2 class="text-h3" id="pinned-heading">
+              <a class="link inline-block py-2.5 leading-tight" href={postPage(pinned)}>{pinned.title}</a>
+            </h2>
+            {pinned.body && (
+              <p
+                class:list={['max-w-prose whitespace-pre-line', !fitsThreeLines(pinned.body) && 'line-clamp-3']}
+                data-pinned-notes={!fitsThreeLines(pinned.body)}
+              >
+                <LinkedText text={pinned.body} />
+              </p>
+            )}
+            {pinned.body && !fitsThreeLines(pinned.body) && (
+              <a class="link inline-flex min-h-11 items-center font-semibold" href={postPage(pinned)} data-pinned-more>
+                Read all of it
+              </a>
+            )}
+          </div>
         </div>
       </section>
     )
@@ -104,22 +121,24 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
               <div class:list={['mt-4 grid items-start gap-(--space-head)', move.video && 'lg:grid-cols-[1.25fr_1fr]']}>
                 {move.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="min-w-0" />}
                 {/* Without a still the player would have to load part of the
-                    video to show anything, so the box opens the post instead. */}
+                    video to show anything, so the box opens the post instead.
+                    The title below is the same link, in words. */}
                 {move.video && !move.video.hasPoster && (
-                  <a class="pressable block overflow-hidden" href={postPage(move)} aria-label={`Play the video: ${move.title}`}>
+                  <a class="pressable block overflow-hidden" href={postPage(move)} tabindex="-1" aria-hidden="true">
                     <PostThumb video={move.video} />
                   </a>
                 )}
                 <div class="min-w-0 wrap-anywhere">
                   <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
                     {moveWhen}
+                    {move.video && !move.video.hasPoster && <span class="sr-only">Video</span>}
                     {move.isNew && <span class={newMark}>New</span>}
                   </p>
-                  <h2 class="mt-2 text-h2-sm">
-                    <a class="hover:underline" href={postPage(move)}>{move.title}</a>
+                  <h2 class="text-h2-sm">
+                    <a class="link inline-block py-2 leading-tight" href={postPage(move)}>{move.title}</a>
                   </h2>
                   {move.body && (
-                    <p class="mt-4 max-w-prose whitespace-pre-line text-lead">
+                    <p class="mt-2 max-w-prose whitespace-pre-line text-lead">
                       <LinkedText text={move.body} />
                     </p>
                   )}
@@ -163,6 +182,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                       <article class="card-link h-full bg-bg p-(--card-p) wrap-anywhere">
                         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
                           {shortDate(post.date, today)}
+                          {post.video && <span class="sr-only">Video</span>}
                           {post.isNew && <span class={newMark}>New</span>}
                         </p>
                         <h3 class="mt-1 text-h3">
@@ -220,3 +240,21 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     )
   }
 </Base>
+
+<script>
+  // The pinned announcement's notes are cut to three lines. How many lines
+  // they take depends on the screen, so: "Read all of it" shows only when
+  // something is cut, and a web address in the part that is cut cannot take
+  // the keyboard's focus out of sight.
+  const notes = document.querySelector<HTMLElement>('[data-pinned-notes]');
+  const more = document.querySelector<HTMLElement>('[data-pinned-more]');
+  if (notes && more) {
+    const measure = () => {
+      more.hidden = notes.scrollHeight <= notes.clientHeight + 1;
+      const end = notes.getBoundingClientRect().bottom;
+      for (const link of notes.querySelectorAll('a')) link.tabIndex = link.getBoundingClientRect().top >= end - 1 ? -1 : 0;
+    };
+    new ResizeObserver(measure).observe(notes);
+    document.fonts.ready.then(measure);
+  }
+</script>
