@@ -184,6 +184,8 @@ alter table students add column if not exists link_sent_at timestamptz;
 -- An announcement shown at the top of the student home through this day.
 alter table student_posts add column if not exists pin_until date;
 alter table student_posts add column if not exists updated_at timestamptz;
+-- One video belongs to one post: deleting a post deletes its video.
+create unique index if not exists student_posts_video_idx on student_posts (video_id) where video_id is not null;
 
 
 

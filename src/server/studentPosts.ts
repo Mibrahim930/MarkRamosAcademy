@@ -38,6 +38,10 @@ export interface StudentPost {
   body: string;
   video: PostVideo | null;
   createdAt: Date;
+  /** An announcement shown at the top of the student home through this day ('YYYY-MM-DD'); null for none. */
+  pinUntil: string | null;
+  /** When staff last edited the post; null if never. */
+  updatedAt: Date | null;
 }
 
 /** The post form as staff fill it in. The messages are written for staff. */
@@ -59,6 +63,8 @@ interface Row {
   title: string;
   body: string;
   created_at: Date;
+  pin_until: string | null;
+  updated_at: Date | null;
   video_id: string | null;
   has_poster: boolean | null;
   width: number | null;
@@ -72,6 +78,8 @@ const toPost = (row: Row): StudentPost => ({
   title: row.title,
   body: row.body,
   createdAt: row.created_at,
+  pinUntil: row.pin_until,
+  updatedAt: row.updated_at,
   video: row.video_id
     ? { id: row.video_id, hasPoster: Boolean(row.has_poster), width: row.width, height: row.height }
     : null,
@@ -85,6 +93,7 @@ export async function listPosts(kinds: readonly PostKind[], limit: number, offse
   await ensureSchema();
   const rows = await sql()<Row[]>`
     select p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
+           to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
            v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height
     from student_posts p
     left join student_videos v on v.id = p.video_id and v.status = 'ready'
