@@ -1,0 +1,50 @@
+// Small rules shared by the student pages and the staff pages for them. Pure
+// functions only: no database, no Astro.
+
+/**
+ * A piece of a coach's notes: plain text, or a web address to show as a link.
+ * Only http and https addresses are ever linked.
+ */
+export type TextPart = { text: string; href?: string };
+
+// A web address ends at white space; punctuation that closes a sentence or a
+// bracket right after it is not part of it ("see https://example.com/a.").
+const ADDRESS = /https?:\/\/[^\s<>"']+/g;
+const TRAILING = /[.,;:!?)\]}'"]+$/;
+
+/** Splits notes into text and link parts, in order. Nothing is ever dropped. */
+export function linkParts(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let at = 0;
+  for (const match of text.matchAll(ADDRESS)) {
+    const start = match.index;
+    let address = match[0].replace(TRAILING, '');
+    // Keep a closing bracket that belongs to the address: .../Guard_(grappling)
+    if (match[0][address.length] === ')' && address.includes('(') && !address.includes(')')) address += ')';
+    let host = '';
+    try {
+      host = new URL(address).hostname;
+    } catch {
+      host = '';
+    }
+    if (!host.includes('.')) continue; // "http://" alone, or not an address at all
+    if (start > at) parts.push({ text: text.slice(at, start) });
+    parts.push({ text: address, href: address });
+    at = start + address.length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+}
+
+/** How many days ahead staff may date a move or a class video. */
+export const POST_FUTURE_DAYS_MAX = 30;
+
+/**
+ * Whether students can see a post yet. A move or a class video dated ahead
+ * stays hidden until its day (staff use that to line posts up); an
+ * announcement shows at once, because its date is the day it is about.
+ * Dates are academy-local 'YYYY-MM-DD' strings, which compare as text.
+ */
+export function visibleToStudents(kind: 'move' | 'class' | 'announcement', date: string, today: string): boolean {
+  return kind === 'announcement' || date <= today;
+}

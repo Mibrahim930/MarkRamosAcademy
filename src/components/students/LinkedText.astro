@@ -1,0 +1,21 @@
+---
+// A coach's notes as text, with any web address in them made tappable. The
+// text is never treated as HTML: each part is escaped by Astro as usual.
+// Line breaks are kept by the class the caller passes (whitespace-pre-line).
+import { linkParts } from '../../lib/studentText';
+
+interface Props {
+  text: string;
+}
+const parts = linkParts(Astro.props.text);
+---
+
+{parts.map((part) => (part.href ? <a class="link lt-link" href={part.href} rel="noopener noreferrer nofollow">{part.text}</a> : part.text))}
+
+<style>
+  /* A long address must wrap inside a phone-width card. */
+  .lt-link {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+</style>
