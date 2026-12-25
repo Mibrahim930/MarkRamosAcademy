@@ -85,9 +85,9 @@ const here = links.findIndex(({ page }) => page === current);
         const edge = nav.previousElementSibling.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom;
         nav.toggleAttribute('data-past', edge < -58); // the band is out of sight above the bar
         let next = Math.min(Math.max((12 - edge) / 24, 0), 1);
-        // Where a word changes colour (at 0.2 and 0.6, in the style) the glass
+        // Where a word changes colour (at 0.2 and 0.65, in the style) the glass
         // steps over the greys on which neither black nor white reads well.
-        for (const at of [0.2, 0.6]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
+        for (const at of [0.2, 0.65]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
         if (next === tone) return;
         if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-tabs-light', next > 0.5);
         tone = next;
@@ -422,7 +422,7 @@ const here = links.findIndex(({ page }) => page === current);
     /* A word changes from white to black when the glass behind it is the
        middle grey on which either can be read. The lens, being brighter, gets
        there before the rest of the bar. */
-    --sn-word: hsl(0 0% clamp(0%, (0.6 - var(--sn-tone)) * 100000%, 100%));
+    --sn-word: hsl(0 0% clamp(0%, (0.65 - var(--sn-tone)) * 100000%, 100%));
     --sn-word-lit: hsl(0 0% clamp(0%, (0.2 - var(--sn-tone)) * 100000%, 100%));
     /* The other words are a little quieter, but not while it turns. */
     --sn-quiet: calc(0.84 + 0.16 * min(1, 12 * var(--sn-tone) * (1 - var(--sn-tone))));
@@ -495,7 +495,7 @@ const here = links.findIndex(({ page }) => page === current);
   /* Over the page: light frosted glass. The tint is what keeps the words
      readable over anything at all, black included. */
   .sn-tone.is-light {
-    background: linear-gradient(rgb(246 246 246 / 0.74), rgb(236 236 236 / 0.62));
+    background: linear-gradient(rgb(246 246 246 / 0.68), rgb(238 238 238 / 0.57));
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.8),
       inset 0 0 0 1px rgb(255 255 255 / 0.35),

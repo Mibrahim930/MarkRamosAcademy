@@ -5,8 +5,8 @@ rule for everyone who built the pages; kept here for whoever changes them next. 
 (`src/pages/students/index.astro`), the band (`StudentBar.astro`, `StudentNav.astro`) and `PostCard.astro`.
 When this file and the code disagree, the code wins.
 
-**The idea.** A light grey page, white things on it, hairlines, one black band on top, one red. The poster typeface
-(Anton capitals) is for titles only; everything else is Barlow in sentence case. Red is a signal, never decoration.
+**The idea.** A light grey page, white things on it, hairlines, one black band on top, one bar of glass, one red. The
+poster typeface (Anton capitals) is for titles only; everything else is Barlow in sentence case. Red is a signal, never decoration.
 
 ## 1. How a page gets the look
 - Every page under `src/pages/students/` is wrapped in `src/layouts/Student.astro` (imported as `StudentLayout`). It wraps
@@ -33,7 +33,7 @@ When this file and the code disagree, the code wins.
   </div>
 </StudentLayout>
 ```
-`.sa-main` gives the space under the band (16 to 32px) and 64px at the foot. `.sa-section` gives 36 to 56px above.
+`StudentBar` is the band and, at its foot, the glass tab bar (section 6). `.sa-main` gives the space under the band (16 to 32px) and 64px at the foot. `.sa-section` gives 36 to 56px above.
 A form or a page of settings is at most 28rem to 36rem wide; reading text at most 38rem.
 
 ## 3. Space
@@ -47,6 +47,10 @@ Only these: `--sa-1` 4, `--sa-2` 8, `--sa-3` 12, `--sa-4` 16, `--sa-5` 24, `--sa
 | Cards in a grid; blocks inside a surface | 24 |
 | Two sections | `--sa-section` |
 Inside a card or row: `--sa-pad` (16 on a phone, 20 from 640px). A larger panel (a form): 16 on a phone, 24 from 640px.
+
+The band: the title 10 to 18 above the tab bar, 14 to 20 under it (`--sa-bar-foot`). Pinned, the bar stands 8 under the
+site's header (`--sa-bar-gap`). `--sa-bar-h` is its height, 48; these three are in px, so that large browser text does not
+blow the bar up.
 
 ## 4. Type (no other sizes)
 | What | Class / token | Size | Face |
@@ -86,13 +90,22 @@ Inside a card or row: `--sa-pad` (16 on a phone, 20 from 640px). A larger panel 
 - 48px high; sentence case; pill. Busy: `aria-busy="true"` on the button (dims after 120 ms; remove any other busy
   style and never change the button's width). Disabled: `disabled`, grey.
 - On a phone a form's one button is full width; pairs share the row equally. From 640px buttons take their own width.
-- Red belongs to: the primary button, the mark under the open page, the "Move of the day" eyebrow, `New`, errors.
+- Red belongs to: the primary button, the short line under the open page's word in the tab bar, the "Move of the day"
+  eyebrow, `New`, errors.
   "Save notes", "Search", "Older" are secondary.
 - Fields: keep `<div class="field"><label><input|select|textarea>`; they are done (48px, 1px grey edge, 12px corners,
   own arrow on a select, magnifier in `type="search"`, black focus, red edge for `aria-invalid="true"`). Help goes
   under the field as `<p class="sa-help">`. Fields 16 to 20px apart. A field and a button side by side are both 48px.
 - A button inside a field (Show on a password): 14px 600 words, no underline, muted, ink on hover, at least 44px wide
   and as high as the field, ring inside the field's corners.
+- **The tab bar** (`StudentNav.astro`): the one piece of glass; nothing else gets a blurred, see-through background. A
+  capsule with a brighter lens on the open page's tab. On the black band it is clear glass with white words; over the page
+  it is light frosted glass with black words and a white lens, like the switch below. One number, `--sn-tone` (0 on the
+  band, 1 over the page), follows the scroll position and every colour follows from it, so there is no second set of
+  rules to keep. Change a tint and measure again: every word at least 4.5:1 over pure black, pure white and at each step
+  of the change (now 4.7 at the least). Tabs are equally wide (the lens moves by whole tabs): the full width on a phone,
+  7rem from 640px, 8rem from 768px. Under the mouse a tab lights up by 9%. Solid colours stand in where glass cannot be
+  had or is not wanted.
 - Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
 - Chips (what a post is sorted as): `<a class="sa-chip">Guard</a>`, 8px apart.
 - Links: in a sentence `link` (thin grey underline). A link that leads on: `sa-more` (words and a chevron). The title of
@@ -128,8 +141,16 @@ Inside a card or row: `--sa-pad` (16 on a phone, 20 from 640px). A larger panel 
 ## 9. Motion
 - Hover and press colours `--dur` 160 ms; card shadow and anything that appears 200 ms (`--sa-dur`); `--ease-out`.
   Only opacity, transform, translate, scale and colours. Something that appears: opacity 0 to 1 with 4px of rise.
-- Between student pages the browser cross-fades (180 ms) and the red mark slides along the links (`students.css` 9).
-  Give nothing else a `view-transition-name`.
+- **The lens** is the one thing that moves for its own sake. It leans a little towards the tab under the mouse, gives when
+  pressed, rises out of the bar under a finger that slides along it, and travels to the tab that was chosen on two springs,
+  one for each edge (`src/lib/tabLens.ts`): one tab in 0.15 s, four in 0.2 s. It really changes width and height, it is not
+  scaled, so its ends stay round. Letting go on a tab opens it; moving it and putting it back opens nothing.
+- Between student pages the browser cross-fades (180 ms). The tab bar takes no part in the fade: the next page carries on
+  with the same trip of the lens, with or without view transitions, and the bar glides back to its place in the band while
+  its glass clears (`students.css` 9). Give nothing else a `view-transition-name`.
+- The bar stays under the site's header while the page scrolls, except where the room is worth more: while typing on a
+  phone, on a phone held sideways, and beside a sticky video in a short window. An anchor lands clear of it
+  (`scroll-padding-top` on `html`).
 - Hover styles only inside `@media (hover: hover)`. With `prefers-reduced-motion: reduce` nothing moves; the global rule
   does not reach `::before` and `::after`, so switch those off yourself.
 
