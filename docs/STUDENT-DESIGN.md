@@ -33,7 +33,7 @@ poster typeface (Anton capitals) is for titles only; everything else is Barlow i
   </div>
 </StudentLayout>
 ```
-`StudentBar` is the band and, at its foot, the glass tab bar (section 6). `.sa-main` gives the space under the band (16 to 32px) and 64px at the foot. `.sa-section` gives 36 to 56px above.
+`StudentBar` is the band and the glass tab bar: at the band's foot on a computer, at the foot of the screen on a phone (section 6). `.sa-main` gives the space under the band (16 to 32px) and 64px at the foot. `.sa-section` gives 36 to 56px above.
 A form or a page of settings is at most 28rem to 36rem wide; reading text at most 38rem.
 
 ## 3. Space
@@ -48,9 +48,10 @@ Only these: `--sa-1` 4, `--sa-2` 8, `--sa-3` 12, `--sa-4` 16, `--sa-5` 24, `--sa
 | Two sections | `--sa-section` |
 Inside a card or row: `--sa-pad` (16 on a phone, 20 from 640px). A larger panel (a form): 16 on a phone, 24 from 640px.
 
-The band: the title 10 to 18 above the tab bar, 14 to 20 under it (`--sa-bar-foot`). Pinned, the bar stands 8 under the
-site's header (`--sa-bar-gap`). `--sa-bar-h` is its height, 48; these three are in px, so that large browser text does not
-blow the bar up.
+The band on a computer: the title 10 to 18 above the tab bar, 14 to 20 under it (`--sa-bar-foot`). Pinned, the bar stands 8
+under the site's header (`--sa-bar-gap`). On a phone the band is the title with 14 to 20 under it (91px high on an iPhone 13)
+and the bar floats 12 above the foot of the screen (`--sa-bar-off`). `--sa-bar-h` is its height, 48; these four are in px, so
+that large browser text does not blow the bar up.
 
 ## 4. Type (no other sizes)
 | What | Class / token | Size | Face |
@@ -99,13 +100,22 @@ blow the bar up.
 - A button inside a field (Show on a password): 14px 600 words, no underline, muted, ink on hover, at least 44px wide
   and as high as the field, ring inside the field's corners.
 - **The tab bar** (`StudentNav.astro`): the one piece of glass; nothing else gets a blurred, see-through background. A
-  capsule with a brighter lens on the open page's tab. On the black band it is clear glass with white words; over the page
-  it is light frosted glass with black words and a white lens, like the switch below. One number, `--sn-tone` (0 on the
-  band, 1 over the page), follows the scroll position and every colour follows from it, so there is no second set of
-  rules to keep. Change a tint and measure again: every word at least 4.5:1 over pure black, pure white and at each step
-  of the change (now 4.7 at the least). Tabs are equally wide (the lens moves by whole tabs): the full width on a phone,
-  7rem from 640px, 8rem from 768px. Under the mouse a tab lights up by 9%. Solid colours stand in where glass cannot be
-  had or is not wanted.
+  capsule with a brighter lens on the open page's tab. On black it is clear glass with white words; over the page it is
+  light frosted glass with black words and a white lens, like the switch below. One number, `--sn-tone` (0 on black, 1 over
+  the page), follows the scroll position and every colour follows from it, so there is no second set of rules to keep.
+  Change a tint and measure again: every word at least 4.5:1 over pure black, pure white and at each step of the change
+  (now 4.57 at the least). Under the mouse a tab lights up by 9%. Solid colours stand in where glass cannot be had or is not
+  wanted.
+  - **On a computer** (from 768px) it rests in the black band, clear, and turns light as the page takes the band's place.
+    Tabs 8rem wide.
+  - **On a phone** (under 768px) it is fixed at the foot of the screen, 12px clear of it and of the browser's own bar, in
+    the middle: tabs share the width up to 6rem each, so five fill a phone and three (a visitor on the preview) make a
+    shorter capsule. It is light, and turns dark when the site's black footer comes up behind it. There the clear glass is
+    smoked, because of the red button and the white logo in the footer. Without a script it stays light: 5.9:1 over the footer.
+  - **Without the height for that** (under 416px: a phone held sideways, a page zoomed in far) it stays in the band and
+    scrolls away with it. Narrower than 244px, where five tabs in a row would be under 44px, they stand in rows of three.
+  - The query for the phone's bar is the same in `students.css` 9, `StudentNav.astro` and `StudentBar.astro`. The script asks
+    the page (`position: fixed`), so it needs no copy.
 - Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
 - Chips (what a post is sorted as): `<a class="sa-chip">Guard</a>`, 8px apart.
 - Links: in a sentence `link` (thin grey underline). A link that leads on: `sa-more` (words and a chevron). The title of
@@ -146,11 +156,15 @@ blow the bar up.
   one for each edge (`src/lib/tabLens.ts`): one tab in 0.15 s, four in 0.2 s. It really changes width and height, it is not
   scaled, so its ends stay round. Letting go on a tab opens it; moving it and putting it back opens nothing.
 - Between student pages the browser cross-fades (180 ms). The tab bar takes no part in the fade: the next page carries on
-  with the same trip of the lens, with or without view transitions, and the bar glides back to its place in the band while
-  its glass clears (`students.css` 9). Give nothing else a `view-transition-name`.
-- The bar stays under the site's header while the page scrolls, except where the room is worth more: while typing on a
-  phone, on a phone held sideways, and beside a sticky video in a short window. An anchor lands clear of it
-  (`scroll-padding-top` on `html`).
+  with the same trip of the lens, with or without view transitions. On a computer the bar glides back to its place in the band
+  while its glass clears; on a phone it does not move (`students.css` 9). Give nothing else a `view-transition-name`.
+- On a computer the bar stays under the site's header while the page scrolls, except where the room is worth more: beside a
+  sticky video in a short window. On a phone it stays where it is while the page scrolls (it takes no more of the screen than
+  it did under the header) and slides out below for two things: typing in a field, and a video that is playing on the screen.
+  It is back half a second after the video stops. Under a tall video a press of a study control moves it aside too, until the
+  page is scrolled: the line that answers is just where the bar floats. The Tab key always brings it back.
+- Nothing ends up under it: an anchor or a focused control lands clear of it (`scroll-padding` on `html`), and the footer has
+  room for it under its last links.
 - Hover styles only inside `@media (hover: hover)`. With `prefers-reduced-motion: reduce` nothing moves; the global rule
   does not reach `::before` and `::after`, so switch those off yourself.
 

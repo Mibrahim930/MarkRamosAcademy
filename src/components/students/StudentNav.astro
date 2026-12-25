@@ -353,7 +353,8 @@ const here = links.findIndex(({ page }) => page === current);
       // the screen. A press of one shows it, until the page is scrolled.
       const answer = document.querySelector('[data-study-status]');
       answer?.closest('[data-study-controls]')?.addEventListener('click', () => {
-        if (answer.getBoundingClientRect().bottom < nav.getBoundingClientRect().top) return;
+        const [line, here] = [answer, nav].map((el) => el.getBoundingClientRect());
+        if (line!.bottom < here!.top || line!.top > here!.bottom) return;
         askedAt = scrollY;
         makeRoom();
       });
