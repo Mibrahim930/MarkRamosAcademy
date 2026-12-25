@@ -330,9 +330,10 @@ const here = links.findIndex(({ page }) => page === current);
     /** How far down the page was when a study control was pressed whose answer stands behind the bar. */
     let askedAt: number | undefined;
     let comeBack = 0;
+    const plays = (video: HTMLVideoElement) => !video.paused && !video.ended && !video.error && document.pictureInPictureElement !== video;
     const makeRoom = () => {
       clearTimeout(comeBack);
-      const plays = (video: HTMLVideoElement) => !video.paused && !video.ended && !video.error && document.pictureInPictureElement !== video;
+      if (videos.some(plays)) askedAt = undefined;
       if (videos.some((video) => inSight.has(video) && (plays(video) || askedAt !== undefined))) nav.toggleAttribute('data-watching', true);
       else comeBack = window.setTimeout(() => nav.removeAttribute('data-watching'), 500);
     };
@@ -350,11 +351,12 @@ const here = links.findIndex(({ page }) => page === current);
       }
       addEventListener('pageshow', makeRoom);
       // Under a tall video the line that answers the study controls is the last on
-      // the screen. A press of one shows it, until the page is scrolled.
+      // the screen. A press of one shows it, until the page is scrolled or the
+      // video plays.
       const answer = document.querySelector('[data-study-status]');
       answer?.closest('[data-study-controls]')?.addEventListener('click', () => {
         const [line, here] = [answer, nav].map((el) => el.getBoundingClientRect());
-        if (line!.bottom < here!.top || line!.top > here!.bottom) return;
+        if (videos.some(plays) || line!.bottom < here!.top || line!.top > here!.bottom) return;
         askedAt = scrollY;
         makeRoom();
       });
@@ -753,9 +755,10 @@ const here = links.findIndex(({ page }) => page === current);
     .sn-row { grid-template-columns: repeat(var(--sn-tabs), 8rem); }
   }
 
-  /* On a phone, at the foot of the screen (its place is in students.css 9): in
-     the middle, and no wider than its words want. Light, unless the script
-     finds the footer behind it. Then the clear glass is smoked: there are a red
+  /* On a phone, at the foot of the screen (its place is in students.css 9): as
+     wide as the page's cards, with three tabs too, or the ends of the lines
+     behind it would stick out beside it; on a small tablet in the middle. Light,
+     unless the script finds the footer behind it. Then the clear glass is smoked: there are a red
      button and a white logo in the footer, and the words are white. */
   @media (width >= 244px) and (width < 48rem) and (height >= 26rem) {
     .sn {
@@ -765,7 +768,7 @@ const here = links.findIndex(({ page }) => page === current);
     }
     .sn::before { content: none; }
     .sn-tone.is-clear { background-color: rgb(34 34 34 / 0.66); }
-    .sn-glass { flex: 0 1 calc(var(--sn-tabs) * 6rem + 2 * var(--sn-edge)); }
+    .sn-glass { flex: 0 1 calc(var(--sn-tabs) * 8rem + 2 * var(--sn-edge)); }
     .sn-row { grid-template-columns: repeat(var(--sn-tabs), minmax(0, 1fr)); }
   }
 

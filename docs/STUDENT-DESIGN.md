@@ -104,13 +104,13 @@ that large browser text does not blow the bar up.
   light frosted glass with black words and a white lens, like the switch below. One number, `--sn-tone` (0 on black, 1 over
   the page), follows the scroll position and every colour follows from it, so there is no second set of rules to keep.
   Change a tint and measure again: every word at least 4.5:1 over pure black, pure white and at each step of the change
-  (now 4.57 at the least). Under the mouse a tab lights up by 9%. Solid colours stand in where glass cannot be had or is not
+  (now 4.6 at the least). Under the mouse a tab lights up by 9%. Solid colours stand in where glass cannot be had or is not
   wanted.
   - **On a computer** (from 768px) it rests in the black band, clear, and turns light as the page takes the band's place.
     Tabs 8rem wide.
-  - **On a phone** (under 768px) it is fixed at the foot of the screen, 12px clear of it and of the browser's own bar, in
-    the middle: tabs share the width up to 6rem each, so five fill a phone and three (a visitor on the preview) make a
-    shorter capsule. It is light, and turns dark when the site's black footer comes up behind it. There the clear glass is
+  - **On a phone** (under 768px) it is fixed at the foot of the screen, 12px clear of it and of the browser's own bar, and
+    as wide as the cards, with five tabs and with three (a visitor on the preview): a shorter capsule would leave the ends of
+    the lines behind it sticking out. Tabs are never wider than 8rem, so on a small tablet it stands in the middle. It is light, and turns dark when the site's black footer comes up behind it. There the clear glass is
     smoked, because of the red button and the white logo in the footer. Without a script it stays light: 5.9:1 over the footer.
   - **Without the height for that** (under 416px: a phone held sideways, a page zoomed in far) it stays in the band and
     scrolls away with it. Narrower than 244px, where five tabs in a row would be under 44px, they stand in rows of three.
@@ -161,8 +161,8 @@ that large browser text does not blow the bar up.
 - On a computer the bar stays under the site's header while the page scrolls, except where the room is worth more: beside a
   sticky video in a short window. On a phone it stays where it is while the page scrolls (it takes no more of the screen than
   it did under the header) and slides out below for two things: typing in a field, and a video that is playing on the screen.
-  It is back half a second after the video stops. Under a tall video a press of a study control moves it aside too, until the
-  page is scrolled: the line that answers is just where the bar floats. The Tab key always brings it back.
+  It is back half a second after the video stops. Under a tall video a press of a study control while the video stands still
+  moves it aside too, until the page is scrolled: the line that answers is just where the bar floats. The Tab key always brings it back.
 - Nothing ends up under it: an anchor or a focused control lands clear of it (`scroll-padding` on `html`), and the footer has
   room for it under its last links.
 - Hover styles only inside `@media (hover: hover)`. With `prefers-reduced-motion: reduce` nothing moves; the global rule
