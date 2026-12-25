@@ -581,7 +581,9 @@
 /* 9. Motion ----------------------------------------------------- */
 /* From one student page to the next: a short cross-fade in browsers that can,
    and the red mark under the links slides to the page just chosen. */
-@media (prefers-reduced-motion: no-preference) {
+/* Only with scripting on: without it Chromium never finishes the fade, and
+   the page that arrives takes no clicks. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   @view-transition { navigation: auto; }
   ::view-transition-group(*) { animation-duration: 180ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
   ::view-transition-old(root),
