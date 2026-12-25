@@ -1,7 +1,19 @@
 // The sums behind the study controls under a class video (src/lib/studyPlayer.ts).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { backTime, clampTime, formatTime, loopLabel, loopReturn, makeLoop, nextSpeed, speedLabel } from '../src/lib/studyPlayer';
+import {
+  backTime,
+  clampTime,
+  formatTime,
+  loopReturn,
+  loopTimes,
+  makeLoop,
+  markStart,
+  nextSpeed,
+  pastLoop,
+  speedLabel,
+  statusLine,
+} from '../src/lib/studyPlayer';
 
 describe('speed', () => {
   test('a slow button turns its speed on, and off when pressed again', () => {
@@ -60,8 +72,25 @@ describe('looping a part', () => {
     assert.equal(loopReturn(40, null), null);
   });
   test('shows its times, to the tenth when they are within one second', () => {
-    assert.equal(loopLabel({ start: 12.4, end: 19.2 }), 'Looping 0:12 to 0:19');
-    assert.equal(loopLabel({ start: 12.1, end: 12.8 }), 'Looping 0:12.1 to 0:12.8');
+    assert.equal(loopTimes({ start: 12.4, end: 19.2 }), '0:12 to 0:19');
+    assert.equal(loopTimes({ start: 12.1, end: 12.8 }), '0:12.1 to 0:12.8');
+  });
+  test('waits when the student goes past its end by hand, so that a later end can be chosen', () => {
+    const loop = { start: 0, end: 2 };
+    assert.equal(pastLoop(4, loop), true);
+    assert.equal(loopReturn(4, loop, true), null, 'not pulled back');
+    assert.deepEqual(makeLoop(loop.start, 4, 6), { start: 0, end: 4 }, 'End here there is the new end');
+    assert.equal(pastLoop(1, loop), false, 'back inside: it repeats again');
+    assert.equal(pastLoop(2, loop), false, 'the end itself is still the part');
+    assert.equal(pastLoop(4, null), false);
+  });
+  test('Start here moves the beginning, or begins a new part past the end', () => {
+    const loop = { start: 10, end: 19 };
+    assert.deepEqual(markStart(5, null, 60), { start: 5, loop: null });
+    assert.deepEqual(markStart(12, loop, 60), { start: 12, loop: { start: 12, end: 19 } });
+    assert.deepEqual(markStart(3, loop, 60), { start: 3, loop: { start: 3, end: 19 } });
+    assert.deepEqual(markStart(30, loop, 60), { start: 30, loop: null });
+    assert.equal(markStart(18.8, loop, 60), null, 'too close to the end');
   });
 });
 
@@ -71,4 +100,25 @@ test('five seconds back stops at the beginning of the video or of the looped par
   assert.equal(backTime(18, { start: 15, end: 19 }), 15);
   assert.equal(backTime(18, { start: 10, end: 19 }), 13);
   assert.equal(backTime(9, { start: 10, end: 19 }), 4, 'already before the part');
+});
+
+describe('the line under the controls', () => {
+  const nothing = { speed: null, start: null, loop: null, waiting: false };
+  test('is empty until something changes', () => {
+    assert.equal(statusLine(nothing), '');
+    assert.equal(statusLine({ ...nothing, speed: 0.5 }), 'Half speed.');
+    assert.equal(statusLine({ ...nothing, speed: 1 }), 'Normal speed.', 'said once it has been changed back');
+  });
+  test('keeps what is set when something else happens', () => {
+    assert.equal(
+      statusLine({ ...nothing, start: 5 }, 'Went back to 0:00.'),
+      'Start marked at 0:05. Press End here where the part ends. Went back to 0:00.',
+    );
+    const loop = { start: 12, end: 19 };
+    assert.equal(statusLine({ speed: 0.25, start: 12, loop, waiting: false }), 'Quarter speed. Looping 0:12 to 0:19.');
+    assert.equal(
+      statusLine({ ...nothing, start: 12, loop, waiting: true }),
+      'The loop from 0:12 to 0:19 is waiting. Press End here to make this its new end.',
+    );
+  });
 });

@@ -5,8 +5,10 @@
 interface Props {
   postId: string;
   saved: boolean;
+  /** What went wrong with the last press, when the page was reloaded for it (no JavaScript). */
+  problem?: string;
 }
-const { postId, saved } = Astro.props;
+const { postId, saved, problem } = Astro.props;
 ---
 
 <form method="post" action="/api/students/save" class="sb-form" data-save-form>
@@ -16,7 +18,7 @@ const { postId, saved } = Astro.props;
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4.5L6 20z"></path></svg>
     <span data-save-label>{saved ? 'Saved' : 'Save'}</span>
   </button>
-  <p class="sb-status" role="status" data-save-status></p>
+  <p class="sb-status" role="status" data-save-status data-problem={problem ? '' : undefined}>{problem}</p>
 </form>
 
 <script>
@@ -29,6 +31,7 @@ const { postId, saved } = Astro.props;
       event.preventDefault();
       if (busy) return; // a second tap while the first is on its way
       busy = true;
+      button.setAttribute('aria-busy', 'true');
       const save = button.value === '1';
       let problem = true;
       let message = save ? 'Kept on your Saved page.' : 'Taken off your Saved page.';
@@ -54,6 +57,7 @@ const { postId, saved } = Astro.props;
       }
       status.toggleAttribute('data-problem', problem);
       status.textContent = message;
+      button.removeAttribute('aria-busy');
       busy = false;
     });
   }
@@ -80,6 +84,10 @@ const { postId, saved } = Astro.props;
   }
   .sb-button[aria-pressed='true'] svg {
     fill: currentColor;
+  }
+  /* On its way: dimmed until the answer is back. */
+  .sb-button[aria-busy='true'] {
+    opacity: 0.5;
   }
   .sb-status {
     flex-basis: 100%;

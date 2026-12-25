@@ -27,6 +27,8 @@ if (student) {
     Astro.response.status = 503;
   }
 }
+// Sent here by the Save button, without JavaScript, on a post that has gone.
+const gone = Astro.url.searchParams.has('gone');
 const empty = !student
   ? 'Saving is for students. Each student sees their own saved posts here.'
   : page > 1
@@ -39,6 +41,11 @@ const empty = !student
   <section class="section section-snug">
     <div class="wrap">
       {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+      {gone && (
+        <p class="mb-(--space-head) border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
+          That post is no longer here.
+        </p>
+      )}
       {!failed && posts.length === 0 && <p class="text-lead text-muted">{empty}</p>}
       {
         posts.length > 0 && (

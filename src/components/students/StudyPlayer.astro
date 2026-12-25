@@ -40,14 +40,14 @@ const { video, label, class: className } = Astro.props;
 <script>
   import {
     backTime,
-    clampTime,
     formatTime,
-    loopLabel,
     loopReturn,
     makeLoop,
+    markStart,
     nextSpeed,
-    speedLabel,
-    type Loop,
+    pastLoop,
+    statusLine,
+    type StudyState,
   } from '../../lib/studyPlayer';
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-study-player]')) setUp(root);
@@ -61,23 +61,17 @@ const { video, label, class: className } = Astro.props;
     const stopButton = root.querySelector<HTMLButtonElement>('[data-study-stop]');
     if (!video || !controls || !status || !startButton || !endButton || !stopButton) return;
 
-    let start: number | null = null;
-    let loop: Loop | null = null;
+    const state: StudyState = { speed: null, start: null, loop: null, waiting: false };
     let shownSpeed = video.playbackRate;
 
     // One line says how things stand, and is announced each time it changes.
-    // `extra` takes the place of the loop's own words: a problem, or what just happened.
-    function show(extra?: string) {
-      const marks = loop
-        ? `${loopLabel(loop)}.`
-        : start !== null
-          ? `Start marked at ${formatTime(start)}. Press End here where the part ends.`
-          : '';
-      status!.textContent = [`${speedLabel(video!.playbackRate)}.`, extra ?? marks].filter(Boolean).join(' ');
+    // It is empty until the student has changed something.
+    function show(note?: string) {
+      status!.textContent = statusLine(state, note);
       for (const button of root.querySelectorAll<HTMLButtonElement>('[data-study-speed]')) {
         button.setAttribute('aria-pressed', String(Number(button.dataset.studySpeed) === video!.playbackRate));
       }
-      stopButton!.hidden = !loop;
+      stopButton!.hidden = !state.loop;
     }
 
     const play = () => void video.play().catch(() => {});
@@ -86,6 +80,7 @@ const { video, label, class: className } = Astro.props;
       button.addEventListener('click', () => {
         const speed = nextSpeed(video.playbackRate, Number(button.dataset.studySpeed));
         shownSpeed = speed;
+        state.speed = speed;
         // The default too: a browser goes back to it when it loads the file.
         video.defaultPlaybackRate = speed;
         video.playbackRate = speed;
@@ -96,56 +91,59 @@ const { video, label, class: className } = Astro.props;
     video.addEventListener('ratechange', () => {
       if (video.playbackRate === shownSpeed) return;
       shownSpeed = video.playbackRate;
+      state.speed = shownSpeed;
       show();
     });
 
     root.querySelector('[data-study-back]')?.addEventListener('click', () => {
       const atEnd = video.ended;
-      const time = backTime(video.currentTime, loop);
+      const time = backTime(video.currentTime, state.loop);
       video.currentTime = time;
+      state.waiting = pastLoop(time, state.loop);
       // After the end there is nothing left playing to go back in.
       if (atEnd) play();
-      show(loop ? undefined : `Went back to ${formatTime(time)}.`);
+      show(`Went back to ${formatTime(time)}.`);
     });
 
     startButton.addEventListener('click', () => {
-      const time = clampTime(video.currentTime, video.duration);
-      if (loop) {
-        // While a part repeats, this moves its beginning.
-        const moved = makeLoop(time, loop.end, video.duration);
-        if (!moved) return show(`${loopLabel(loop)}. The start must be at least half a second before the end.`);
-        loop = moved;
-      }
-      start = time;
+      const marked = markStart(video.currentTime, state.loop, video.duration);
+      if (!marked) return show('The start must be at least half a second before the end.');
+      Object.assign(state, marked, { waiting: false });
       show();
     });
 
     endButton.addEventListener('click', () => {
-      if (start === null) return show('Press Start here first, then End here where the part ends.');
-      const made = makeLoop(start, video.currentTime, video.duration);
-      if (!made) {
-        const kept = loop ? `${loopLabel(loop)}. ` : `Start marked at ${formatTime(start)}. `;
-        return show(`${kept}The end must be at least half a second after the start.`);
-      }
-      loop = made;
-      video.currentTime = loop.start;
+      if (state.start === null) return show('Press Start here first, then End here where the part ends.');
+      const made = makeLoop(state.start, video.currentTime, video.duration);
+      if (!made) return show('The end must be at least half a second after the start.');
+      state.loop = made;
+      state.waiting = false;
+      video.currentTime = made.start;
       play();
       watch();
       show();
     });
 
     stopButton.addEventListener('click', () => {
-      loop = null;
-      start = null;
+      Object.assign(state, { start: null, loop: null, waiting: false });
       show('Loop stopped.');
       // The button just pressed is gone: keep a keyboard user in the same place.
       startButton.focus();
     });
 
     function repeat() {
-      const back = loopReturn(video!.currentTime, loop);
+      const back = loopReturn(video!.currentTime, state.loop, state.waiting);
       if (back !== null && !video!.seeking) video!.currentTime = back;
     }
+    // Every move that is not plain playing comes through here first. The loop's
+    // own jump back always lands inside the part, so going past the end can
+    // only be the student's doing, and the loop waits until they are back.
+    video.addEventListener('seeking', () => {
+      const waiting = pastLoop(video.currentTime, state.loop);
+      if (waiting === state.waiting) return;
+      state.waiting = waiting;
+      show();
+    });
     // A video reports its time about four times a second, too coarse for a
     // short part, so a playing loop is checked at every screen refresh.
     let watching = false;
@@ -153,7 +151,7 @@ const { video, label, class: className } = Astro.props;
       if (watching) return;
       watching = true;
       const tick = () => {
-        if (!loop || video!.paused) {
+        if (!state.loop || video!.paused) {
           watching = false;
           return;
         }
@@ -162,13 +160,13 @@ const { video, label, class: className } = Astro.props;
       };
       requestAnimationFrame(tick);
     }
-    video.addEventListener('playing', () => loop && watch());
+    video.addEventListener('playing', () => state.loop && watch());
     // Where the page is not being drawn (another tab, full screen on a phone).
     video.addEventListener('timeupdate', repeat);
     // A part that runs to the very end: the video stops there by itself.
     video.addEventListener('ended', () => {
-      if (!loop) return;
-      video.currentTime = loop.start;
+      if (!state.loop || state.waiting) return;
+      video.currentTime = state.loop.start;
       play();
     });
 
@@ -185,7 +183,6 @@ const { video, label, class: className } = Astro.props;
     root.querySelector<HTMLElement>('[data-study-iphone]')!.hidden = !iphone;
 
     controls.hidden = false;
-    show();
   }
 </script>
 
@@ -197,6 +194,9 @@ const { video, label, class: className } = Astro.props;
   .sp-status {
     margin-top: 0.75rem;
     font-weight: 600;
+  }
+  .sp-status:empty {
+    margin-top: 0;
   }
   .sp-groups {
     display: flex;

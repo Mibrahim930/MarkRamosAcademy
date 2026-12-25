@@ -8,16 +8,16 @@ import { hasDb } from '../../../../server/db';
 import { mediaEnabled, playbackUrl } from '../../../../server/media.mjs';
 import { videoKey } from '../../../../server/studentPosts';
 import { isUuid } from '../../../../server/students';
-import { mayFetchVideo } from '../../../../server/studentSaves';
+import { mayFetchVideo, viewerFor } from '../../../../server/studentSaves';
 import { academyParts } from '../../../../server/time';
 
 const notFound = () => new Response('Not found', { status: 404 });
 
-export const GET: APIRoute = async ({ params, locals }) => {
+export const GET: APIRoute = async ({ params, cookies }) => {
   const id = params.id ?? '';
   if (!isUuid(id) || !hasDb() || !mediaEnabled()) return notFound();
   // Staff also watch uploads that are not posted yet, or not up yet.
-  if (!(await mayFetchVideo(locals.student ? 'student' : 'staff', id, academyParts().date))) return notFound();
+  if (!(await mayFetchVideo(viewerFor(cookies), id, academyParts().date))) return notFound();
   const key = await videoKey(id);
   if (!key) return notFound();
   return new Response(null, { status: 302, headers: { Location: playbackUrl(key) } });

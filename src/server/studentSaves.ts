@@ -5,7 +5,9 @@
 // until its day, its page and its files alike. And a student only ever reads
 // or changes their own saves: the student's id is always the signed-in one
 // (Astro.locals.student), never anything the request says.
+import type { AstroCookies } from 'astro';
 import { visibleToStudents } from '../lib/studentText';
+import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
 import type { PostKind, StudentPost } from './studentPosts';
 import { isUuid } from './students';
@@ -13,6 +15,13 @@ import { formatDateLong } from './time';
 
 /** Who is looking. Staff see every post; students only those whose day has come. */
 export type Viewer = 'student' | 'staff';
+
+/**
+ * Staff whenever the staff sign-in is there, also in a browser that is signed
+ * in as a student too: a coach trying out both sides must not lose the
+ * uploads and the posts dated ahead that the staff pages link to.
+ */
+export const viewerFor = (cookies: AstroCookies): Viewer => (isAdminSession(cookies) ? 'staff' : 'student');
 
 interface Row {
   id: string;

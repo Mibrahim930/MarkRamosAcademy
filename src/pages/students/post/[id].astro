@@ -11,7 +11,7 @@ import StudyPlayer from '../../../components/students/StudyPlayer.astro';
 import { visibleToStudents } from '../../../lib/studentText';
 import { KIND_LABELS, type PostKind, type StudentPost } from '../../../server/studentPosts';
 import { isUuid } from '../../../server/students';
-import { isSaved, neighboursOf, postDateLabel, postFor, type Neighbour } from '../../../server/studentSaves';
+import { isSaved, neighboursOf, postDateLabel, postFor, viewerFor, type Neighbour } from '../../../server/studentSaves';
 import { academyParts, formatDateLong } from '../../../server/time';
 import { site } from '../../../data/site';
 
@@ -24,7 +24,7 @@ const lists: Record<PostKind, { href: string; label: string }> = {
 const id = Astro.params.id ?? '';
 if (!isUuid(id)) return Astro.rewrite('/404');
 const student = Astro.locals.student ?? null;
-const viewer = student ? 'student' : 'staff';
+const viewer = viewerFor(Astro.cookies);
 const today = academyParts().date;
 
 let post: StudentPost | null = null;
@@ -46,6 +46,7 @@ if (!post && !failed) return Astro.rewrite('/404');
 
 const list = post && lists[post.kind];
 const waiting = post && !visibleToStudents(post.kind, post.date, today);
+const problem = Astro.url.searchParams.has('not-changed') ? 'This could not be changed. Try again in a minute.' : undefined;
 const besides = [
   { label: 'Newer', to: newer },
   { label: 'Older', to: older },
@@ -69,7 +70,7 @@ const besides = [
                       <time datetime={post.date}>{postDateLabel(post.date, today)}</time>
                     </p>
                   </div>
-                  {student && <SaveButton postId={post.id} saved={saved} />}
+                  {student && !waiting && <SaveButton postId={post.id} saved={saved} problem={problem} />}
                   {waiting && (
                     <p class="pp-waiting border-l-4 border-ink bg-surface px-4 py-3 font-semibold">
                       Students will see this from {formatDateLong(post.date)}.
