@@ -75,7 +75,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   {
     pinned && (
       <section class="border-b border-line bg-surface" aria-labelledby="pinned-heading">
-        <div class="wrap flex gap-3 py-4 wrap-anywhere sm:gap-5">
+        <div class="wrap flex gap-3 py-3 wrap-anywhere sm:gap-5">
           {/* For the eye and the finger; the title is the same link in words. */}
           {pinned.video && (
             <a class="mt-1 w-28 shrink-0 self-start sm:w-48" href={postPage(pinned)} tabindex="-1" aria-hidden="true">
@@ -89,20 +89,23 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
               {pinned.isNew && <span class={newMark}>New</span>}
             </p>
             <h2 class="text-h3" id="pinned-heading">
-              <a class="link inline-block py-2.5 leading-tight" href={postPage(pinned)}>{pinned.title}</a>
+              <a class="link inline-block py-2 leading-tight" href={postPage(pinned)}>{pinned.title}</a>
             </h2>
             {pinned.body && (
-              <p
-                class:list={['max-w-prose whitespace-pre-line', !fitsThreeLines(pinned.body) && 'line-clamp-3']}
-                data-pinned-notes={!fitsThreeLines(pinned.body)}
-              >
-                <LinkedText text={pinned.body} />
-              </p>
-            )}
-            {pinned.body && !fitsThreeLines(pinned.body) && (
-              <a class="link inline-flex min-h-11 items-center font-semibold" href={postPage(pinned)} data-pinned-more>
-                Read all of it
-              </a>
+              /* Beside the notes where there is room, so the band stays short. */
+              <div class="sm:flex sm:items-end sm:gap-x-6">
+                <p
+                  class:list={['max-w-prose min-w-0 whitespace-pre-line', !fitsThreeLines(pinned.body) && 'line-clamp-3']}
+                  data-pinned-notes={!fitsThreeLines(pinned.body)}
+                >
+                  <LinkedText text={pinned.body} />
+                </p>
+                {!fitsThreeLines(pinned.body) && (
+                  <a class="link -mb-2 inline-flex min-h-11 shrink-0 items-center font-semibold" href={postPage(pinned)} data-pinned-more>
+                    Read all of it
+                  </a>
+                )}
+              </div>
             )}
           </div>
         </div>
