@@ -178,7 +178,7 @@ if (Astro.request.method === 'POST') {
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
         Astro.response.status = 400;
-        errors = [err.owner ? `Already used by ${err.owner}.` : 'That email address already has an account.'];
+        errors = [err.owner ? `Already used by ${err.owner}. An email can have only one account.` : 'That email address already has an account.'];
         wrongField = 'email';
       } else {
         console.error('[admin] students save failed:', err);
@@ -455,10 +455,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
           </form>
         </details>
 
-        {addedSeveral && <Notice kind="success" title="Saved">{addedSeveral}</Notice>}
-
         <section class="mt-10" aria-labelledby="list-heading">
           <h2 id="list-heading" class="scroll-mt-4" data-count data-total={students.length}>{countText(shown)}</h2>
+          {addedSeveral && <Notice kind="success" title="Saved">{addedSeveral}</Notice>}
           {students.length === 0 && !loadFailed && !removedMessage && <p class="mt-2 text-muted">Nobody has been added yet.</p>}
 
           {students.length > 0 && (
@@ -638,7 +637,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
       <p class="font-semibold">The link is ready. Send it now: it is not shown again.</p>
       <div class="field mt-3">
         <label for="link-message">Text to send</label>
-        <textarea id="link-message" rows="7" readonly data-message></textarea>
+        <textarea id="link-message" rows="3" readonly data-message></textarea>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" data-share hidden>Share</button>
@@ -700,6 +699,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   .filter[aria-current='true'] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
 
   .panel { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+</style>
+
+<style is:global>
+  /* After a change the page returns to its row: go straight there, not gliding past 150 others. */
+  html { scroll-behavior: auto; }
 </style>
 
 <script>
@@ -882,6 +886,15 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
     }
   }
 
-  // The page came back to one row: read its message out, and start the keyboard there.
-  document.querySelector<HTMLElement>('[data-row-message]')?.focus({ preventScroll: true });
+  // The page came back to one row: read its message out and start the keyboard
+  // there, or in the field that was wrong. Once the page has loaded, because
+  // going to the row's address in the page takes the focus away again.
+  const start =
+    document.querySelector<HTMLElement>('[data-student] [aria-invalid="true"]') ??
+    document.querySelector<HTMLElement>('[data-row-message]');
+  if (start) {
+    const focus = () => requestAnimationFrame(() => start.focus({ preventScroll: true }));
+    if (document.readyState === 'complete') focus();
+    else window.addEventListener('load', focus);
+  }
 </script>

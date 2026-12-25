@@ -3,13 +3,23 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import {
+  BusyError,
   hashPassword,
   isSetupToken,
+  limitConcurrency,
   parseSession,
+  parseStudentLines,
   passwordProblem,
+  replaceQuestion,
   sessionMatches,
+  sessionNeedsRenewal,
   sessionValue,
+  setupMessage,
+  type Student,
   StudentInput,
+  studentReturnPath,
+  studentState,
+  studentStatus,
   tokenHash,
   verifyPassword,
 } from '../src/server/students';
@@ -85,6 +95,200 @@ describe('student sessions', () => {
   });
 });
 
+describe('how long a session lasts', () => {
+  test('a session is renewed in the second half of its 30 days', () => {
+    const now = Date.now();
+    assert.equal(sessionNeedsRenewal(now + 30 * DAY, now), false, 'a fresh one');
+    assert.equal(sessionNeedsRenewal(now + 15 * DAY, now), false, 'exactly half left');
+    assert.equal(sessionNeedsRenewal(now + 15 * DAY - 1, now), true);
+    assert.equal(sessionNeedsRenewal(now + 1000, now), true);
+  });
+});
+
+describe('the page to return to after signing in', () => {
+  test('a page of the student area is kept, with its query', () => {
+    for (const path of ['/students/', '/students/moves/', '/students/account/', '/students/videos/?page=2', '/students/p/x/#video']) {
+      assert.equal(studentReturnPath(path), path);
+    }
+  });
+
+  test('anything else goes to the student home', () => {
+    const refused = [
+      undefined,
+      null,
+      '',
+      7,
+      '/',
+      '/admin/',
+      '/studentsfoo/',
+      'students/',
+      'https://evil.example/students/',
+      'javascript:alert(1)',
+      '//evil.example/students/',
+      '/students//evil.example',
+      '/students/\\evil.example',
+      '\\\\evil.example',
+      '/students/../admin/',
+      '/students/%2e%2e/admin/',
+      '/students/..//evil.example',
+      '/students/\n/',
+      '/students/\t//evil.example',
+      '/students/login/',
+      '/students/login/?next=/students/login/',
+      '/students/welcome/abc/',
+      `/students/${'x'.repeat(300)}`,
+    ];
+    for (const next of refused) assert.equal(studentReturnPath(next), '/students/', String(next));
+  });
+});
+
+describe('password checks at once', () => {
+  test('a few run, a few wait their turn, the rest are told at once', async () => {
+    const run = limitConcurrency(2, 3);
+    const finish: (() => void)[] = [];
+    let running = 0;
+    let most = 0;
+    const work = () =>
+      run(async () => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise<void>((resolve) => finish.push(resolve));
+        running -= 1;
+        return 'done';
+      });
+    const jobs = Array.from({ length: 5 }, work);
+    await assert.rejects(work(), BusyError);
+    while (finish.length < 5 || running) {
+      finish.forEach((f) => f());
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.deepEqual(await Promise.all(jobs), Array(5).fill('done'));
+    assert.equal(most, 2);
+    assert.equal(await run(async () => 'free again'), 'free again');
+  });
+
+  test('work that fails gives its place back', async () => {
+    const run = limitConcurrency(1, 0);
+    await assert.rejects(run(async () => Promise.reject(new Error('broken'))), /broken/);
+    assert.equal(await run(async () => 1), 1);
+  });
+});
+
+describe('a pasted list of students', () => {
+  const read = (text: string) => parseStudentLines(text);
+
+  test('a comma, a tab, or <email>', () => {
+    const { lines, ready, problems } = read('Ana Silva, Ana@Example.com\nBruno Costa\tbruno@example.com\r\nMaria de Souza <maria@example.com>');
+    assert.equal(lines, 3);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(ready, [
+      { line: 1, name: 'Ana Silva', email: 'ana@example.com' },
+      { line: 2, name: 'Bruno Costa', email: 'bruno@example.com' },
+      { line: 3, name: 'Maria de Souza', email: 'maria@example.com' },
+    ]);
+  });
+
+  test('what comes along with a real paste', () => {
+    const { ready, problems } = read(
+      [
+        '  Zo\u00eb\u00a0Reis \u200b; zoe+kids@example.com ; ',
+        '"Silva, Pedro", pedro@example.com',
+        'Last\tFirst\tlast@example.com\t201-555-0100\tpaid',
+        'late@example.com, Late Name',
+        'Two Words two@example.com',
+        "Sean O'Neil, sean.o'neil@example.com",
+        'To Someone <someone@example.com>,',
+      ].join('\n'),
+    );
+    assert.deepEqual(problems, []);
+    assert.deepEqual(
+      ready.map((r) => `${r.name}|${r.email}`),
+      [
+        'Zo\u00eb Reis|zoe+kids@example.com',
+        'Silva, Pedro|pedro@example.com',
+        'Last First|last@example.com',
+        'Late Name|late@example.com',
+        'Two Words|two@example.com',
+        "Sean O'Neil|sean.o'neil@example.com",
+        'To Someone|someone@example.com',
+      ],
+    );
+  });
+
+  test('empty lines are skipped but keep their number; each bad line says what is wrong', () => {
+    const { lines, ready, problems } = read(
+      ['', 'Ana, ana@example.com', '   ', 'No email', 'carla@example.com', 'Typo, typo@example', 'Two, a@example.com, b@example.com', 'Ana again, ANA@example.com', `${'x'.repeat(81)}, long@example.com`].join('\n'),
+    );
+    assert.equal(lines, 7);
+    assert.deepEqual(ready.map((r) => r.line), [2]);
+    assert.deepEqual(problems.map((p) => p.line), [4, 5, 6, 7, 8, 9]);
+    assert.match(problems[0].problem, /no email address/);
+    assert.match(problems[1].problem, /no name/);
+    assert.match(problems[2].problem, /"typo@example" is not a full email address/);
+    assert.match(problems[3].problem, /more than one/);
+    assert.match(problems[4].problem, /Line 2 has the same/);
+    assert.match(problems[5].problem, /80 characters/);
+    assert.equal(problems[0].text, 'No email');
+  });
+
+  test('the lines found ready read the same a second time', () => {
+    const { ready } = read('"Silva, Ana", ana@example.com\nBruno <b@example.com>');
+    const again = read(ready.map((r) => `${r.name}\t${r.email}`).join('\n'));
+    assert.deepEqual(again.ready.map(({ name, email }) => ({ name, email })), ready.map(({ name, email }) => ({ name, email })));
+    assert.deepEqual(read('').ready, []);
+    assert.equal(read(' \n\n').lines, 0);
+  });
+});
+
+describe('where a student stands', () => {
+  const now = new Date('2026-12-28T15:00:00Z');
+  const student: Student = {
+    id: ID,
+    name: 'Ana Silva',
+    email: 'ana@example.com',
+    active: true,
+    hasPassword: false,
+    createdAt: now,
+    lastLoginAt: null,
+    setupExpiresAt: null,
+    linkSentAt: null,
+    lastSeenAt: null,
+    newSince: null,
+  };
+  // Made late in the evening of December 26 in New Jersey, already the 27th in UTC.
+  const link = { setupExpiresAt: new Date('2027-01-03T03:30:00Z'), linkSentAt: new Date('2026-12-27T03:30:00Z') };
+
+  test('the state behind each filter', () => {
+    assert.equal(studentState(student), 'needs-link');
+    assert.equal(studentState({ ...student, ...link }), 'waiting');
+    assert.equal(studentState({ ...student, hasPassword: true }), 'ready');
+    assert.equal(studentState({ ...student, ...link, active: false }), 'paused');
+  });
+
+  test('the line under the name uses the academy\'s dates', () => {
+    assert.equal(studentStatus(student, now), 'Needs a link');
+    assert.equal(studentStatus({ ...student, linkSentAt: link.linkSentAt }, now), 'Needs a link: the last one no longer works');
+    assert.match(studentStatus({ ...student, ...link }, now), /Link made December 26, works until January 2, 2027$/);
+    const here = { ...student, hasPassword: true, lastSeenAt: new Date('2026-12-25T02:00:00Z') };
+    assert.equal(studentStatus(here, now), 'Last here December 24');
+    assert.equal(studentStatus({ ...here, lastSeenAt: null, lastLoginAt: new Date('2025-12-25T15:00:00Z') }, now), 'Last here December 25, 2025');
+    assert.equal(studentStatus({ ...here, lastSeenAt: null }, now), 'Has a password, not here yet');
+  });
+
+  test('staff are asked before a new link replaces something', () => {
+    assert.equal(replaceQuestion(student, now), null);
+    assert.equal(replaceQuestion({ ...student, ...link }, now), 'This cancels the link made on December 26.');
+    assert.match(replaceQuestion({ ...student, hasPassword: true }, now) ?? '', /^Ana Silva already has a password\. .* signs them out/);
+  });
+
+  test('the text sent with a link says what it is for, the email, and how long it works', () => {
+    const url = 'https://example.com/students/welcome/x/';
+    const first = setupMessage(student, url);
+    assert.match(first, /^Hi Ana, .*choose your password.*ana@example\.com.*once and for 7 days\.\nhttps:/);
+    assert.match(setupMessage({ ...student, hasPassword: true }, url), /choose a new password/);
+  });
+});
+
 describe('set-up links', () => {
   test('only the hash of a token is kept, and it is stable', () => {
     const token = 'A'.repeat(43);
@@ -108,6 +312,8 @@ describe('what staff type', () => {
     assert.deepEqual(good.data, { name: 'Ana Silva', email: 'ana@example.com' });
     assert.equal(StudentInput.safeParse({ name: '', email: 'ana@example.com' }).success, false);
     assert.equal(StudentInput.safeParse({ name: 'Ana', email: 'not-an-email' }).success, false);
+    assert.equal(StudentInput.parse({ name: 'Ana\u0000\u200b  Silva', email: 'ana@example.com' }).name, 'Ana Silva', 'no hidden characters');
+    assert.equal(StudentInput.safeParse({ name: '\u200b', email: 'ana@example.com' }).success, false);
   });
 
   test('a post needs a kind, a real date and a title', () => {
