@@ -73,7 +73,7 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
 
         <section id="collect">
           <h2>{sections.collect}</h2>
-          <p>You can read every page of this site without telling us who you are. We only ask for personal details when you book a free trial class. The booking form asks for:</p>
+          <p>You can read every public page of this site without telling us who you are. We only ask for personal details when you book a free trial class, or when a coach makes you a student account (see "The student area" below). The booking form asks for:</p>
           <ul>
             <li>your first and last name</li>
             <li>your email address and mobile phone number</li>
@@ -131,40 +131,46 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
           <ul>
             <li>the student's name, and the email address used to sign in</li>
             <li>the password, stored only in a scrambled form that nobody, including us, can read</li>
-            <li>when the account last signed in and last opened the student area</li>
+            <li>when the account was made, when it last signed in, and when it last opened the student area</li>
+            <li>whether a coach has paused the account, and when a link to choose a password was last made</li>
             <li>which posts the student chose to save</li>
           </ul>
           <p>
             Videos from class may show the students who were training in that class. Only signed-in students and our
-            staff can watch them. They are not public and are not on any page a search engine can reach. If you or
+            staff can open them. They are not public and are not on any page a search engine can reach. If you or
             your child appear in a video and want it taken down, tell a coach or email us and we will remove it.
           </p>
           <p>
             To stop passwords being guessed, our server counts sign-in attempts for each email address and internet
-            (IP) address. Those counts are held only in the server's memory, for 15 minutes.
+            (IP) address. Those counts are held only in the server's memory. They stop counting after 15 minutes and
+            are lost when the server restarts.
           </p>
         </section>
 
         <section id="children">
           <h2>{sections.children}</h2>
           <p>
-            We collect information about children only from a parent or guardian. Anyone under 18 must be booked by a
-            parent or guardian, and when you book a trial for a child we ask only for the child's first name and age,
-            so a coach can place them in the right class. A child's account for the student area is made by a coach
-            with a parent or guardian's email address, not the child's own. If you believe a child has given us their
-            details directly, contact us and we will delete them.
+            Anyone under 18 must be booked by a parent or guardian, and when you book a trial for a child we ask only
+            for the child's first name and age, so a coach can place them in the right class. A child who trains with
+            us can have an account for the student area. A coach makes it, with the child's name and a parent or
+            guardian's email address, not the child's own. If you believe a child has given us their details
+            directly, contact us and we will delete them.
           </p>
         </section>
 
         <section id="use">
           <h2>{sections.use}</h2>
-          <p>We use your details only to run your trial booking:</p>
+          <p>We use the details from a booking only to run your trial booking:</p>
           <ul>
             <li>to confirm your booking and send you a calendar invite</li>
             <li>to remind you about your class the day before</li>
             <li>to follow up once after your class to see how it went</li>
             <li>so our coaches know who to expect and can call you if a class changes</li>
           </ul>
+          <p>
+            We use the details of a student account only to let that student sign in to the student area, and so our
+            coaches can see who has an account.
+          </p>
           <p>
             We do not sell your information, share it for advertising, or add you to a marketing list. You can cancel
             your booking at any time using the link in your confirmation email.
@@ -178,7 +184,7 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
             <li>
               <strong>Hosting and database.</strong> The site runs on a hosting provider, and bookings and student
               accounts are stored in a hosted database run by a specialist provider. Videos for the student area are
-              kept in file storage run by the hosting provider.
+              kept in file storage provided through the hosting provider.
             </li>
             <li>
               <strong>Email.</strong> Booking confirmations, reminders and our own booking alerts are sent through an email
@@ -209,7 +215,8 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
             color scheme you picked on this site; that setting stays on your device and is never sent to us. If you use the
             chat assistant, your browser keeps that conversation for the current tab only, as described above. If you
             sign in to the student area, one cookie keeps you signed in on that device. It lasts up to 30 days, is
-            renewed while you keep using the student area, and is removed when you sign out.
+            renewed while you keep using the student area (for up to 180 days after you last typed your password),
+            and is removed when you sign out.
           </p>
         </section>
 
@@ -222,7 +229,8 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
           </p>
           <p>
             A student account is kept until a coach removes it, which deletes the account and its saved posts at once.
-            A video is kept until a coach deletes its post or takes the video off it.
+            A video is kept until a coach deletes its post or takes the video off it. A video that was sent but
+            never posted is deleted after a day.
           </p>
         </section>
 

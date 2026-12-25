@@ -45,7 +45,7 @@ const { postId, saved, problem } = Astro.props;
           message = 'You have been signed out. Reload the page and sign in again.';
         } else if (!response.ok) {
           const answer = await response.json().catch(() => null);
-          message = answer?.error ?? 'This could not be changed. Try again in a minute.';
+          message = answer?.error ?? 'This was not saved. Try again in a minute.';
         } else {
           problem = false;
           button.value = save ? '0' : '1';
@@ -53,7 +53,7 @@ const { postId, saved, problem } = Astro.props;
           label.textContent = save ? 'Saved' : 'Save';
         }
       } catch {
-        message = 'This could not be changed. Check your connection and try again.';
+        message = 'This was not saved. Check your connection and try again.';
       }
       status.toggleAttribute('data-problem', problem);
       status.textContent = message;

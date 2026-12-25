@@ -76,7 +76,7 @@ if (Astro.request.method === 'POST') {
           return Astro.redirect(returnTo, 303);
         }
         Astro.response.status = 401;
-        error = 'That email or password is not right. Check them and try again.';
+        error = 'That email or password is not right. Try again, or ask a coach for a new link.';
         badDetails = true;
       } catch (err) {
         // Nothing was checked, so it was not an attempt.
@@ -96,12 +96,12 @@ if (Astro.request.method === 'POST') {
 const staff = isAdminSession(Astro.cookies);
 ---
 
-<Base title={`${error ? 'Error: ' : ''}Student sign in | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${error ? 'Error: ' : ''}Student login | ${site.name}`} noindex hideMobileBar hideChat>
   <section class="section">
     <div class="wrap">
       <div class="mx-auto max-w-md">
         <p class="eyebrow text-muted">Students</p>
-        <h1 class="mt-2 text-h2">Student sign in</h1>
+        <h1 class="mt-2 text-h2">Student login</h1>
         {
           enabled ? (
             <>

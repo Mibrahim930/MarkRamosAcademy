@@ -118,7 +118,7 @@ const shownPage = noneFound ? 1 : page;
           </p>
         )
       }
-      {nothingHere && shownPage > 1 && <p class="text-lead text-muted">There is nothing further back.</p>}
+      {nothingHere && shownPage > 1 && <p class="text-lead text-muted">There are no older posts.</p>}
       {nothingHere && page === 1 && !search && <p class="text-lead text-muted">{section.empty}</p>}
       {
         posts.length > 0 && (

@@ -32,8 +32,8 @@ const gone = Astro.url.searchParams.has('gone');
 const empty = !student
   ? 'Saving is for students. Each student sees their own saved posts here.'
   : page > 1
-    ? 'There is nothing further back.'
-    : 'Press Save on any post and it is kept here.';
+    ? 'There are no older posts.'
+    : 'Nothing saved yet. Press Save on a move, class video or announcement to keep it here.';
 ---
 
 <Base title={`Saved | Students | ${site.name}`} noindex hideMobileBar hideChat>

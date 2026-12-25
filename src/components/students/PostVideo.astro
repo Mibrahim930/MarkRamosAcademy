@@ -73,7 +73,7 @@ const src = `/api/students/video/${video.id}`;
     const hadFocus = box.contains(document.activeElement);
     box.setAttribute('data-failed', '');
     problem.textContent =
-      "This video can't be played right now. Reload the page. If it still does not play, tell a coach.";
+      'This video cannot be played right now. Reload the page. If it still does not play, tell a coach.';
     if (hadFocus) {
       problem.tabIndex = -1;
       problem.focus();

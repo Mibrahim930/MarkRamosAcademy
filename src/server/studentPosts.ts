@@ -160,11 +160,11 @@ export function classTitles(classes: readonly ClassSlot[], weekday: Day, time: s
   return [...new Set([...finished, ...others].map((c) => c.name))];
 }
 
-/** When a video was sent, for "Your video from ...": '7:42 pm', or with the weekday when that was not today. */
+/** When a video was sent, for "Your video from ...": '7:42pm' as the public pages write times, or with the weekday when that was not today. */
 export function sentLabel(sentAt: Date, now: Date = new Date()): string {
   const sent = academyParts(sentAt);
   const [hours, minutes] = sent.time.split(':');
-  const time = `${Number(hours) % 12 || 12}:${minutes} ${Number(hours) >= 12 ? 'pm' : 'am'}`;
+  const time = `${Number(hours) % 12 || 12}:${minutes}${Number(hours) >= 12 ? 'pm' : 'am'}`;
   return sent.date === academyParts(now).date ? time : `${formatDateLong(sent.date).split(',')[0]}, ${time}`;
 }
 

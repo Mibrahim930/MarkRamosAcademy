@@ -180,7 +180,7 @@ if (Astro.request.method === 'POST') {
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
         Astro.response.status = 400;
-        errors = [err.owner ? `Already used by ${err.owner}. An email can have only one account.` : 'That email address already has an account.'];
+        errors = [err.owner ? `This email already belongs to ${err.owner}'s account. Use a different email.` : 'That email address already has an account.'];
         wrongField = 'email';
       } else {
         console.error('[admin] students save failed:', err);
@@ -300,7 +300,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   {
     loadFailed && (
       <Notice kind="error" title="Students could not be loaded">
-        <p>Something went wrong reading the list. Reload the page in a minute.</p>
+        <p>The list did not load. Reload the page in a minute.</p>
       </Notice>
     )
   }
@@ -338,7 +338,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
         {check.known.length > 0 && (
           <>
             <h3 class="mt-6">
-              {check.known.length === 1 ? '1 line already has an account' : `${check.known.length} lines already have an account`}
+              {check.known.length === 1 ? '1 student already has an account' : `${check.known.length} students already have an account`}
             </h3>
             <p class="text-muted">These are left out. Nothing changes for them.</p>
             <ul class="mt-2 space-y-2">
@@ -384,10 +384,13 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   {
     ready && !check && (
       <>
-        <form method="post" action={HERE} class="card mt-6 p-4">
+        {/* Folded away once there are more than a few students: finding one in the list is
+            the daily job, and it should start on the first screen. */}
+        <details class="card mt-6 px-4" open={students.length < 6 || Boolean(addError)}>
+          <summary class="disclose flex items-center font-semibold">Add a student</summary>
+          <form method="post" action={HERE} class="pb-4">
           <input type="hidden" name="intent" value="add" />
-          <h2>Add a student</h2>
-          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-4 sm:grid-cols-2">
             <div class="field min-w-0">
               <label for="name">Name</label>
               <input
@@ -421,13 +424,13 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 autofocus={addError && wrongField === 'email'}
               />
               <p id="email-help" class="mt-1 text-sm text-muted">
-                What they will sign in with. When a parent and a child, or two children, share an email, one account for
-                the family is fine.
+                What they will sign in with. For a child, use a parent's email. One account can serve the whole family.
               </p>
             </div>
           </div>
           <button type="submit" class="btn btn-primary mt-4">Add student</button>
-        </form>
+          </form>
+        </details>
 
         <details class="card mt-4 scroll-mt-4 px-4" id="several" open={severalError !== null}>
           <summary class="disclose flex items-center font-semibold">Add several students</summary>

@@ -55,7 +55,7 @@ if (missing) Astro.response.status = 404;
 
 const list = post && lists[post.kind];
 const waiting = post && !visibleToStudents(post.kind, post.date, today);
-const problem = Astro.url.searchParams.has('not-changed') ? 'This could not be changed. Try again in a minute.' : undefined;
+const problem = Astro.url.searchParams.has('not-changed') ? 'This was not saved. Try again in a minute.' : undefined;
 // Two class videos often share a title: the date tells their browser tabs apart.
 const tabTitle = post ? `${post.title}, ${shortDate(post.date, today)}` : missing ? 'Post not found' : 'Student area';
 const besides = [

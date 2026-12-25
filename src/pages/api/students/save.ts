@@ -34,6 +34,6 @@ export const POST: APIRoute = async ({ request, url, locals, cookies, redirect }
     return redirect(there ? postPage : '/students/saved/?gone', 303);
   } catch (err) {
     console.error('[students] could not change a saved post:', err instanceof Error ? err.message : err);
-    return wantsJson ? fail(500, 'This could not be changed. Try again in a minute.') : redirect(`${postPage}?not-changed`, 303);
+    return wantsJson ? fail(500, 'This was not saved. Try again in a minute.') : redirect(`${postPage}?not-changed`, 303);
   }
 };

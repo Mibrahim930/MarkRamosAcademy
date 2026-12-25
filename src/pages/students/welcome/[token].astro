@@ -112,6 +112,7 @@ if (!student && !failed) Astro.response.status = 404;
                 <PasswordField
                   id="again"
                   label="Type it again"
+            spoken="new password, second time"
                   autocomplete="new-password"
                   minlength={PASSWORD_MIN}
                   maxlength={PASSWORD_MAX}
@@ -132,7 +133,7 @@ if (!student && !failed) Astro.response.status = 404;
                 A set-up link works once and for 7 days. Ask a coach at the academy for a new one, or sign in if you
                 already chose a password.
               </p>
-              <a href="/students/login/" class="btn btn-primary mt-6">Student sign in</a>
+              <a href="/students/login/" class="btn btn-primary mt-6">Student login</a>
             </>
           )
         }

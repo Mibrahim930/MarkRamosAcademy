@@ -144,10 +144,10 @@ describe('titles from the timetable', () => {
 describe('words about an upload', () => {
   test('when it was sent, in the academy\'s time', () => {
     const sent = new Date('2026-12-26T00:42:00Z');
-    assert.equal(sentLabel(sent, new Date('2026-12-26T01:00:00Z')), '7:42 pm');
-    assert.equal(sentLabel(sent, new Date('2026-12-26T15:00:00Z')), 'Friday, 7:42 pm');
-    assert.equal(sentLabel(new Date('2026-12-25T05:05:00Z'), new Date('2026-12-25T15:00:00Z')), '12:05 am');
-    assert.equal(sentLabel(new Date('2026-12-25T17:05:00Z'), new Date('2026-12-25T17:06:00Z')), '12:05 pm');
+    assert.equal(sentLabel(sent, new Date('2026-12-26T01:00:00Z')), '7:42pm');
+    assert.equal(sentLabel(sent, new Date('2026-12-26T15:00:00Z')), 'Friday, 7:42pm');
+    assert.equal(sentLabel(new Date('2026-12-25T05:05:00Z'), new Date('2026-12-25T15:00:00Z')), '12:05am');
+    assert.equal(sentLabel(new Date('2026-12-25T17:05:00Z'), new Date('2026-12-25T17:06:00Z')), '12:05pm');
   });
 
   test('sizes, and a video that is too large', () => {
