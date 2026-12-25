@@ -173,13 +173,14 @@ He said "Deploy to preview" on 12-25. **The live site does not have it: that nee
   and `SESSION_SECRET` (it had neither), so its staff area works; he was given the password in chat
   and it can be read or changed in Railway. Checked there on 12-25 with a test video: upload, post,
   playback as staff and as a student (phone-sized browser), refusal without sign-in, and deletion
-  from the bucket. The test student and post were removed; nothing is posted there.
+  from the bucket. The test student and post were removed. The user then tried it on his iPhone
+  (uploading from Photos, playing back) and answered "Works on my iPhone" (12-25).
 - **To go live** (his word first): a second bucket for `web`, the same four `VIDEO_BUCKET*`
   variables as references to it (`web` already has `SESSION_SECRET` and a staff password), fast-forward
   `main`, pin `web`.
 - **Not done, told to him:** no email to students (set-up links are handed over by staff); the privacy
-  policy does not mention student accounts or class videos yet; no check on a real iPhone (upload
-  from the Photos app, playback in Safari); staff cannot edit a post or a student's name or email.
+  policy does not mention student accounts or class videos yet; staff cannot edit a post or a
+  student's name or email.
   The chat button and the phone's "Free week / Call us" bar are left off student pages (our choice).
 - Local run: Postgres 16 from `/usr/lib/postgresql/16/bin` with its data under `/tmp` (run it as the
   `postgres` user), then `DATABASE_URL=... ADMIN_PASSWORD=... SESSION_SECRET=... VIDEO_DIR=/tmp/...
