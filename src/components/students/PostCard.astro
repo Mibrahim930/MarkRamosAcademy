@@ -25,7 +25,7 @@ interface Props {
 }
 const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true } = Astro.props;
 // "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
-// Among other posts a match says what it is instead: "Today · Competition video", one line on a phone.
+// Among other posts (what a student saved) a match says what it is instead: "Today · Competition video", one line on a phone.
 const sortedAs = sayKind && post.kind === 'competition' ? [KIND_LABELS.competition] : [positionLabel(post.position), programLabel(post.program)];
 const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
 ---

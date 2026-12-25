@@ -1,9 +1,9 @@
 ---
 // The student area's home. The move of the day comes first: it is what a
 // student opens the page for. A pinned announcement is one short strip above
-// it; under it the newest of the library (the other moves, the videos from
-// class and the competition videos, which say so), then the next classes and
-// the other announcements.
+// it; under it the newest of the library (the other moves and the videos
+// from class), then the next classes and the other announcements. Nothing here
+// shows or counts the competition videos: those are in the library only.
 // Signed-in students only (src/middleware.ts); staff may look
 // too. Staff post all of it on /admin/student-posts/. Only the move of the day
 // has a player here; every other video plays on its post's own page, so
@@ -16,7 +16,7 @@ import PostThumb from '../../components/students/PostThumb.astro';
 import PostVideo from '../../components/students/PostVideo.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
 import { firstLines, fullDate, shortDate } from '../../lib/studentCards';
-import { countNew, listFeed, pinnedAnnouncement, type FeedPost } from '../../server/studentFeed';
+import { countNew, HOME_FEEDS, listFeed, pinnedAnnouncement, type FeedPost } from '../../server/studentFeed';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
@@ -35,10 +35,10 @@ try {
   [{ posts: [move] }, { posts: latest }, { posts: announcements }, pinned, newCount] = await Promise.all([
     listFeed('move', reader, { limit: 1 }),
     // One more than is shown: the move of the day is among them and stands above.
-    listFeed('library', reader, { limit: 7 }),
+    listFeed('technique', reader, { limit: 7 }),
     listFeed('announcement', reader, { limit: 4 }),
     pinnedAnnouncement(reader),
-    countNew(reader),
+    countNew(HOME_FEEDS, reader),
   ]);
 } catch (err) {
   console.error('[students] could not load the student area:', err);

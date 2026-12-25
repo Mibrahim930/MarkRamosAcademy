@@ -157,7 +157,7 @@ if (Astro.request.method === 'POST') {
           for (const issue of parsed.error.issues) errors[String(issue.path[0] ?? 'form')] ??= issue.message;
         } else {
           const input = parsed.data;
-          const dateWrong = postDateProblem(input.kind, input.date, today, editing?.date);
+          const dateWrong = postDateProblem(input.kind, input.date, today, editing ?? undefined);
           const pinWrong = input.kind === 'announcement' ? pinProblem(input.pinUntil, today) : null;
           if (dateWrong) errors.date = dateWrong;
           if (pinWrong) errors.pinUntil = pinWrong;
@@ -285,7 +285,7 @@ const useLink = (id: string) => `${HERE}?${editing ? `edit=${editing.id}&` : ''}
 const kindHelp: Record<PostKind, string> = {
   move: 'The newest one is shown at the top of the student area, and all of them are in the library. Choose a later date and students see it from that day.',
   class: 'A video from a class. It goes in the library with the moves. Choose a later date and students see it from that day.',
-  competition: 'A match or a tournament. It goes in the library under "Competition videos". Choose a later date and students see it from that day.',
+  competition: 'A match or a tournament, new or old. It goes in the library under "Competition videos", not on the student home. Give it the date it took place. Choose a later date and students see it from that day.',
   announcement: 'News for students: a seminar, a belt test, a schedule change. It shows at once; the date is the day it is about.',
 };
 ---

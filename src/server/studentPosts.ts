@@ -34,6 +34,11 @@ export const POST_TITLE_MAX = 100;
 export const POST_BODY_MAX = 2000;
 /** How many days ahead an announcement may be kept at the top of the student home. */
 export const PIN_DAYS_MAX = 60;
+/**
+ * The oldest date a competition video may have. Coaches competed long before
+ * the academy opened; a year before this one is a slip of the keyboard ("1919").
+ */
+export const COMPETITION_DATE_MIN = '1990-01-01';
 /** The largest still picture kept with a video, in bytes. */
 export const POSTER_MAX_BYTES = 80 * 1024;
 
@@ -75,7 +80,10 @@ export const cleanNotes = (text: string): string => cleanTitle(text.replace(/\r\
 /** The post form as staff fill it in. The messages are written for staff. */
 export const PostInput = z.object({
   kind: z.enum(POST_KINDS, { error: 'Choose what kind of post this is.' }),
-  date: z.string().refine(isIsoDate, 'Choose a date.'),
+  // A year typed as "19" arrives as 0019, which is not a real date here.
+  date: z.string().refine(isIsoDate, {
+    error: ({ input }) => (input ? 'That is not a real date. Type the year with four digits.' : 'Choose a date.'),
+  }),
   title: z
     .string()
     .transform(cleanTitle)
@@ -113,10 +121,12 @@ export const formatPostDay = (date: string, today: string): string => formatPost
 
 /**
  * What is wrong with a post's date, in words for staff, or null. A date far
- * ahead would keep a move first in the list for years. `kept` is the date the
- * post already has: correcting the title of an old post must stay possible.
+ * ahead would keep a move first in the list for years. An old match may be
+ * posted; anything else more than a year back is taken for a mistake. `kept`
+ * is the post as it is now: correcting the title of an old post must stay
+ * possible, but an old match does not become an old move by changing its kind.
  */
-export function postDateProblem(kind: PostKind, date: string, today: string, kept?: string): string | null {
+export function postDateProblem(kind: PostKind, date: string, today: string, kept?: Pick<StudentPost, 'kind' | 'date'>): string | null {
   if (kind === 'announcement') {
     if (date > yearsFrom(today, 1)) return 'An announcement can be dated up to a year ahead. Check the year.';
   } else {
@@ -126,7 +136,12 @@ export function postDateProblem(kind: PostKind, date: string, today: string, kep
       return `${what} can be dated up to ${POST_FUTURE_DAYS_MAX} days ahead. The last day you can choose is ${formatPostDate(last, today)}.`;
     }
   }
-  if (date < yearsFrom(today, -1) && date !== kept) return 'That date is more than a year ago. Check the year.';
+  if (kind === 'competition') {
+    return date < COMPETITION_DATE_MIN ? `A competition video can be dated back to ${COMPETITION_DATE_MIN.slice(0, 4)}. Check the year.` : null;
+  }
+  if (date < yearsFrom(today, -1) && !(kept?.date === date && kept.kind !== 'competition')) {
+    return 'That date is more than a year ago, and only a competition video can be that old. Check the year, or what kind of post this is.';
+  }
   return null;
 }
 

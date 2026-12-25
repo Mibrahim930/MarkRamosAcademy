@@ -79,8 +79,15 @@ const matchSql = (search: string) => {
   }, sql()`true`);
 };
 
-/** One kind of post, one section of the library (src/lib/library.ts), or the whole library. */
-export type Feed = PostKind | LibrarySection | 'library';
+/** One kind of post, or one section of the library (src/lib/library.ts). */
+export type Feed = PostKind | LibrarySection;
+
+/**
+ * What the student home is made of. The competition videos are not in it: they
+ * are found in the library's own section and nowhere on the home (the owner's
+ * word), so the home does not count them as new either.
+ */
+export const HOME_FEEDS = ['technique', 'announcement'] as const satisfies readonly Feed[];
 
 /** Which posts of a feed to list or count: a search, and the library's filters (src/lib/library.ts). */
 export interface FeedFilter {
@@ -90,11 +97,10 @@ export interface FeedFilter {
 }
 
 /** The kinds of post a feed lists. */
-export const kindsIn = (feed: Feed): PostKind[] =>
-  POST_KINDS.filter((kind) => kind === feed || sectionOf(kind) === feed || (feed === 'library' && sectionOf(kind) !== null));
+export const kindsIn = (feed: Feed): PostKind[] => POST_KINDS.filter((kind) => kind === feed || sectionOf(kind) === feed);
 
-/** The posts of a feed, as a condition on a post `p`. */
-export const feedSql = (feed: Feed) => sql()`p.kind in ${sql()(kindsIn(feed))}`;
+/** The posts of one feed or several, as a condition on a post `p`. */
+export const feedSql = (...feeds: Feed[]) => sql()`p.kind in ${sql()(feeds.flatMap(kindsIn))}`;
 
 const filterSql = ({ search = '', position = '', program = '' }: FeedFilter) => sql()`
   ${matchSql(search)}
@@ -132,12 +138,12 @@ export async function countMatches(feed: Feed, reader: Reader, filter: FeedFilte
   return row.n;
 }
 
-/** How many posts of any kind are new to the reader. */
-export async function countNew(reader: Reader): Promise<number> {
+/** How many posts of these feeds are new to the reader. */
+export async function countNew(feeds: readonly Feed[], reader: Reader): Promise<number> {
   if (!reader.newSince) return 0;
   await ensureSchema();
   const [row] = await sql()<{ n: number }[]>`
-    select count(*)::int as n from student_posts p where ${visibleSql(reader)} and ${newSql(reader)}`;
+    select count(*)::int as n from student_posts p where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${newSql(reader)}`;
   return row.n;
 }
 

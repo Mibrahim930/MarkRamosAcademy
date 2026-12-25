@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
-import { cleanSearch, kindsIn, SEARCH_MAX, searchPatterns, visibleSql } from '../src/server/studentFeed';
+import { cleanSearch, HOME_FEEDS, kindsIn, SEARCH_MAX, searchPatterns, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
 
 describe('the search box', () => {
@@ -32,16 +32,17 @@ describe('the search box', () => {
 });
 
 describe('which posts a list holds', () => {
-  test('every kind but the announcements is in the library, in one section', () => {
-    assert.deepEqual(kindsIn('library'), ['move', 'class', 'competition']);
+  test('every kind is in one list: a section of the library, or the announcements', () => {
     assert.deepEqual(kindsIn('technique'), ['move', 'class']);
     assert.deepEqual(kindsIn('competition'), ['competition']);
-    assert.deepEqual([...kindsIn('technique'), ...kindsIn('competition')], kindsIn('library'));
+    assert.deepEqual(kindsIn('announcement'), ['announcement']);
+    const all = (['technique', 'competition', 'announcement'] as const).flatMap(kindsIn);
+    assert.deepEqual([...all].sort(), [...POST_KINDS].sort());
   });
 
-  test('the move of the day on the home page is a move, never a match', () => {
-    assert.deepEqual(kindsIn('move'), ['move']);
-    assert.deepEqual(kindsIn('announcement'), ['announcement']);
+  test('the student home shows and counts everything but the competition videos', () => {
+    assert.deepEqual(HOME_FEEDS.flatMap(kindsIn), POST_KINDS.filter((kind) => kind !== 'competition'));
+    assert.deepEqual(kindsIn('move'), ['move'], 'the move of the day is never a match');
   });
 });
 
@@ -76,6 +77,8 @@ describe('dates on cards', () => {
     assert.equal(shortDate('2025-12-31', '2026-12-25'), 'Wed, Dec 31, 2025');
     assert.equal(shortDate('2027-01-09', '2026-12-25'), 'Sat, Jan 9, 2027');
     assert.equal(shortDate('2026-12-31', '2027-01-01'), 'Yesterday');
+    assert.equal(shortDate('2019-03-02', '2026-12-25'), 'Sat, Mar 2, 2019');
+    assert.equal(shortDate('1998-12-24', '2026-12-25'), 'Thu, Dec 24, 1998');
   });
 });
 
@@ -85,6 +88,7 @@ describe('dates and notes in full', () => {
     assert.equal(fullDate('2026-12-24', '2026-12-25'), 'Yesterday · Thursday, December 24');
     assert.equal(fullDate('2026-12-21', '2026-12-25'), 'Monday, December 21');
     assert.equal(fullDate('2025-12-26', '2026-12-25'), 'Friday, December 26, 2025');
+    assert.equal(fullDate('2019-03-02', '2026-12-25'), 'Saturday, March 2, 2019');
     assert.equal(fullDate('2026-12-31', '2027-01-01'), 'Yesterday · Thursday, December 31, 2026');
   });
 
