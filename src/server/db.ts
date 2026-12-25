@@ -177,6 +177,11 @@ alter table students add column if not exists last_seen_at timestamptz;
 alter table students add column if not exists previous_seen_at timestamptz;
 -- When staff last made a set-up link for this student.
 alter table students add column if not exists link_sent_at timestamptz;
+-- The student's belt as a coach set it (src/lib/belts.ts): null until one is
+-- chosen; the stripes on it; the day of the last promotion, if the coach said.
+alter table students add column if not exists belt text;
+alter table students add column if not exists stripes smallint not null default 0;
+alter table students add column if not exists promoted_on date;
 
 
 
@@ -196,6 +201,10 @@ where p.video_id is not null and exists (
 create unique index if not exists student_posts_video_idx on student_posts (video_id) where video_id is not null;
 -- Staff no longer want this video, but the store has not deleted the file yet: never shown, tried again.
 alter table student_videos add column if not exists discarded_at timestamptz;
+-- How a move or class video is sorted in the library (src/lib/library.ts): what
+-- it teaches and who it is for. Null for none, and on every announcement.
+alter table student_posts add column if not exists position text;
+alter table student_posts add column if not exists program text;
 
 
 
@@ -205,6 +214,15 @@ create table if not exists student_saves (
   student_id uuid not null references students(id) on delete cascade,
   post_id uuid not null references student_posts(id) on delete cascade,
   created_at timestamptz not null default now(),
+  primary key (student_id, post_id)
+);
+-- What a student wrote for themselves under a post. Private to that student:
+-- no page shows it to anyone else, staff included.
+create table if not exists student_notes (
+  student_id uuid not null references students(id) on delete cascade,
+  post_id uuid not null references student_posts(id) on delete cascade,
+  body text not null,
+  updated_at timestamptz not null default now(),
   primary key (student_id, post_id)
 );
 `;

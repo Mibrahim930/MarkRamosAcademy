@@ -2,7 +2,11 @@
 // A student's own account: who they are signed in as, and changing the
 // password. Changing it signs every other device out.
 import Base from '../../layouts/Base.astro';
+import Belt from '../../components/students/Belt.astro';
 import PasswordField from '../../components/students/PasswordField.astro';
+import { beltWords } from '../../lib/belts';
+import { formatPostDay } from '../../server/studentPosts';
+import { academyParts } from '../../server/time';
 import StudentBar from '../../components/students/StudentBar.astro';
 import {
   clearLoginAttempts,
@@ -95,8 +99,18 @@ if (Astro.request.method === 'POST') {
           <dd class="mt-1 text-lead [overflow-wrap:anywhere]">{student.name}</dd>
           <dt class="mt-4 text-sm font-semibold uppercase tracking-widest text-muted">Email</dt>
           <dd class="mt-1 text-lead [overflow-wrap:anywhere]">{student.email}</dd>
+          <dt class="mt-4 text-sm font-semibold uppercase tracking-widest text-muted">Belt</dt>
+          {beltWords(student.belt, student.stripes) ? (
+            <dd class="mt-2">
+              <Belt belt={student.belt} stripes={student.stripes} />
+              <p class="mt-2 text-lead">{beltWords(student.belt, student.stripes)}</p>
+              {student.promotedOn && <p class="text-muted">Last promoted {formatPostDay(student.promotedOn, academyParts().date)}</p>}
+            </dd>
+          ) : (
+            <dd class="mt-1 text-muted">Your coach has not set your belt here yet.</dd>
+          )}
         </dl>
-        <p class="mt-3 text-muted">To change your name or email, ask a coach.</p>
+        <p class="mt-3 text-muted">To change your name, email or belt, ask a coach.</p>
 
         <h2 class="mt-(--section-y) text-h3">Change your password</h2>
         {saved && !error && (

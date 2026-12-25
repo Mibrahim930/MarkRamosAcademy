@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { z } from 'zod';
 import type { ClassSlot, Day } from '../data/schedule';
+import { cleanPosition, cleanProgram } from '../lib/library';
 import { POST_FUTURE_DAYS_MAX } from '../lib/studentText';
 import { ensureSchema, sql, withTimeout } from './db';
 import { deleteStored, maxVideoBytes, mediaEnabled, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
@@ -14,6 +15,9 @@ export const POST_KINDS = ['move', 'class', 'announcement'] as const;
 export type PostKind = (typeof POST_KINDS)[number];
 
 /** How each kind is named to staff and students. */
+/** The kinds that make up the library: everything but the announcements. */
+export const LIBRARY_KINDS = ['move', 'class'] as const satisfies readonly PostKind[];
+
 export const KIND_LABELS: Record<PostKind, string> = {
   move: 'Move of the day',
   class: 'Class video',
@@ -47,6 +51,9 @@ export interface StudentPost {
   pinUntil: string | null;
   /** When staff last edited the post; null if never. */
   updatedAt: Date | null;
+  /** How the library sorts it (src/lib/library.ts): what it teaches and who it is for. Null for none. */
+  position: string | null;
+  program: string | null;
 }
 
 /** Pasted text can carry null characters, which nobody sees and the database refuses. */
@@ -77,6 +84,9 @@ export const PostInput = z.object({
     .trim()
     .refine((value) => value === '' || isIsoDate(value), 'Choose a real date for the top of the student home, or leave it empty.')
     .default(''),
+  /** Only a move or class video keeps these (see labelsFor); '' for none, and for anything not on the lists. */
+  position: z.string().default('').transform(cleanPosition),
+  program: z.string().default('').transform(cleanProgram),
 });
 export type PostFields = z.output<typeof PostInput>;
 
@@ -148,6 +158,10 @@ export function videoPlan(
 /** The day to store: only an announcement is kept at the top. */
 const pinFor = (input: PostFields): string | null => (input.kind === 'announcement' && input.pinUntil ? input.pinUntil : null);
 
+/** The library labels to store: an announcement is not in the library and has none. */
+const labelsFor = (input: PostFields): { position: string | null; program: string | null } =>
+  input.kind === 'announcement' ? { position: null, program: null } : { position: input.position || null, program: input.program || null };
+
 /**
  * Today's classes as titles for a class video: the class that finished most
  * recently first (the one just filmed), then the rest in the order they start.
@@ -178,6 +192,8 @@ export interface PostRow {
   created_at: Date;
   pin_until: string | null;
   updated_at: Date | null;
+  position: string | null;
+  program: string | null;
   video_id: string | null;
   has_poster: boolean | null;
   width: number | null;
@@ -192,7 +208,7 @@ type Row = PostRow;
  */
 export const postColumns = () => sql()`
   p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
-  to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
+  to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at, p.position, p.program,
   v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height`;
 export const postsWithVideo = () => sql()`
   student_posts p
@@ -207,6 +223,8 @@ export const toPost = (row: PostRow): StudentPost => ({
   createdAt: row.created_at,
   pinUntil: row.pin_until,
   updatedAt: row.updated_at,
+  position: row.position,
+  program: row.program,
   video: row.video_id
     ? { id: row.video_id, hasPoster: Boolean(row.has_poster), width: row.width, height: row.height }
     : null,
@@ -243,6 +261,8 @@ export async function isSamePost(id: string, input: PostFields, videoId: string 
     post.title === input.title &&
     post.body === input.body &&
     post.pinUntil === pinFor(input) &&
+    post.position === labelsFor(input).position &&
+    post.program === labelsFor(input).program &&
     (post.video?.id ?? null) === videoId
   );
 }
@@ -278,9 +298,10 @@ export async function createPost(
       const problem = await claimVideo(tx, videoId, id);
       if (problem) return problem;
     }
+    const labels = labelsFor(input);
     const rows = await tx`
-      insert into student_posts (id, kind, post_date, title, body, video_id, pin_until)
-      values (${id}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)})
+      insert into student_posts (id, kind, post_date, title, body, video_id, pin_until, position, program)
+      values (${id}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program})
       on conflict (id) do nothing
       returning id`;
     return rows.length > 0 ? 'saved' : 'exists';
@@ -316,7 +337,8 @@ export async function updatePost(
     await tx`
       update student_posts
       set kind = ${input.kind}, post_date = ${input.date}, title = ${input.title}, body = ${input.body},
-          pin_until = ${pinFor(input)}, video_id = ${videoId}, updated_at = now()
+          pin_until = ${pinFor(input)}, position = ${labelsFor(input).position}, program = ${labelsFor(input).program},
+          video_id = ${videoId}, updated_at = now()
       where id = ${id}`;
     return row;
   });

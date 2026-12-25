@@ -1,0 +1,88 @@
+---
+// The student's own notes under a post: what they took from the class, in
+// their words. Private: no page shows them to anyone else. A small form:
+// without JavaScript the page reloads with the notes kept; with it they are
+// kept in place. Not shown to staff or visitors, who have no notes.
+import { NOTE_MAX } from '../../server/studentSaves';
+
+interface Props {
+  postId: string;
+  /** What the student wrote before; '' for nothing yet. */
+  note: string;
+  /** What the last press did, when the page was reloaded for it (no JavaScript). */
+  outcome?: 'saved' | 'failed';
+}
+const { postId, note, outcome } = Astro.props;
+const said = outcome === 'saved' ? 'Your notes are saved.' : outcome === 'failed' ? 'Your notes were not saved. Try again in a minute.' : '';
+---
+
+<form method="post" action="/api/students/note" class="nb scroll-mt-24" id="your-notes" data-note-form>
+  <input type="hidden" name="post_id" value={postId} />
+  <div class="field">
+    <label for="note">Your notes</label>
+    <textarea id="note" name="note" rows="4" maxlength={NOTE_MAX} aria-describedby="note-help note-status">{note}</textarea>
+    <p id="note-help" class="mt-1 text-sm text-muted">Only you see these. Write what you want to remember from this one.</p>
+  </div>
+  <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <button type="submit" class="btn btn-outline">Save notes</button>
+    <p id="note-status" class="font-semibold" role="status" data-note-status data-problem={outcome === 'failed' ? '' : undefined}>{said}</p>
+  </div>
+</form>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-note-form]')) {
+    const button = form.querySelector<HTMLButtonElement>('button')!;
+    const box = form.querySelector<HTMLTextAreaElement>('textarea')!;
+    const status = form.querySelector<HTMLElement>('[data-note-status]')!;
+    let kept = box.value;
+    let busy = false;
+    // Typing again after a save: the line about the last save no longer holds.
+    box.addEventListener('input', () => {
+      if (!busy) status.textContent = '';
+    });
+    // Leaving with notes that were typed and not saved asks first.
+    addEventListener('beforeunload', (event) => {
+      if (box.value !== kept) event.preventDefault();
+    });
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return; // a second tap while the first is on its way
+      busy = true;
+      button.setAttribute('aria-busy', 'true');
+      const sent = box.value;
+      let problem = true;
+      let message = sent.trim() ? 'Your notes are saved.' : 'Your notes were cleared.';
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, note: sent }),
+        });
+        if (response.status === 401) {
+          message = 'You have been signed out. Copy your notes, reload the page and sign in again.';
+        } else if (!response.ok) {
+          const answer = await response.json().catch(() => null);
+          message = answer?.error ?? 'Your notes were not saved. Try again in a minute.';
+        } else {
+          problem = false;
+          kept = sent;
+        }
+      } catch {
+        message = 'Your notes were not saved. Check your connection and try again.';
+      }
+      status.toggleAttribute('data-problem', problem);
+      status.textContent = message;
+      button.removeAttribute('aria-busy');
+      busy = false;
+    });
+  }
+</script>
+
+<style>
+  .nb [aria-busy='true'] {
+    opacity: 0.5;
+  }
+  .nb [data-problem] {
+    color: var(--brand-text);
+  }
+</style>

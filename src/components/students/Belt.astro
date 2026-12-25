@@ -1,0 +1,61 @@
+---
+// A student's belt, drawn: the belt's colour, the dark bar near its end, and
+// a white stripe on the bar for each stripe earned. A black belt's bar is red.
+// Nothing at all for a student whose belt no coach has set.
+import { beltOf, beltWords } from '../../lib/belts';
+
+interface Props {
+  belt: string | null;
+  stripes: number;
+  class?: string;
+}
+const { belt, stripes, class: className } = Astro.props;
+const found = beltOf(belt);
+const words = beltWords(belt, stripes);
+---
+
+{
+  found && words && (
+    <span class:list={['belt', found.id === 'black' && 'belt-black', className]} style={`--belt: ${found.colour}`} role="img" aria-label={words}>
+      <span class="belt-bar">
+        {Array.from({ length: stripes }, () => (
+          <span class="belt-stripe" />
+        ))}
+      </span>
+    </span>
+  )
+}
+
+<style>
+  .belt {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 11rem;
+    height: 0.875rem;
+    border-radius: 2px;
+    background: var(--belt);
+    /* A fine line of each tone, so a white belt shows on white and a black one on the dark band. */
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.35),
+      0 0 0 2px rgb(255 255 255 / 0.3);
+  }
+  .belt-bar {
+    position: absolute;
+    inset-block: 0;
+    right: 12%;
+    display: flex;
+    justify-content: flex-end;
+    gap: 3px;
+    width: 3rem;
+    padding-inline: 4px;
+    background: #141414;
+  }
+  .belt-black .belt-bar {
+    background: #c8102e;
+  }
+  .belt-stripe {
+    width: 4px;
+    background: #fff;
+  }
+</style>

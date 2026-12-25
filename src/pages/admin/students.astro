@@ -9,6 +9,8 @@
 // repeats nothing. The one thing that needs JavaScript is the set-up link: it
 // is made by a button (src/pages/api/admin/students/link.ts) and shown once.
 import Admin from '../../layouts/Admin.astro';
+import { BELTS, beltWords, cleanBelt, cleanStripes, promotedProblem, STRIPES_MAX } from '../../lib/belts';
+import { academyParts } from '../../server/time';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
 import { isHttps, isSameOrigin } from '../../server/auth';
@@ -73,10 +75,10 @@ const redirectDone = (done: Done, to: string) => {
 
 let errors: string[] = [];
 /** The field an error belongs to, in the "Add a student" form or a row's edit form. */
-let wrongField = null as 'name' | 'email' | null;
+let wrongField = null as 'name' | 'email' | 'promoted' | null;
 let addValues = { name: '', email: '' };
-/** The row whose name and email are being edited. */
-let editing: { id: string; name?: string; email?: string } | null = null;
+/** The row whose name, email and belt are being edited; the rest is what was typed, after a refused save. */
+let editing: { id: string; name?: string; email?: string; belt?: string; stripes?: number; promotedOn?: string } | null = null;
 const editId = Astro.url.searchParams.get('edit') ?? '';
 if (isUuid(editId)) editing = { id: editId };
 /** The row a failed change was about, when it was not an edit. */
@@ -150,10 +152,15 @@ if (Astro.request.method === 'POST') {
       } else if (!isUuid(id)) {
         errors = ['That request was not understood. Reload the page and try again.'];
       } else if (intent === 'edit') {
-        editing = { id, name: text('name'), email: text('email') };
+        const belt = { belt: cleanBelt(text('belt')), stripes: cleanStripes(text('stripes')), promotedOn: text('promoted_on').trim() };
+        editing = { id, name: text('name'), email: text('email'), ...belt };
         const input = read({ name: text('name'), email: text('email') });
-        if (input) {
-          const saved = await updateStudent(id, input);
+        const promotedWrong = belt.belt ? promotedProblem(belt.promotedOn, academyParts().date) : null;
+        if (input && promotedWrong) {
+          errors = [promotedWrong];
+          wrongField = 'promoted';
+        } else if (input) {
+          const saved = await updateStudent(id, input, { ...belt, promotedOn: belt.promotedOn || null });
           if (saved) {
             return redirectDone({ what: 'edited', id, linkCancelled: saved.linkCancelled }, address({}, `#student-${id}`));
           }
@@ -559,6 +566,41 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                           does a set-up link they have not used. Their password stays the same.
                         </p>
                       </div>
+                      <fieldset class="grid gap-4 sm:grid-cols-3">
+                        <legend class="sr-only">Belt</legend>
+                        <div class="field min-w-0">
+                          <label for="edit-belt">Belt</label>
+                          <select id="edit-belt" name="belt">
+                            <option value="">Not set</option>
+                            {BELTS.map(({ id, label }) => (
+                              <option value={id} selected={(editing.belt ?? s.belt ?? '') === id}>{label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div class="field min-w-0">
+                          <label for="edit-stripes">Stripes</label>
+                          <select id="edit-stripes" name="stripes">
+                            {Array.from({ length: STRIPES_MAX + 1 }, (_, n) => (
+                              <option value={n} selected={(editing.stripes ?? s.stripes) === n}>{n}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div class="field min-w-0">
+                          <label for="edit-promoted">Last promoted (optional)</label>
+                          <input
+                            id="edit-promoted"
+                            name="promoted_on"
+                            type="date"
+                            value={editing.promotedOn ?? s.promotedOn ?? ''}
+                            aria-invalid={editError && wrongField === 'promoted' ? 'true' : undefined}
+                            aria-describedby={`${editError && wrongField === 'promoted' ? `message-${s.id} ` : ''}edit-belt-help`}
+                          />
+                        </div>
+                        <p id="edit-belt-help" class="-mt-2 text-sm text-muted sm:col-span-3">
+                          The student sees their belt, stripes and the date of their last promotion on their own pages.
+                          Change it here after each promotion.
+                        </p>
+                      </fieldset>
                       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <button type="submit" class="btn btn-primary">Save</button>
                         <a class="link inline-flex min-h-11 items-center" href={address({}, `#student-${s.id}`)}>Cancel</a>
@@ -570,6 +612,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                         <div class="student-text">
                           <p class="font-semibold">{s.name}</p>
                           <p class="text-muted">{s.email}</p>
+                          {beltWords(s.belt, s.stripes) && <p class="text-sm text-muted">{beltWords(s.belt, s.stripes)}</p>}
                           <p class="text-sm text-muted" data-status>{studentStatus(s)}</p>
                         </div>
                         <div class="student-actions">

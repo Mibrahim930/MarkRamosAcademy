@@ -5,6 +5,7 @@
 // On a phone it is a row: a small still on the left, the words on the right.
 import PostThumb from './PostThumb.astro';
 import type { StudentPost } from '../../server/studentPosts';
+import { postLabels } from '../../lib/library';
 import { firstLines, newMark, shortDate } from '../../lib/studentCards';
 
 interface Props {
@@ -15,15 +16,19 @@ interface Props {
   headingLevel?: 'h2' | 'h3';
   /** On a phone, leave the notes of a post with a video for its own page. */
   brief?: boolean;
+  /** The student's own notes under the post: shown in place of the coach's. */
+  note?: string;
 }
-const { post, today, headingLevel: Heading = 'h3', brief = false } = Astro.props;
+const { post, today, headingLevel: Heading = 'h3', brief = false, note } = Astro.props;
+// "Guard · No-Gi": how the library sorts it, when staff said.
+const labels = postLabels(post);
 ---
 
 <article class="card card-link flex h-full min-w-0 max-sm:gap-3 max-sm:p-3 sm:flex-col">
   {post.video && <PostThumb video={post.video} crop class="max-sm:w-28 max-sm:shrink-0 max-sm:self-start max-sm:rounded-lg" />}
   <div class="min-w-0 flex-1 wrap-anywhere sm:p-(--card-p)">
     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-      {shortDate(post.date, today)}
+      <span>{shortDate(post.date, today)}{labels && ` · ${labels}`}</span>
       {post.video && <span class="sr-only">Video</span>}
       {post.isNew && <span class={newMark}>New</span>}
     </p>
@@ -34,10 +39,17 @@ const { post, today, headingLevel: Heading = 'h3', brief = false } = Astro.props
       </a>
     </Heading>
     {
-      post.body && (
-        <p class:list={['mt-2 line-clamp-3 whitespace-pre-line text-muted max-sm:text-sm', brief && post.video && 'max-sm:hidden']}>
-          {firstLines(post.body)}
+      note ? (
+        <p class="mt-2 line-clamp-3 whitespace-pre-line max-sm:text-sm">
+          <span class="sr-only">Your notes: </span>
+          {firstLines(note)}
         </p>
+      ) : (
+        post.body && (
+          <p class:list={['mt-2 line-clamp-3 whitespace-pre-line text-muted max-sm:text-sm', brief && post.video && 'max-sm:hidden']}>
+            {firstLines(post.body)}
+          </p>
+        )
       )
     }
   </div>

@@ -1,8 +1,9 @@
 ---
 // The student area's home. The move of the day comes first: it is what a
 // student opens the page for. A pinned announcement is one short strip above
-// it; then the next classes, the other announcements and the videos from
-// recent classes. Signed-in students only (src/middleware.ts); staff may look
+// it; under it the newest of the library (the other moves and the videos
+// from class), then the next classes and the other announcements.
+// Signed-in students only (src/middleware.ts); staff may look
 // too. Staff post all of it on /admin/student-posts/. Only the move of the day
 // has a player here; every other video plays on its post's own page, so
 // nothing else is loaded.
@@ -23,16 +24,17 @@ const today = academyParts().date;
 const reader = { today, newSince: student?.newSince ?? null };
 const justSetUp = Astro.url.searchParams.has('welcome');
 
-let moves: FeedPost[] = [];
-let videos: FeedPost[] = [];
+let move: FeedPost | undefined;
+let latest: FeedPost[] = [];
 let announcements: FeedPost[] = [];
 let pinned: FeedPost | null = null;
 let newCount = 0;
 let failed = false;
 try {
-  [{ posts: moves }, { posts: videos }, { posts: announcements }, pinned, newCount] = await Promise.all([
-    listFeed('move', reader, { limit: 4 }),
-    listFeed('class', reader, { limit: 6 }),
+  [{ posts: [move] }, { posts: latest }, { posts: announcements }, pinned, newCount] = await Promise.all([
+    listFeed('move', reader, { limit: 1 }),
+    // One more than is shown: the move of the day is among them and stands above.
+    listFeed('library', reader, { limit: 7 }),
     listFeed('announcement', reader, { limit: 4 }),
     pinnedAnnouncement(reader),
     countNew(reader),
@@ -44,7 +46,7 @@ try {
 }
 // The pinned announcement stands at the top of the page already.
 announcements = announcements.filter((post) => post.id !== pinned?.id).slice(0, 3);
-const [move, ...earlierMoves] = moves;
+latest = latest.filter((post) => post.id !== move?.id).slice(0, 6);
 const firstName = student?.name.split(' ')[0];
 const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
 ---
@@ -131,13 +133,13 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                 </div>
               </div>
             ) : (
-              <p class="mt-3 text-lead text-muted">No move has been posted yet. Check back after class.</p>
+              <p class="mt-3 text-lead text-muted">No move of the day has been posted yet. Check back after class.</p>
             )}
-            {earlierMoves.length > 0 && (
+            {latest.length > 0 && (
               <>
-                <h2 class="mt-(--section-y) text-h3">Earlier moves</h2>
+                <h2 class="mt-(--section-y) text-h3">Latest in the library</h2>
                 <ul class="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
-                  {earlierMoves.map((post) => (
+                  {latest.map((post) => (
                     <li class="min-w-0">
                       <PostCard post={post} today={today} brief />
                     </li>
@@ -145,9 +147,9 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                 </ul>
               </>
             )}
-            {move && (
-              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/moves/">
-                All moves
+            {(move || latest.length > 0) && (
+              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/library/">
+                The whole library
               </a>
             )}
           </div>
@@ -175,30 +177,6 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
               <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
                 All announcements
               </a>
-            )}
-          </div>
-        </section>
-
-        <!-- Class videos -->
-        <section class="section" aria-labelledby="videos-heading">
-          <div class="wrap">
-            <p class="eyebrow text-muted">From class</p>
-            <h2 class="mt-2 text-h2-sm" id="videos-heading">Class videos</h2>
-            {videos.length === 0 ? (
-              <p class="mt-3 text-muted">No class videos yet.</p>
-            ) : (
-              <>
-                <ul class="mt-(--space-head) grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
-                  {videos.map((post) => (
-                    <li class="min-w-0">
-                      <PostCard post={post} today={today} brief />
-                    </li>
-                  ))}
-                </ul>
-                <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/videos/">
-                  All class videos
-                </a>
-              </>
             )}
           </div>
         </section>

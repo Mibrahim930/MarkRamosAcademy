@@ -314,6 +314,9 @@ describe('where a student stands', () => {
     linkSentAt: null,
     lastSeenAt: null,
     newSince: null,
+    belt: null,
+    stripes: 0,
+    promotedOn: null,
   };
   // Made late in the evening of December 26 in New Jersey, already the 27th in UTC.
   const link = { setupExpiresAt: new Date('2027-01-03T03:30:00Z'), linkSentAt: new Date('2026-12-27T03:30:00Z') };

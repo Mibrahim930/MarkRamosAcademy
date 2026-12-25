@@ -1,10 +1,11 @@
-// One post for one viewer, and the posts a student has saved.
+// One post for one viewer, and what a student keeps for themselves: the posts
+// they saved and the notes they wrote under posts.
 //
 // Two rules hold everywhere here. A student is only ever given what
 // visibleToStudents() allows: a move or class video dated ahead stays hidden
 // until its day, its page and its files alike. And a student only ever reads
-// or changes their own saves: the student's id is always the signed-in one
-// (Astro.locals.student), never anything the request says.
+// or changes their own saves and notes: the student's id is always the
+// signed-in one (Astro.locals.student), never anything the request says.
 import type { AstroCookies } from 'astro';
 import { fullDate } from '../lib/studentCards';
 import { visibleToStudents } from '../lib/studentText';
@@ -45,7 +46,11 @@ export interface Neighbour {
   date: string;
 }
 
-/** The posts of the same kind either side of this one that the viewer may see, in the order the lists use. */
+/**
+ * The posts either side of this one that the viewer may see, in the order the
+ * lists use: the next announcement for an announcement, the next post in the
+ * library (a move of the day or a class video) for either of those.
+ */
 export async function neighboursOf(
   viewer: Viewer,
   id: string,
@@ -55,11 +60,11 @@ export async function neighboursOf(
   // Compared in the database: its times are finer than a JavaScript Date.
   const [[newer], [older]] = await Promise.all([
     sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and p.kind = here.kind
+      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and (p.kind = 'announcement') = (here.kind = 'announcement')
       where (p.post_date, p.created_at, p.id) > (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
       order by p.post_date, p.created_at, p.id limit 1`,
     sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and p.kind = here.kind
+      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id} and (p.kind = 'announcement') = (here.kind = 'announcement')
       where (p.post_date, p.created_at, p.id) < (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
       order by p.post_date desc, p.created_at desc, p.id desc limit 1`,
   ]);
@@ -129,6 +134,74 @@ export function parseSave(form: URLSearchParams): { postId: string; save: boolea
   const save = form.get('save');
   if (!isUuid(postId) || (save !== '1' && save !== '0')) return null;
   return { postId, save: save === '1' };
+}
+
+/* ---------------------------------------------------------------
+   A student's own notes under a post. Nobody else is shown them.
+---------------------------------------------------------------- */
+
+/** The longest note, in characters. */
+export const NOTE_MAX = 2000;
+
+/** A note as it is stored: line breaks as one character each (a form sends two), no null characters, no space around it. */
+export const cleanNote = (text: string): string => text.replaceAll('\0', '').replace(/\r\n?/g, '\n').trim();
+
+/** What the notes form sends: which post, and the text ('' takes the note away). Null when it is not that. */
+export function parseNote(form: URLSearchParams): { postId: string; body: string } | null {
+  const postId = form.get('post_id') ?? '';
+  const body = form.get('note');
+  if (!isUuid(postId) || body === null) return null;
+  const note = cleanNote(body);
+  return [...note].length > NOTE_MAX ? null : { postId, body: note };
+}
+
+/** The student's note under a post; '' when there is none. */
+export async function noteFor(studentId: string, postId: string): Promise<string> {
+  await ensureSchema();
+  const [row] = await sql()<{ body: string }[]>`select body from student_notes where student_id = ${studentId} and post_id = ${postId}`;
+  return row?.body ?? '';
+}
+
+/**
+ * Keeps the student's note under a post, or takes it away when it is empty.
+ * False when there is no such post for students to see.
+ */
+export async function saveNote(studentId: string, postId: string, body: string, today: string): Promise<boolean> {
+  await ensureSchema();
+  if (body === '') {
+    await sql()`delete from student_notes where student_id = ${studentId} and post_id = ${postId}`;
+    return true;
+  }
+  const rows = await sql()`
+    insert into student_notes (student_id, post_id, body)
+    select ${studentId}, p.id, ${body} from student_posts p where p.id = ${postId} and ${visible('student', today)}
+    on conflict (student_id, post_id) do update set body = excluded.body, updated_at = now()
+    returning 1`;
+  return rows.length > 0;
+}
+
+export interface NotedPost extends StudentPost {
+  /** What the student wrote under it. */
+  note: string;
+}
+
+/** The posts the student has written notes under, the note changed last first. */
+export async function listNoted(
+  studentId: string,
+  today: string,
+  limit: number,
+  offset = 0,
+): Promise<{ posts: NotedPost[]; more: boolean }> {
+  await ensureSchema();
+  const rows = await sql()<(PostRow & { note: string })[]>`
+    select ${postColumns()}, n.body as note
+    from student_notes n
+    join student_posts p on p.id = n.post_id
+    left join student_videos v on v.id = p.video_id and v.status = 'ready' and v.discarded_at is null
+    where n.student_id = ${studentId} and ${visible('student', today)}
+    order by n.updated_at desc, p.id
+    limit ${limit + 1} offset ${offset}`;
+  return { posts: rows.slice(0, limit).map((row) => ({ ...toPost(row), note: row.note })), more: rows.length > limit };
 }
 
 /** A post's date in full, as its own page and the home page show it (fullDate in src/lib/studentCards.ts). */

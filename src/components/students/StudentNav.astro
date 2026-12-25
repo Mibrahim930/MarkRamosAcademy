@@ -1,10 +1,10 @@
 ---
 // The links between the student area's pages, at the foot of the dark band
-// (StudentBar.astro). On a phone the two long names are shortened so that all
-// six fit, or nearly; the row scrolls sideways inside itself for the rest.
+// (StudentBar.astro). On a phone the long name is shortened so that all five
+// fit; the row scrolls sideways inside itself if they ever do not.
 import type { Student } from '../../server/students';
 
-export type StudentPage = 'home' | 'moves' | 'videos' | 'announcements' | 'saved' | 'account';
+export type StudentPage = 'home' | 'library' | 'announcements' | 'saved' | 'account';
 
 interface Props {
   /** Null when staff are looking around: they have nothing saved and no account here. */
@@ -16,8 +16,7 @@ const { student, current } = Astro.props;
 
 const links: { page: StudentPage; href: string; label: string; short?: string }[] = [
   { page: 'home', href: '/students/', label: 'Home' },
-  { page: 'moves', href: '/students/moves/', label: 'Moves' },
-  { page: 'videos', href: '/students/videos/', label: 'Class videos', short: 'Videos' },
+  { page: 'library', href: '/students/library/', label: 'Library' },
   { page: 'announcements', href: '/students/announcements/', label: 'Announcements', short: 'News' },
 ];
 if (student) {

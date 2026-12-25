@@ -51,6 +51,19 @@ export interface Student {
    * the visit before the current one. Null on a first visit, when nothing is marked.
    */
   newSince: Date | null;
+  /** The belt a coach set (an id from src/lib/belts.ts); null until one is chosen. */
+  belt: string | null;
+  /** The stripes on that belt, 0 to 4. */
+  stripes: number;
+  /** The day of the last promotion ('YYYY-MM-DD'); null when the coach did not say. */
+  promotedOn: string | null;
+}
+
+/** A student's belt as staff set it on the edit form: '' and null for none. */
+export interface BeltFields {
+  belt: string;
+  stripes: number;
+  promotedOn: string | null;
 }
 
 // Characters nobody can see that come along with text copied from a spreadsheet
@@ -370,6 +383,10 @@ interface Row {
   link_sent_at: Date | null;
   last_seen_at: Date | null;
   previous_seen_at: Date | null;
+  belt: string | null;
+  stripes: number;
+  /** A date column arrives as midnight UTC of its day. */
+  promoted_on: Date | null;
 }
 
 const toStudent = (row: Row, now = Date.now()): Student => ({
@@ -384,6 +401,9 @@ const toStudent = (row: Row, now = Date.now()): Student => ({
   linkSentAt: row.link_sent_at,
   lastSeenAt: row.last_seen_at,
   newSince: row.previous_seen_at,
+  belt: row.belt,
+  stripes: row.stripes,
+  promotedOn: row.promoted_on ? row.promoted_on.toISOString().slice(0, 10) : null,
 });
 
 const COLUMNS = [
@@ -399,6 +419,9 @@ const COLUMNS = [
   'link_sent_at',
   'last_seen_at',
   'previous_seen_at',
+  'belt',
+  'stripes',
+  'promoted_on',
 ];
 
 export async function listStudents(): Promise<Student[]> {
@@ -501,7 +524,8 @@ export async function createStudents(list: { name: string; email: string }[]): P
 }
 
 /**
- * Corrects a student's name or email. The email is what they sign in with;
+ * Corrects a student's name or email, and sets their belt when `belt` is
+ * given (without it the belt is left as it is). The email is what they sign in with;
  * their password and sessions stay. A new email cancels a set-up link that has
  * not been used: the usual reason for the correction is that the link went to
  * the wrong person. `linkCancelled` says whether there was one.
@@ -509,13 +533,20 @@ export async function createStudents(list: { name: string; email: string }[]): P
 export async function updateStudent(
   id: string,
   input: { name: string; email: string },
+  belt?: BeltFields,
 ): Promise<{ student: Student; linkCancelled: boolean } | null> {
   await ensureSchema();
+  // No belt, no stripes and no promotion: the three go together.
+  const beltSql = !belt
+    ? sql()``
+    : belt.belt
+      ? sql()`belt = ${belt.belt}, stripes = ${belt.stripes}, promoted_on = ${belt.promotedOn},`
+      : sql()`belt = null, stripes = 0, promoted_on = null,`;
   const row = await savingEmail(
     input.email,
     () => sql()<(Row & { link_cancelled: boolean })[]>`
       update students
-      set name = ${input.name}, email = ${input.email},
+      set name = ${input.name}, email = ${input.email}, ${beltSql}
           setup_token_hash = case when same_email then setup_token_hash end,
           setup_expires_at = case when same_email then setup_expires_at end
       from (

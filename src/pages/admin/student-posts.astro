@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
+import { LIBRARY_PROGRAMS, POSITIONS, postLabels } from '../../lib/library';
 import { firstLines } from '../../lib/studentCards';
 import { visibleToStudents } from '../../lib/studentText';
 import { isSameOrigin } from '../../server/auth';
@@ -77,7 +78,7 @@ const CHANGED =
 
 const db = hasDb();
 const videoOn = mediaEnabled();
-const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', videoId: '', videoChange: 'keep', formId: randomUUID() as string };
+const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', formId: randomUUID() as string };
 let values = blank;
 let errorTitle = 'Not saved';
 /** Messages by the field they belong to; 'form' for the ones that belong to none. */
@@ -104,6 +105,8 @@ if (db && editId) {
       body: editing.body,
       // A day at the top that has passed is over; leaving it in would only be refused.
       pinUntil: editing.pinUntil && editing.pinUntil >= today ? editing.pinUntil : '',
+      position: editing.position ?? '',
+      program: editing.program ?? '',
     };
   }
 }
@@ -141,6 +144,8 @@ if (Astro.request.method === 'POST') {
           title: text('title'),
           body: text('body'),
           pinUntil: text('pin_until'),
+          position: text('position'),
+          program: text('program'),
           videoId: text('video_id'),
           videoChange: text('video_change'),
           formId: isUuid(text('form_id')) ? text('form_id') : blank.formId,
@@ -274,8 +279,8 @@ const submitLabel = editing ? 'Save changes' : 'Post';
 const formAction = editing ? `${HERE}?edit=${editing.id}` : HERE;
 const useLink = (id: string) => `${HERE}?${editing ? `edit=${editing.id}&` : ''}use=${id}`;
 const kindHelp: Record<PostKind, string> = {
-  move: 'The newest one is shown at the top of the student area. Choose a later date and students see it from that day.',
-  class: 'A video from a class, shown under "Class videos". Choose a later date and students see it from that day.',
+  move: 'The newest one is shown at the top of the student area, and all of them are in the library. Choose a later date and students see it from that day.',
+  class: 'A video from a class. It goes in the library with the moves. Choose a later date and students see it from that day.',
   announcement: 'News for students: a seminar, a belt test, a schedule change. It shows at once; the date is the day it is about.',
 };
 ---
@@ -437,6 +442,30 @@ const kindHelp: Record<PostKind, string> = {
             </datalist>
           </div>
         </div>
+        {/* How the library sorts a move or a class video. Not asked of an announcement. */}
+        <div class="sort-field mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="field min-w-0">
+            <label for="position">Position (optional)</label>
+            <select id="position" name="position" aria-describedby="sort-help">
+              <option value="">Not chosen</option>
+              {POSITIONS.map(({ id, label }) => (
+                <option value={id} selected={values.position === id}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div class="field min-w-0">
+            <label for="program">Program (optional)</label>
+            <select id="program" name="program" aria-describedby="sort-help">
+              <option value="">Not chosen</option>
+              {LIBRARY_PROGRAMS.map(({ id, label }) => (
+                <option value={id} selected={values.program === id}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <p id="sort-help" class="-mt-2 text-sm text-muted sm:col-span-2">
+            What the video teaches and who it is for. Students use these two to find it in the library.
+          </p>
+        </div>
         <div class="field pin-field mt-4">
           <label for="pin-until">Show at the top of the student home until (optional)</label>
           <input
@@ -567,6 +596,7 @@ const kindHelp: Record<PostKind, string> = {
                       <span class="font-semibold text-ink">{KIND_LABELS[post.kind]}</span>
                       {/* A post that is not up yet says its date once, in the line that matters. */}
                       {visibleToStudents(post.kind, post.date, today) && <> · {formatPostDate(post.date, today)}</>}
+                      {postLabels(post) && <> · {postLabels(post)}</>}
                     </p>
                     {!visibleToStudents(post.kind, post.date, today) && (
                       <p class="text-sm font-semibold">Goes up {formatPostDate(post.date, today)}</p>
@@ -665,6 +695,7 @@ const kindHelp: Record<PostKind, string> = {
      JavaScript too; a browser that cannot do this shows them all the time. */
   @supports selector(:has(*)) {
     #post-form:not(:has([name='kind'][value='announcement']:checked)) .pin-field { display: none; }
+    #post-form:has([name='kind'][value='announcement']:checked) .sort-field { display: none; }
     #post-form:has([name='video_change']):not(:has([name='video_change'][value='replace']:checked)) .video-field { display: none; }
   }
 </style>

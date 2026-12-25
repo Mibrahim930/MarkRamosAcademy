@@ -1,45 +1,70 @@
 ---
-// The posts a student has saved, the last one saved first, twelve to a page.
-// Private to the student: nobody else, staff included, sees this list.
+// What a student keeps for themselves, twelve to a page: the posts they
+// saved (the last one saved first), or, under "Your notes", the posts they
+// wrote notes under (the note changed last first). Private to the student:
+// nobody else, staff included, sees either list.
 import Base from '../../layouts/Base.astro';
 import PostCard from '../../components/students/PostCard.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
 import type { StudentPost } from '../../server/studentPosts';
-import { listSaved } from '../../server/studentSaves';
+import { listNoted, listSaved } from '../../server/studentSaves';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
 const PER_PAGE = 12;
 const pageParam = Number(Astro.url.searchParams.get('page') ?? '1');
 const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+const notes = Astro.url.searchParams.get('show') === 'notes';
 const student = Astro.locals.student ?? null;
 const today = academyParts().date;
 
-let posts: StudentPost[] = [];
+let posts: (StudentPost & { note?: string })[] = [];
 let more = false;
 let failed = false;
 if (student) {
   try {
-    ({ posts, more } = await listSaved(student.id, today, PER_PAGE, (page - 1) * PER_PAGE));
+    ({ posts, more } = await (notes ? listNoted : listSaved)(student.id, today, PER_PAGE, (page - 1) * PER_PAGE));
   } catch (err) {
     console.error('[students] could not load saved posts:', err);
     failed = true;
     Astro.response.status = 503;
   }
 }
-// Sent here by the Save button, without JavaScript, on a post that has gone.
+// Sent here by the Save button or the notes box, without JavaScript, on a post that has gone.
 const gone = Astro.url.searchParams.has('gone');
 const empty = !student
-  ? 'Saving is for students. Each student sees their own saved posts here.'
+  ? 'Saving and notes are for students. Each student sees their own here.'
   : page > 1
     ? 'There are no older posts.'
-    : 'Nothing saved yet. Press Save on a move, class video or announcement to keep it here.';
+    : notes
+      ? 'No notes yet. Open a move or a class video and write what you want to remember under "Your notes".'
+      : 'Nothing saved yet. Press Save on a move, class video or announcement to keep it here.';
+/** This list at another page. */
+const pageHref = (n: number, which = notes) => {
+  const query = new URLSearchParams();
+  if (which) query.set('show', 'notes');
+  if (n > 1) query.set('page', String(n));
+  return query.size ? `/students/saved/?${query}` : '/students/saved/';
+};
+const tabs = [
+  { label: 'Saved', href: pageHref(1, false), current: !notes },
+  { label: 'Your notes', href: pageHref(1, true), current: notes },
+];
 ---
 
-<Base title={`Saved | Students | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${notes ? 'Your notes' : 'Saved'} | Students | ${site.name}`} noindex hideMobileBar hideChat>
   <StudentBar title="Saved" student={student} current="saved" note={page > 1 && posts.length > 0 ? `Page ${page}` : undefined} />
   <section class="section section-snug">
     <div class="wrap">
+      {student && (
+        <nav class="sv-tabs mb-(--space-head)" aria-label="What to show">
+          {tabs.map(({ label, href, current }) => (
+            <a class="sv-tab inset-focus" href={href} aria-current={current ? 'page' : undefined}>
+              {label}
+            </a>
+          ))}
+        </nav>
+      )}
       {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
       {gone && (
         <p class="mb-(--space-head) border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
@@ -52,7 +77,7 @@ const empty = !student
           <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
             {posts.map((post) => (
               <li class="min-w-0">
-                <PostCard post={post} today={today} headingLevel="h2" />
+                <PostCard post={post} today={today} headingLevel="h2" note={post.note} />
               </li>
             ))}
           </ul>
@@ -62,17 +87,17 @@ const empty = !student
         (page > 1 || more) && (
           <nav class="mt-(--space-head) btn-row" aria-label="Pages">
             {page > 1 && posts.length === 0 && (
-              <a class="btn btn-outline" href="/students/saved/">
+              <a class="btn btn-outline" href={pageHref(1)}>
                 Back to the first page
               </a>
             )}
             {page > 1 && posts.length > 0 && (
-              <a class="btn btn-outline" href={page === 2 ? '/students/saved/' : `/students/saved/?page=${page - 1}`}>
+              <a class="btn btn-outline" href={pageHref(page - 1)}>
                 Newer
               </a>
             )}
             {more && (
-              <a class="btn btn-outline" href={`/students/saved/?page=${page + 1}`}>
+              <a class="btn btn-outline" href={pageHref(page + 1)}>
                 Older
               </a>
             )}
@@ -82,3 +107,25 @@ const empty = !student
     </div>
   </section>
 </Base>
+
+<style>
+  /* Two plain tabs: the list that is showing is underlined in ink. */
+  .sv-tabs {
+    display: flex;
+    gap: 1.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .sv-tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-bottom: -1px;
+    border-bottom: 3px solid transparent;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .sv-tab[aria-current='page'] {
+    border-bottom-color: var(--ink);
+    color: var(--ink);
+  }
+</style>

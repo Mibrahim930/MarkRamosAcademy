@@ -5,21 +5,24 @@
 // them until its day. Staff looking around may open it early.
 import Base from '../../../layouts/Base.astro';
 import LinkedText from '../../../components/students/LinkedText.astro';
+import NoteBox from '../../../components/students/NoteBox.astro';
 import SaveButton from '../../../components/students/SaveButton.astro';
 import StudentBar from '../../../components/students/StudentBar.astro';
 import StudyPlayer from '../../../components/students/StudyPlayer.astro';
+import { libraryHref, positionLabel, programLabel } from '../../../lib/library';
 import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
 import { KIND_LABELS, type PostKind, type StudentPost } from '../../../server/studentPosts';
 import { isUuid } from '../../../server/students';
-import { isSaved, neighboursOf, postDateLabel, postFor, viewerFor, type Neighbour } from '../../../server/studentSaves';
+import { isSaved, neighboursOf, noteFor, postDateLabel, postFor, viewerFor, type Neighbour } from '../../../server/studentSaves';
 import { academyParts, formatDateLong } from '../../../server/time';
 import { site } from '../../../data/site';
 
 // Each kind's full list, and the link in the row at the top that stays marked while one of its posts is open.
+const library = { href: '/students/library/', label: 'The whole library', page: 'library' } as const;
 const lists = {
-  move: { href: '/students/moves/', label: 'All moves', page: 'moves' },
-  class: { href: '/students/videos/', label: 'All class videos', page: 'videos' },
+  move: library,
+  class: library,
   announcement: { href: '/students/announcements/', label: 'All announcements', page: 'announcements' },
 } as const satisfies Record<PostKind, { href: string; label: string; page: string }>;
 
@@ -33,6 +36,7 @@ let post: StudentPost | null = null;
 let newer: Neighbour | null = null;
 let older: Neighbour | null = null;
 let saved = false;
+let note = '';
 let failed = false;
 try {
   post = await postFor(viewer, id, today);
@@ -41,7 +45,11 @@ try {
     // either side are the ones a student is offered. Only from a post that is
     // not up yet do the links carry on through the others that are waiting.
     const among = visibleToStudents(post.kind, post.date, today) ? 'student' : viewer;
-    [{ newer, older }, saved] = await Promise.all([neighboursOf(among, id, today), student ? isSaved(student.id, id) : false]);
+    [{ newer, older }, saved, note] = await Promise.all([
+      neighboursOf(among, id, today),
+      student ? isSaved(student.id, id) : false,
+      student ? noteFor(student.id, id) : '',
+    ]);
   }
 } catch (err) {
   console.error('[students] could not load a post:', err);
@@ -56,8 +64,17 @@ if (missing) Astro.response.status = 404;
 const list = post && lists[post.kind];
 const waiting = post && !visibleToStudents(post.kind, post.date, today);
 const problem = Astro.url.searchParams.has('not-changed') ? 'This was not saved. Try again in a minute.' : undefined;
+// The student's own notes: theirs to write once the post is up for students.
+const canNote = Boolean(student && post && !waiting);
+const noteOutcome = Astro.url.searchParams.has('note-saved') ? 'saved' : Astro.url.searchParams.has('note-not-saved') ? 'failed' : undefined;
 // Two class videos often share a title: the date tells their browser tabs apart.
 const tabTitle = post ? `${post.title}, ${shortDate(post.date, today)}` : missing ? 'Post not found' : 'Student area';
+const sortedAs = post
+  ? [
+      { label: positionLabel(post.position), href: libraryHref({ position: post.position ?? '' }) },
+      { label: programLabel(post.program), href: libraryHref({ program: post.program ?? '' }) },
+    ].filter((item) => item.label)
+  : [];
 const besides = [
   { label: 'Newer', to: newer },
   { label: 'Older', to: older },
@@ -81,8 +98,7 @@ const besides = [
               <p class="max-w-prose text-lead">It may have been taken down, or the link is not quite right.</p>
               <div class="mt-(--space-head) btn-row">
                 <a class="btn btn-primary" href="/students/">Student home</a>
-                <a class="btn btn-outline" href="/students/moves/">All moves</a>
-                <a class="btn btn-outline" href="/students/videos/">All class videos</a>
+                <a class="btn btn-outline" href="/students/library/">Library</a>
               </div>
             </>
           )
@@ -97,6 +113,16 @@ const besides = [
                     <p class="mt-1 font-semibold">
                       <time datetime={post.date}>{postDateLabel(post.date, today)}</time>
                     </p>
+                    {/* How the library sorts it: each opens the library at the others like it. */}
+                    {sortedAs.length > 0 && (
+                      <p class="flex flex-wrap gap-x-4">
+                        {sortedAs.map(({ label, href }) => (
+                          <a class="link inline-flex min-h-11 items-center" href={href}>
+                            <span class="sr-only">More in </span>{label}
+                          </a>
+                        ))}
+                      </p>
+                    )}
                   </div>
                   {student && !waiting && <SaveButton postId={post.id} saved={saved} problem={problem} />}
                   {waiting && (
@@ -106,10 +132,19 @@ const besides = [
                   )}
                 </div>
                 {post.video && <StudyPlayer video={post.video} label={`Video: ${post.title}`} class="pp-video" />}
-                {post.body && (
-                  <p class="pp-notes max-w-prose whitespace-pre-line text-lead">
-                    <LinkedText text={post.body} />
-                  </p>
+                {(post.body || canNote) && (
+                  <div class="pp-notes max-w-prose">
+                    {post.body && (
+                      <p class="whitespace-pre-line text-lead">
+                        <LinkedText text={post.body} />
+                      </p>
+                    )}
+                    {canNote && (
+                      <div class:list={[post.body && 'mt-(--space-head)']}>
+                        <NoteBox postId={post.id} note={note} outcome={noteOutcome} />
+                      </div>
+                    )}
+                  </div>
                 )}
               </article>
 

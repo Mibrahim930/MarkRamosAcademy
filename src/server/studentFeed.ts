@@ -3,7 +3,7 @@
 // student's page makes for a list or a count is here, so that the rule for
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
-import { postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import { LIBRARY_KINDS, postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { academyParts } from './time';
 
 /** Who is reading, and when. */
@@ -67,34 +67,51 @@ const matchSql = (search: string) => {
   return patterns.length ? sql()`(p.title || ' ' || p.body) ilike all(${patterns}::text[])` : sql()`true`;
 };
 
+/** One kind of post, or the library: the moves of the day and the class videos together. */
+export type Feed = PostKind | 'library';
+
+/** Which posts of a feed to list or count: a search, and the library's two filters (src/lib/library.ts). */
+export interface FeedFilter {
+  search?: string;
+  position?: string;
+  program?: string;
+}
+
+const feedSql = (feed: Feed) => (feed === 'library' ? sql()`p.kind in ${sql()([...LIBRARY_KINDS])}` : sql()`p.kind = ${feed}`);
+
+const filterSql = ({ search = '', position = '', program = '' }: FeedFilter) => sql()`
+  ${matchSql(search)}
+  and ${position ? sql()`p.position = ${position}` : sql()`true`}
+  and ${program ? sql()`p.program = ${program}` : sql()`true`}`;
+
 const selectSql = (reader: Reader) => sql()`
   select ${postColumns()}, ${newSql(reader)} as is_new
   from ${postsWithVideo()}
   where ${visibleSql(reader)}`;
 
 /**
- * Posts of one kind, newest first, that match the search if there is one.
- * Asks for one more than `limit` to tell whether there are older ones.
+ * The posts of a feed, newest first, that match the search and the filters if
+ * there are any. Asks for one more than `limit` to tell whether there are older ones.
  */
 export async function listFeed(
-  kind: PostKind,
+  feed: Feed,
   reader: Reader,
-  { limit, offset = 0, search = '' }: { limit: number; offset?: number; search?: string },
+  { limit, offset = 0, ...filter }: { limit: number; offset?: number } & FeedFilter,
 ): Promise<{ posts: FeedPost[]; more: boolean }> {
   await ensureSchema();
   const rows = await sql()<Row[]>`
-    ${selectSql(reader)} and p.kind = ${kind} and ${matchSql(search)}
+    ${selectSql(reader)} and ${feedSql(feed)} and ${filterSql(filter)}
     order by p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map(toFeedPost), more: rows.length > limit };
 }
 
-/** How many posts of one kind match a search. */
-export async function countMatches(kind: PostKind, reader: Reader, search: string): Promise<number> {
+/** How many posts of a feed match a search and the filters. */
+export async function countMatches(feed: Feed, reader: Reader, filter: FeedFilter): Promise<number> {
   await ensureSchema();
   const [row] = await sql()<{ n: number }[]>`
     select count(*)::int as n from student_posts p
-    where ${visibleSql(reader)} and p.kind = ${kind} and ${matchSql(search)}`;
+    where ${visibleSql(reader)} and ${feedSql(feed)} and ${filterSql(filter)}`;
   return row.n;
 }
 

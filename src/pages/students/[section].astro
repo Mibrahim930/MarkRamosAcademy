@@ -1,18 +1,20 @@
 ---
-// The full list behind each part of the student home: every move of the day,
-// every class video or every announcement, newest first, twelve to a page,
-// with a search over the titles and the coach's notes.
+// The two full lists of the student area, newest first, twelve to a page,
+// with a search over the titles and the coach's notes. The library is every
+// move of the day and class video together, and can be narrowed to what a
+// video teaches (its position) and who it is for (its program). The other
+// list is the announcements.
 import Base from '../../layouts/Base.astro';
 import PostCard from '../../components/students/PostCard.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
 import type { StudentPage } from '../../components/students/StudentNav.astro';
-import { cleanSearch, countMatches, listFeed, SEARCH_MAX, type FeedPost } from '../../server/studentFeed';
-import type { PostKind } from '../../server/studentPosts';
+import { cleanPosition, cleanProgram, LIBRARY_PROGRAMS, libraryHref, POSITIONS, positionLabel, programLabel } from '../../lib/library';
+import { cleanSearch, countMatches, listFeed, SEARCH_MAX, type Feed, type FeedPost } from '../../server/studentFeed';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
 interface Section {
-  kind: PostKind;
+  feed: Feed;
   title: string;
   empty: string;
   /** The search box's label, and what it finds, one and many. */
@@ -20,22 +22,15 @@ interface Section {
   nouns: [string, string];
 }
 const sections = {
-  moves: {
-    kind: 'move',
-    title: 'Moves of the day',
-    empty: 'No move has been posted yet.',
-    find: 'Find a move',
-    nouns: ['move', 'moves'],
-  },
-  videos: {
-    kind: 'class',
-    title: 'Class videos',
-    empty: 'No class videos yet.',
-    find: 'Find a class video',
-    nouns: ['class video', 'class videos'],
+  library: {
+    feed: 'library',
+    title: 'Library',
+    empty: 'Nothing has been posted yet. Check back after class.',
+    find: 'Find a move or a class',
+    nouns: ['post', 'posts'],
   },
   announcements: {
-    kind: 'announcement',
+    feed: 'announcement',
     title: 'Announcements',
     empty: 'No announcements yet.',
     find: 'Find an announcement',
@@ -43,23 +38,35 @@ const sections = {
   },
 } satisfies Partial<Record<StudentPage, Section>>;
 
-// hasOwn, or /students/constructor/ would find a property every object has.
 const param = Astro.params.section ?? '';
+// The moves and the class videos each had a list of their own before the
+// library: an old link or bookmark still lands in the right place.
+if (param === 'moves' || param === 'videos') {
+  return Astro.redirect(libraryHref({ search: cleanSearch(Astro.url.searchParams.get('q')) }), 301);
+}
+// hasOwn, or /students/constructor/ would find a property every object has.
 if (!Object.hasOwn(sections, param)) return Astro.rewrite('/404');
 const name = param as keyof typeof sections;
 const section: Section = sections[name];
+const isLibrary = name === 'library';
 
 const PER_PAGE = 12;
 const pageParam = Number(Astro.url.searchParams.get('page') ?? '1');
 const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
 const search = cleanSearch(Astro.url.searchParams.get('q'));
+// Only the library is sorted this way; on the announcements the two are ignored.
+const position = isLibrary ? cleanPosition(Astro.url.searchParams.get('position')) : '';
+const program = isLibrary ? cleanProgram(Astro.url.searchParams.get('program')) : '';
+const filter = { search, position, program };
+const narrowed = search !== '' || position !== '' || program !== '';
 const student = Astro.locals.student ?? null;
 const today = academyParts().date;
 const reader = { today, newSince: student?.newSince ?? null };
 
 const base = `/students/${name}/`;
-/** This list at another page, with the same search. */
+/** This list at another page, with the same search and filters. */
 const pageHref = (n: number) => {
+  if (isLibrary) return libraryHref({ ...filter, page: n });
   const query = new URLSearchParams();
   if (search) query.set('q', search);
   if (n > 1) query.set('page', String(n));
@@ -72,8 +79,8 @@ let found = 0;
 let failed = false;
 try {
   [{ posts, more }, found] = await Promise.all([
-    listFeed(section.kind, reader, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE, search }),
-    search ? countMatches(section.kind, reader, search) : 0,
+    listFeed(section.feed, reader, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE, ...filter }),
+    narrowed ? countMatches(section.feed, reader, filter) : 0,
   ]);
 } catch (err) {
   console.error('[students] could not load posts:', err);
@@ -82,8 +89,10 @@ try {
 }
 const nothingHere = !failed && posts.length === 0;
 // A search that found nothing has no pages, whatever the address says.
-const noneFound = nothingHere && search !== '' && found === 0;
+const noneFound = nothingHere && narrowed && found === 0;
 const shownPage = noneFound ? 1 : page;
+// What the list was narrowed to, in words: "sweep", Guard, No-Gi.
+const narrowedTo = [search && `"${search}"`, positionLabel(position), programLabel(program)].filter(Boolean).join(', ');
 ---
 
 <Base
@@ -98,28 +107,53 @@ const shownPage = noneFound ? 1 : page;
       {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
       {/* Nothing to search on a list that has never had a post. */}
       {
-        !failed && (search || page > 1 || posts.length > 0) && (
-          <form method="get" action={base} role="search" class="field mb-(--space-head) max-w-xl">
-            <label for="q">{section.find}</label>
-            <div class="flex gap-2">
-              <input class="min-w-0" id="q" name="q" type="search" value={search} maxlength={SEARCH_MAX} enterkeyhint="search" autocomplete="off" />
-              <button type="submit" class="btn btn-outline shrink-0">Search</button>
+        !failed && (narrowed || page > 1 || posts.length > 0) && (
+          <form method="get" action={base} role="search" class="mb-(--space-head) max-w-xl" data-find>
+            <div class="field">
+              <label for="q">{section.find}</label>
+              <div class="flex gap-2">
+                <input class="min-w-0" id="q" name="q" type="search" value={search} maxlength={SEARCH_MAX} enterkeyhint="search" autocomplete="off" />
+                <button type="submit" class="btn btn-outline shrink-0">Search</button>
+              </div>
             </div>
+            {isLibrary && (
+              /* Choosing one shows the list at once; without JavaScript, Search does. */
+              <div class="mt-3 grid grid-cols-2 gap-2">
+                <div class="field min-w-0">
+                  <label for="position">Position</label>
+                  <select id="position" name="position" data-find-now>
+                    <option value="">All</option>
+                    {POSITIONS.map(({ id, label }) => (
+                      <option value={id} selected={position === id}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div class="field min-w-0">
+                  <label for="program">Program</label>
+                  <select id="program" name="program" data-find-now>
+                    <option value="">All</option>
+                    {LIBRARY_PROGRAMS.map(({ id, label }) => (
+                      <option value={id} selected={program === id}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
           </form>
         )
       }
       {
-        !failed && search && (
+        !failed && narrowed && (
           <p class="mb-5" role="status">
             {found === 0
-              ? `No ${section.nouns[1]} found for "${search}".`
-              : `${found} ${section.nouns[found === 1 ? 0 : 1]} found for "${search}".`}{' '}
-            <a class="link inline-flex min-h-11 items-center" href={base}>Clear search</a>
+              ? `No ${section.nouns[1]} found for ${narrowedTo}.`
+              : `${found} ${section.nouns[found === 1 ? 0 : 1]} found for ${narrowedTo}.`}{' '}
+            <a class="link inline-flex min-h-11 items-center" href={base}>{search && !position && !program ? 'Clear search' : 'Show everything'}</a>
           </p>
         )
       }
       {nothingHere && shownPage > 1 && <p class="text-lead text-muted">There are no older posts.</p>}
-      {nothingHere && page === 1 && !search && <p class="text-lead text-muted">{section.empty}</p>}
+      {nothingHere && page === 1 && !narrowed && <p class="text-lead text-muted">{section.empty}</p>}
       {
         posts.length > 0 && (
           <ul class="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
@@ -151,3 +185,12 @@ const shownPage = noneFound ? 1 : page;
     </div>
   </section>
 </Base>
+
+<script>
+  // The two lists of the library show their result as soon as one is chosen.
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-find]')) {
+    for (const select of form.querySelectorAll<HTMLSelectElement>('[data-find-now]')) {
+      select.addEventListener('change', () => form.requestSubmit());
+    }
+  }
+</script>
