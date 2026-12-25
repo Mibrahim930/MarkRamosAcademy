@@ -245,7 +245,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     font-size: var(--sa-t-page);
     line-height: 1.1;
   }
-  .hm-title > a { display: inline-block; padding-block: 0.375rem; }
+  .hm-title > a { display: inline-block; padding-block: 0.4375rem; }
   /* Beside the last word, never on a line of its own. */
   .hm-title > a::after {
     display: inline-block;
@@ -267,6 +267,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
       display: block;
       flex: 1;
       min-width: 0;
+      margin-left: var(--sa-1);
       padding-left: var(--sa-4);
       border-left: 1px solid var(--sa-hair);
       overflow: hidden;
