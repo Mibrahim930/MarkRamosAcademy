@@ -36,14 +36,21 @@ let failed = false;
 try {
   post = await postFor(viewer, id, today);
   if (post) {
-    [{ newer, older }, saved] = await Promise.all([neighboursOf(viewer, id, today), student ? isSaved(student.id, id) : false]);
+    // Staff on a post that is up are looking at what students see, so the posts
+    // either side are the ones a student is offered. Only from a post that is
+    // not up yet do the links carry on through the others that are waiting.
+    const among = visibleToStudents(post.kind, post.date, today) ? 'student' : viewer;
+    [{ newer, older }, saved] = await Promise.all([neighboursOf(among, id, today), student ? isSaved(student.id, id) : false]);
   }
 } catch (err) {
   console.error('[students] could not load a post:', err);
   failed = true;
   Astro.response.status = 503;
 }
-if (!post && !failed) return Astro.rewrite('/404');
+// Deleted, or not up yet: the same answer for both, and inside the student
+// area, not the public "page not found" with its links for new visitors.
+const missing = !post && !failed;
+if (missing) Astro.response.status = 404;
 
 const list = post && lists[post.kind];
 const waiting = post && !visibleToStudents(post.kind, post.date, today);
@@ -54,17 +61,29 @@ const besides = [
 ];
 ---
 
-<Base title={`${post?.title ?? 'Student area'} | Students | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${post?.title ?? (missing ? 'Post not found' : 'Student area')} | Students | ${site.name}`} noindex hideMobileBar hideChat>
   <div class="pp-page">
     <StudentBar
-      title={post?.title ?? 'Student area'}
+      title={post?.title ?? (missing ? 'This post is not here' : 'Student area')}
       student={student}
       current={list ? list.page : 'archive'}
       asStudentsSee={!waiting}
     />
     <section class="section section-snug">
       <div class="wrap">
-        {!post && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+        {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+        {
+          missing && (
+            <>
+              <p class="max-w-prose text-lead">It may have been taken down, or the link is not quite right.</p>
+              <div class="mt-(--space-head) btn-row">
+                <a class="btn btn-primary" href="/students/">Student home</a>
+                <a class="btn btn-outline" href="/students/moves/">All moves</a>
+                <a class="btn btn-outline" href="/students/videos/">All class videos</a>
+              </div>
+            </>
+          )
+        }
         {
           post && list && (
             <>

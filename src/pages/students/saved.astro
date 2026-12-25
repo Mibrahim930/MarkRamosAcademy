@@ -33,11 +33,11 @@ const empty = !student
   ? 'Saving is for students. Each student sees their own saved posts here.'
   : page > 1
     ? 'There is nothing further back.'
-    : 'Press Save on any move or class video and it is kept here.';
+    : 'Press Save on any post and it is kept here.';
 ---
 
 <Base title={`Saved | Students | ${site.name}`} noindex hideMobileBar hideChat>
-  <StudentBar title="Saved" student={student} current="saved" />
+  <StudentBar title="Saved" student={student} current="saved" note={page > 1 && posts.length > 0 ? `Page ${page}` : undefined} />
   <section class="section section-snug">
     <div class="wrap">
       {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
@@ -61,7 +61,12 @@ const empty = !student
       {
         (page > 1 || more) && (
           <nav class="mt-(--space-head) btn-row" aria-label="Pages">
-            {page > 1 && (
+            {page > 1 && posts.length === 0 && (
+              <a class="btn btn-outline" href="/students/saved/">
+                Back to the first page
+              </a>
+            )}
+            {page > 1 && posts.length > 0 && (
               <a class="btn btn-outline" href={page === 2 ? '/students/saved/' : `/students/saved/?page=${page - 1}`}>
                 Newer
               </a>

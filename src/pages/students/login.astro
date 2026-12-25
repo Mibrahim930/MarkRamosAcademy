@@ -39,7 +39,6 @@ let error: string | null = null;
 let badDetails = false;
 let email = '';
 const signedOut = Astro.url.searchParams.has('signed-out');
-const passwordSet = Astro.url.searchParams.has('password-changed');
 
 if (Astro.request.method === 'POST') {
   if (!enabled) {
@@ -112,11 +111,6 @@ const staff = isAdminSession(Astro.cookies);
               {signedOut && !error && (
                 <p class="mt-5 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
                   You have been signed out.
-                </p>
-              )}
-              {passwordSet && !error && (
-                <p class="mt-5 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
-                  Your password was changed. Sign in with the new one.
                 </p>
               )}
               {error && (

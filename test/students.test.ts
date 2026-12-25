@@ -199,6 +199,29 @@ describe('password checks from one connection', () => {
     await assert.rejects(run(['ip:1'], async () => Promise.reject(new Error('broken'))), /broken/);
     await Promise.all([run(['ip:1'], async () => 1), run(['ip:1'], async () => 2)]);
   });
+
+  test('with room to wait, the rest of a class takes its turn and nobody is turned away', async () => {
+    const run = limitPerSource(2, 3);
+    let going = 0;
+    let most = 0;
+    const order: number[] = [];
+    const work = (n: number) => async () => {
+      going += 1;
+      most = Math.max(most, going);
+      await new Promise((done) => setTimeout(done, 5));
+      going -= 1;
+      order.push(n);
+      return n;
+    };
+    // Two run, three wait, the sixth and seventh are refused at once.
+    const all = await Promise.allSettled([1, 2, 3, 4, 5, 6, 7].map((n) => run(['ip:gym'], work(n))));
+    assert.deepEqual(all.map((r) => r.status), ['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled', 'fulfilled', 'rejected', 'rejected']);
+    assert.equal(most, 2, 'never more than two at once');
+    assert.deepEqual(order, [1, 2, 3, 4, 5], 'first come, first served');
+    // Everything was handed back: the next one runs straight away, and another source was never held up.
+    assert.equal(await run(['ip:gym'], work(8)), 8);
+    assert.equal(await run(['ip:home', 'student:1'], work(9)), 9);
+  });
 });
 
 describe('a pasted list of students', () => {

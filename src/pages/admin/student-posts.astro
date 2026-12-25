@@ -222,7 +222,9 @@ if (Astro.request.method === 'POST') {
     } catch (err) {
       if (err instanceof VideoNotDeletedError) {
         status = 503;
-        errors.form = 'The video could not be deleted from the video store, so the post was kept and is still up. Try again in a few minutes.';
+        errors.form = videoOn
+          ? 'The video could not be deleted from the video store, so the post was kept and is still up. Try again in a few minutes.'
+          : 'The video store is not connected, so the video could not be deleted. The post was kept and is still up. Whoever manages the hosting needs to connect the store again (VIDEO_BUCKET in the README); then delete the post.';
       } else {
         console.error('[admin] student post save failed:', err);
         status = 500;
@@ -261,7 +263,11 @@ const { classes } = await getSchedule();
 const classNames = [...new Set(classes.map((c) => c.name))];
 const todaysTitles = classTitles(classes, now.weekday, now.time);
 const errorList = [...new Set(Object.values(errors))];
-const done = errorList.length === 0 ? doneMessages[query.get('done') ?? ''] : undefined;
+const doneKey = query.get('done') ?? '';
+const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
+const doneTitle = ({ deleted: 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
+// Without a video store a class video cannot be posted, so it is not offered (an old one can still be edited).
+const kinds = POST_KINDS.filter((kind) => videoOn || kind !== 'class' || values.kind === 'class');
 const maxLabel = sizeLabel(maxVideoBytes());
 const submitLabel = editing ? 'Save changes' : 'Post';
 const formAction = editing ? `${HERE}?edit=${editing.id}` : HERE;
@@ -280,7 +286,7 @@ const kindHelp: Record<PostKind, string> = {
     <a class="-my-2.5 inline-block py-2.5 underline" href="/students/">See the student area</a>.
   </p>
 
-  {done && <Notice kind="success" title="Saved">{done}</Notice>}
+  {done && <Notice kind="success" title={doneTitle}>{done}</Notice>}
   {
     errorList.length > 0 && (
       <Notice kind="error" title={errorTitle}>
@@ -364,7 +370,7 @@ const kindHelp: Record<PostKind, string> = {
         <fieldset class="field mt-4">
           <legend>What is it?</legend>
           <div class="grid gap-2 sm:grid-cols-3">
-            {POST_KINDS.map((kind) => (
+            {kinds.map((kind) => (
               <label class="choice">
                 <input type="radio" name="kind" value={kind} checked={values.kind === kind} required />
                 {KIND_LABELS[kind]}
@@ -654,6 +660,15 @@ const kindHelp: Record<PostKind, string> = {
   // the video's id. Without JavaScript the form posts text only.
   const form = document.getElementById('post-form') as HTMLFormElement | null;
   if (form) start(form);
+
+  // "Posted" belongs to the post just made: reloading the page, or coming
+  // back to it later, must not say it again.
+  const address = new URL(location.href);
+  if (address.searchParams.has('done')) {
+    address.searchParams.delete('done');
+    address.searchParams.delete('on');
+    history.replaceState(history.state, '', address);
+  }
 
   function start(form: HTMLFormElement) {
     const find = <T extends HTMLElement>(selector: string) => form.querySelector<T>(selector);

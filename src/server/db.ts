@@ -184,7 +184,15 @@ alter table students add column if not exists link_sent_at timestamptz;
 -- An announcement shown at the top of the student home through this day.
 alter table student_posts add column if not exists pin_until date;
 alter table student_posts add column if not exists updated_at timestamptz;
--- One video belongs to one post: deleting a post deletes its video.
+-- One video belongs to one post: deleting a post deletes its video. The first
+-- version let a form sent twice put one video on two posts. Such a pair would
+-- make the index below fail, and with it everything here (the bookings and
+-- the timetable too): the later post gives the video up first.
+update student_posts p set video_id = null
+where p.video_id is not null and exists (
+  select 1 from student_posts q
+  where q.video_id = p.video_id and (q.created_at, q.id) < (p.created_at, p.id)
+);
 create unique index if not exists student_posts_video_idx on student_posts (video_id) where video_id is not null;
 -- Staff no longer want this video, but the store has not deleted the file yet: never shown, tried again.
 alter table student_videos add column if not exists discarded_at timestamptz;

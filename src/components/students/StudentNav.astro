@@ -1,6 +1,7 @@
 ---
 // The links between the student area's pages, at the foot of the dark band
 // (StudentBar.astro). On a phone the row scrolls sideways inside itself.
+import { isAdminSession } from '../../server/auth';
 import type { Student } from '../../server/students';
 
 export type StudentPage = 'home' | 'moves' | 'videos' | 'announcements' | 'saved' | 'account';
@@ -12,6 +13,9 @@ interface Props {
   current?: StudentPage;
 }
 const { student, current } = Astro.props;
+// Also when the same browser is signed in as a student: a coach trying both
+// sides comes here from "View" on the staff pages and needs the way back.
+const staff = isAdminSession(Astro.cookies);
 
 const links: { page: StudentPage; href: string; label: string }[] = [
   { page: 'home', href: '/students/', label: 'Home' },
@@ -37,7 +41,7 @@ if (student) {
         ))
       }
       {
-        !student && (
+        staff && (
           <li class="sn-last">
             <a class="sn-item sn-quiet inset-focus" href="/admin/student-posts/">Back to staff pages</a>
           </li>

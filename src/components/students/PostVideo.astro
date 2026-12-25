@@ -9,22 +9,16 @@ interface Props {
   video: PostVideo;
   /** Said to screen readers: what the video shows. */
   label: string;
-  /**
-   * 'card': a 16:9 box whatever the video's shape, so a row of cards lines
-   * up (a tall phone video sits in the middle with black either side).
-   * 'natural' (default): the video's own shape, up to most of the screen.
-   */
-  fit?: 'natural' | 'card';
   class?: string;
 }
-const { video, label, fit = 'natural', class: className } = Astro.props;
+const { video, label, class: className } = Astro.props;
 const sized = Boolean(video.width && video.height);
 const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 const src = `/api/students/video/${video.id}`;
 ---
 
-<div class:list={['sv-box', fit === 'card' && 'sv-card', className]} data-student-video-box>
-  <div class="sv-frame" style={fit === 'card' ? undefined : `--sv-ratio: ${ratio}`}>
+<div class:list={['sv-box', className]} data-student-video-box>
+  <div class="sv-frame" style={`--sv-ratio: ${ratio}`}>
     <video
       class="sv-video"
       controls
@@ -142,10 +136,6 @@ const src = `/api/students/video/${video.id}`;
     width: min(100%, calc(var(--_max-h) * var(--sv-ratio)));
     aspect-ratio: var(--sv-ratio);
   }
-  .sv-card .sv-frame {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-  }
   /* Out of the flow, so the file's own size cannot stretch the frame. */
   .sv-video {
     position: absolute;
@@ -200,8 +190,8 @@ const src = `/api/students/video/${video.id}`;
   .sv-problem:focus {
     outline: none;
   }
-  /* On its own (not the top of a card) the box takes the site's rounded corners. */
-  :global(html[data-round]) .sv-box:not(.sv-card) {
+  /* The box takes the site's rounded corners. */
+  :global(html[data-round]) .sv-box {
     border-radius: var(--r-card);
     overflow: hidden;
   }

@@ -40,6 +40,8 @@ try {
   failed = true;
   Astro.response.status = 503;
 }
+// The pinned announcement stands at the top of the page already.
+announcements = announcements.filter((post) => post.id !== pinned?.id);
 const [move, ...earlierMoves] = moves;
 const firstName = student?.name.split(' ')[0];
 const moveWhen = move && (move.date === today ? `Today · ${formatDateLong(move.date)}` : formatDateLong(move.date));
@@ -176,7 +178,14 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
             <p class="eyebrow text-muted">From the academy</p>
             <h2 class="mt-2 text-h2-sm" id="news-heading">Announcements</h2>
             {announcements.length === 0 ? (
-              <p class="mt-3 text-muted">Nothing new right now.</p>
+              <>
+                <p class="mt-3 text-muted">{pinned ? 'Nothing else right now.' : 'Nothing new right now.'}</p>
+                {pinned && (
+                  <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
+                    All announcements
+                  </a>
+                )}
+              </>
             ) : (
               <>
                 <ul class="mt-(--space-head) grid gap-4 lg:grid-cols-2" role="list">
@@ -245,6 +254,10 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
 </Base>
 
 <script>
+  // "Your password is saved" belongs to the visit that saved it: a reload, or
+  // the page kept on a Home Screen, must not say it again.
+  if (new URLSearchParams(location.search).has('welcome')) history.replaceState(history.state, '', location.pathname);
+
   // The pinned announcement's notes are cut to three lines. How many lines
   // they take depends on the screen, so: "Read all of it" shows only when
   // something is cut, and a web address in the part that is cut cannot take

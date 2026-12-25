@@ -2,8 +2,6 @@
 // (src/components/students/StudyPlayer.astro). Pure functions only, so they
 // can be tested without a browser. Times are in seconds, as a video gives them.
 
-/** The slow speeds on offer, next to normal speed (1). */
-export const SLOW_SPEEDS = [0.5, 0.25] as const;
 /** The shortest part that can be repeated. */
 export const LOOP_MIN_SECONDS = 0.5;
 export const BACK_SECONDS = 5;

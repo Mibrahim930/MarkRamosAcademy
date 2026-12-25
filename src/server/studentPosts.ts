@@ -325,7 +325,7 @@ export async function updatePost(
   return (await discardVideo(result.video_id)) === 'later' ? 'video-left' : 'saved';
 }
 
-/** The video store refused to delete a file, so nothing was deleted. */
+/** The video store refused to delete a file, or is not connected, so nothing was deleted. */
 export class VideoNotDeletedError extends Error {}
 
 /**
@@ -486,9 +486,13 @@ export async function videoPoster(id: string): Promise<Buffer | null> {
 /** Said when staff discard a video that somebody has posted meanwhile. */
 export const VIDEO_IN_USE = 'That video is on a post, so it was not discarded. To take it down, edit or delete the post.';
 
-/** Deletes a stored file. False when the store refused. With no store set up there is no file to delete. */
+/**
+ * Deletes a stored file. False when the store refused, and also when no store
+ * is connected: a video exists, so there was a store, and its file is still
+ * in it. Saying "deleted" then would leave the file behind with no record.
+ */
 async function removeFile(key: string): Promise<boolean> {
-  if (!mediaEnabled()) return true;
+  if (!mediaEnabled()) return false;
   try {
     await deleteStored(key);
     return true;

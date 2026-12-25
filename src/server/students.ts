@@ -183,23 +183,42 @@ export function limitConcurrency(running: number, waiting: number) {
 }
 
 /**
- * Lets each source have at most `max` pieces of work going at once and refuses
- * the rest with a BusyError. Give every source a piece of work counts for: it
- * needs room with all of them.
+ * Lets each source have at most `max` pieces of work going at once. Up to
+ * `waiting` more from the same source wait their turn, first come first
+ * served; beyond that they get a BusyError. Give every source a piece of work
+ * counts for: it needs room with all of them.
  */
-export function limitPerSource(max: number) {
+export function limitPerSource(max: number, waiting = 0) {
   const going = new Map<string, number>();
+  const lines = new Map<string, (() => void)[]>();
+  const take = async (source: string) => {
+    const now = going.get(source) ?? 0;
+    if (now < max) return void going.set(source, now + 1);
+    const line = lines.get(source) ?? [];
+    if (line.length >= waiting) throw new BusyError('Too many password checks from one source');
+    lines.set(source, line);
+    // Whoever finishes hands over its place, so `going` already counts this one.
+    await new Promise<void>((go) => line.push(go));
+  };
+  const release = (source: string) => {
+    const next = lines.get(source)?.shift();
+    if (next) return next();
+    lines.delete(source);
+    const left = (going.get(source) ?? 1) - 1;
+    if (left > 0) going.set(source, left);
+    else going.delete(source);
+  };
   return async function run<T>(sources: string[], work: () => Promise<T>): Promise<T> {
-    if (sources.some((source) => (going.get(source) ?? 0) >= max)) throw new BusyError('Too many password checks from one source');
-    for (const source of sources) going.set(source, (going.get(source) ?? 0) + 1);
+    const held: string[] = [];
     try {
+      // Always in the same order, so two pieces of work can never each hold what the other waits for.
+      for (const source of [...new Set(sources)].sort()) {
+        await take(source);
+        held.push(source);
+      }
       return await work();
     } finally {
-      for (const source of sources) {
-        const left = (going.get(source) ?? 1) - 1;
-        if (left > 0) going.set(source, left);
-        else going.delete(source);
-      }
+      held.forEach(release);
     }
   };
 }
@@ -210,8 +229,14 @@ export function limitPerSource(max: number) {
  * password checks below is shared by everybody; without this, one connection
  * signing in over and over (rightly, so no limit on wrong guesses stops it)
  * would keep it full and everyone else out.
+ *
+ * Four at a time from one connection, and sixteen more wait their turn: a
+ * class on the gym's Wi-Fi is one connection, and twenty students pressing
+ * Sign in in the same second all get in, a moment apart. Whoever waits here
+ * takes no place in the shared line, so a connection hammering the sign-in
+ * still holds only four of its places.
  */
-export const passwordWorkFor = limitPerSource(4);
+export const passwordWorkFor = limitPerSource(4, 16);
 
 // Each check takes 32 MB and most of a tenth of a second on one of Node's four
 // worker threads, which files and the rest of the site need too. Two at a time
