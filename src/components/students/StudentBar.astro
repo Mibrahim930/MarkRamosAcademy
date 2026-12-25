@@ -3,6 +3,7 @@
 // the other student pages, and the way out.
 import StudentNav, { type StudentPage } from './StudentNav.astro';
 import { isAdminSession } from '../../server/auth';
+import { config } from '../../server/config';
 import type { Student } from '../../server/students';
 
 interface Props {
@@ -24,6 +25,8 @@ const { title, student, current = 'home', note, asStudentsSee = true } = Astro.p
 // Also in a browser that is signed in as a student too: a coach trying both
 // sides comes here from "View" on the staff pages and needs the way back.
 const staff = isAdminSession(Astro.cookies);
+// A preview with the sign-in switched off: a visitor with no account is looking.
+const openVisitor = config.studentAreaOpen && !student && !staff;
 ---
 
 <section class="on-hero bg-hero text-hero-ink">
@@ -54,6 +57,17 @@ const staff = isAdminSession(Astro.cookies);
           {student ? 'You are also signed in as staff.' : `You are signed in as staff.${asStudentsSee ? ' This is what students see.' : ''}`}
         </span>
         <a class="link inline-flex min-h-11 items-center" href="/admin/student-posts/">Back to staff pages</a>
+      </p>
+    </div>
+  )
+}
+
+{
+  openVisitor && (
+    <div class="border-b border-line bg-surface">
+      <p class="wrap flex flex-wrap items-center gap-x-4 font-semibold">
+        <span class="py-2.5">Preview: open without signing in.</span>
+        <a class="link inline-flex min-h-11 items-center" href="/students/login/">Sign in</a>
       </p>
     </div>
   )

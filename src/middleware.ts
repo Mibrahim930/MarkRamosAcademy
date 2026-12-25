@@ -87,7 +87,11 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
       console.error('[students] could not check the session:', err instanceof Error ? err.message : err);
       unreachable = true;
     }
-    if (!student && !isAdminSession(context.cookies)) {
+    // A preview with the sign-in switched off (STUDENT_AREA_OPEN): anyone may
+    // look, as a visitor with no account. Nothing can be changed without one:
+    // only reading (GET) is let through.
+    const openToAll = config.studentAreaOpen && (request.method === 'GET' || request.method === 'HEAD');
+    if (!student && !isAdminSession(context.cookies) && !openToAll) {
       // Whoever holds a session cookie may well be signed in: sending them to
       // the sign-in page would only have them type a password that cannot be checked.
       if (unreachable) return isApi ? fail(503, studentAreaDown, undefined, { 'Retry-After': '60' }) : studentAreaDownPage();

@@ -99,6 +99,16 @@ export const config = {
     return env('ALLOW_INDEXING') === 'true';
   },
   /**
+   * Preview only. "true" opens the student area to anyone, with no sign-in, so
+   * the owner can look around it quickly (2026-12-25: "get rid of the login for
+   * right now"). A visitor sees what a student sees, without saving or an
+   * account. NEVER on the live site: class videos would be public. It is
+   * ignored once ALLOW_INDEXING is true, which is the launched site.
+   */
+  get studentAreaOpen() {
+    return env('STUDENT_AREA_OPEN') === 'true' && !this.allowIndexing;
+  },
+  /**
    * Which version of the pages to show. "interactive" puts the scroll-driven
    * lineage and the montage video hero on the real pages; anything else shows
    * the standard pages. Lets two preview sites run from the same code.

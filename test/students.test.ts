@@ -403,3 +403,22 @@ describe('what staff type', () => {
     assert.equal(posterFromDataUrl(`data:image/jpeg;base64,${big.toString('base64')}`), null, 'over 80 KB');
   });
 });
+
+describe('the preview with the sign-in switched off', () => {
+  afterEach(() => {
+    delete process.env.STUDENT_AREA_OPEN;
+    delete process.env.ALLOW_INDEXING;
+  });
+
+  test('off unless asked for, and never on the launched site', async () => {
+    const { config } = await import('../src/server/config');
+    assert.equal(config.studentAreaOpen, false);
+    process.env.STUDENT_AREA_OPEN = 'true';
+    assert.equal(config.studentAreaOpen, true);
+    process.env.STUDENT_AREA_OPEN = 'yes';
+    assert.equal(config.studentAreaOpen, false, 'only the word true');
+    process.env.STUDENT_AREA_OPEN = 'true';
+    process.env.ALLOW_INDEXING = 'true';
+    assert.equal(config.studentAreaOpen, false, 'the launched site keeps its sign-in');
+  });
+});

@@ -32,7 +32,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 211 tests, build) before every deploy.
+`npm run check` (type check, 212 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -217,6 +217,16 @@ Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), 
 by variable references; `web-preview` has `ADMIN_PASSWORD` and `SESSION_SECRET` (he was given the
 password in chat; it can be read or changed in Railway). The preview database may hold the student and
 posts he made while trying it: do not clear it.
+
+### The sign-in is switched OFF on the preview (2026-12-25, his words: "get rid of the login for right now")
+Asked what he meant, he chose "Open it without signing in" (on the preview only). `web-preview` has
+`STUDENT_AREA_OPEN=true`: anyone with the preview address opens `/students/` as a visitor with no
+account. A visitor sees what a student sees (posts dated ahead stay hidden), cannot save or change
+anything (only reading is let through, `src/middleware.ts`), and a line under the band says it is a
+preview, with a Sign in link; accounts and the staff pages still work as before. **To put the sign-in
+back: remove that variable from `web-preview`.** Never set it on `web`: class videos would be public.
+The code ignores it when `ALLOW_INDEXING` is `true`. While it is open, no real class video belongs on
+the preview.
 
 ### To go live (his word first)
 A second bucket for `web` and the same four `VIDEO_BUCKET*` variables as references to it (`web`

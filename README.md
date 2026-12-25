@@ -49,6 +49,7 @@ Set these in `.env` locally and as service variables on Railway. `.env.example` 
 | `VIDEO_BUCKET`, `VIDEO_BUCKET_ENDPOINT`, `VIDEO_BUCKET_ACCESS_KEY_ID`, `VIDEO_BUCKET_SECRET_ACCESS_KEY` | Student area videos | A Railway storage bucket (or any S3-compatible one). Staff upload straight to it and students play straight from it through signed addresses. Optional: `VIDEO_BUCKET_REGION` (default `auto`), `VIDEO_BUCKET_PATH_STYLE=true` for an older bucket. The site sets the bucket's CORS rule itself (uploads from its own address) the first time staff upload. Without a bucket, posts are text only. |
 | `VIDEO_DIR` | Development | A folder to keep student area videos in when there is no bucket. Needs `SESSION_SECRET`. |
 | `VIDEO_MAX_MB` | Optional | Largest video staff may upload, in MB. Default 2048. |
+| `STUDENT_AREA_OPEN` | Preview only | `true` opens the student area to anyone with no sign-in, for looking around. Never on the live site: class videos would be public. Ignored when `ALLOW_INDEXING` is `true`. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional | Cloudflare Turnstile spam check on the booking form. |
 | `ALLOW_INDEXING` | Search engines | `false` until launch. While false, every page has `noindex`, `robots.txt` disallows everything and `/sitemap.xml` returns 404. |
 | `ANTHROPIC_API_KEY` | Chat assistant | Claude API key. Without it the chat button still opens, with quick links and FAQs, and says the assistant is offline. |
