@@ -38,6 +38,13 @@ export interface Student {
   lastLoginAt: Date | null;
   /** When the unused set-up link stops working; null when there is none. */
   setupExpiresAt: Date | null;
+  /** The student's newest visit to the student area; null before the first. */
+  lastSeenAt: Date | null;
+  /**
+   * Posts created after this moment are new to the student (the "New" mark):
+   * the visit before the current one. Null on a first visit, when nothing is marked.
+   */
+  newSince: Date | null;
 }
 
 /** What staff type to add a student. The messages are written for staff. */
@@ -152,6 +159,8 @@ interface Row {
   created_at: Date;
   last_login_at: Date | null;
   setup_expires_at: Date | null;
+  last_seen_at: Date | null;
+  previous_seen_at: Date | null;
 }
 
 const toStudent = (row: Row, now = Date.now()): Student => ({
@@ -163,9 +172,23 @@ const toStudent = (row: Row, now = Date.now()): Student => ({
   createdAt: row.created_at,
   lastLoginAt: row.last_login_at,
   setupExpiresAt: row.setup_expires_at && row.setup_expires_at.getTime() > now ? row.setup_expires_at : null,
+  lastSeenAt: row.last_seen_at,
+  newSince: row.previous_seen_at,
 });
 
-const COLUMNS = ['id', 'name', 'email', 'active', 'password_hash', 'session_key', 'created_at', 'last_login_at', 'setup_expires_at'];
+const COLUMNS = [
+  'id',
+  'name',
+  'email',
+  'active',
+  'password_hash',
+  'session_key',
+  'created_at',
+  'last_login_at',
+  'setup_expires_at',
+  'last_seen_at',
+  'previous_seen_at',
+];
 
 export async function listStudents(): Promise<Student[]> {
   await ensureSchema();

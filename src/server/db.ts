@@ -165,6 +165,36 @@ create table if not exists student_posts (
   video_id uuid references student_videos(id) on delete set null
 );
 create index if not exists student_posts_date_idx on student_posts (post_date desc, created_at desc);
+
+-- Added after the first version. The tables above may already exist, so a new
+-- column goes in with "add column if not exists", never into the create
+-- statements. Three blocks, kept apart on purpose: add to your own.
+
+-- [accounts] src/server/students.ts
+-- The newest visit to the student area (written at most a few times a day),
+-- and the visit before it: a post created after previous_seen_at is "new".
+alter table students add column if not exists last_seen_at timestamptz;
+alter table students add column if not exists previous_seen_at timestamptz;
+-- When staff last made a set-up link for this student.
+alter table students add column if not exists link_sent_at timestamptz;
+
+
+
+-- [posts] src/server/studentPosts.ts
+-- An announcement shown at the top of the student home through this day.
+alter table student_posts add column if not exists pin_until date;
+alter table student_posts add column if not exists updated_at timestamptz;
+
+
+
+-- [student pages] src/server/studentFeed.ts
+-- Posts a student has saved for later. Private to that student.
+create table if not exists student_saves (
+  student_id uuid not null references students(id) on delete cascade,
+  post_id uuid not null references student_posts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (student_id, post_id)
+);
 `;
 
 /** Create tables if they do not exist. Safe to call on every request; runs once. */
