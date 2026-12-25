@@ -93,33 +93,75 @@ export function isSameOrigin(request: Request, url: URL): boolean {
    Login rate limiting, in memory. One server process runs the site,
    so a per-process counter is enough.
 ---------------------------------------------------------------- */
-const MAX_FAILURES = 8;
+/** Attempts allowed for one key per window, unless a page asks for another number. */
+export const MAX_ATTEMPTS = 8;
 const WINDOW_MS = 15 * 60 * 1000;
-const failures = new Map<string, { count: number; since: number }>();
+const attempts = new Map<string, { count: number; since: number }>();
 
-// The client IP for these counters comes from clientIp() in ./ratelimit.
-// The student sign-in (src/pages/students/login.astro) uses the same counters
-// under its own keys ("student:<ip>", "student-email:<address>").
+// The client IP for these counters comes from clientIp() in ./ratelimit. The
+// staff sign-in counts under the bare address; the student pages use the same
+// counters under their own keys ("student:<ip>" and so on).
+
+export interface LoginLimit {
+  key: string;
+  max: number;
+}
+
+/** The limits on a student sign-in, all over the same 15 minutes. */
+export function studentLoginLimits(email: string, ip: string): { pair: LoginLimit; ip: LoginLimit; email: LoginLimit } {
+  const address = email.trim().toLowerCase();
+  return {
+    // The strict one: this account from this connection.
+    pair: { key: `student-pair:${ip} ${address}`, max: MAX_ATTEMPTS },
+    // A whole class shares the gym's Wi-Fi address, so one connection gets many more.
+    ip: { key: `student:${ip}`, max: 60 },
+    // Guesses at one account from many connections. High enough that somebody
+    // who only knows a student's email cannot easily lock them out with it.
+    email: { key: `student-email:${address}`, max: 40 },
+  };
+}
 
 function prune(now: number) {
-  for (const [ip, entry] of failures) if (now - entry.since >= WINDOW_MS) failures.delete(ip);
+  for (const [key, entry] of attempts) if (now - entry.since >= WINDOW_MS) attempts.delete(key);
 }
 
-/** Minutes until this IP may try again, or 0 if it may try now. */
-export function loginLockedMinutes(ip: string, now = Date.now()): number {
-  const entry = failures.get(ip);
-  if (!entry || now - entry.since >= WINDOW_MS) return 0;
-  if (entry.count < MAX_FAILURES) return 0;
-  return Math.max(1, Math.ceil((entry.since + WINDOW_MS - now) / 60_000));
+/**
+ * Counts one attempt against every limit given. Call it BEFORE checking the
+ * password: checking takes a moment, and guesses sent together would otherwise
+ * all get through before the first failure was counted. Returns 0 when the
+ * attempt may go ahead, or the minutes to wait when a limit is reached (then
+ * nothing is counted).
+ *
+ * After a right password call clearLoginAttempts for a strict limit, and
+ * giveBackLoginAttempt for a shared one or when nothing was checked after all.
+ */
+export function takeLoginAttempt(limits: LoginLimit[], now = Date.now()): number {
+  let wait = 0;
+  for (const { key, max } of limits) {
+    const entry = attempts.get(key);
+    if (entry && now - entry.since < WINDOW_MS && entry.count >= max) {
+      wait = Math.max(wait, 1, Math.ceil((entry.since + WINDOW_MS - now) / 60_000));
+    }
+  }
+  if (wait) return wait;
+  if (attempts.size > 5000) prune(now);
+  for (const { key } of limits) {
+    const entry = attempts.get(key);
+    if (!entry || now - entry.since >= WINDOW_MS) attempts.set(key, { count: 1, since: now });
+    else entry.count += 1;
+  }
+  return 0;
 }
 
-export function recordLoginFailure(ip: string, now = Date.now()): void {
-  if (failures.size > 5000) prune(now);
-  const entry = failures.get(ip);
-  if (!entry || now - entry.since >= WINDOW_MS) failures.set(ip, { count: 1, since: now });
-  else entry.count += 1;
+/** Takes one counted attempt back. */
+export function giveBackLoginAttempt({ key }: LoginLimit): void {
+  const entry = attempts.get(key);
+  if (!entry) return;
+  if (entry.count <= 1) attempts.delete(key);
+  else entry.count -= 1;
 }
 
-export function clearLoginFailures(ip: string): void {
-  failures.delete(ip);
+/** Forgets every counted attempt for this limit. */
+export function clearLoginAttempts({ key }: LoginLimit): void {
+  attempts.delete(key);
 }

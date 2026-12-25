@@ -2,21 +2,33 @@
 // Student sign-in: the student's own email address and password. Accounts are
 // made by staff (/admin/students/); there is no sign-up here.
 import Base from '../../layouts/Base.astro';
+import PasswordField from '../../components/students/PasswordField.astro';
 import {
-  clearLoginFailures,
+  clearLoginAttempts,
+  giveBackLoginAttempt,
   isAdminSession,
   isHttps,
   isSameOrigin,
-  loginLockedMinutes,
-  recordLoginFailure,
+  studentLoginLimits,
+  takeLoginAttempt,
 } from '../../server/auth';
 import { clientIp } from '../../server/ratelimit';
-import { currentStudent, signIn, startStudentSession, studentsEnabled } from '../../server/students';
+import {
+  BusyError,
+  currentStudent,
+  signIn,
+  startStudentSession,
+  studentReturnPath,
+  studentsEnabled,
+} from '../../server/students';
 import { site } from '../../data/site';
 
 const enabled = studentsEnabled();
+// The page a signed-out student asked for (src/middleware.ts). The form posts
+// back to this same address, so it is still in the query then.
+const returnTo = studentReturnPath(Astro.url.searchParams.get('next'));
 if (enabled && Astro.request.method === 'GET' && (await currentStudent(Astro.cookies).catch(() => null))) {
-  return Astro.redirect('/students/');
+  return Astro.redirect(returnTo);
 }
 
 let error: string | null = null;
@@ -36,31 +48,41 @@ if (Astro.request.method === 'POST') {
     const emailField = form?.get('email');
     const password = form?.get('password');
     email = typeof emailField === 'string' ? emailField.trim().slice(0, 200) : '';
-    // Counted per visitor and per account, so neither one address nor one
-    // account can be guessed at without limit.
-    const keys = [`student:${clientIp(Astro.request, () => Astro.clientAddress)}`, `student-email:${email.toLowerCase()}`];
-    const locked = Math.max(...keys.map((key) => loginLockedMinutes(key)));
-    if (locked) {
+    // Counted before the password is checked, so guesses sent at the same
+    // moment cannot all slip in ahead of the count.
+    const limits = studentLoginLimits(email, clientIp(Astro.request, () => Astro.clientAddress));
+    const all = [limits.pair, limits.ip, limits.email];
+    const wait = takeLoginAttempt(all);
+    if (wait) {
       Astro.response.status = 429;
-      Astro.response.headers.set('Retry-After', String(locked * 60));
-      error = `Too many attempts. Try again in ${locked} minute${locked === 1 ? '' : 's'}.`;
+      Astro.response.headers.set('Retry-After', String(wait * 60));
+      error = `Too many attempts. Try again in ${wait} minute${wait === 1 ? '' : 's'}.`;
     } else {
       try {
         const signedIn =
           email && typeof password === 'string' && password.length <= 500 ? await signIn(email, password) : null;
         if (signedIn) {
-          keys.forEach(clearLoginFailures);
+          // The two shared counts lose only this attempt: they may hold other people's wrong guesses.
+          clearLoginAttempts(limits.pair);
+          giveBackLoginAttempt(limits.ip);
+          giveBackLoginAttempt(limits.email);
           startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
-          return Astro.redirect('/students/', 303);
+          return Astro.redirect(returnTo, 303);
         }
-        keys.forEach((key) => recordLoginFailure(key));
         Astro.response.status = 401;
         error = 'That email or password is not right. Check them and try again.';
         badDetails = true;
       } catch (err) {
-        console.error('[students] sign-in failed:', err);
+        // Nothing was checked, so it was not an attempt.
+        all.forEach(giveBackLoginAttempt);
         Astro.response.status = 503;
-        error = 'Sign-in is not working right now. Try again in a minute.';
+        if (err instanceof BusyError) {
+          Astro.response.headers.set('Retry-After', '5');
+          error = 'Many people are signing in right now. Try again in a moment.';
+        } else {
+          console.error('[students] sign-in failed:', err);
+          error = 'Sign-in is not working right now. Try again in a minute.';
+        }
       }
     }
   }
@@ -68,7 +90,7 @@ if (Astro.request.method === 'POST') {
 const staff = isAdminSession(Astro.cookies);
 ---
 
-<Base title={`Student sign in | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${error ? 'Error: ' : ''}Student sign in | ${site.name}`} noindex hideMobileBar hideChat>
   <section class="section">
     <div class="wrap">
       <div class="mx-auto max-w-md">
@@ -80,18 +102,24 @@ const staff = isAdminSession(Astro.cookies);
               <p class="mt-3 text-muted">
                 For students of the academy: the move of the day, videos from class and announcements.
               </p>
-              {signedOut && (
+              {signedOut && !error && (
                 <p class="mt-5 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
                   You have been signed out.
                 </p>
               )}
-              {passwordSet && (
+              {passwordSet && !error && (
                 <p class="mt-5 border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
                   Your password was changed. Sign in with the new one.
                 </p>
               )}
               {error && (
-                <p id="login-error" class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold" role="alert">
+                <p
+                  id="login-error"
+                  class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold outline-none"
+                  role="alert"
+                  tabindex="-1"
+                  autofocus={!badDetails}
+                >
                   {error}
                 </p>
               )}
@@ -111,21 +139,18 @@ const staff = isAdminSession(Astro.cookies);
                     value={email}
                     aria-invalid={badDetails ? 'true' : undefined}
                     aria-describedby={error ? 'login-error' : undefined}
+                    autofocus={badDetails && email === ''}
                   />
                 </div>
-                <div class="field">
-                  <label for="password">Password</label>
-                  <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autocomplete="current-password"
-                    required
-                    maxlength="500"
-                    aria-invalid={badDetails ? 'true' : undefined}
-                    aria-describedby={error ? 'login-error' : undefined}
-                  />
-                </div>
+                <PasswordField
+                  id="password"
+                  label="Password"
+                  autocomplete="current-password"
+                  maxlength={500}
+                  invalid={badDetails}
+                  errorId={error ? 'login-error' : undefined}
+                  autofocus={badDetails && email !== ''}
+                />
                 <button type="submit" class="btn btn-primary w-full">Sign in</button>
               </form>
               <p class="mt-6 text-muted">

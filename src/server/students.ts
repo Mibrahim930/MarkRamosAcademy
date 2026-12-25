@@ -1,7 +1,8 @@
 // Student accounts for the student area (/students/). Staff add each student
-// on /admin/students/; the student chooses their own password from a one-time
-// set-up link that staff hand over (a text, or in person). The same kind of
-// link replaces a forgotten password. No email is sent, so this works before
+// on /admin/students/, one at a time or a pasted list; the student chooses
+// their own password from a one-time set-up link that staff make there and hand
+// over (a text, or in person). The same kind of link replaces a forgotten
+// password. No email is sent, so this works before
 // the site can email customers.
 //
 // A password is stored only as a scrypt hash. A session is a signed cookie
@@ -13,11 +14,14 @@ import type { AstroCookies } from 'astro';
 import { z } from 'zod';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
+import { ACADEMY_TZ } from './time';
 
 export const STUDENT_COOKIE = 'mra_student';
 
 const SESSION_DAYS = 30;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
+/** A visit to the student area this long after the last one counts as a new visit. */
+const VISIT_GAP_HOURS = 4;
 /** How long a set-up link works. */
 export const SETUP_LINK_DAYS = 7;
 
@@ -38,6 +42,8 @@ export interface Student {
   lastLoginAt: Date | null;
   /** When the unused set-up link stops working; null when there is none. */
   setupExpiresAt: Date | null;
+  /** When staff last made a set-up link; null when they never have. */
+  linkSentAt: Date | null;
   /** The student's newest visit to the student area; null before the first. */
   lastSeenAt: Date | null;
   /**
@@ -47,9 +53,18 @@ export interface Student {
   newSince: Date | null;
 }
 
+// Characters nobody can see that come along with text copied from a spreadsheet
+// or a chat: control characters (Postgres refuses a null character outright),
+// zero-width spaces and text-direction marks.
+const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const tidy = (value: string) => value.replace(INVISIBLE, ' ').replace(/\s+/g, ' ').trim();
+
 /** What staff type to add a student. The messages are written for staff. */
 export const StudentInput = z.object({
-  name: z.string().trim().min(1, 'Enter the student\'s name.').max(80, 'Keep the name to 80 characters or fewer.'),
+  name: z
+    .string()
+    .transform(tidy)
+    .pipe(z.string().min(1, 'Enter the student\'s name.').max(80, 'Keep the name to 80 characters or fewer.')),
   email: z
     .string()
     .trim()
@@ -57,6 +72,70 @@ export const StudentInput = z.object({
     .max(200, 'That email address is too long.')
     .pipe(z.email('Enter a full email address, like name@example.com.')),
 });
+
+/* ---------------------------------------------------------------
+   Adding several students: one per line, as staff paste them.
+---------------------------------------------------------------- */
+export const MAX_STUDENT_LINES = 300;
+
+export interface StudentLine {
+  /** The line's number in the text box, counting from 1 and counting empty lines. */
+  line: number;
+  name: string;
+  email: string;
+}
+export interface LineProblem {
+  line: number;
+  text: string;
+  problem: string;
+}
+
+/**
+ * Reads a pasted list of students: "Name, email", the same split by a tab
+ * (copied from a spreadsheet), or "Name <email>". The email is whatever holds
+ * the @; the name is what stands before it, or after it when nothing does.
+ * `lines` is how many lines had anything on them; the caller holds that against
+ * MAX_STUDENT_LINES.
+ */
+export function parseStudentLines(text: string): { lines: number; ready: StudentLine[]; problems: LineProblem[] } {
+  const ready: StudentLine[] = [];
+  const problems: LineProblem[] = [];
+  const firstLineFor = new Map<string, number>();
+  let lines = 0;
+  // A tab separates columns, so it must survive until the columns are read.
+  const nameFrom = (part: string) => tidy(part).replace(/^[\s,;<>"]+|[\s,;<>"]+$/g, '');
+
+  text.split(/\r\n|\r|\n/).forEach((raw, index) => {
+    const shown = tidy(raw);
+    if (!shown) return;
+    lines += 1;
+    const line = index + 1;
+    const refuse = (problem: string) => problems.push({ line, text: shown.slice(0, 120), problem });
+
+    const source = raw.replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '');
+    const found = [...source.matchAll(/[^\s,;<>"()]*@[^\s,;<>"()]*/g)];
+    if (found.length === 0) return refuse('There is no email address on this line.');
+    if (found.length > 1) return refuse('There is more than one email address on this line.');
+
+    const at = found[0].index;
+    // Only the next column after the email: the ones behind it are phone numbers and the like.
+    const after = source.slice(at + found[0][0].length).split('\t').find((cell) => nameFrom(cell)) ?? '';
+    const name = nameFrom(source.slice(0, at)) || nameFrom(after);
+    if (!name) return refuse('There is no name on this line.');
+
+    const typed = found[0][0].replace(/\.+$/, '');
+    const parsed = StudentInput.safeParse({ name, email: typed });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return refuse(issue?.path[0] === 'email' ? `"${tidy(typed)}" is not a full email address.` : (issue?.message ?? 'This line cannot be read.'));
+    }
+    const earlier = firstLineFor.get(parsed.data.email);
+    if (earlier) return refuse(`Line ${earlier} has the same email address.`);
+    firstLineFor.set(parsed.data.email, line);
+    ready.push({ line, ...parsed.data });
+  });
+  return { lines, ready, problems };
+}
 
 /** A new password, as the student types it twice. */
 export function passwordProblem(password: string, again: string): string | null {
@@ -71,12 +150,48 @@ export function passwordProblem(password: string, again: string): string | null 
 ---------------------------------------------------------------- */
 const SCRYPT = { N: 32768, r: 8, p: 1, keylen: 32 };
 
+/** Thrown at once when too many passwords are already being checked: nothing was checked. */
+export class BusyError extends Error {}
+
+/**
+ * Runs at most `running` pieces of work at a time and keeps at most `waiting`
+ * more in line, first come first served. Anything beyond that gets a BusyError.
+ */
+export function limitConcurrency(running: number, waiting: number) {
+  let active = 0;
+  const line: (() => void)[] = [];
+  return async function run<T>(work: () => Promise<T>): Promise<T> {
+    if (active >= running) {
+      if (line.length >= waiting) throw new BusyError('Too many password checks at once');
+      await new Promise<void>((go) => line.push(go));
+      // Whoever finished handed over its place, so `active` already counts this one.
+    } else {
+      active += 1;
+    }
+    try {
+      return await work();
+    } finally {
+      const next = line.shift();
+      if (next) next();
+      else active -= 1;
+    }
+  };
+}
+
+// Each check takes 32 MB and most of a tenth of a second on one of Node's four
+// worker threads, which files and the rest of the site need too. Two at a time
+// leaves them room; the 20 in line wait about a second at most.
+const oneOfAFew = limitConcurrency(2, 20);
+
 function scrypt(password: string, salt: Buffer, N: number, r: number, p: number, keylen: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scryptCallback(password.normalize('NFKC'), salt, keylen, { N, r, p, maxmem: 256 * N * r }, (err, key) =>
-      err ? reject(err) : resolve(key),
-    );
-  });
+  return oneOfAFew(
+    () =>
+      new Promise((resolve, reject) => {
+        scryptCallback(password.normalize('NFKC'), salt, keylen, { N, r, p, maxmem: 256 * N * r }, (err, key) =>
+          err ? reject(err) : resolve(key),
+        );
+      }),
+  );
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -132,6 +247,30 @@ export function sessionMatches(session: { id: string; expires: number; signature
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+/** True once less than half of a session's life is left: time to issue a fresh one. */
+export const sessionNeedsRenewal = (expires: number, now = Date.now()): boolean => expires - now < SESSION_MS / 2;
+
+/**
+ * Where to go after signing in: the page the student asked for, if it is a page
+ * of the student area on this site, and the student home for anything else.
+ */
+export function studentReturnPath(next: unknown): string {
+  const home = '/students/';
+  if (typeof next !== 'string' || next.length > 300 || !next.startsWith(home)) return home;
+  // A double slash or a backslash can turn a path into another site's address; browsers drop control characters.
+  if (next.includes('//') || /[\\\u0000-\u001f\u007f]/.test(next)) return home;
+  let url: URL;
+  try {
+    url = new URL(next, 'http://site.invalid');
+  } catch {
+    return home;
+  }
+  // Read again after "/../" (also written %2e%2e) has been resolved.
+  if (url.host !== 'site.invalid' || !url.pathname.startsWith(home) || url.pathname.includes('//')) return home;
+  if (/^\/students\/(login|welcome)(\/|$)/.test(url.pathname)) return home;
+  return url.pathname + url.search + url.hash;
+}
+
 const cookieOptions = (secure: boolean) => ({ httpOnly: true, sameSite: 'lax' as const, secure, path: '/' });
 
 export function endStudentSession(cookies: AstroCookies, secure: boolean): void {
@@ -159,6 +298,7 @@ interface Row {
   created_at: Date;
   last_login_at: Date | null;
   setup_expires_at: Date | null;
+  link_sent_at: Date | null;
   last_seen_at: Date | null;
   previous_seen_at: Date | null;
 }
@@ -172,6 +312,7 @@ const toStudent = (row: Row, now = Date.now()): Student => ({
   createdAt: row.created_at,
   lastLoginAt: row.last_login_at,
   setupExpiresAt: row.setup_expires_at && row.setup_expires_at.getTime() > now ? row.setup_expires_at : null,
+  linkSentAt: row.link_sent_at,
   lastSeenAt: row.last_seen_at,
   newSince: row.previous_seen_at,
 });
@@ -186,6 +327,7 @@ const COLUMNS = [
   'created_at',
   'last_login_at',
   'setup_expires_at',
+  'link_sent_at',
   'last_seen_at',
   'previous_seen_at',
 ];
@@ -196,36 +338,136 @@ export async function listStudents(): Promise<Student[]> {
   return rows.map((row) => toStudent(row));
 }
 
-/** Thrown when staff add an email address that already has an account. */
-export class DuplicateStudentError extends Error {}
+export type StudentState = 'paused' | 'needs-link' | 'waiting' | 'ready';
 
-/** Adds a student and returns the token of their set-up link. */
-export async function createStudent(input: { name: string; email: string }): Promise<{ student: Student; token: string }> {
-  await ensureSchema();
-  const token = newToken();
-  try {
-    const [row] = await sql()<Row[]>`
-      insert into students (name, email, session_key, setup_token_hash, setup_expires_at)
-      values (${input.name}, ${input.email}, ${newSessionKey()}, ${tokenHash(token)},
-              now() + make_interval(days => ${SETUP_LINK_DAYS}))
-      returning ${sql()(COLUMNS)}`;
-    return { student: toStudent(row), token };
-  } catch (err) {
-    if ((err as { code?: string }).code === '23505') throw new DuplicateStudentError();
-    throw err;
+/** Where a student is on the way to being able to sign in. */
+export function studentState(s: Pick<Student, 'active' | 'hasPassword' | 'setupExpiresAt'>): StudentState {
+  if (!s.active) return 'paused';
+  if (s.hasPassword) return 'ready';
+  return s.setupExpiresAt ? 'waiting' : 'needs-link';
+}
+
+const thisYear = new Intl.DateTimeFormat('en-US', { timeZone: ACADEMY_TZ, month: 'long', day: 'numeric' });
+const otherYear = new Intl.DateTimeFormat('en-US', { timeZone: ACADEMY_TZ, month: 'long', day: 'numeric', year: 'numeric' });
+const yearOf = new Intl.DateTimeFormat('en-US', { timeZone: ACADEMY_TZ, year: 'numeric' });
+/** "December 26" on the academy's calendar, with the year when it is not this one. */
+const dayOf = (date: Date, now: Date) => (yearOf.format(date) === yearOf.format(now) ? thisYear : otherYear).format(date);
+
+/** The day the set-up link that still works was made. */
+const linkMadeOn = (expires: Date, now: Date) =>
+  dayOf(new Date(expires.getTime() - SETUP_LINK_DAYS * 24 * 60 * 60 * 1000), now);
+
+/** The line under a student's name on /admin/students/. */
+export function studentStatus(s: Student, now = new Date()): string {
+  const state = studentState(s);
+  if (state === 'paused') return 'Paused';
+  if (state === 'needs-link') return s.linkSentAt ? 'Needs a link: the last one no longer works' : 'Needs a link';
+  if (state === 'waiting') {
+    return `Waiting for them to choose a password. Link made ${linkMadeOn(s.setupExpiresAt!, now)}, works until ${dayOf(s.setupExpiresAt!, now)}`;
+  }
+  // Someone who last signed in before visits were written down has no lastSeenAt yet.
+  const seen = s.lastSeenAt ?? s.lastLoginAt;
+  const here = seen ? `Last here ${dayOf(seen, now)}` : 'Has a password, not here yet';
+  return s.setupExpiresAt ? `${here}. New link made ${linkMadeOn(s.setupExpiresAt, now)}, not used yet` : here;
+}
+
+/** What staff are asked before a new link replaces something that still works; null when nothing does. */
+export function replaceQuestion(s: Student, now = new Date()): string | null {
+  const cancels = s.setupExpiresAt ? `This cancels the link made on ${linkMadeOn(s.setupExpiresAt, now)}.` : '';
+  if (s.hasPassword) {
+    return `${s.name} already has a password. A new link lets them choose a new one and signs them out when they do. ${cancels}`.trim();
+  }
+  return cancels || null;
+}
+
+/** The text staff send with a set-up link. */
+export function setupMessage(s: Pick<Student, 'name' | 'email' | 'hasPassword'>, url: string): string {
+  const what = s.hasPassword
+    ? 'here is your link to choose a new password for the Mark Ramos Academy student area.'
+    : 'you now have an account for the Mark Ramos Academy student area. Open this link to choose your password.';
+  const first = s.name.split(' ')[0].replace(/,$/, '');
+  return `Hi ${first}, ${what} You sign in with ${s.email}. The link works once and for ${SETUP_LINK_DAYS} days.\n${url}`;
+}
+
+/** Thrown when an email address already belongs to another account; `owner` is that account's name. */
+export class DuplicateStudentError extends Error {
+  constructor(readonly owner: string | null) {
+    super('That email address already has an account');
   }
 }
 
-/** A fresh set-up link for a student (a forgotten password, or a link that ran out). */
-export async function newSetupLink(id: string): Promise<{ student: Student; token: string } | null> {
+/** Runs an insert or update of one student, turning a taken email into a DuplicateStudentError. */
+async function savingEmail(email: string, save: () => Promise<Row[]>): Promise<Row | undefined> {
+  try {
+    return (await save())[0];
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23505') throw err;
+    const [owner] = await sql()<{ name: string }[]>`select name from students where lower(email) = ${email.toLowerCase()}`;
+    throw new DuplicateStudentError(owner?.name ?? null);
+  }
+}
+
+/** Adds a student. They cannot sign in until staff send them a set-up link (newSetupLink). */
+export async function createStudent(input: { name: string; email: string }): Promise<Student> {
+  await ensureSchema();
+  const row = await savingEmail(
+    input.email,
+    () => sql()<Row[]>`
+      insert into students (name, email, session_key) values (${input.name}, ${input.email}, ${newSessionKey()})
+      returning ${sql()(COLUMNS)}`,
+  );
+  return toStudent(row!);
+}
+
+/** Adds many students in one statement: all of them, or none if it fails. Emails that already have an account are left out. Returns how many were added. */
+export async function createStudents(list: { name: string; email: string }[]): Promise<number> {
+  if (!list.length) return 0;
+  await ensureSchema();
+  const rows = list.map(({ name, email }) => ({ name, email, session_key: newSessionKey() }));
+  const added = await sql()`
+    insert into students ${sql()(rows, 'name', 'email', 'session_key')}
+    on conflict (lower(email)) do nothing
+    returning id`;
+  return added.length;
+}
+
+/** Corrects a student's name or email. The email is what they sign in with; their password and sessions stay. */
+export async function updateStudent(id: string, input: { name: string; email: string }): Promise<Student | null> {
+  await ensureSchema();
+  const row = await savingEmail(
+    input.email,
+    () => sql()<Row[]>`
+      update students set name = ${input.name}, email = ${input.email} where id = ${id} returning ${sql()(COLUMNS)}`,
+  );
+  return row ? toStudent(row) : null;
+}
+
+export type SetupLink =
+  | { ok: true; student: Student; token: string }
+  | { ok: false; reason: 'missing' }
+  | { ok: false; reason: 'paused'; student: Student }
+  /** The student has a password or a link that still works: ask staff, then call again with `replace`. */
+  | { ok: false; reason: 'ask'; student: Student };
+
+/**
+ * A fresh set-up link for a student, new or with a forgotten password. The
+ * check for something it would replace is part of the update itself, so it holds
+ * when two people work on the list at once.
+ */
+export async function newSetupLink(id: string, replace: boolean): Promise<SetupLink> {
   await ensureSchema();
   const token = newToken();
   const [row] = await sql()<Row[]>`
     update students
-    set setup_token_hash = ${tokenHash(token)}, setup_expires_at = now() + make_interval(days => ${SETUP_LINK_DAYS})
-    where id = ${id}
+    set setup_token_hash = ${tokenHash(token)}, setup_expires_at = now() + make_interval(days => ${SETUP_LINK_DAYS}),
+        link_sent_at = now()
+    where id = ${id} and active
+      and (${replace} or (password_hash is null and (setup_expires_at is null or setup_expires_at <= now())))
     returning ${sql()(COLUMNS)}`;
-  return row ? { student: toStudent(row), token } : null;
+  if (row) return { ok: true, student: toStudent(row), token };
+  const [now] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${id}`;
+  if (!now) return { ok: false, reason: 'missing' };
+  return { ok: false, reason: now.active ? 'ask' : 'paused', student: toStudent(now) };
 }
 
 /** The student a set-up link belongs to, while the link still works. */
@@ -261,38 +503,50 @@ export interface SignedIn {
 /** Checks an email and password. The same answer (null) for every way of failing. */
 export async function signIn(email: string, password: string): Promise<SignedIn | null> {
   await ensureSchema();
-  const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where lower(email) = ${email.trim().toLowerCase()}`;
+  const address = email.trim().toLowerCase();
+  // Postgres refuses a null character with an error. No account has one, so it
+  // is a wrong sign-in like any other and takes as long.
+  const [row] = address.includes('\0')
+    ? []
+    : await sql()<Row[]>`select ${sql()(COLUMNS)} from students where lower(email) = ${address}`;
   const ok = await verifyPassword(password, row?.active ? row.password_hash : null);
   if (!row || !ok) return null;
   await sql()`update students set last_login_at = now() where id = ${row.id}`;
   return { student: toStudent(row), sessionKey: row.session_key };
 }
 
-/** Changes a signed-in student's password. Ends their other sessions; returns the new key for this one. */
+/** Changes a signed-in student's password. Ends their other sessions and any set-up link; returns the new key for this one. */
 export async function changePassword(id: string, current: string, next: string): Promise<SignedIn | null> {
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${id} and active`;
   if (!(await verifyPassword(current, row?.password_hash ?? null)) || !row) return null;
   const hash = await hashPassword(next);
   const [updated] = await sql()<Row[]>`
-    update students set password_hash = ${hash}, session_key = ${newSessionKey()} where id = ${id}
+    update students
+    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
+    where id = ${id}
     returning ${sql()(COLUMNS)}`;
   return updated ? { student: toStudent(updated), sessionKey: updated.session_key } : null;
 }
 
-/** Pauses or resumes a student. Pausing signs them out at once. */
-export async function setStudentActive(id: string, active: boolean): Promise<boolean> {
+/** Pauses or resumes a student. Pausing signs them out at once. Either way an unused set-up link stops working. */
+export async function setStudentActive(id: string, active: boolean): Promise<Student | null> {
   await ensureSchema();
-  const rows = active
-    ? await sql()`update students set active = true where id = ${id} returning id`
-    : await sql()`update students set active = false, session_key = ${newSessionKey()} where id = ${id} returning id`;
-  return rows.length > 0;
+  const [row] = active
+    ? await sql()<Row[]>`
+        update students set active = true, setup_token_hash = null, setup_expires_at = null
+        where id = ${id} returning ${sql()(COLUMNS)}`
+    : await sql()<Row[]>`
+        update students set active = false, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
+        where id = ${id} returning ${sql()(COLUMNS)}`;
+  return row ? toStudent(row) : null;
 }
 
-export async function removeStudent(id: string): Promise<boolean> {
+/** Deletes a student's account. Returns the student who was removed. */
+export async function removeStudent(id: string): Promise<Student | null> {
   await ensureSchema();
-  const rows = await sql()`delete from students where id = ${id} returning id`;
-  return rows.length > 0;
+  const [row] = await sql()<Row[]>`delete from students where id = ${id} returning ${sql()(COLUMNS)}`;
+  return row ? toStudent(row) : null;
 }
 
 export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, secure: boolean): void {
@@ -303,13 +557,47 @@ export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, s
   });
 }
 
-/** The signed-in student for this request, or null. One small query per page. */
-export async function currentStudent(cookies: AstroCookies): Promise<Student | null> {
+/**
+ * The signed-in student for this request, or null. One small query.
+ *
+ * Pass `visit` when the student is opening a page (src/middleware.ts). That
+ * keeps the session going while it is in use, and writes the visit down, at
+ * most once every few hours. Not for videos, pictures and form posts: their
+ * answer can arrive after the student has signed out or changed the password
+ * in the meantime, and a renewed cookie would undo that.
+ */
+export async function currentStudent(cookies: AstroCookies, visit?: { secure: boolean }): Promise<Student | null> {
   if (!studentsEnabled()) return null;
   const session = parseSession(cookies.get(STUDENT_COOKIE)?.value);
   if (!session) return null;
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${session.id} and active`;
   if (!row || !sessionMatches(session, row.session_key)) return null;
-  return toStudent(row);
+  if (!visit) return toStudent(row);
+  const student = toStudent(await recordVisit(row));
+  if (sessionNeedsRenewal(session.expires)) {
+    startStudentSession(cookies, { student, sessionKey: row.session_key }, visit.secure);
+  }
+  return student;
+}
+
+/** Writes a new visit down when the last one is long enough ago. Returns the student's row as it is afterwards. */
+async function recordVisit(row: Row): Promise<Row> {
+  const due = !row.last_seen_at || Date.now() - row.last_seen_at.getTime() > VISIT_GAP_HOURS * 60 * 60 * 1000;
+  if (!due) return row;
+  try {
+    const [updated] = await sql()<Row[]>`
+      update students set previous_seen_at = last_seen_at, last_seen_at = now()
+      where id = ${row.id}
+        and (last_seen_at is null or last_seen_at < now() - make_interval(hours => ${VISIT_GAP_HOURS}))
+      returning ${sql()(COLUMNS)}`;
+    if (updated) return updated;
+    // Another page opened at the same moment wrote it first: use what it wrote.
+    const [current] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${row.id}`;
+    return current ?? row;
+  } catch (err) {
+    // The page matters more than the note that it was opened.
+    console.error('[students] could not record a visit:', err instanceof Error ? err.message : err);
+    return row;
+  }
 }

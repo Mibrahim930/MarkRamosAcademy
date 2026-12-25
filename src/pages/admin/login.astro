@@ -3,14 +3,14 @@ import Admin from '../../layouts/Admin.astro';
 import Notice from '../../components/admin/Notice.astro';
 import {
   adminEnabled,
-  clearLoginFailures,
+  clearLoginAttempts,
   isAdminSession,
   isHttps,
   isSameOrigin,
-  loginLockedMinutes,
+  MAX_ATTEMPTS,
   passwordMatches,
-  recordLoginFailure,
   startSession,
+  takeLoginAttempt,
 } from '../../server/auth';
 import { clientIp } from '../../server/ratelimit';
 
@@ -31,8 +31,10 @@ if (Astro.request.method === 'POST') {
     Astro.response.status = 403;
     error = 'This form must be sent from the staff sign-in page. Reload the page and try again.';
   } else {
-    const ip = clientIp(Astro.request, () => Astro.clientAddress);
-    const locked = loginLockedMinutes(ip);
+    // Counted before the form is read and checked, so guesses sent at the same
+    // moment cannot all slip in ahead of the count.
+    const limit = { key: clientIp(Astro.request, () => Astro.clientAddress), max: MAX_ATTEMPTS };
+    const locked = takeLoginAttempt([limit]);
     if (locked) {
       Astro.response.status = 429;
       Astro.response.headers.set('Retry-After', String(locked * 60));
@@ -41,11 +43,10 @@ if (Astro.request.method === 'POST') {
       const form = await Astro.request.formData().catch(() => null);
       const password = form?.get('password');
       if (typeof password === 'string' && password.length <= 500 && passwordMatches(password)) {
-        clearLoginFailures(ip);
+        clearLoginAttempts(limit);
         startSession(Astro.cookies, isHttps(Astro.request, Astro.url));
         return Astro.redirect('/admin/', 303);
       }
-      recordLoginFailure(ip);
       Astro.response.status = 401;
       error = 'That password is not right. Check it and try again.';
       badPassword = true;

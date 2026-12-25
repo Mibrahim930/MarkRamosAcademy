@@ -3,8 +3,10 @@
 // student chooses a password here; the link then stops working. A forgotten
 // password is replaced the same way, with a fresh link.
 import Base from '../../../layouts/Base.astro';
+import PasswordField from '../../../components/students/PasswordField.astro';
 import { isHttps, isSameOrigin } from '../../../server/auth';
 import {
+  BusyError,
   completeSetup,
   PASSWORD_MAX,
   PASSWORD_MIN,
@@ -19,6 +21,8 @@ import { site } from '../../../data/site';
 const token = Astro.params.token ?? '';
 let student: Student | null = null;
 let error: string | null = null;
+// Whether the error is about what was typed; then the cursor goes to the field.
+let badPassword = false;
 let failed = false;
 
 if (studentsEnabled()) {
@@ -34,6 +38,7 @@ if (studentsEnabled()) {
         const again = String(form?.get('again') ?? '');
         error = passwordProblem(password, again);
         if (error) {
+          badPassword = true;
           Astro.response.status = 400;
         } else {
           const signedIn = await completeSetup(token, password);
@@ -46,17 +51,24 @@ if (studentsEnabled()) {
       }
     }
   } catch (err) {
-    console.error('[students] set-up link failed:', err);
-    failed = true;
     Astro.response.status = 503;
+    if (err instanceof BusyError) {
+      Astro.response.headers.set('Retry-After', '5');
+      error = 'Many people are signing in right now, so your password was not saved. Try again in a moment.';
+    } else {
+      console.error('[students] set-up link failed:', err);
+      failed = true;
+    }
   }
 }
 if (!student && !failed) Astro.response.status = 404;
-// Never send the address of this page (it holds the token) to another site.
-Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+// The address of this page holds the token. The Referrer-Policy every response
+// gets (src/server/policy.mjs) already keeps it from other sites. Do not make it
+// "no-referrer" here: browsers then send "Origin: null" with the form, and
+// isSameOrigin refuses every student who tries to save a password.
 ---
 
-<Base title={`Set your password | ${site.name}`} noindex hideMobileBar hideChat>
+<Base title={`${error ? 'Error: ' : ''}Set your password | ${site.name}`} noindex hideMobileBar hideChat>
   <section class="section">
     <div class="wrap">
       <div class="mx-auto max-w-md">
@@ -66,44 +78,42 @@ Astro.response.headers.set('Referrer-Policy', 'no-referrer');
             <>
               <h1 class="mt-2 text-h2">Welcome, {student.name.split(' ')[0]}</h1>
               <p class="mt-3 text-muted">
-                Choose a password for the student area. You will sign in with <strong class="text-ink">{student.email}</strong> and
+                Choose a password for the student area. You will sign in with <strong class="text-ink [overflow-wrap:anywhere]">{student.email}</strong> and
                 this password.
               </p>
               {error && (
-                <p id="setup-error" class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold" role="alert">
+                <p
+                  id="setup-error"
+                  class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold outline-none"
+                  role="alert"
+                  tabindex="-1"
+                  autofocus={!badPassword}
+                >
                   {error}
                 </p>
               )}
               <form method="post" class="mt-6 space-y-5">
                 {/* Lets a password manager save the email with the new password. */}
                 <input type="email" name="email" value={student.email} autocomplete="username" readonly hidden />
-                <div class="field">
-                  <label for="password">New password</label>
-                  <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                    minlength={PASSWORD_MIN}
-                    maxlength={PASSWORD_MAX}
-                    aria-invalid={error ? 'true' : undefined}
-                    aria-describedby={error ? 'setup-error password-help' : 'password-help'}
-                  />
-                  <p id="password-help" class="mt-1 text-sm text-muted">At least {PASSWORD_MIN} characters.</p>
-                </div>
-                <div class="field">
-                  <label for="again">Type it again</label>
-                  <input
-                    id="again"
-                    name="again"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                    minlength={PASSWORD_MIN}
-                    maxlength={PASSWORD_MAX}
-                  />
-                </div>
+                <PasswordField
+                  id="password"
+                  label="New password"
+                  autocomplete="new-password"
+                  minlength={PASSWORD_MIN}
+                  maxlength={PASSWORD_MAX}
+                  help={`At least ${PASSWORD_MIN} characters.`}
+                  invalid={badPassword}
+                  errorId={error ? 'setup-error' : undefined}
+                  autofocus={badPassword}
+                />
+                <PasswordField
+                  id="again"
+                  label="Type it again"
+                  autocomplete="new-password"
+                  minlength={PASSWORD_MIN}
+                  maxlength={PASSWORD_MAX}
+                  errorId={error ? 'setup-error' : undefined}
+                />
                 <button type="submit" class="btn btn-primary w-full">Save password and sign in</button>
               </form>
             </>
