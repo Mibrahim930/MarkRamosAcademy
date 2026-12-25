@@ -1,0 +1,130 @@
+// The rules behind /admin/student-posts/ (src/server/studentPosts.ts): dates,
+// the day at the top, notes, titles from the timetable and the words shown
+// to staff. Nothing here touches the database.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { defaultClasses, type ClassSlot } from '../src/data/schedule';
+import {
+  classTitles,
+  cleanNotes,
+  formatPostDate,
+  formatPostDay,
+  pinProblem,
+  POST_BODY_MAX,
+  postDateProblem,
+  PostInput,
+  sentLabel,
+  sizeLabel,
+  tooLargeMessage,
+} from '../src/server/studentPosts';
+
+const TODAY = '2026-12-25';
+
+describe('the date of a post', () => {
+  test('a move or a class video may be dated up to 30 days ahead', () => {
+    for (const kind of ['move', 'class'] as const) {
+      assert.equal(postDateProblem(kind, TODAY, TODAY), null);
+      assert.equal(postDateProblem(kind, '2027-01-24', TODAY), null, '30 days');
+      assert.match(postDateProblem(kind, '2027-01-25', TODAY) ?? '', /up to 30 days ahead.*Sunday, January 24, 2027\.$/, '31 days');
+      assert.ok(postDateProblem(kind, '2062-12-25', TODAY));
+    }
+  });
+
+  test('an announcement may be dated up to a year ahead', () => {
+    assert.equal(postDateProblem('announcement', '2027-12-25', TODAY), null);
+    assert.match(postDateProblem('announcement', '2027-12-26', TODAY) ?? '', /up to a year ahead/);
+  });
+
+  test('nothing is dated more than a year back, unless that is the date the post already has', () => {
+    for (const kind of ['move', 'class', 'announcement'] as const) {
+      assert.equal(postDateProblem(kind, '2025-12-25', TODAY), null);
+      assert.match(postDateProblem(kind, '2025-12-24', TODAY) ?? '', /more than a year ago/);
+      assert.equal(postDateProblem(kind, '2025-12-24', TODAY, '2025-12-24'), null, 'fixing a typo in an old post');
+      assert.ok(postDateProblem(kind, '2025-12-23', TODAY, '2025-12-24'));
+    }
+    assert.ok(postDateProblem('move', '2062-01-01', TODAY, '2062-01-01'), 'a date far ahead is refused even when it was there');
+  });
+
+  test('February 29 is an ordinary day', () => {
+    assert.equal(postDateProblem('announcement', '2029-02-28', '2028-02-29'), null);
+    assert.ok(postDateProblem('announcement', '2029-03-01', '2028-02-29'));
+    assert.equal(postDateProblem('move', '2027-03-01', '2028-02-29'), null);
+    assert.ok(postDateProblem('move', '2027-02-28', '2028-02-29'));
+  });
+
+  test('the year is written only when it is not this year', () => {
+    assert.equal(formatPostDate('2026-12-24', TODAY), 'Thursday, December 24');
+    assert.equal(formatPostDate('2027-01-04', TODAY), 'Monday, January 4, 2027');
+    assert.equal(formatPostDay('2027-01-09', TODAY), 'January 9, 2027');
+    assert.equal(formatPostDay('2027-01-09', '2027-01-02'), 'January 9');
+  });
+});
+
+describe('an announcement at the top of the student home', () => {
+  test('from today to 60 days ahead, or not at all', () => {
+    assert.equal(pinProblem('', TODAY), null);
+    assert.equal(pinProblem(TODAY, TODAY), null);
+    assert.equal(pinProblem('2027-02-23', TODAY), null, '60 days');
+    assert.match(pinProblem('2027-02-24', TODAY) ?? '', /up to 60 days.*February 23, 2027/);
+    assert.match(pinProblem('2026-12-24', TODAY) ?? '', /already passed/);
+  });
+
+  test('the form takes an empty day or a real one', () => {
+    const post = { kind: 'announcement', date: TODAY, title: 'Open mat', body: '' };
+    assert.equal(PostInput.parse(post).pinUntil, '');
+    assert.equal(PostInput.parse({ ...post, pinUntil: '2027-01-09' }).pinUntil, '2027-01-09');
+    assert.equal(PostInput.safeParse({ ...post, pinUntil: '2027-02-30' }).success, false);
+  });
+});
+
+describe('notes', () => {
+  test('a line break counts once, as it does in the browser', () => {
+    assert.equal(cleanNotes('Grips first.\r\n\r\nThen hips.\r\n'), 'Grips first.\n\nThen hips.');
+    const post = { kind: 'move', date: TODAY, title: 'Scissor sweep' };
+    const longest = `${'a\r\n'.repeat(POST_BODY_MAX / 2 - 1)}aa`;
+    assert.ok(longest.length > POST_BODY_MAX);
+    assert.equal(PostInput.parse({ ...post, body: longest }).body.length, POST_BODY_MAX);
+    assert.equal(PostInput.safeParse({ ...post, body: `${longest}a` }).success, false);
+  });
+});
+
+describe('titles from the timetable', () => {
+  const slot = (day: ClassSlot['day'], start: string, end: string, name: string): ClassSlot => ({
+    day, start, end, name, program: 'adults', style: 'Gi', trial: true,
+  });
+
+  test('the class that finished most recently comes first', () => {
+    assert.deepEqual(classTitles(defaultClasses, 'Mon', '19:35'), ['No-Gi (All Levels)', 'Kids Class']);
+    assert.deepEqual(classTitles(defaultClasses, 'Mon', '18:00'), ['Kids Class', 'No-Gi (All Levels)']);
+    assert.deepEqual(classTitles(defaultClasses, 'Mon', '08:00'), ['Kids Class', 'No-Gi (All Levels)'], 'none finished: as they start');
+  });
+
+  test('one button for a name used twice, and only today', () => {
+    assert.deepEqual(classTitles(defaultClasses, 'Tue', '20:30'), ['BJJ (All Levels)', 'Kids Class']);
+    const classes = [slot('Mon', '18:00', '19:00', 'B'), slot('Mon', '09:00', '10:00', 'A'), slot('Tue', '09:00', '10:00', 'C')];
+    assert.deepEqual(classTitles(classes, 'Mon', '11:00'), ['A', 'B']);
+    assert.deepEqual(classTitles(classes, 'Sun', '11:00'), []);
+  });
+});
+
+describe('words about an upload', () => {
+  test('when it was sent, in the academy\'s time', () => {
+    const sent = new Date('2026-12-26T00:42:00Z');
+    assert.equal(sentLabel(sent, new Date('2026-12-26T01:00:00Z')), '7:42 pm');
+    assert.equal(sentLabel(sent, new Date('2026-12-26T15:00:00Z')), 'Friday, 7:42 pm');
+    assert.equal(sentLabel(new Date('2026-12-25T05:05:00Z'), new Date('2026-12-25T15:00:00Z')), '12:05 am');
+    assert.equal(sentLabel(new Date('2026-12-25T17:05:00Z'), new Date('2026-12-25T17:06:00Z')), '12:05 pm');
+  });
+
+  test('sizes, and a video that is too large', () => {
+    const MB = 1024 ** 2;
+    assert.equal(sizeLabel(1000), '1 MB');
+    assert.equal(sizeLabel(412 * MB), '412 MB');
+    assert.equal(sizeLabel(1023 * MB), '1 GB');
+    assert.equal(sizeLabel(2048 * MB), '2 GB');
+    assert.equal(
+      tooLargeMessage(2460 * MB, 2048 * MB),
+      'That video is too large: 2.4 GB, and the limit is 2 GB. Trim it in Photos, then choose it again.',
+    );
+  });
+});

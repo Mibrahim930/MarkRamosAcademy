@@ -3,7 +3,7 @@
 // signature checked against the worked example in Amazon's S3 documentation.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import {
   checkLocalUrl,
+  deleteStored,
   handleLocalMedia,
   KEY_PATTERN,
   localUrl,
@@ -217,6 +218,28 @@ describe('the folder store over HTTP', () => {
     assert.equal(await part.text(), '0123456789');
   });
 
+  test('an upload address does not replace a video that has arrived', async () => {
+    const other = KEY.replace('3f2b8c1e', '6f2b8c1e');
+    const address = origin + localUrl('PUT', other, 60, 4);
+    assert.equal((await fetch(address, { method: 'PUT', body: Buffer.from('good') })).status, 200);
+    assert.equal((await fetch(address, { method: 'PUT', body: Buffer.from('evil') })).status, 409);
+    assert.equal(await readFile(path.join(dir, other), 'utf8'), 'good');
+  });
+
+  test('two tries at once do not mix, and one wins', async () => {
+    const other = KEY.replace('3f2b8c1e', '7f2b8c1e');
+    const size = 2_000_000;
+    const address = origin + localUrl('PUT', other, 60, size);
+    const statuses = await Promise.all(
+      ['a', 'b'].map((letter) => fetch(address, { method: 'PUT', body: Buffer.alloc(size, letter) }).then((res) => res.status)),
+    );
+    assert.ok(statuses.includes(200), String(statuses));
+    const stored = await readFile(path.join(dir, other), 'latin1');
+    assert.equal(stored.length, size);
+    assert.equal(new Set(stored).size, 1, 'the bytes of one upload only');
+    assert.deepEqual((await readdir(path.join(dir, 'videos'))).filter((name) => name.endsWith('.part')), []);
+  });
+
   test('an upload of the wrong size, or without a signed address, is refused and leaves nothing', async () => {
     const other = KEY.replace('3f2b8c1e', '5f2b8c1e');
     const wrong = await fetch(origin + localUrl('PUT', other, 60, 999), { method: 'PUT', body: Buffer.alloc(10) });
@@ -232,5 +255,47 @@ describe('the folder store over HTTP', () => {
     const url = origin + localUrl('GET', KEY, 60);
     delete process.env.VIDEO_DIR;
     assert.equal((await fetch(url)).status, 404);
+  });
+});
+
+describe('deleting a stored video', () => {
+  let dir: string;
+  before(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'mra-delete-'));
+    await mkdir(path.join(dir, 'videos'));
+  });
+  after(() => rm(dir, { recursive: true, force: true }));
+
+  test('takes the file and any piece of it; a file that is already gone is fine', async () => {
+    process.env.VIDEO_DIR = dir;
+    await writeFile(path.join(dir, KEY), 'video');
+    await writeFile(path.join(dir, `${KEY}.1234.part`), 'piece');
+    await deleteStored(KEY);
+    assert.deepEqual(await readdir(path.join(dir, 'videos')), []);
+    await deleteStored(KEY);
+  });
+
+  test('says so when the store refuses or is not set up, so the post can be kept', async () => {
+    await assert.rejects(deleteStored(KEY), /not set up/);
+    const bucket = http.createServer((_req, res) => res.writeHead(answer).end());
+    let answer = 503;
+    bucket.listen(0, '127.0.0.1');
+    await once(bucket, 'listening');
+    Object.assign(process.env, {
+      VIDEO_BUCKET: 'videos-test',
+      VIDEO_BUCKET_ENDPOINT: `http://127.0.0.1:${(bucket.address() as AddressInfo).port}`,
+      VIDEO_BUCKET_ACCESS_KEY_ID: 'key',
+      VIDEO_BUCKET_SECRET_ACCESS_KEY: 'secret',
+      VIDEO_BUCKET_PATH_STYLE: 'true',
+    });
+    try {
+      await assert.rejects(deleteStored(KEY), /503/);
+      answer = 404;
+      await deleteStored(KEY);
+    } finally {
+      delete process.env.VIDEO_BUCKET_PATH_STYLE;
+      bucket.closeAllConnections();
+      bucket.close();
+    }
   });
 });
