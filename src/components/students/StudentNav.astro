@@ -443,12 +443,10 @@ const here = links.findIndex(({ page }) => page === current);
     const SLOP = 6;
     /** From here on the lens has been moved and put back, which opens nothing; under it, the finger only rolled. */
     const MOVED = 24;
-    /** A browser may not count a longer press as a tap. Letting go of it opens the tab all the same. */
-    const LONG_PRESS = 400;
     /** A page zoomed in very far: the tabs are in rows, with no lens to slide (see the style). */
     const stacked = matchMedia('(width < 244px)');
     let held:
-      | { id: number; start: number; at: number; x: number; far: number; box: DOMRect; sliding: boolean; frame: number; since: number; gap: number; off: AbortController }
+      | { id: number; start: number; pressed: HTMLAnchorElement; x: number; far: number; box: DOMRect; sliding: boolean; frame: number; since: number; gap: number; off: AbortController }
       | undefined;
     /** Until then, or the next press, a click by the browser itself is an echo of one that has been dealt with. */
     let echo = 0;
@@ -511,7 +509,7 @@ const here = links.findIndex(({ page }) => page === current);
       if (tab < 0) return;
       const box = bar.getBoundingClientRect(); // before anything is changed
       letGo();
-      held = { id: event.pointerId, start: event.clientX, at: event.timeStamp, x: event.clientX, far: 0, box, sliding: false, frame: 0, since: 0, gap: 0, off: new AbortController() };
+      held = { id: event.pointerId, start: event.clientX, pressed: tabs[tab]!, x: event.clientX, far: 0, box, sliding: false, frame: 0, since: 0, gap: 0, off: new AbortController() };
       // On the window, so that a mouse may leave the bar while it holds the lens; and only while it does.
       const { signal } = held.off;
       addEventListener('pointermove', moved, { signal });
@@ -554,18 +552,21 @@ const here = links.findIndex(({ page }) => page === current);
     };
     const released = (event: PointerEvent) => {
       if (held?.id !== event.pointerId) return;
-      const { sliding, box, at, far } = held;
+      const { sliding, box, pressed, far } = held;
       const tab = tabUnder(place(event.clientX), tabs.length);
       const stray = strayed(event.clientX, event.clientY, box);
       const byTouch = event.pointerType !== 'mouse';
       letGo();
       if (byTouch || stray) hovered = -1;
-      if (!sliding && !(byTouch && event.timeStamp - at > LONG_PRESS)) {
+      const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+      if (!sliding && !(byTouch && plain && tabs[tab] === pressed && !stray)) {
         // A tap. The click that follows opens the page, unless the finger left the tab.
         setTimeout(settle, 120);
         return;
       }
-      echo = performance.now() + 350;
+      // A finger's tap opens it here and now: an iPhone gives the click itself only
+      // 32 ms later at the least, once it has seen that the tap showed nothing new.
+      echo = performance.now() + 600;
       if (stray || (tab === home && far > MOVED)) goHome();
       else tabs[tab]!.click();
     };
