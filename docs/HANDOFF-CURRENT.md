@@ -32,7 +32,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 223 tests, build) before every deploy.
+`npm run check` (type check, 224 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -239,6 +239,12 @@ had two Opus agents at high effort review it independently: one the code, one by
   ticks; an email when something new is posted; events with "I'm coming"; check-in and a class
   count since the last stripe (needs coaches to confirm attendance at every class: Mark's call).
   Left out on purpose: payments and a shop, chat between students, a round timer, a glossary.
+- The reviews found no privacy or database fault. They did find the notes box drawn without a
+  border (a `textarea` inside `.field` had no style outside the staff pages; `global.css` has it
+  now), and the smaller things listed in the two commits after the feature commit.
+- On the preview: ten posts titled "TEST · ..." with positions and programs, and one student,
+  "Test Student" (test-student@example.com, blue belt, two stripes), whose set-up link he was given
+  in chat. Belts and notes need a signed-in student: the no-sign-in visitor sees neither.
 - Something to ask Mark: a move **of the day** means a coach posts daily. Two of the five products
   use a weekly focus instead.
 
