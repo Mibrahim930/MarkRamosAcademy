@@ -82,7 +82,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     display: grid;
     grid-template: 'area out' auto 'main main' auto / minmax(0, 1fr) auto;
     align-items: center;
-    padding-block: 0.5rem calc(var(--sa-bar-h) / 2 + 0.75rem);
+    padding-block: 0.125rem calc(var(--sa-bar-h) / 2 + 0.625rem);
   }
   /* As high as the button beside it, also where there is none (staff). */
   .sb-area { grid-area: area; display: flex; align-items: center; min-height: 2.75rem; }
@@ -130,7 +130,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     }
   }
   @media (width >= 48rem) {
-    .sb { padding-block: clamp(0.25rem, 2svh - 0.25rem, 1rem) calc(var(--sa-bar-h) / 2 + clamp(1rem, 2svh, 1.25rem)); }
+    .sb { padding-block: clamp(0.25rem, 2svh - 0.25rem, 1rem) calc(var(--sa-bar-h) / 2 + clamp(0.875rem, 2svh, 1.25rem)); }
     .sb-main { justify-content: flex-start; }
     .sb-main :global(.sb-belt) { width: 11rem; margin-left: 0; }
     .sb-note { font-size: var(--sa-t-body); }
