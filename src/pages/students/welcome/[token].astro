@@ -72,22 +72,22 @@ if (!student && !failed) Astro.response.status = 404;
 ---
 
 <StudentLayout title={`${error ? 'Error: ' : ''}Set your password | ${site.name}`}>
-  <section class="section">
+  <div class="wl">
     <div class="wrap">
-      <div class="mx-auto max-w-md">
+      <section class="sa-surface wl-in wl-card">
         <p class="eyebrow text-muted">Students</p>
         {
           student ? (
             <>
-              <h1 class="mt-2 text-h2">Welcome, {student.name.split(' ')[0]}</h1>
-              <p class="mt-3 text-muted">
-                Choose a password for the student area. You will sign in with <strong class="text-ink [overflow-wrap:anywhere]">{student.email}</strong> and
+              <h1 class="sa-page-title">Welcome, {student.name.split(' ')[0]}</h1>
+              <p class="text-muted">
+                Choose a password for the student area. You will sign in with <strong class="font-semibold text-ink">{student.email}</strong> and
                 this password.
               </p>
               {error && (
                 <p
                   id="setup-error"
-                  class="mt-5 border-l-4 border-brand bg-surface px-4 py-3 font-semibold outline-none"
+                  class="sa-notice is-error outline-none"
                   role="alert"
                   tabindex="-1"
                   autofocus={!badPassword}
@@ -95,7 +95,7 @@ if (!student && !failed) Astro.response.status = 404;
                   {error}
                 </p>
               )}
-              <form method="post" class="mt-6 space-y-5">
+              <form method="post">
                 {/* Lets a password manager save the email with the new password. */}
                 <input type="email" name="email" value={student.email} autocomplete="username" readonly hidden />
                 <PasswordField
@@ -112,32 +112,75 @@ if (!student && !failed) Astro.response.status = 404;
                 <PasswordField
                   id="again"
                   label="Type it again"
-            spoken="new password, second time"
+                  spoken="new password, second time"
                   autocomplete="new-password"
                   minlength={PASSWORD_MIN}
                   maxlength={PASSWORD_MAX}
                   errorId={error ? 'setup-error' : undefined}
                 />
-                <button type="submit" class="btn btn-primary w-full">Save password and sign in</button>
+                <button type="submit" class="btn btn-primary">Save password and sign in</button>
               </form>
             </>
           ) : failed ? (
             <>
-              <h1 class="mt-2 text-h2">Try again in a minute</h1>
-              <p class="mt-3 text-muted">This page is not working right now. Your link is still good: open it again shortly.</p>
+              <h1 class="sa-page-title">Try again in a minute</h1>
+              <p class="text-muted">This page is not working right now. Your link is still good: open it again shortly.</p>
             </>
           ) : (
             <>
-              <h1 class="mt-2 text-h2">This link no longer works</h1>
-              <p class="mt-3 text-muted">
+              <h1 class="sa-page-title">This link no longer works</h1>
+              <p class="text-muted">
                 A set-up link works once and for 7 days. Ask a coach at the academy for a new one, or sign in if you
                 already chose a password.
               </p>
-              <a href="/students/login/" class="btn btn-primary mt-6">Student login</a>
+              <a href="/students/login/" class="btn btn-primary wl-go">Student login</a>
             </>
           )
         }
-      </div>
+      </section>
     </div>
-  </section>
+  </div>
 </StudentLayout>
+
+<style>
+  /* One white card, in the middle of a larger window and at the top of a
+     phone. Behind its head runs the same dark band as on every student page. */
+  .wl {
+    position: relative;
+    isolation: isolate;
+    min-height: calc(100svh - var(--header-h));
+    padding-block: var(--sa-page-top) var(--sa-7);
+  }
+  .wl::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 8rem;
+    background: var(--hero-bg);
+  }
+  .wl-in { max-width: 26rem; margin-inline: auto; }
+  .wl-card { padding: var(--sa-5); overflow-wrap: anywhere; }
+  .wl-card > .sa-page-title { margin-top: var(--sa-1); }
+  .wl-card > .sa-page-title + p:not(.sa-notice) { margin-top: var(--sa-2); }
+  .wl-card > .sa-notice { margin-top: var(--sa-4); }
+  .wl-card form { display: grid; gap: var(--sa-4); margin-top: var(--sa-4); }
+  .wl-card .btn { width: 100%; }
+  .wl-card form .btn { margin-top: var(--sa-1); }
+  .wl-card .wl-go { margin-top: var(--sa-5); }
+
+  @media (width >= 40rem) {
+    .wl-card { padding: var(--sa-6); }
+    .wl-card form { gap: 1.25rem; margin-top: 1.25rem; }
+  }
+  /* A window with room to spare: down from the top, a little above the middle. */
+  @media (width >= 40rem) and (height >= 46rem) {
+    .wl { padding-top: 11svh; }
+    .wl::before { height: 24svh; }
+  }
+  /* A short laptop window: the whole form on the first screen. */
+  @media (width >= 40rem) and (height < 46rem) {
+    .wl-card { padding-block: 1.25rem; }
+    .wl-card form { gap: var(--sa-3); margin-top: var(--sa-3); }
+  }
+</style>
