@@ -99,7 +99,8 @@ const here = links.findIndex(({ page }) => page === current);
         next = Math.min(Math.max(next, 0), 1);
         // Where a word changes colour (at 0.2 and 0.65, in the style) the glass
         // steps over the greys on which neither black nor white reads well.
-        for (const at of [0.2, 0.65]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
+        // The smoked glass of a phone is darker on the way, so there it steps further.
+        for (const [at, by] of [[0.2, 0.05], [0.65, low ? 0.1 : 0.05]]) if (Math.abs(next - at) < by) next = next < at ? at - by : at + by;
         if (next === tone) return;
         if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-bar-light', next > 0.5);
         tone = next;
@@ -263,6 +264,7 @@ const here = links.findIndex(({ page }) => page === current);
       clearTimeout(giveUp);
       leaving = false;
       hovered = -1; // the mouse has moved on since
+      stale = true;
       letGo();
       if (!calm.matches && home >= 0) arrive();
       goHome();
@@ -279,12 +281,20 @@ const here = links.findIndex(({ page }) => page === current);
       else if (home < 0) send(hovered);
       else send(home, leaning(home, hovered));
     };
-    bar.addEventListener('pointerover', (event) => {
-      if (event.pointerType !== 'mouse' || event.buttons) return;
+    /** Back on a page the browser kept: until the mouse moves, it is reported where it was when the page was left. */
+    let stale = false;
+    const hover = (event: PointerEvent) => {
+      if (stale || event.pointerType !== 'mouse' || event.buttons) return;
       const tab = tabs.findIndex((el) => el.contains(event.target as Node));
       if (tab < 0 || tab === hovered) return;
       hovered = tab;
       settle();
+    };
+    bar.addEventListener('pointerover', hover);
+    addEventListener('pointermove', (event) => {
+      if (!stale) return;
+      stale = false;
+      hover(event);
     });
     bar.addEventListener('pointerleave', () => {
       if (hovered < 0) return;
