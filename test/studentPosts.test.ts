@@ -7,6 +7,7 @@ import { defaultClasses, type ClassSlot } from '../src/data/schedule';
 import {
   classTitles,
   cleanNotes,
+  cleanTitle,
   formatPostDate,
   formatPostDay,
   pinProblem,
@@ -16,6 +17,7 @@ import {
   sentLabel,
   sizeLabel,
   tooLargeMessage,
+  videoPlan,
 } from '../src/server/studentPosts';
 
 const TODAY = '2026-12-25';
@@ -85,6 +87,38 @@ describe('notes', () => {
     assert.ok(longest.length > POST_BODY_MAX);
     assert.equal(PostInput.parse({ ...post, body: longest }).body.length, POST_BODY_MAX);
     assert.equal(PostInput.safeParse({ ...post, body: `${longest}a` }).success, false);
+  });
+});
+
+describe('null characters', () => {
+  test('are taken out of the title and the notes: the database refuses them', () => {
+    assert.equal(cleanTitle(' Arm\0bar '), 'Armbar');
+    assert.equal(cleanNotes('Grips\0\r\nHips\0'), 'Grips\nHips');
+    const post = PostInput.parse({ kind: 'move', date: TODAY, title: 'Arm\0bar', body: 'a\0b' });
+    assert.deepEqual([post.title, post.body], ['Armbar', 'ab']);
+    assert.equal(PostInput.safeParse({ kind: 'move', date: TODAY, title: '\0 ', body: '' }).success, false, 'nothing left is no title');
+  });
+});
+
+describe('what saving does to the video of a post', () => {
+  test('keep and remove mean that, whatever video came along', () => {
+    assert.deepEqual(videoPlan('keep', 'new', 'old'), { video: 'old' });
+    assert.deepEqual(videoPlan('remove', 'new', 'old'), { video: null });
+    assert.deepEqual(videoPlan('remove', 'new', null), { video: null }, 'asked again after the first try had removed it');
+  });
+
+  test('replace needs a video, and can be asked twice', () => {
+    assert.deepEqual(videoPlan('replace', 'new', 'old'), { video: 'new' });
+    assert.deepEqual(videoPlan('replace', 'new', 'new'), { video: 'new' });
+    assert.deepEqual(videoPlan('replace', '', 'old'), { problem: 'choose' });
+  });
+
+  test('a form that showed no video adds one, but never replaces one it did not show', () => {
+    assert.deepEqual(videoPlan('', '', null), { video: null });
+    assert.deepEqual(videoPlan('', 'new', null), { video: 'new' });
+    assert.deepEqual(videoPlan('', 'new', 'new'), { video: 'new' });
+    assert.deepEqual(videoPlan('', '', 'other'), { video: 'other' }, 'a text change leaves it alone');
+    assert.deepEqual(videoPlan('', 'new', 'other'), { problem: 'changed' });
   });
 });
 

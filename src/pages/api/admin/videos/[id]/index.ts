@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
 import { isSameOrigin } from '../../../../../server/auth';
 import { hasDb } from '../../../../../server/db';
 import { fail, json } from '../../../../../server/http';
-import { discardVideo, uploadState, videoUse } from '../../../../../server/studentPosts';
+import { discardVideo, uploadState, VIDEO_IN_USE } from '../../../../../server/studentPosts';
 import { isUuid } from '../../../../../server/students';
 
 export const GET: APIRoute = async ({ params }) => {
@@ -28,9 +28,10 @@ export const DELETE: APIRoute = async ({ request, url, params }) => {
   const id = params.id ?? '';
   if (!isUuid(id)) return fail(404, 'That upload was not found.');
   try {
-    if ((await videoUse(id)).state === 'used') return fail(409, 'That video is on a post. Delete or edit the post instead.');
     // A file the store would not delete now is tried again later (pruneUnusedVideos).
-    return json(200, { ok: true, deleted: await discardVideo(id) });
+    const result = await discardVideo(id);
+    if (result === 'in-use') return fail(409, VIDEO_IN_USE);
+    return json(200, { ok: true, deleted: result === 'deleted' });
   } catch (err) {
     console.error('[admin] could not discard a video:', err);
     return fail(500, 'The video could not be discarded. Try again in a moment.');
