@@ -27,6 +27,7 @@ const { title, student, current = 'home', note, asStudentsSee = true } = Astro.p
 // sides comes here from "View" on the staff pages and needs the way back.
 const staff = isAdminSession(Astro.cookies);
 // A preview with the sign-in switched off: a visitor with no account is looking.
+const showBelt = current === 'home' && student?.belt;
 const openVisitor = config.studentAreaOpen && !student && !staff;
 ---
 
@@ -36,9 +37,9 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     <div class="sb-main">
       <h1 class="sa-page-title">{title}</h1>
       {/* On the home page, beside the greeting: where the student stands. */}
-      {current === 'home' && student?.belt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="sb-belt" />}
+      {showBelt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="sb-belt" />}
       {/* Beside the title where there is room, so the page's own content starts sooner. */}
-      {note && <p class="sb-note hero-muted">{note}</p>}
+      {note && <p class:list={['sb-note hero-muted', showBelt && 'is-under']}>{note}</p>}
     </div>
     {
       student && (
@@ -96,7 +97,9 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     min-width: 0;
   }
   .sb-main :global(.sb-belt) { width: 9rem; margin-left: auto; }
-  .sb-note { flex-basis: 100%; font-size: var(--sa-t-small); line-height: 1.35; }
+  .sb-note { font-size: var(--sa-t-small); line-height: 1.35; }
+  /* On a phone the belt has the place beside the title. */
+  .sb-note.is-under { flex-basis: 100%; }
   /* A full finger high; what shows is a small quiet pill. */
   .sb-out {
     display: flex;
@@ -127,6 +130,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     .sb { padding-block: clamp(0.5rem, 2svh, 1.25rem) 0.5rem; }
     .sb-main { justify-content: flex-start; }
     .sb-main :global(.sb-belt) { width: 11rem; margin-left: 0; }
-    .sb-note { flex-basis: auto; font-size: var(--sa-t-body); }
+    .sb-note { font-size: var(--sa-t-body); }
+    .sb-note.is-under { flex-basis: auto; }
   }
 </style>

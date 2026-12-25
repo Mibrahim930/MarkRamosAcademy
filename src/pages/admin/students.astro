@@ -37,6 +37,8 @@ import {
 } from '../../server/students';
 
 const HERE = '/admin/students/';
+/** A line never ends inside a date ("January 1, 2027"). The script below does the same. */
+const wholeDates = (text: string) => text.replace(/[A-Z][a-z]+ \d{1,2}(?:, \d{4})?/g, (date) => date.replaceAll(' ', '\u00a0'));
 const db = hasDb();
 const ready = db && Boolean(config.sessionSecret);
 
@@ -635,7 +637,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                             <p class="text-muted">{s.email}</p>
                           </div>
                           <div class="student-facts">
-                            <p data-status>{studentStatus(s)}</p>
+                            <p data-status>{wholeDates(studentStatus(s))}</p>
                             {belt && (
                               <div class="student-belt">
                                 <BeltBar rank={belt.id} stripes={s.stripes} size="sm" class="student-belt-bar" />
@@ -808,6 +810,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   .toolbar { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
   .search { display: flex; align-items: flex-end; gap: 0.5rem; }
   .search .btn { min-height: var(--btn-h); }
+  .search ::placeholder { color: var(--muted); opacity: 1; }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 2px 2px; }
   .filters li { display: grid; margin: 0 0 -2px -2px; }
   .filter {
@@ -936,6 +939,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   /* ---- Set-up links ---- */
   type Answer = { ok?: boolean; error?: string; question?: string; message?: string; status?: string; state?: string };
 
+  // The page does the same: a line never ends inside a date.
+  const wholeDates = (text: string) => text.replace(/[A-Z][a-z]+ \d{1,2}(?:, \d{4})?/g, (date) => date.replaceAll(' ', '\u00a0'));
+
   const fromTemplate = (id: string) =>
     (document.getElementById(id) as HTMLTemplateElement).content.firstElementChild!.cloneNode(true) as HTMLElement;
 
@@ -1022,7 +1028,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
     (share.hidden ? copy : share).focus();
 
     const line = row.querySelector<HTMLElement>('[data-status]');
-    if (line && answer.status) line.textContent = answer.status;
+    if (line && answer.status) line.textContent = wholeDates(answer.status);
     if (answer.state) row.dataset.state = answer.state;
     countFilters();
   }

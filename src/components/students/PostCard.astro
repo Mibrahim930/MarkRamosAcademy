@@ -48,12 +48,12 @@ const facts = [shortDate(post.date, today), positionLabel(post.position), progra
     {
       note ? (
         <p class="sa-card-text line-clamp-3 whitespace-pre-line">
-          <span class="sr-only">Your notes: </span>
+          <span class="sr-only">Your notes<span class="sr-only">: </span></span>
           {firstLines(note)}
         </p>
       ) : (
         post.body && (
-          <p class:list={['sa-card-text line-clamp-2 whitespace-pre-line text-muted', brief && post.video && 'max-sm:hidden']}>
+          <p class:list={['sa-card-text line-clamp-2 text-muted', brief && post.video && 'max-sm:hidden']}>
             {firstLines(post.body)}
           </p>
         )

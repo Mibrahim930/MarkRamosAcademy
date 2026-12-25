@@ -215,12 +215,13 @@ if (Astro.request.method === 'POST') {
   .ac-password > .sa-help { margin-top: var(--sa-4); }
 
   @media (width >= 40rem) {
+    .ac-pair { --sa-pad: var(--sa-5); } /* the rows as far in as the password panel */
     .ac-row { grid-template-columns: 7rem minmax(0, 1fr); }
     .ac-password { padding: var(--sa-5); }
     .ac-password form { gap: 1.25rem; }
     .ac-password .btn { justify-self: start; }
   }
   @media (width >= 56rem) {
-    .ac-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; max-width: none; }
+    .ac-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sa-5); align-items: start; max-width: none; }
   }
 </style>

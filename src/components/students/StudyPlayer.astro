@@ -300,12 +300,6 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
       color var(--dur);
     -webkit-tap-highlight-color: transparent;
   }
-  /* Slower than normal is black, as everything that is switched on. */
-  .sp-speeds.sa-tabs > button[aria-pressed='true']:not([data-study-speed='1']) {
-    background: var(--ink);
-    color: var(--bg);
-    box-shadow: none;
-  }
   .sp-speeds.sa-tabs > button:not([aria-pressed='true']):active {
     background: var(--sa-tint-press);
   }
@@ -389,7 +383,7 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
   .sp-stop::before {
     content: '';
     position: absolute;
-    inset: -0.625rem -0.75rem -0.5rem;
+    inset: -0.625rem -0.75rem 0;
   }
   .sp-stop > span {
     display: flex;
