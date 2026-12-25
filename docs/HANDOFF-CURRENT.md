@@ -4,6 +4,57 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
+## Paused here on 2026-12-25: the goal, where it stands, what comes next
+
+He said: "lets pause and update the handoff with our next steps and our original goal". Nothing is
+running. Start from this section.
+
+**The goal, in his words.** "the goal is to build Mark Ramos Academy's website and now we are
+building a student portal". The portal's first brief: "add a student login section where students can
+go in and see the move of the day, videos from the class, and other announcements."
+
+**Where it stands.**
+- The whole student portal is on the **preview** only (`web-preview`, commit `b3234b1`, 236 tests
+  pass). The **live site is untouched** (`main` at `414c3b0`). Asked twice whether to publish, he
+  said "Not yet" both times. Publishing needs "publish it" from him, in words.
+- Four rounds built it, all on 2026-12-25 and all described under "Student section" below:
+  accounts, video upload and staff pages; then one library, belts and private notes; then the new
+  look ("almost as if this was an Apple or Google product", his answer: "Looks good"); then the glass
+  tab bar.
+- Working branch `claude/vibrant-galileo-32whf9`, pushed. No other branch holds unmerged work.
+
+**Next steps, in this order.**
+1. **Tab bar at the bottom on phones.** His words: "can we put it at the bottom maybe for the
+   phone". NOT started in code: the builder had only done the research when he paused. The brief,
+   the research and the plan are under "Fourth round" below. Laptop and desktop keep the bar at the
+   top. When it is done he wants it on the preview without being asked again ("put it on the preview
+   when it's done"), then pictures and a film.
+2. **"Im also only seeing 3 options."** He said it twice, with a phone and a laptop screenshot. In
+   both he was signed out: the line under the band read "Preview: open without signing in", and a
+   visitor gets Home, Library and News only (Saved and Account belong to an account). His own
+   account exists on the preview, has a password and was used on 12-25, so on a browser where he
+   signs in he sees all five. Do not assume that settles it: ask him which he wants, because it
+   keeps confusing him. The choices: he signs in on each device; or the preview shows all five tabs
+   to a visitor, with Saved and Account leading to the sign-in page; or the sign-in is switched back
+   on for the preview (remove `STUDENT_AREA_OPEN` from `web-preview`).
+3. **The tester's findings on the tab bar** (in "Fourth round" below, if any are listed as open).
+4. **His real iPhone has not confirmed the newest tab bar** (the one inside the black band). The
+   list of what to look at is in "Fourth round".
+5. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
+   Mark read the privacy page; Mark decides on filming children; one real iPhone clip is tried on a
+   Windows PC and an Android phone; a second video bucket for the live service.
+6. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
+   email when something new is posted, events with "I'm coming", check-in with a class count.
+
+**How he has been working this session.**
+- He asks for agents by model and effort: "Opus 5.6 on Extra" is `model: "opus"` with
+  `effort: "xhigh"`; "you can spawn more Opus 5.6 on Extra agents to help out". Earlier rounds ran at
+  `effort: "high"`. Effort cannot be changed on a running agent. A builder that is resumed with a
+  reviewer's findings (SendMessage to its id) works better than a new one: it knows the code.
+- He answers a look with a phone screenshot and one line. Take the screenshot as the truth over any
+  reviewer: the design critic praised the bar lying across the band's edge, and he disliked exactly that.
+- He wants checkpoints, check-ins on running agents, and to be able to pause at any point.
+
 ## Who you are working for
 
 The user (GitHub `Mibrahim930`) trains at Mark Ramos Academy (Lodi, NJ) and builds the site for the
@@ -20,7 +71,7 @@ that"). A fix keeps the design. If a fix seems to need a visible change, say so 
 | What | Service (id) | Address | Runs |
 |---|---|---|---|
 | **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to `414c3b0` |
-| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/vibrant-galileo-32whf9`, pinned to `3efab53` (since 12-25: the student section and the belt options removed); its own Railway Postgres and video bucket, a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
+| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/vibrant-galileo-32whf9`, pinned to `b3234b1` (since 12-25: the student section in its fourth round and the belt options removed); its own Railway Postgres and video bucket, a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
 | **Belt-rebuild preview** (separate, undecided) | `web-interactive` (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`) | https://web-interactive-production.up.railway.app/?intro=untie | branch `claude/hopeful-shannon-5wfuuf`, pinned to `4f6868a` |
 
 Since 2026-12-25 the preview is AHEAD of the live site: it has the student section and no longer has the belt screen options (see below).
@@ -32,7 +83,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 224 tests, build) before every deploy.
+`npm run check` (type check, 236 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -275,6 +326,103 @@ regression tester on the merged result, then one fixer for the critic's list.
 - Left as it was on purpose, his call: the phone link says "News" where the page says "Announcements";
   the three "see all" links are worded three ways ("The whole library", "Full schedule",
   "All announcements").
+
+### Fourth round, 2026-12-25: the glass tab bar
+His words: "can we work on the tab at the top, give this task to Opus 5.6 on Extra. I want it to be
+like the liquid glass tabs and more interactive". "The tab at the top" is the row of links in the
+student band (Home, Library, News on phones / Announcements on desktop, Saved, Account). One Opus
+builder at extra-high effort, then a design-and-motion critic and an input tester, both the same.
+
+**What is on the preview (`b3234b1`).**
+- Code: `src/components/students/StudentNav.astro` (markup, style and the script),
+  `StudentBar.astro`, `src/lib/tabLens.ts` with `test/tabLens.test.ts` (the lens's springs and
+  poses, pure and tested), the nav and motion parts of `src/styles/students.css`.
+  `docs/STUDENT-DESIGN.md` describes it.
+- One glass capsule holds the tabs. **At rest it sits wholly inside the black band**, as its last
+  row. While the page scrolls it pins 8 px under the site header.
+- **The glass takes its tone from what is behind it**: clear with white labels on the band, light and
+  frosted with dark labels over the page, changing gradually with the scroll position. Contrast was
+  measured at every step of the change (worst 4.8:1). Solid versions exist for no backdrop-filter,
+  reduced transparency and forced colours.
+- **The lens** marks the open tab. It slides with round ends (its real width and height are
+  animated; scaling made it a pointed ellipse), leans toward the mouse, lights the hovered tab,
+  squashes on press, rises under a finger and follows a drag along the bar; letting go on a tab
+  opens it. Its trip is stored in sessionStorage so the next page finishes it, with or without view
+  transitions. Arrow keys move between tabs. Plain links with JavaScript off; nothing moves with
+  reduced motion.
+- The bar unpins by itself on a phone held sideways, while a field has focus, and on video posts in
+  windows under 768 px high (his laptop), where the video needs the height.
+- The band on a phone is 149 px high (133 before the glass). The home page's move-of-the-day video
+  still ends at 499 px (wide) or 581 px (tall) of the 664 visible on an iPhone 13.
+
+**What he said about it.**
+- First version (the bar lay across the band's lower edge, dark glass): "i don't like how it is half
+  on the white and black, is there a way to make it more natural". Fixed as above; his screenshot
+  also showed Safari's own glass toolbar, which is the look he means by "liquid glass".
+- Then: "can we put it at the bottom maybe for the phone". Not built yet.
+- He has not yet said anything about the version that is on the preview now.
+
+**Next: the bar at the bottom on phones (not started).** What was asked of the builder:
+1. Phones only (narrower than 48rem, the site's own breakpoint); laptop and desktop unchanged.
+2. A floating capsule fixed at the bottom with side margins, safe above the home indicator and
+   Safari's own bottom toolbar, which collapses and grows while scrolling.
+3. The same glass, with contrast measured down whole pages, including over the black footer.
+4. Every interaction kept; the raised lens must not leave the screen.
+5. The band on phones loses the tabs and gets shorter.
+6. Nothing covered: bottom padding, `scroll-padding-bottom`, focused elements, the footer's last links.
+7. Out of the way while the keyboard is up; under the site's phone menu.
+8. The post page: a tall video and its study controls already take 595 of 606 px, so decide by
+   measuring whether the bar hides while a video plays or while scrolling down.
+9. JavaScript off, reduced motion, reduced transparency, 320 px.
+10. Three tabs must look deliberate too.
+
+What the builder's research found (read, not tested on a phone):
+- iOS Safari keeps a `bottom: 0` fixed element above its own toolbar on purpose
+  (https://bugs.webkit.org/show_bug.cgi?id=297779). iOS 26.0 shifted fixed bars by 24 px after the
+  keyboard closed; 26.1 improved it, with some later reports.
+- `env(safe-area-inset-bottom)` is reported as 0 in Safari even with `viewport-fit=cover`; it has a
+  value only in Home Screen apps (from a search excerpt only:
+  https://www.webmobilefirst.com/blog/ios-safari-floating-address-bar/).
+- A fixed bar that touches the screen edge tints Safari's toolbar; floating about 12 px clear
+  avoids it (https://1ar.io/updates/safari-26-liquid-glass-web/).
+- `Base.astro` has no `viewport-fit=cover`; the bar's position should work without it.
+- The plan: `position: fixed; bottom: calc(12px + env(safe-area-inset-bottom, 0px))`, no `vh`
+  units, no script that positions the bar; keep the bar light throughout at the bottom (dark labels
+  measured 5.7:1 even over pure black); rework the tone script in `StudentNav.astro`, which reads
+  the band's edge and means nothing at the bottom; try hiding on scroll down and while a video plays.
+
+**To look at on his real iPhone** (everything here was tested in Chromium only):
+1. Is the page behind the pinned bar blurred, and does the dark-to-light change look right while scrolling?
+2. Dragging along the bar and a long press: no link preview should pop up.
+3. A swipe up or down that starts on the bar should scroll the page.
+4. The bar leaving when the notes keyboard opens, and coming back after.
+
+**The tester's findings** (an Opus tester at extra-high effort, stopped part-way when he paused).
+It tested commit `d68550c`, the version BEFORE the bar moved inside the band, in Chromium only:
+nothing broken; the list below is what it found. Re-test each against the current code before
+fixing, and redo its "pinned bar" checks, because the bar's place and look changed after it ran.
+- Said to be fixed since by the builder, not re-tested: Shift+Tab could put focus on a tab hidden
+  under the site header where the bar is not pinned (WCAG 2.4.11); tab words shrank at 200% text
+  (sizes are in px now). Still check page zoom on a phone: at 195 px wide the tabs were 32.6 px
+  wide, under the 44 px minimum (the `100vw` formula in `.sn-tab` font-size).
+- Open, small, all in the script of `StudentNav.astro`:
+  1. After Back with a mouse (page restored from memory) the lens stays 12 px too wide until the
+     bar is hovered: `hovered` is not reset in `pageshow`.
+  2. Unsaved notes, choose Leave, slow page: the lens goes back to the old tab after 0.4 s and
+     travels again on arrival (the 400 ms `beforeunload` timer cannot tell Leave from Stay).
+  3. A drag released far to the side of the bar still opens the last tab: only vertical distance
+     cancels (`stray`).
+  4. A click within 350 ms of a cancelled drag is ignored (`echo`).
+  5. A lost mouse release leaves the lens following the mouse; `pointermove` does not check `buttons`.
+  6. After a navigation that fails or is stopped, hover and drag are dead for up to 10 s (clicks work).
+  7. With reduced motion the word still grows 7% during a drag.
+  8. The phone label "News" is not part of the spoken name "Announcements", so voice control may
+     miss "tap News" (WCAG 2.5.3).
+- Not settled: a second click 150 to 250 ms after the first was mostly ignored (may be the page
+  fade, not the bar); one uncaught "ViewTransition opt-in disabled" error during interrupted
+  navigations.
+- Not reached: delayed CSS or script, layout shift, scroll performance with the bar pinned, leaks,
+  and a regression pass over sign-out, filters, Save, notes and the player with the bar in place.
 
 ### On the preview
 Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), wired to `web-preview`
