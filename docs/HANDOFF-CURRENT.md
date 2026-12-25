@@ -387,7 +387,7 @@ builder at extra-high effort, then a design-and-motion critic and an input teste
 - First version (the bar lay across the band's lower edge, dark glass): "i don't like how it is half
   on the white and black, is there a way to make it more natural". Fixed as above; his screenshot
   also showed Safari's own glass toolbar, which is the look he means by "liquid glass".
-- Then: "can we put it at the bottom maybe for the phone". Not built yet.
+- Then: "can we put it at the bottom maybe for the phone". Built in the fifth round (below).
 - He has not yet said anything about the version that is on the preview now.
 
 **The bar at the bottom on phones was built in the fifth round (below).** What was asked of the builder:
