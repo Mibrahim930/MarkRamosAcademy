@@ -6,7 +6,7 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import { site, fullAddress } from '../data/site';
 
-const lastUpdated = new Date('2026-12-11T12:00:00Z');
+const lastUpdated = new Date('2026-12-25T12:00:00Z');
 const lastUpdatedLabel = lastUpdated.toLocaleDateString('en-US', {
   month: 'long',
   day: 'numeric',
@@ -19,6 +19,7 @@ const sections = {
   who: 'Who we are',
   collect: 'What we collect',
   chat: 'The chat assistant',
+  students: 'The student area',
   children: 'Children',
   use: 'How we use it',
   services: 'Services that help us run the site',
@@ -120,12 +121,38 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
           </p>
         </section>
 
+        <section id="students">
+          <h2>{sections.students}</h2>
+          <p>
+            Students of the academy can be given an account for the student area, where coaches post a move of the
+            day, videos from class and announcements. A coach makes each account. Nobody can sign up by themselves.
+            For an account we keep:
+          </p>
+          <ul>
+            <li>the student's name, and the email address used to sign in</li>
+            <li>the password, stored only in a scrambled form that nobody, including us, can read</li>
+            <li>when the account last signed in and last opened the student area</li>
+            <li>which posts the student chose to save</li>
+          </ul>
+          <p>
+            Videos from class may show the students who were training in that class. Only signed-in students and our
+            staff can watch them. They are not public and are not on any page a search engine can reach. If you or
+            your child appear in a video and want it taken down, tell a coach or email us and we will remove it.
+          </p>
+          <p>
+            To stop passwords being guessed, our server counts sign-in attempts for each email address and internet
+            (IP) address. Those counts are held only in the server's memory, for 15 minutes.
+          </p>
+        </section>
+
         <section id="children">
           <h2>{sections.children}</h2>
           <p>
             We collect information about children only from a parent or guardian. Anyone under 18 must be booked by a
-            parent or guardian, and for a child we ask only for a first name and age, so a coach can place them in the
-            right class. If you believe a child has given us their details directly, contact us and we will delete them.
+            parent or guardian, and when you book a trial for a child we ask only for the child's first name and age,
+            so a coach can place them in the right class. A child's account for the student area is made by a coach
+            with a parent or guardian's email address, not the child's own. If you believe a child has given us their
+            details directly, contact us and we will delete them.
           </p>
         </section>
 
@@ -149,8 +176,9 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
           <p>A few companies handle information on our behalf. They may only use it to provide their service to us.</p>
           <ul>
             <li>
-              <strong>Hosting and database.</strong> The site runs on a hosting provider, and bookings are stored in a hosted
-              database run by a specialist provider.
+              <strong>Hosting and database.</strong> The site runs on a hosting provider, and bookings and student
+              accounts are stored in a hosted database run by a specialist provider. Videos for the student area are
+              kept in file storage run by the hosting provider.
             </li>
             <li>
               <strong>Email.</strong> Booking confirmations, reminders and our own booking alerts are sent through an email
@@ -179,7 +207,9 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
           <p>
             We do not use advertising trackers, analytics cookies or social media pixels. Your browser may remember the
             color scheme you picked on this site; that setting stays on your device and is never sent to us. If you use the
-            chat assistant, your browser keeps that conversation for the current tab only, as described above.
+            chat assistant, your browser keeps that conversation for the current tab only, as described above. If you
+            sign in to the student area, one cookie keeps you signed in on that device. It lasts up to 30 days, is
+            renewed while you keep using the student area, and is removed when you sign out.
           </p>
         </section>
 
@@ -189,6 +219,10 @@ const mailto = `mailto:${site.email}?subject=${encodeURIComponent('Privacy reque
             We keep each trial booking record for up to 24 months after the class it was for, so we can recognize
             returning visitors and answer questions about past visits. After that it is deleted automatically, and your
             details are removed from our log of the emails we sent about it. If you ask us to delete your details sooner, we will.
+          </p>
+          <p>
+            A student account is kept until a coach removes it, which deletes the account and its saved posts at once.
+            A video is kept until a coach deletes its post or takes the video off it.
           </p>
         </section>
 
