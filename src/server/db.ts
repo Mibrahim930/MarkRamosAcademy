@@ -189,7 +189,7 @@ create unique index if not exists student_posts_video_idx on student_posts (vide
 
 
 
--- [student pages] src/server/studentFeed.ts
+-- [student pages] src/server/studentSaves.ts
 -- Posts a student has saved for later. Private to that student.
 create table if not exists student_saves (
   student_id uuid not null references students(id) on delete cascade,

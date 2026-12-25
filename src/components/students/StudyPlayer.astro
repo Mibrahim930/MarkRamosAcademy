@@ -1,0 +1,247 @@
+---
+// A video to study: the usual player, and under it slower speeds, a step
+// back, and a part that repeats. The browser's own controls stay; these add
+// to them. Without JavaScript the extra controls never appear.
+import PostVideo from './PostVideo.astro';
+import type { PostVideo as Video } from '../../server/studentPosts';
+
+interface Props {
+  video: Video;
+  /** Said to screen readers: what the video shows. */
+  label: string;
+  class?: string;
+}
+const { video, label, class: className } = Astro.props;
+---
+
+<div class:list={['sp', className]} data-study-player>
+  <PostVideo video={video} label={label} />
+  <div class="sp-controls" data-study-controls hidden>
+    <div class="sp-groups">
+      <div class="sp-row" role="group" aria-label="Speed and position">
+        <button type="button" class="btn btn-outline" data-study-speed="0.5" aria-pressed="false">Half speed</button>
+        <button type="button" class="btn btn-outline" data-study-speed="0.25" aria-pressed="false">Quarter speed</button>
+        <button type="button" class="btn btn-outline" data-study-back>Back 5 seconds</button>
+      </div>
+      <div class="sp-row" role="group" aria-labelledby="sp-loop-label">
+        <p class="sp-label" id="sp-loop-label">Loop a part</p>
+        <button type="button" class="btn btn-outline" data-study-start>Start here</button>
+        <button type="button" class="btn btn-outline" data-study-end>End here</button>
+        <button type="button" class="btn btn-outline" data-study-stop hidden>Stop loop</button>
+      </div>
+    </div>
+    <p class="sp-status" role="status" data-study-status></p>
+    <p class="sp-note" data-study-iphone hidden>
+      In full screen the iPhone shows its own controls. To use these, play the video in the page.
+    </p>
+  </div>
+</div>
+
+<script>
+  import {
+    backTime,
+    clampTime,
+    formatTime,
+    loopLabel,
+    loopReturn,
+    makeLoop,
+    nextSpeed,
+    speedLabel,
+    type Loop,
+  } from '../../lib/studyPlayer';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-study-player]')) setUp(root);
+
+  function setUp(root: HTMLElement) {
+    const video = root.querySelector('video');
+    const controls = root.querySelector<HTMLElement>('[data-study-controls]');
+    const status = root.querySelector<HTMLElement>('[data-study-status]');
+    const startButton = root.querySelector<HTMLButtonElement>('[data-study-start]');
+    const endButton = root.querySelector<HTMLButtonElement>('[data-study-end]');
+    const stopButton = root.querySelector<HTMLButtonElement>('[data-study-stop]');
+    if (!video || !controls || !status || !startButton || !endButton || !stopButton) return;
+
+    let start: number | null = null;
+    let loop: Loop | null = null;
+    let shownSpeed = video.playbackRate;
+
+    // One line says how things stand, and is announced each time it changes.
+    // `extra` takes the place of the loop's own words: a problem, or what just happened.
+    function show(extra?: string) {
+      const marks = loop
+        ? `${loopLabel(loop)}.`
+        : start !== null
+          ? `Start marked at ${formatTime(start)}. Press End here where the part ends.`
+          : '';
+      status!.textContent = [`${speedLabel(video!.playbackRate)}.`, extra ?? marks].filter(Boolean).join(' ');
+      for (const button of root.querySelectorAll<HTMLButtonElement>('[data-study-speed]')) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.studySpeed) === video!.playbackRate));
+      }
+      stopButton!.hidden = !loop;
+    }
+
+    const play = () => void video.play().catch(() => {});
+
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-study-speed]')) {
+      button.addEventListener('click', () => {
+        const speed = nextSpeed(video.playbackRate, Number(button.dataset.studySpeed));
+        shownSpeed = speed;
+        // The default too: a browser goes back to it when it loads the file.
+        video.defaultPlaybackRate = speed;
+        video.playbackRate = speed;
+        show();
+      });
+    }
+    // The speed can also be changed from the browser's own menu.
+    video.addEventListener('ratechange', () => {
+      if (video.playbackRate === shownSpeed) return;
+      shownSpeed = video.playbackRate;
+      show();
+    });
+
+    root.querySelector('[data-study-back]')?.addEventListener('click', () => {
+      const atEnd = video.ended;
+      const time = backTime(video.currentTime, loop);
+      video.currentTime = time;
+      // After the end there is nothing left playing to go back in.
+      if (atEnd) play();
+      show(loop ? undefined : `Went back to ${formatTime(time)}.`);
+    });
+
+    startButton.addEventListener('click', () => {
+      const time = clampTime(video.currentTime, video.duration);
+      if (loop) {
+        // While a part repeats, this moves its beginning.
+        const moved = makeLoop(time, loop.end, video.duration);
+        if (!moved) return show(`${loopLabel(loop)}. The start must be at least half a second before the end.`);
+        loop = moved;
+      }
+      start = time;
+      show();
+    });
+
+    endButton.addEventListener('click', () => {
+      if (start === null) return show('Press Start here first, then End here where the part ends.');
+      const made = makeLoop(start, video.currentTime, video.duration);
+      if (!made) {
+        const kept = loop ? `${loopLabel(loop)}. ` : `Start marked at ${formatTime(start)}. `;
+        return show(`${kept}The end must be at least half a second after the start.`);
+      }
+      loop = made;
+      video.currentTime = loop.start;
+      play();
+      watch();
+      show();
+    });
+
+    stopButton.addEventListener('click', () => {
+      loop = null;
+      start = null;
+      show('Loop stopped.');
+      // The button just pressed is gone: keep a keyboard user in the same place.
+      startButton.focus();
+    });
+
+    function repeat() {
+      const back = loopReturn(video!.currentTime, loop);
+      if (back !== null && !video!.seeking) video!.currentTime = back;
+    }
+    // A video reports its time about four times a second, too coarse for a
+    // short part, so a playing loop is checked at every screen refresh.
+    let watching = false;
+    function watch() {
+      if (watching) return;
+      watching = true;
+      const tick = () => {
+        if (!loop || video!.paused) {
+          watching = false;
+          return;
+        }
+        repeat();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    video.addEventListener('playing', () => loop && watch());
+    // Where the page is not being drawn (another tab, full screen on a phone).
+    video.addEventListener('timeupdate', repeat);
+    // A part that runs to the very end: the video stops there by itself.
+    video.addEventListener('ended', () => {
+      if (!loop) return;
+      video.currentTime = loop.start;
+      play();
+    });
+
+    // The player has been replaced by a message: nothing left to control.
+    video.addEventListener('error', () => {
+      if (video.error && video.error.code !== MediaError.MEDIA_ERR_ABORTED) controls.hidden = true;
+    });
+
+    // iPhones alone have Apple's own full-screen player and not the web's.
+    const iphone =
+      !document.fullscreenEnabled && !('webkitFullscreenEnabled' in document) && 'webkitEnterFullscreen' in video;
+    root.querySelector<HTMLElement>('[data-study-iphone]')!.hidden = !iphone;
+
+    controls.hidden = false;
+    show();
+  }
+</script>
+
+<style>
+  .sp-controls {
+    margin-top: 0.75rem;
+  }
+  /* Under the buttons, so that a longer line never moves them from under a finger. */
+  .sp-status {
+    margin-top: 0.75rem;
+    font-weight: 600;
+  }
+  .sp-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+  }
+  .sp-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .sp-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .sp-row .btn {
+    padding-inline: 1rem;
+    font-size: 0.875rem;
+    letter-spacing: 0.04em;
+  }
+  .sp-row .btn[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  /* On a phone the buttons stand two and two, wide enough for a thumb. */
+  @media (width < 40rem) {
+    .sp-groups {
+      display: grid;
+      gap: 0.75rem;
+    }
+    .sp-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .sp-row :is(.sp-label, [data-study-back], [data-study-stop]) {
+      grid-column: 1 / -1;
+    }
+    .sp-row .btn {
+      padding-inline: 0.5rem;
+    }
+  }
+  .sp-note {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+</style>

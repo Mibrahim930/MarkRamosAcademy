@@ -1,0 +1,157 @@
+---
+// One post: a move of the day, a class video or an announcement, with the
+// video large, study controls under it and the coach's notes in full.
+// Signed-in students only (src/middleware.ts); a post dated ahead is a 404 for
+// them until its day. Staff looking around may open it early.
+import Base from '../../../layouts/Base.astro';
+import LinkedText from '../../../components/students/LinkedText.astro';
+import SaveButton from '../../../components/students/SaveButton.astro';
+import StudentBar from '../../../components/students/StudentBar.astro';
+import StudyPlayer from '../../../components/students/StudyPlayer.astro';
+import { visibleToStudents } from '../../../lib/studentText';
+import { KIND_LABELS, type PostKind, type StudentPost } from '../../../server/studentPosts';
+import { isUuid } from '../../../server/students';
+import { isSaved, neighboursOf, postDateLabel, postFor, type Neighbour } from '../../../server/studentSaves';
+import { academyParts, formatDateLong } from '../../../server/time';
+import { site } from '../../../data/site';
+
+const lists: Record<PostKind, { href: string; label: string }> = {
+  move: { href: '/students/moves/', label: 'All moves' },
+  class: { href: '/students/videos/', label: 'All class videos' },
+  announcement: { href: '/students/announcements/', label: 'All announcements' },
+};
+
+const id = Astro.params.id ?? '';
+if (!isUuid(id)) return Astro.rewrite('/404');
+const student = Astro.locals.student ?? null;
+const viewer = student ? 'student' : 'staff';
+const today = academyParts().date;
+
+let post: StudentPost | null = null;
+let newer: Neighbour | null = null;
+let older: Neighbour | null = null;
+let saved = false;
+let failed = false;
+try {
+  post = await postFor(viewer, id, today);
+  if (post) {
+    [{ newer, older }, saved] = await Promise.all([neighboursOf(viewer, id, today), student ? isSaved(student.id, id) : false]);
+  }
+} catch (err) {
+  console.error('[students] could not load a post:', err);
+  failed = true;
+  Astro.response.status = 503;
+}
+if (!post && !failed) return Astro.rewrite('/404');
+
+const list = post && lists[post.kind];
+const waiting = post && !visibleToStudents(post.kind, post.date, today);
+const besides = [
+  { label: 'Newer', to: newer },
+  { label: 'Older', to: older },
+];
+---
+
+<Base title={`${post?.title ?? 'Student area'} | Students | ${site.name}`} noindex hideMobileBar hideChat>
+  <div class="pp-page">
+    <StudentBar title={post?.title ?? 'Student area'} student={student} current="archive" />
+    <section class="section section-snug">
+      <div class="wrap">
+        {!post && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+        {
+          post && list && (
+            <>
+              <article class:list={['pp-post', post.video && 'pp-with-video']}>
+                <div class="pp-head">
+                  <div class="min-w-0">
+                    <p class="eyebrow text-muted">{KIND_LABELS[post.kind]}</p>
+                    <p class="mt-1 font-semibold">
+                      <time datetime={post.date}>{postDateLabel(post.date, today)}</time>
+                    </p>
+                  </div>
+                  {student && <SaveButton postId={post.id} saved={saved} />}
+                  {waiting && (
+                    <p class="pp-waiting border-l-4 border-ink bg-surface px-4 py-3 font-semibold">
+                      Students will see this from {formatDateLong(post.date)}.
+                    </p>
+                  )}
+                </div>
+                {post.video && <StudyPlayer video={post.video} label={`Video: ${post.title}`} class="pp-video" />}
+                {post.body && (
+                  <p class="pp-notes max-w-prose whitespace-pre-line text-lead">
+                    <LinkedText text={post.body} />
+                  </p>
+                )}
+              </article>
+
+              <nav class="mt-(--section-y)" aria-label="More posts">
+                <ul class="grid gap-4 sm:grid-cols-2" role="list">
+                  {besides.map(
+                    ({ label, to }) =>
+                      to && (
+                        <li class="min-w-0">
+                          <a class="card card-link flex h-full flex-col p-(--card-p)" href={`/students/post/${to.id}/`}>
+                            <span class="eyebrow text-muted">{label}</span>
+                            <span class="mt-1 font-semibold">{to.title}</span>
+                          </a>
+                        </li>
+                      ),
+                  )}
+                </ul>
+                <a class:list={['btn btn-outline max-sm:w-full', (newer || older) && 'mt-5']} href={list.href}>
+                  {list.label}
+                </a>
+              </nav>
+            </>
+          )
+        }
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  /* A title or a note may hold one very long word or address. */
+  .pp-page {
+    overflow-wrap: anywhere;
+  }
+  .pp-post {
+    display: grid;
+    gap: var(--space-head);
+  }
+  .pp-post > :global(*) {
+    min-width: 0;
+  }
+  .pp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+  }
+  .pp-waiting {
+    flex-basis: 100%;
+  }
+  /* A tall phone video leaves room on the screen for the study controls. */
+  .pp-with-video {
+    --sv-max-h: min(58svh, 46rem);
+  }
+  /* On a laptop the video takes the left side, with its controls under it, and
+     the date, the Save button and the notes stand beside it. */
+  @media (width >= 64rem) {
+    .pp-with-video {
+      grid-template: 'video head' auto 'video notes' 1fr / minmax(0, 1.7fr) minmax(0, 1fr);
+      column-gap: 2.5rem;
+    }
+    .pp-with-video .pp-head {
+      grid-area: head;
+    }
+    .pp-with-video > :global(.pp-video) {
+      grid-area: video;
+      --sv-max-h: min(78svh, 46rem);
+    }
+    .pp-with-video .pp-notes {
+      grid-area: notes;
+    }
+  }
+</style>

@@ -1,0 +1,89 @@
+---
+// Keeps a post on the student's own Saved page, or takes it off. A small
+// form: without JavaScript the page reloads with the change made; with it the
+// button changes in place. Not shown to staff, who have nothing to save to.
+interface Props {
+  postId: string;
+  saved: boolean;
+}
+const { postId, saved } = Astro.props;
+---
+
+<form method="post" action="/api/students/save" class="sb-form" data-save-form>
+  <input type="hidden" name="post_id" value={postId} />
+  <!-- The button carries the change: 1 to save, 0 to remove. -->
+  <button type="submit" name="save" value={saved ? '0' : '1'} class="btn btn-outline sb-button" aria-pressed={saved ? 'true' : 'false'}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4.5L6 20z"></path></svg>
+    <span data-save-label>{saved ? 'Saved' : 'Save'}</span>
+  </button>
+  <p class="sb-status" role="status" data-save-status></p>
+</form>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-save-form]')) {
+    const button = form.querySelector<HTMLButtonElement>('button')!;
+    const label = form.querySelector<HTMLElement>('[data-save-label]')!;
+    const status = form.querySelector<HTMLElement>('[data-save-status]')!;
+    let busy = false;
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return; // a second tap while the first is on its way
+      busy = true;
+      const save = button.value === '1';
+      let message = save ? 'Kept on your Saved page.' : 'Taken off your Saved page.';
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, save: button.value }),
+        });
+        if (response.status === 401) {
+          message = 'You have been signed out. Reload the page and sign in again.';
+        } else if (!response.ok) {
+          const answer = await response.json().catch(() => null);
+          message = answer?.error ?? 'This could not be changed. Try again in a minute.';
+        } else {
+          button.value = save ? '0' : '1';
+          button.setAttribute('aria-pressed', String(save));
+          label.textContent = save ? 'Saved' : 'Save';
+        }
+      } catch {
+        message = 'This could not be changed. Check your connection and try again.';
+      }
+      status.textContent = message;
+      busy = false;
+    });
+  }
+</script>
+
+<style>
+  .sb-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .sb-button svg {
+    width: 1.125em;
+    height: 1.125em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+  }
+  /* Saved: a filled mark in a filled button, and the word changes. */
+  .sb-button[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .sb-button[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+  .sb-status {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  /* Empty, it takes no room, but stays on the page for screen readers. */
+  .sb-status:empty {
+    position: absolute;
+  }
+</style>
