@@ -20,10 +20,10 @@ that"). A fix keeps the design. If a fix seems to need a visible change, say so 
 | What | Service (id) | Address | Runs |
 |---|---|---|---|
 | **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to `414c3b0` |
-| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/trusting-cray-yrh8pr`, pinned to `414c3b0`; its own Railway Postgres, no chat key, no email, no staff password (its `ROUND_PREVIEW` variable no longer does anything) |
+| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/vibrant-galileo-32whf9`, pinned to `3efab53` (since 12-25: the student section and the belt options removed); its own Railway Postgres and video bucket, a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
 | **Belt-rebuild preview** (separate, undecided) | `web-interactive` (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`) | https://web-interactive-production.up.railway.app/?intro=untie | branch `claude/hopeful-shannon-5wfuuf`, pinned to `4f6868a` |
 
-Live and preview ran the same code when this was written (this file is one commit later).
+Since 2026-12-25 the preview is AHEAD of the live site: it has the student section and no longer has the belt screen options (see below).
 **Do the January 1 jobs first if that day has passed** (see "Holidays" below). The real
 domain markramosacademy.com is still the old Wix site; nothing is launched there.
 
@@ -32,7 +32,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 119 tests, build) before every deploy.
+`npm run check` (type check, 121 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -51,8 +51,9 @@ string from the new version appears (some strings are in the linked CSS, not the
 
 ## Branches
 
-- `main`: the live site's code. `claude/trusting-cray-yrh8pr`: the working branch of 12-22 to 12-24,
-  equal to `main` apart from handoff commits. `claude/live-site-comments`: the working branch before
+- `main`: the live site's code. `claude/vibrant-galileo-32whf9`: the working branch of 12-25, ahead of
+  `main` (student section, belt options removed); the preview runs it. `claude/trusting-cray-yrh8pr`:
+  the working branch of 12-22 to 12-24, equal to `main` apart from handoff commits. `claude/live-site-comments`: the working branch before
   that, now behind `main`. Start new work from `main` and show it on `web-preview`.
 - `claude/hopeful-shannon-5wfuuf`: the belt rebuild (GSAP ring-knot untie). Not merged, not
   approved, far behind `main`. Leave it alone unless he brings it up.
@@ -142,13 +143,12 @@ string from the new version appears (some strings are in the linked CSS, not the
   footer without class times; belt notes on two title stats ("Purple & Brown Belt", "Brown Belt");
   the two program one-liners.
 
-## Student section (built 2026-12-25, NOT deployed anywhere yet)
+## Student section (built 2026-12-25; on the PREVIEW, not on the live site)
 
 The user: "add a student login section where students can go in and see the move of the day, videos
 from the class, and other announcements". His choices: **each student has an account**, **videos are
 uploaded to the site**, **the way in is a footer link only** ("Student login", bottom of every page).
-On branch `claude/vibrant-galileo-32whf9`; he has seen pictures (in `site-comments-preview/students/`,
-made with test-pattern videos) but nothing is on the preview or the live site.
+He said "Deploy to preview" on 12-25. **The live site does not have it: that needs his word.**
 
 - **Students** (`/students/`, `src/pages/students/`, `src/server/students.ts`): sign in with email and
   password. No sign-up and no email is sent: staff add a student on `/admin/students/` and the page
@@ -161,21 +161,26 @@ made with test-pattern videos) but nothing is on the preview or the live site.
   Posts are deleted, not edited. Staff signed in to `/admin` can open `/students/` to look.
 - **Videos** (`src/server/media.mjs`): the browser sends the file straight to the video store through
   a signed address and plays it from there (`/api/students/video/<id>` checks the sign-in, then
-  redirects to an address that works for 6 hours). The store is a Railway bucket in production
-  (`VIDEO_BUCKET*` variables) or a folder (`VIDEO_DIR`) locally. Limit 2 GB a video (`VIDEO_MAX_MB`).
-  Videos are stored as uploaded: nothing is converted or shrunk.
-- **To put it on the preview** (needs his word, and it adds a small storage cost):
-  1. Create a bucket in the Railway project; give `web-preview` `VIDEO_BUCKET`,
-     `VIDEO_BUCKET_ENDPOINT`, `VIDEO_BUCKET_ACCESS_KEY_ID`, `VIDEO_BUCKET_SECRET_ACCESS_KEY`.
-  2. Add a CORS rule to the bucket allowing `PUT` from the preview's address (the upload is
-     cross-origin). **Not yet tried against a real bucket**: the signature is tested against Amazon's
-     published example, the rest only against the folder store. Upload one video and play it first.
-  3. `web-preview` has no staff password, and the student area needs `SESSION_SECRET`: set
-     `ADMIN_PASSWORD` and `SESSION_SECRET` there (ask him for the password he wants).
-  The live site needs its own bucket and the same variables.
+  redirects to an address that works for 6 hours). The store is a Railway bucket (`VIDEO_BUCKET*`
+  variables) or a folder (`VIDEO_DIR`) locally. Limit 2 GB a video (`VIDEO_MAX_MB`). Videos are
+  stored as uploaded: nothing is converted or shrunk.
+  - The upload is cross-origin, so the bucket needs a CORS rule. Railway has no setting for it that
+    the tools reach, so the site sets it itself the first time staff upload from an address, and
+    waits until the bucket applies it (a new rule takes a moment: the very first upload on the
+    preview was refused for that reason before the wait was added).
+- **On the preview now:** bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region
+  sjc), wired to `web-preview` by variable references. `web-preview` now also has `ADMIN_PASSWORD`
+  and `SESSION_SECRET` (it had neither), so its staff area works; he was given the password in chat
+  and it can be read or changed in Railway. Checked there on 12-25 with a test video: upload, post,
+  playback as staff and as a student (phone-sized browser), refusal without sign-in, and deletion
+  from the bucket. The test student and post were removed; nothing is posted there.
+- **To go live** (his word first): a second bucket for `web`, the same four `VIDEO_BUCKET*`
+  variables as references to it (`web` already has `SESSION_SECRET` and a staff password), fast-forward
+  `main`, pin `web`.
 - **Not done, told to him:** no email to students (set-up links are handed over by staff); the privacy
   policy does not mention student accounts or class videos yet; no check on a real iPhone (upload
   from the Photos app, playback in Safari); staff cannot edit a post or a student's name or email.
+  The chat button and the phone's "Free week / Call us" bar are left off student pages (our choice).
 - Local run: Postgres 16 from `/usr/lib/postgresql/16/bin` with its data under `/tmp` (run it as the
   `postgres` user), then `DATABASE_URL=... ADMIN_PASSWORD=... SESSION_SECRET=... VIDEO_DIR=/tmp/...
   SITE_VARIANT=interactive node server.mjs`.
@@ -194,8 +199,9 @@ The belt intro's first screen stays as it is; do not ask about options A, B or C
 ("Delete options code") their code was removed the same day: `home/IntroOverlay.astro`,
 `home/IntroReplay.astro`, the `?introv=` switch in `index.astro` and the overlay hooks in
 `BeltIntro.astro` (nothing else in that file changed; the home page without `?introv=` is served
-the same apart from the removed script lines). This is on branch `claude/vibrant-galileo-32whf9`,
-**not yet on the preview or the live site**, where `?introv=a|b|c` still work until it is deployed.
+the same apart from the removed script lines). This is on branch `claude/vibrant-galileo-32whf9`
+and on the preview (12-25, deployed with the student section); the live site still has the options
+until the branch is published.
 
 ## Waiting on him or on Mark
 
