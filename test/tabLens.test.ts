@@ -1,7 +1,7 @@
 // How the glass lens behind the student area's tabs moves (src/lib/tabLens.ts).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { heldAt, leaning, lensAt, onTab, pose, springAt, still, tabUnder, trip, type Pose } from '../src/lib/tabLens';
+import { heldAt, leaning, lensAt, onTab, pose, springAt, still, strayed, tabUnder, trip, type Pose } from '../src/lib/tabLens';
 
 const near = (actual: number, expected: number, by = 0.01) => assert.ok(Math.abs(actual - expected) <= by, `${actual} is not within ${by} of ${expected}`);
 /** What is seen of a pose, in tabs. */
@@ -105,6 +105,13 @@ describe('following the hand', () => {
     assert.equal(tabUnder(-0.4, 5), 0);
     assert.equal(tabUnder(5.2, 5), 4);
     assert.equal(tabUnder(2.9, 3), 2);
+  });
+  test('a finger may stray a little off the bar, to any side; further away, letting go opens nothing', () => {
+    const bar = { left: 20, right: 370, top: 604, bottom: 652 };
+    assert.equal(strayed(200, 630, bar), false);
+    assert.equal(strayed(200, 560, bar), false, 'a little above');
+    assert.equal(strayed(0, 630, bar), false, "at the screen's edge");
+    for (const [x, y] of [[200, 540], [200, 720], [-40, 630], [430, 630]] as const) assert.equal(strayed(x, y, bar), true, `${x}, ${y}`);
   });
   test('held, it is all but there within a tenth of a second', () => {
     const lens = lensAt(still(onTab(0)), onTab(1), 0.1, true);

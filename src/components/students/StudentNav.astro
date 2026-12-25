@@ -1,17 +1,18 @@
 ---
 // The tabs of the student area: one capsule of glass with a brighter glass
-// lens on the page that is open. It rests at the foot of the dark band
-// (StudentBar.astro), and stays under the site's header while the page scrolls
-// beneath it.
+// lens on the page that is open. On a computer it rests at the foot of the dark
+// band (StudentBar.astro), and stays under the site's header while the page
+// scrolls beneath it. On a phone it floats at the foot of the screen.
 //
 // Glass takes its tone from what is behind it. On the black band it is clear,
 // with white words; over the page it is light and frosted, with black words.
 // One number, --sn-tone (0 to 1), says how far it has turned; the lines under
 // the bar work it out from the scroll position and every colour in the style
-// below follows from it.
+// below follows from it. At the foot of a phone's screen it is light, until the
+// site's black footer comes up behind it.
 //
 // Underneath it is a plain row of links. Without JavaScript it is a still
-// glass bar in the band with the open page marked. With it the lens leans
+// glass bar in its place with the open page marked. With it the lens leans
 // towards the mouse, follows a finger along the bar (letting go on a tab opens
 // it) and the arrow keys, and travels on to the next page. How it moves is
 // worked out in src/lib/tabLens.ts; where the bar stands while the page scrolls
@@ -77,26 +78,43 @@ const here = links.findIndex(({ page }) => page === current);
       const remember = (name, value) => { try { sessionStorage.setItem(name, value); } catch {} };
       const recall = (name) => { try { return JSON.parse(sessionStorage.getItem(name)); } catch { return null; } };
 
-      // The tone. It turns while the band's lower edge comes up to the bar and
-      // a little way under it, and the words change colour while there is
-      // still nothing but black behind them.
+      // The tone. It turns while the edge between black and light passes behind
+      // the bar: on a computer the band's lower edge, which goes up and leaves the
+      // page behind it; on a phone, where the bar is fixed at the foot of the
+      // screen, the upper edge of the site's footer, which comes up from below.
+      // The words change colour while there is still nothing but black behind them.
+      let low = false;
       let tone = -1;
       const turn = () => {
-        const edge = nav.previousElementSibling.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom;
-        nav.toggleAttribute('data-past', edge < -58); // the band is out of sight above the bar
-        let next = Math.min(Math.max((12 - edge) / 24, 0), 1);
+        const bar = nav.getBoundingClientRect();
+        let next = 1;
+        if (low) {
+          const footer = document.querySelector('body > footer'); // not there yet the first time
+          if (footer) next = 2.5 - (bar.bottom - footer.getBoundingClientRect().top) / 24;
+        } else {
+          const edge = nav.previousElementSibling.getBoundingClientRect().bottom - bar.bottom;
+          nav.toggleAttribute('data-past', edge < -58); // the band is out of sight above the bar
+          next = (12 - edge) / 24;
+        }
+        next = Math.min(Math.max(next, 0), 1);
         // Where a word changes colour (at 0.2 and 0.65, in the style) the glass
         // steps over the greys on which neither black nor white reads well.
-        for (const at of [0.2, 0.65]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
+        // The smoked glass of a phone is darker on the way, so there it steps further.
+        for (const [at, by] of [[0.2, 0.05], [0.65, low ? 0.1 : 0.05]]) if (Math.abs(next - at) < by) next = next < at ? at - by : at + by;
         if (next === tone) return;
         if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-bar-light', next > 0.5);
         tone = next;
         nav.style.setProperty('--sn-tone', tone);
       };
+      const place = () => {
+        low = getComputedStyle(nav).position === 'fixed';
+        turn();
+      };
       const cameLight = recall('sa-bar-light');
       nav.toggleAttribute('data-live', true); // from here on it may follow the page
-      turn();
-      for (const event of ['scroll', 'resize', 'pageshow']) addEventListener(event, turn, { passive: true });
+      place();
+      addEventListener('scroll', turn, { passive: true });
+      for (const event of ['resize', 'pageshow']) addEventListener(event, place);
 
       // The page before: carry on with its tone, put the lens where it left it
       // and let it finish the trip. The script below takes it from there.
@@ -121,7 +139,7 @@ const here = links.findIndex(({ page }) => page === current);
 </nav>
 
 <script>
-  import { heldAt, leaning, lensAt, onTab, pose, still, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
+  import { heldAt, leaning, lensAt, onTab, pose, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
 
   const bar = document.querySelector<HTMLElement>('[data-student-tabs]');
   const nav = bar?.closest('nav');
@@ -210,10 +228,26 @@ const here = links.findIndex(({ page }) => page === current);
       clearTimeout(giveUp);
       giveUp = window.setTimeout(stay, 10_000);
     });
-    // Notes not saved yet: the browser asks, and the student may stay.
-    addEventListener('beforeunload', (event) => {
-      if (leaving) setTimeout(() => event.defaultPrevented && stay(), 400);
+    // Not leaving after all: the loading was stopped, or there are notes not
+    // saved yet, the browser asked and the student stays. Another tab chosen on
+    // the way ends the first trip too, but there a new one follows at once.
+    const { navigation } = window;
+    navigation?.addEventListener('navigateerror', () => {
+      if (!leaving) return;
+      clearTimeout(giveUp);
+      giveUp = window.setTimeout(stay, 50);
     });
+    navigation?.addEventListener('navigate', () => {
+      if (!leaving) return;
+      clearTimeout(giveUp);
+      giveUp = window.setTimeout(stay, 10_000);
+    });
+    // An older browser does not say, so there it is a guess.
+    if (!navigation) {
+      addEventListener('beforeunload', (event) => {
+        if (leaving) setTimeout(() => event.defaultPrevented && stay(), 400);
+      });
+    }
     // How the bar takes part in the browser's fade to the next page.
     addEventListener('pageswap', ({ viewTransition, activation }) => {
       if (!viewTransition) return;
@@ -229,6 +263,8 @@ const here = links.findIndex(({ page }) => page === current);
       nav.removeAttribute('data-pinned');
       clearTimeout(giveUp);
       leaving = false;
+      hovered = -1; // the mouse has moved on since
+      stale = true;
       letGo();
       if (!calm.matches && home >= 0) arrive();
       goHome();
@@ -245,12 +281,20 @@ const here = links.findIndex(({ page }) => page === current);
       else if (home < 0) send(hovered);
       else send(home, leaning(home, hovered));
     };
-    bar.addEventListener('pointerover', (event) => {
-      if (event.pointerType !== 'mouse' || event.buttons) return;
+    /** Back on a page the browser kept: until the mouse moves, it is reported where it was when the page was left. */
+    let stale = false;
+    const hover = (event: PointerEvent) => {
+      if (stale || event.pointerType !== 'mouse' || event.buttons) return;
       const tab = tabs.findIndex((el) => el.contains(event.target as Node));
       if (tab < 0 || tab === hovered) return;
       hovered = tab;
       settle();
+    };
+    bar.addEventListener('pointerover', hover);
+    addEventListener('pointermove', (event) => {
+      if (!stale) return;
+      stale = false;
+      hover(event);
     });
     bar.addEventListener('pointerleave', () => {
       if (hovered < 0) return;
@@ -269,7 +313,7 @@ const here = links.findIndex(({ page }) => page === current);
     });
     bar.addEventListener('focusin', (event) => {
       // While the bar follows the page it is in view already; Base.astro would scroll the page for it.
-      if (getComputedStyle(nav).position === 'sticky') event.stopPropagation();
+      if (/sticky|fixed/.test(getComputedStyle(nav).position)) event.stopPropagation();
       // Not for a tap, which gives focus too, between the press and the click.
       if ((event.target as Element).matches(':focus-visible')) settle();
     });
@@ -277,29 +321,80 @@ const here = links.findIndex(({ page }) => page === current);
       if (!bar.contains(event.relatedTarget as Node | null)) settle();
     });
 
-    /* ---- Typing on a phone: the bar makes room (students.css 9) and comes back ---- */
-    const FIELDS = 'textarea, select, input';
-    const phone = matchMedia('(width < 48rem)');
-    const band = nav.previousElementSibling;
-    addEventListener('focusout', (event) => {
-      const [left, next] = [event.target, event.relatedTarget].map((el) => el instanceof Element && el.matches(FIELDS));
-      if (!left || next || !phone.matches || calm.matches) return;
-      // Only where it returns under the header, not to its place in the band.
-      if (getComputedStyle(nav).position !== 'sticky' || !band || band.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom) return;
-      bar.animate({ opacity: [0, 1], translate: ['0 -12px', '0 0'] }, { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    /* ---- On a phone the bar steps aside (students.css 9) ------------------- */
+    // For a video, while it plays and can be seen. Not for one that has gone on
+    // in a small window of its own, and not back at once when it stops: a part
+    // that repeats, or a finger on its timeline, stops it for a moment.
+    const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-student-video]')];
+    const inSight = new Set<Element>();
+    /** How far down the page was when a study control was pressed whose answer stands behind the bar. */
+    let askedAt: number | undefined;
+    let comeBack = 0;
+    const plays = (video: HTMLVideoElement) => !video.paused && !video.ended && !video.error && document.pictureInPictureElement !== video;
+    const makeRoom = () => {
+      clearTimeout(comeBack);
+      if (videos.some(plays)) askedAt = undefined;
+      if (videos.some((video) => inSight.has(video) && (plays(video) || askedAt !== undefined))) nav.toggleAttribute('data-watching', true);
+      else comeBack = window.setTimeout(() => nav.removeAttribute('data-watching'), 500);
+    };
+    if (videos.length > 0) {
+      const sight = new IntersectionObserver(
+        (entries) => {
+          for (const { target, intersectionRatio } of entries) inSight[intersectionRatio >= 0.25 ? 'add' : 'delete'](target);
+          makeRoom();
+        },
+        { threshold: 0.25 },
+      );
+      for (const video of videos) {
+        sight.observe(video);
+        for (const event of ['playing', 'pause', 'ended', 'error', 'enterpictureinpicture', 'leavepictureinpicture']) video.addEventListener(event, makeRoom);
+      }
+      addEventListener('pageshow', makeRoom);
+      // Under a tall video the line that answers the study controls is the last on
+      // the screen. A press of one shows it, until the page is scrolled or the
+      // video plays.
+      const answer = document.querySelector('[data-study-status]');
+      answer?.closest('[data-study-controls]')?.addEventListener('click', () => {
+        const [line, here] = [answer, nav].map((el) => el.getBoundingClientRect());
+        if (videos.some(plays) || line!.bottom < here!.top || line!.top > here!.bottom) return;
+        askedAt = scrollY;
+        makeRoom();
+      });
+      addEventListener(
+        'scroll',
+        () => {
+          if (askedAt === undefined || Math.abs(scrollY - askedAt) < 16) return;
+          askedAt = undefined;
+          makeRoom();
+        },
+        { passive: true },
+      );
+    }
+    // For the keyboard the style sees to it: while a field has the focus. But
+    // Android can put the keyboard away and leave the focus where it is.
+    const view = window.visualViewport;
+    let least = Infinity;
+    addEventListener('focusin', () => {
+      least = Infinity;
+      nav.removeAttribute('data-typed');
+    });
+    view?.addEventListener('resize', () => {
+      const height = view.height * view.scale;
+      least = Math.min(least, height);
+      nav.toggleAttribute('data-typed', height > least + 120); // more than a browser's own bars come to
     });
 
     /* ---- Finger (or mouse button): press, slide along, let go on a tab ----- */
     /** Further than this and it is a slide, not a tap. */
     const SLOP = 6;
-    /** How far above or below the bar a finger may stray before letting go means "never mind". */
-    const STRAY = 56;
     /** From here on the lens has been moved and put back, which opens nothing; under it, the finger only rolled. */
     const MOVED = 24;
     /** A browser may not count a longer press as a tap. Letting go of it opens the tab all the same. */
     const LONG_PRESS = 400;
+    /** A page zoomed in very far: the tabs are in rows, with no lens to slide (see the style). */
+    const stacked = matchMedia('(width < 244px)');
     let held: { id: number; start: number; at: number; x: number; far: number; box: DOMRect; sliding: boolean; frame: number } | undefined;
-    /** Until then a click by the browser itself is an echo of a press that has been dealt with. */
+    /** Until then, or the next press, a click by the browser itself is an echo of one that has been dealt with. */
     let echo = 0;
 
     const place = (x: number) => {
@@ -332,6 +427,7 @@ const here = links.findIndex(({ page }) => page === current);
     };
 
     bar.addEventListener('pointerdown', (event) => {
+      echo = 0;
       if (event.button || !event.isPrimary || leaving) return;
       const tab = tabs.findIndex((el) => el.contains(event.target as Node));
       if (tab < 0) return;
@@ -344,6 +440,13 @@ const here = links.findIndex(({ page }) => page === current);
     // On the window, so that a mouse may leave the bar while it holds the lens.
     addEventListener('pointermove', (event) => {
       if (held?.id !== event.pointerId) return;
+      // The button was let go where the page could not see it.
+      if (event.pointerType === 'mouse' && !event.buttons) {
+        letGo();
+        settle();
+        return;
+      }
+      if (stacked.matches) return;
       held.far = Math.max(held.far, Math.abs(event.clientX - held.start));
       if (!held.sliding) {
         if (held.far < SLOP) return;
@@ -360,7 +463,7 @@ const here = links.findIndex(({ page }) => page === current);
       if (held?.id !== event.pointerId) return;
       const { sliding, box, at, far } = held;
       const tab = tabUnder(place(event.clientX), tabs.length);
-      const stray = event.clientY < box.top - STRAY || event.clientY > box.bottom + STRAY;
+      const stray = strayed(event.clientX, event.clientY, box);
       const touch = event.pointerType !== 'mouse';
       letGo();
       if (touch || stray) hovered = -1;
@@ -409,7 +512,8 @@ const here = links.findIndex(({ page }) => page === current);
   }
 
   /* The strip the bar stands in: over the foot of the dark band, which keeps
-     the room for it. How it follows the page is in students.css, section 9.
+     the room for it (on a phone, across the foot of the screen, further down).
+     How it follows the page is in students.css, section 9.
      Only the glass takes clicks, never the empty strip beside it. */
   .sn {
     /* In px where a phone is short of room: with the browser's text at twice
@@ -639,6 +743,9 @@ const here = links.findIndex(({ page }) => page === current);
   @media (width < 22.5rem) {
     .sn { --sn-gutter: 12px; }
   }
+  @media (width < 264px) {
+    .sn { --sn-gutter: 8px; } /* five tabs, each 44px wide */
+  }
   @media (width >= 40rem) {
     .sn { --sn-gutter: 2rem; }
     .sn-glass { flex: none; }
@@ -646,6 +753,41 @@ const here = links.findIndex(({ page }) => page === current);
   }
   @media (width >= 48rem) {
     .sn-row { grid-template-columns: repeat(var(--sn-tabs), 8rem); }
+  }
+
+  /* On a phone, at the foot of the screen (its place is in students.css 9): as
+     wide as the page's cards, with three tabs too, or the ends of the lines
+     behind it would stick out beside it; on a small tablet in the middle. Light,
+     unless the script finds the footer behind it. Then the clear glass is smoked: there are a red
+     button and a white logo in the footer, and the words are white. */
+  @media (width >= 244px) and (width < 48rem) and (height >= 26rem) {
+    .sn {
+      --sn-tone: 1;
+      justify-content: center;
+      margin: 0;
+    }
+    .sn::before { content: none; }
+    .sn-tone.is-clear { background-color: rgb(34 34 34 / 0.66); }
+    .sn-glass { flex: 0 1 calc(var(--sn-tabs) * 8rem + 2 * var(--sn-edge)); }
+    .sn-row { grid-template-columns: repeat(var(--sn-tabs), minmax(0, 1fr)); }
+  }
+
+  /* Zoomed in so far that a row of five would be too narrow for a finger: rows
+     of three under the title, on the band's black. No lens; the open page's tab
+     is lit. */
+  @media (width < 244px) {
+    .sn {
+      --sn-tone: 0 !important; /* over what the script says */
+      --sa-r-pill: 24px;
+      height: auto;
+      margin: 0;
+      padding-bottom: var(--sa-bar-foot);
+      background: var(--hero-bg);
+    }
+    .sn::before, .sn-lens { display: none; }
+    .sn-row { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--sa-bar-h); height: auto; }
+    .sn-tab { font-size: min(0.9375rem, calc(((100vw - 2 * var(--sn-gutter) - 2 * var(--sn-edge)) / 3 - 8px) / 3.8)); }
+    .sn-tab[aria-current] { background: rgb(255 255 255 / 0.2); background-clip: content-box; padding-block: var(--sn-edge); }
   }
 
   /* Solid where glass cannot be had, or is not wanted. It turns in one step,
@@ -665,7 +807,7 @@ const here = links.findIndex(({ page }) => page === current);
   }
   @media (prefers-reduced-motion: reduce) {
     .sn::before, .sn-lens, .sn-drop, .sn-skin::after, .sn-word, .sn-tab::before { transition: none; }
-    .sn-glass:is([data-press], [data-slide]) :is(.sn-drop, .sn-word) { scale: none; }
+    .sn-glass:is([data-press], [data-slide]) :is(.sn-drop, .sn-word) { scale: none !important; }
   }
   @media (forced-colors: active) {
     .sn-glass { border: 1px solid CanvasText; background: Canvas; }

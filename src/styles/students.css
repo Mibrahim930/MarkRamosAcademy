@@ -61,11 +61,13 @@
   --sa-t-small: 0.875rem;
   --sa-t-label: 0.75rem;
 
-  /* The tab bar (StudentNav.astro): its height, the band under it, and the air
-     above it once it stands under the site's header. */
+  /* The tab bar (StudentNav.astro): its height, the band under it (on a phone,
+     where the bar is not in the band, under the title), and the air above it
+     once it stands under the site's header. */
   --sa-bar-h: 48px;
   --sa-bar-foot: clamp(14px, 2.4svh, 20px);
   --sa-bar-gap: 8px;
+  --sa-bar-off: 12px; /* on a phone: from the foot of the screen */
 
   --sa-dur: 200ms;
 
@@ -593,22 +595,58 @@
 .sa .sa-empty-title { font-size: var(--sa-t-lead); font-weight: 600; color: var(--ink); }
 
 /* 9. The tab bar and motion --------------------------------------- */
-/* Under the site's header while the page scrolls, once the script that turns
-   the glass light there has started, and except where the room is needed for
-   something better. Then the bar goes back to its place in the band, which
-   moves nothing: a sticky box always keeps its place. */
+/* On a computer the bar rests in the band and stays under the site's header
+   while the page scrolls, once the script that turns the glass light there has
+   started, and except where the room is needed for something better. Then it
+   goes back to its place in the band, which moves nothing: a sticky box always
+   keeps its place. */
 .sa .sn { position: relative; }
 .sa .sn[data-live] { position: sticky; top: calc(var(--header-h) + 2px + var(--sa-bar-gap)); --sn-below: 88px; }
 /* What an anchor or the keyboard brings into view stops clear of both. */
 html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 80px); }
-/* A phone held sideways. */
+/* A window with little height: a phone held sideways, a page zoomed in far. */
 @media (height < 26rem) {
   .sa.sa .sn:not([data-pinned]) { position: relative; top: 0; --sn-below: 0px; }
   html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 1rem); }
 }
-/* A phone whose keyboard takes half the screen. */
-@media (width < 48rem) {
-  .sa.sa:has(:is(textarea, select, input):focus) .sn { position: relative; top: 0; --sn-below: 0px; }
+
+/* On a phone it floats at the foot of the screen, clear of the edge, of the
+   line at the bottom of an iPhone and of Safari's own bar, which the browser
+   itself keeps under anything fixed there. (Touching the edge, it would also
+   give Safari's bar its colour.) No script and no screen height in it: both
+   lag behind while Safari's bar comes and goes. The same three conditions
+   stand in StudentNav.astro and StudentBar.astro. */
+@media (width >= 244px) and (width < 48rem) and (height >= 26rem) {
+  .sa.sa .sn {
+    position: fixed;
+    inset: auto 0 calc(var(--sa-bar-off) + env(safe-area-inset-bottom, 0px));
+    --sn-below: 0px;
+  }
+  /* What is brought into view stops clear of the header and of the bar. */
+  html:has(.sn.sn) {
+    scroll-padding-top: calc(var(--header-h) + 1rem);
+    scroll-padding-bottom: calc(12px + 48px + 1rem + env(safe-area-inset-bottom, 0px)); /* its place, its height, air */
+  }
+  /* The end of the page: the footer's last links stand above the bar. */
+  body:has(.sn) [data-footer-base] { padding-bottom: calc(12px + 48px + env(safe-area-inset-bottom, 0px)); }
+
+  /* It steps aside while something needs the whole screen: typing, with a
+     keyboard over half of it, and a video that is playing. With the Tab key
+     or a screen reader it can still be reached, and is then back at once. */
+  .sa .sn-glass { transition: opacity 200ms 80ms, translate 320ms 80ms var(--ease-out); }
+  .sa:has(:is(textarea, input):focus) .sn:not([data-typed]) .sn-glass,
+  .sa .sn[data-watching]:not(:has(:focus-visible)) .sn-glass {
+    opacity: 0;
+    translate: 0 calc(100% + var(--sa-bar-off));
+    pointer-events: none;
+    transition: opacity 160ms, translate 220ms ease-in;
+  }
+}
+/* A page zoomed in so far that five tabs in a row would be too narrow for a
+   finger: they stand under the band in rows of three, and stay there. */
+@media (width < 244px) {
+  .sa.sa .sn { position: static; }
+  html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 1rem); }
 }
 /* A video that stays in view beside long notes (post/[id].astro): in a tall
    window it stands under the bar, in a short one it has the height to itself. */
@@ -638,6 +676,7 @@ html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 80px); }
   ::view-transition-new(sa-tabs) { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sa .sn-glass { transition: none !important; }
   .sa .btn:active { scale: 1; }
   .sa :is(.sa-more, .sa-go)::after { translate: none !important; }
 }

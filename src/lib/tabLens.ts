@@ -74,6 +74,11 @@ export function heldAt(finger: number, tabs: number): Spot {
 /** The tab under a finger, which may have strayed past either end. */
 export const tabUnder = (finger: number, tabs: number): number => Math.min(Math.max(Math.floor(finger), 0), tabs - 1);
 
+/** How far off the bar, to any side, a finger may stray before letting go means "never mind" (px). */
+const STRAY = 56;
+export const strayed = (x: number, y: number, bar: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>): boolean =>
+  x < bar.left - STRAY || x > bar.right + STRAY || y < bar.top - STRAY || y > bar.bottom + STRAY;
+
 const at = (pace: number, { speed, damping }: Spring): Spring => ({ speed: speed * pace, damping });
 
 /** The lens `t` seconds after it set off from `from` for `to`. */
