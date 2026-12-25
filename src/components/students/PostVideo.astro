@@ -145,6 +145,11 @@ const src = `/api/students/video/${video.id}`;
     background: #000;
     object-fit: contain;
   }
+  /* Inside the frame, which cuts off anything outside it. */
+  .sv-video:focus-visible {
+    outline-color: #fff;
+    outline-offset: -4px;
+  }
   .sv-start {
     position: absolute;
     inset: 0;

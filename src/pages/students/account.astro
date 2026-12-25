@@ -1,7 +1,7 @@
 ---
 // A student's own account: who they are signed in as, and changing the
 // password. Changing it signs every other device out.
-import Base from '../../layouts/Base.astro';
+import StudentLayout from '../../layouts/Student.astro';
 import Belt from '../../components/students/Belt.astro';
 import PasswordField from '../../components/students/PasswordField.astro';
 import { beltWords } from '../../lib/belts';
@@ -89,7 +89,7 @@ if (Astro.request.method === 'POST') {
 }
 ---
 
-<Base title={`${error ? 'Error: ' : ''}Your account | Students | ${site.name}`} noindex hideMobileBar hideChat>
+<StudentLayout title={`${error ? 'Error: ' : ''}Your account | Students | ${site.name}`}>
   <StudentBar title="Your account" student={student} current="account" />
   <section class="section section-snug">
     <div class="wrap">
@@ -166,4 +166,4 @@ if (Astro.request.method === 'POST') {
       </div>
     </div>
   </section>
-</Base>
+</StudentLayout>

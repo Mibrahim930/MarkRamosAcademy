@@ -2,7 +2,7 @@
 // The one-time set-up link staff give a student (/admin/students/). The
 // student chooses a password here; the link then stops working. A forgotten
 // password is replaced the same way, with a fresh link.
-import Base from '../../../layouts/Base.astro';
+import StudentLayout from '../../../layouts/Student.astro';
 import PasswordField from '../../../components/students/PasswordField.astro';
 import { isHttps, isSameOrigin } from '../../../server/auth';
 import { clientIp } from '../../../server/ratelimit';
@@ -71,7 +71,7 @@ if (!student && !failed) Astro.response.status = 404;
 // isSameOrigin refuses every student who tries to save a password.
 ---
 
-<Base title={`${error ? 'Error: ' : ''}Set your password | ${site.name}`} noindex hideMobileBar hideChat>
+<StudentLayout title={`${error ? 'Error: ' : ''}Set your password | ${site.name}`}>
   <section class="section">
     <div class="wrap">
       <div class="mx-auto max-w-md">
@@ -140,4 +140,4 @@ if (!student && !failed) Astro.response.status = 404;
       </div>
     </div>
   </section>
-</Base>
+</StudentLayout>

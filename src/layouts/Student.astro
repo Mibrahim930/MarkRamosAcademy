@@ -1,0 +1,20 @@
+---
+// Every page of the student area: the site's own page (Base.astro) with the
+// student area's look on top. The look is src/styles/students.css, and all of
+// it is scoped to the .sa wrapper below, so the header, the footer and the
+// public pages are untouched. Student pages are never indexed, and carry
+// neither the phone's "Free week" bar nor the chat for new visitors.
+import Base from './Base.astro';
+import '../styles/students.css';
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<Base title={title} noindex hideMobileBar hideChat>
+  <div class="sa">
+    <slot />
+  </div>
+</Base>

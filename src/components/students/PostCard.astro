@@ -1,12 +1,14 @@
 ---
-// One post in the student area: the video's still (if there is one), the date,
-// the title and the first lines of the coach's notes. The whole card opens the
-// post's own page, where the video plays and the notes are complete.
-// On a phone it is a row: a small still on the left, the words on the right.
+// One post in the student area: the video's still (if there is one), the title,
+// the date with what it is sorted as, and the first lines of the coach's
+// notes. The whole card opens the post's own page, where the video plays and
+// the notes are complete. Put it in <ul class="sa-cards" role="list">: rows of
+// one white surface on a phone, cards with the picture on top from 40rem; add
+// .is-list for rows at every width. The look is in src/styles/students.css.
 import PostThumb from './PostThumb.astro';
 import type { StudentPost } from '../../server/studentPosts';
 import { positionLabel, programLabel } from '../../lib/library';
-import { firstLines, newMark, shortDate } from '../../lib/studentCards';
+import { firstLines, shortDate } from '../../lib/studentCards';
 
 interface Props {
   /** `isNew` (studentFeed.ts) adds the "New" mark. */
@@ -24,36 +26,34 @@ const { post, today, headingLevel: Heading = 'h3', brief = false, note } = Astro
 const facts = [shortDate(post.date, today), positionLabel(post.position), programLabel(post.program)].filter(Boolean);
 ---
 
-<article class="card card-link flex h-full min-w-0 max-sm:gap-3 max-sm:p-3 sm:flex-col">
-  {post.video && <PostThumb video={post.video} crop class="max-sm:w-28 max-sm:shrink-0 max-sm:self-start max-sm:rounded-lg" />}
-  <div class="min-w-0 flex-1 wrap-anywhere sm:p-(--card-p)">
-    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-      {/* Each with the dot after it, so a new line never starts with a dot. */}
-      <span>
-        {facts.map((fact, i) => (
-          <>
-            <span class="whitespace-nowrap">{fact}{i < facts.length - 1 && ' ·'}</span>{' '}
-          </>
-        ))}
-      </span>
-      {post.video && <span class="sr-only">Video</span>}
-      {post.isNew && <span class={newMark}>New</span>}
-    </p>
-    <Heading class="mt-1 text-h3 max-sm:text-xl max-sm:leading-tight">
+<article class:list={['sa-card', !post.video && 'is-text']}>
+  {post.video && <PostThumb video={post.video} crop class="sa-card-thumb" />}
+  <div class="sa-card-words">
+    <Heading class="sa-card-title">
       {/* The date is said with the title: two class videos often share one. */}
       <a class="stretched-link" href={`/students/post/${post.id}/`}>
         {post.title}<span class="sr-only">, {shortDate(post.date, today)}</span>
       </a>
     </Heading>
+    <p class="sa-meta">
+      {post.isNew && <span class="sa-new">New</span>}
+      {/* Each with the dot after it, so a new line never starts with a dot. */}
+      {facts.map((fact, i) => (
+        <>
+          <span class="whitespace-nowrap">{fact}{i < facts.length - 1 && ' ·'}</span>{' '}
+        </>
+      ))}
+      {post.video && <span class="sr-only">Video</span>}
+    </p>
     {
       note ? (
-        <p class="mt-2 line-clamp-3 whitespace-pre-line max-sm:text-sm">
+        <p class="sa-card-text line-clamp-3 whitespace-pre-line">
           <span class="sr-only">Your notes: </span>
           {firstLines(note)}
         </p>
       ) : (
         post.body && (
-          <p class:list={['mt-2 line-clamp-3 whitespace-pre-line text-muted max-sm:text-sm', brief && post.video && 'max-sm:hidden']}>
+          <p class:list={['sa-card-text line-clamp-2 whitespace-pre-line text-muted', brief && post.video && 'max-sm:hidden']}>
             {firstLines(post.body)}
           </p>
         )

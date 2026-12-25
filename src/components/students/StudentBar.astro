@@ -31,21 +31,19 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
 ---
 
 <section class="on-hero bg-hero text-hero-ink">
-  <div class="wrap flex items-end justify-between gap-x-4 pt-(--space-head) pb-2">
-    <div class="min-w-0 wrap-anywhere">
-      <p class="eyebrow hero-muted">Students</p>
+  <div class="wrap sb wrap-anywhere">
+    <p class="eyebrow hero-muted sb-area">Students</p>
+    <div class="sb-main">
+      <h1 class="sa-page-title">{title}</h1>
+      {/* On the home page, beside the greeting: where the student stands. */}
+      {current === 'home' && student?.belt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="sb-belt" />}
       {/* Beside the title where there is room, so the page's own content starts sooner. */}
-      <div class="mt-2 md:flex md:flex-wrap md:items-baseline md:gap-x-5">
-        <h1 class="text-h2">{title}</h1>
-        {note && <p class="hero-muted mt-1 font-semibold md:mt-0">{note}</p>}
-      </div>
-      {/* On the home page, under the greeting: where the student stands. */}
-      {current === 'home' && student?.belt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="mt-3 mb-1" />}
+      {note && <p class="sb-note hero-muted">{note}</p>}
     </div>
     {
       student && (
-        <form method="post" action="/api/students/logout" class="shrink-0">
-          <button type="submit" class="sb-out inset-focus">Sign out</button>
+        <form method="post" action="/api/students/logout" class="sb-way-out">
+          <button type="submit" class="sb-out"><span>Sign out</span></button>
         </form>
       )
     }
@@ -54,43 +52,81 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
 </section>
 {
   staff && (
-    <div class="border-b border-line bg-surface">
-      <p class="wrap flex flex-wrap items-center gap-x-4 font-semibold">
-        <span class="py-2.5">
-          {student ? 'You are also signed in as staff.' : `You are signed in as staff.${asStudentsSee ? ' This is what students see.' : ''}`}
-        </span>
-        <a class="link inline-flex min-h-11 items-center" href="/admin/student-posts/">Back to staff pages</a>
+    <div class="sa-strip">
+      <p class="wrap">
+        <span>{student ? 'You are also signed in as staff.' : `You are signed in as staff.${asStudentsSee ? ' This is what students see.' : ''}`}</span>
+        <a class="sa-more" href="/admin/student-posts/">Back to staff pages</a>
       </p>
     </div>
   )
 }
-
 {
   openVisitor && (
-    <div class="border-b border-line bg-surface">
-      <p class="wrap flex flex-wrap items-center gap-x-4 font-semibold">
-        <span class="py-2.5">Preview: open without signing in.</span>
-        <a class="link inline-flex min-h-11 items-center" href="/students/login/">Sign in</a>
+    <div class="sa-strip">
+      <p class="wrap">
+        <span>Preview: open without signing in.</span>
+        <a class="sa-more" href="/students/login/">Sign in</a>
       </p>
     </div>
   )
 }
 
 <style>
-  /* Quiet, but a full finger high and always on the screen. */
+  /* Two lines and the row of links: the area's name with the way out at the
+     far end, then the title with the belt (or a short note) beside it. */
+  .sb {
+    display: grid;
+    grid-template: 'area out' auto 'main main' auto / minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 0.5rem 0.375rem;
+  }
+  /* As high as the button beside it, also where there is none (staff). */
+  .sb-area { grid-area: area; display: flex; align-items: center; min-height: 2.75rem; }
+  .sb-way-out {
+    grid-area: out;
+    /* The words, not the button's padding, end on the page's edge. */
+    margin-right: -0.75rem;
+  }
+  .sb-main {
+    grid-area: main;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1.25rem;
+    min-width: 0;
+  }
+  .sb-main :global(.sb-belt) { width: 9rem; margin-left: auto; }
+  .sb-note { flex-basis: 100%; font-size: var(--sa-t-small); line-height: 1.35; }
+  /* A full finger high; what shows is a small quiet pill. */
   .sb-out {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     min-height: 2.75rem;
-    padding-inline: 0.25rem;
-    font-size: 0.9375rem;
-    color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg));
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
     cursor: pointer;
     white-space: nowrap;
   }
+  .sb-out > span {
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--sa-r-pill);
+    font-size: var(--sa-t-small);
+    font-weight: 600;
+    line-height: 1.5;
+    color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg));
+    transition: background-color var(--dur), color var(--dur);
+  }
+  .sb-out:active > span { background: color-mix(in oklab, var(--hero-ink) 26%, transparent); }
+  .sb-out:focus-visible { outline: none; }
+  .sb-out:focus-visible > span { outline: 3px solid var(--hero-focus); outline-offset: 1px; }
   @media (hover: hover) {
-    .sb-out:hover { color: var(--hero-ink); }
+    .sb-out:hover > span {
+      background: color-mix(in oklab, var(--hero-ink) 16%, transparent);
+      color: var(--hero-ink);
+    }
+  }
+  @media (width >= 48rem) {
+    .sb { padding-block: clamp(0.5rem, 2svh, 1.25rem) 0.5rem; }
+    .sb-main { justify-content: flex-start; }
+    .sb-main :global(.sb-belt) { width: 11rem; margin-left: 0; }
+    .sb-note { flex-basis: auto; font-size: var(--sa-t-body); }
   }
 </style>

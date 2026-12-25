@@ -7,14 +7,14 @@
 // too. Staff post all of it on /admin/student-posts/. Only the move of the day
 // has a player here; every other video plays on its post's own page, so
 // nothing else is loaded.
-import Base from '../../layouts/Base.astro';
+import StudentLayout from '../../layouts/Student.astro';
 import LinkedText from '../../components/students/LinkedText.astro';
 import NextClasses from '../../components/students/NextClasses.astro';
 import PostCard from '../../components/students/PostCard.astro';
 import PostThumb from '../../components/students/PostThumb.astro';
 import PostVideo from '../../components/students/PostVideo.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
-import { firstLines, fullDate, newMark, shortDate } from '../../lib/studentCards';
+import { firstLines, fullDate, shortDate } from '../../lib/studentCards';
 import { countNew, listFeed, pinnedAnnouncement, type FeedPost } from '../../server/studentFeed';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
@@ -48,10 +48,12 @@ try {
 announcements = announcements.filter((post) => post.id !== pinned?.id).slice(0, 3);
 latest = latest.filter((post) => post.id !== move?.id).slice(0, 6);
 const firstName = student?.name.split(' ')[0];
+/** The coach's notes as paragraphs: an empty line between two is a gap, not a whole line. */
+const paragraphs = (text: string) => text.trim().split(/\n\s*\n/);
 const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
 ---
 
-<Base title={`Students | ${site.name}`} noindex hideMobileBar hideChat>
+<StudentLayout title={`Students | ${site.name}`}>
   <StudentBar
     title={firstName ? `Hi, ${firstName}` : 'Student area'}
     student={student}
@@ -59,132 +61,238 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     note={newCount > 0 ? `${newCount} new since your last visit` : undefined}
   />
 
-  {
-    justSetUp && (
-      <div class="border-b border-line bg-surface">
-        <p class="wrap py-3 font-semibold" role="status">
+  <div class="wrap sa-main">
+    {
+      justSetUp && (
+        <p class="sa-notice is-done mb-4" role="status">
           Your password is saved and you are signed in. Next time, use "Student login" at the bottom of any page.
         </p>
-      </div>
-    )
-  }
-  {
-    failed && (
-      <section class="section">
-        <p class="wrap text-lead" role="alert">The student area could not be loaded. Reload the page in a minute.</p>
-      </section>
-    )
-  }
-
-  {
-    /* One short strip: the title, and a line of the notes where there is room.
-       The move of the day must still start on the first screen under it. */
-    pinned && (
-      <section class="border-b border-line bg-surface" aria-labelledby="pinned-heading">
-        <div class="wrap py-2 wrap-anywhere">
-          <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-            Announcement · {shortDate(pinned.date, today)}
-            {pinned.video && <span>· Video</span>}
-            {pinned.isNew && <span class={newMark}>New</span>}
-          </p>
-          <div class="sm:flex sm:items-baseline sm:gap-x-5">
-            <h2 class="shrink-0 font-sans text-lg font-semibold normal-case leading-snug tracking-normal sm:max-w-[50%]" id="pinned-heading">
-              <a class="link inline-block py-2" href={postPage(pinned)}>{pinned.title}</a>
+      )
+    }
+    {
+      failed && (
+        <p class="sa-notice is-error" role="alert">The student area could not be loaded. Reload the page in a minute.</p>
+      )
+    }
+    {
+      /* One short line: the title, and a line of the notes where there is room.
+         The move of the day's video must still be whole on the first screen under it. */
+      pinned && (
+        <section class="hm-pin" aria-labelledby="pinned-heading">
+          <svg class="hm-pin-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 10v4h3l8 4.5v-13L7 10z"></path><path d="M18.5 9.5a4 4 0 0 1 0 5M8 14.5l1.2 4.5"></path>
+          </svg>
+          <div class="hm-pin-words">
+            <p class="sa-meta">
+              {pinned.isNew && <span class="sa-new">New</span>}
+              <span class="whitespace-nowrap">Announcement ·</span>{' '}
+              <span class="whitespace-nowrap">{shortDate(pinned.date, today)}{pinned.video && ' ·'}</span>
+              {pinned.video && <span>Video</span>}
+            </p>
+            <h2 class="sa-card-title" id="pinned-heading">
+              <a class="stretched-link" href={postPage(pinned)}>{pinned.title}</a>
             </h2>
-            {pinned.body && <p class="min-w-0 flex-1 truncate text-muted max-sm:hidden">{firstLines(pinned.body).split('\n')[0]}</p>}
           </div>
-        </div>
-      </section>
-    )
-  }
+          {pinned.body && <p class="hm-pin-text text-muted">{firstLines(pinned.body).split('\n')[0]}</p>}
+        </section>
+      )
+    }
 
-  {
-    !failed && (
-      <>
-        <!-- Move of the day -->
-        <section class="section section-snug" aria-labelledby="move-heading">
-          <div class="wrap">
-            <p class="eyebrow text-muted" id="move-heading">{move && move.date !== today ? 'Latest move' : 'Move of the day'}</p>
-            {move ? (
-              /* On a phone a tall video is kept short enough to be whole on the first screen. */
-              <div class:list={['mt-4 grid items-start gap-(--space-head) max-sm:[--sv-max-h:min(44svh,46rem)]', move.video && 'lg:grid-cols-[1.25fr_1fr]']}>
-                {move.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="min-w-0" />}
-                {/* Without a still the player would have to load part of the
-                    video to show anything, so the box opens the post instead.
-                    The title below is the same link, in words. */}
-                {move.video && !move.video.hasPoster && (
-                  <a class="pressable block overflow-hidden" href={postPage(move)} tabindex="-1" aria-hidden="true">
-                    <PostThumb video={move.video} />
-                  </a>
-                )}
-                <div class="min-w-0 wrap-anywhere">
-                  <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+    {
+      !failed && (
+        <>
+          <!-- Move of the day -->
+          <section class:list={['sa-surface hm-move', move?.video && 'has-video']} aria-labelledby="move-heading">
+            {/* On a phone a tall video is kept short enough to be whole on the first screen. */}
+            {move?.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="hm-media" />}
+            {/* Without a still the player would have to load part of the
+                video to show anything, so the box opens the post instead.
+                The title below is the same link, in words. */}
+            {move?.video && !move.video.hasPoster && (
+              <a class="hm-media" href={postPage(move)} tabindex="-1" aria-hidden="true">
+                <PostThumb video={move.video} />
+              </a>
+            )}
+            <div class="hm-words">
+              <p class="eyebrow text-brand-text" id="move-heading">{move && move.date !== today ? 'Latest move' : 'Move of the day'}</p>
+              {move ? (
+                <>
+                  <h2 class="hm-title">
+                    <a class="sa-go" href={postPage(move)}>{move.title}</a>
+                  </h2>
+                  <p class="sa-meta">
+                    {move.isNew && <span class="sa-new">New</span>}
                     {fullDate(move.date, today)}
                     {move.video && !move.video.hasPoster && <span class="sr-only">Video</span>}
-                    {move.isNew && <span class={newMark}>New</span>}
                   </p>
-                  <h2 class="text-h2-sm">
-                    <a class="link inline-block py-2 leading-tight" href={postPage(move)}>{move.title}</a>
-                  </h2>
                   {move.body && (
-                    <p class="mt-2 max-w-prose whitespace-pre-line text-lead">
-                      <LinkedText text={move.body} />
-                    </p>
+                    <div class="hm-notes sa-lead sa-paras">
+                      {paragraphs(move.body).map((text) => <p><LinkedText text={text} /></p>)}
+                    </div>
                   )}
-                </div>
+                </>
+              ) : (
+                <p class="hm-notes sa-lead text-muted">No move of the day has been posted yet. Check back after class.</p>
+              )}
+            </div>
+          </section>
+
+          {(move || latest.length > 0) && (
+            <section class="sa-section" aria-labelledby={latest.length > 0 ? 'latest-heading' : undefined}>
+              <div class="sa-head">
+                {latest.length > 0 && <h2 class="sa-title" id="latest-heading">Latest in the library</h2>}
+                <a class="sa-more" href="/students/library/">The whole library</a>
               </div>
-            ) : (
-              <p class="mt-3 text-lead text-muted">No move of the day has been posted yet. Check back after class.</p>
-            )}
-            {latest.length > 0 && (
-              <>
-                <h2 class="mt-(--section-y) text-h3">Latest in the library</h2>
-                <ul class="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
+              {latest.length > 0 && (
+                <ul class="sa-cards" role="list">
                   {latest.map((post) => (
-                    <li class="min-w-0">
+                    <li>
                       <PostCard post={post} today={today} brief />
                     </li>
                   ))}
                 </ul>
-              </>
-            )}
-            {(move || latest.length > 0) && (
-              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/library/">
-                The whole library
-              </a>
-            )}
-          </div>
-        </section>
+              )}
+            </section>
+          )}
 
-        <NextClasses />
+          <div class="sa-section hm-pair">
+            <NextClasses />
 
-        <!-- Announcements -->
-        <section class="section bg-surface" aria-labelledby="news-heading">
-          <div class="wrap">
-            <p class="eyebrow text-muted">From the academy</p>
-            <h2 class="mt-2 text-h2-sm" id="news-heading">Announcements</h2>
-            {announcements.length === 0 ? (
-              <p class="mt-3 text-muted">{pinned ? 'Nothing else right now.' : 'No announcements yet.'}</p>
-            ) : (
-              <ul class="mt-(--space-head) grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
-                {announcements.map((post) => (
-                  <li class="min-w-0">
-                    <PostCard post={post} today={today} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {(announcements.length > 0 || pinned) && (
-              <a class="btn btn-outline mt-5 max-sm:w-full" href="/students/announcements/">
-                All announcements
-              </a>
-            )}
+            <!-- Announcements -->
+            <section aria-labelledby="news-heading">
+              <div class="sa-head">
+                <h2 class="sa-title" id="news-heading">Announcements</h2>
+                {(announcements.length > 0 || pinned) && <a class="sa-more" href="/students/announcements/">All announcements</a>}
+              </div>
+              {announcements.length === 0 ? (
+                <p class="sa-surface sa-row text-muted">{pinned ? 'Nothing else right now.' : 'No announcements yet.'}</p>
+              ) : (
+                <ul class="sa-cards is-list" role="list">
+                  {announcements.map((post) => (
+                    <li>
+                      <PostCard post={post} today={today} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
-        </section>
-      </>
-    )
+        </>
+      )
+    }
+  </div>
+</StudentLayout>
+
+<style>
+  /* The pinned announcement: one line that opens it. */
+  .hm-pin {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--sa-3);
+    margin-bottom: var(--sa-3);
+    padding: 0.625rem var(--sa-pad);
+    border-radius: var(--sa-r-card);
+    background: var(--sa-card);
+    box-shadow: var(--sa-rest);
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
   }
-</Base>
+  .hm-pin::after {
+    content: '';
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin-left: auto;
+    background: color-mix(in oklab, var(--ink) 40%, var(--bg));
+    mask: var(--sa-i-chevron) center / contain no-repeat;
+    transition: translate var(--dur) var(--ease-out);
+  }
+  .hm-pin .stretched-link::after { border-radius: var(--sa-r-card); }
+  .hm-pin:has(.stretched-link:focus-visible) { outline: 3px solid var(--brand-text); outline-offset: 3px; }
+  .hm-pin:has(.stretched-link:active) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+  @media (hover: hover) {
+    .hm-pin:hover::after { translate: 2px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hm-pin:hover::after { translate: none; }
+  }
+  .hm-pin-mark {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: none;
+    stroke: var(--brand-text);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .hm-pin-words { min-width: 0; }
+  .hm-pin-text { display: none; }
+
+  /* The move of the day: the one large thing on the page. */
+  .hm-move {
+    overflow: hidden;
+    --sv-max-h: min(42svh, 22rem);
+  }
+  /* The picture runs to the card's edges, so the card's corners are its corners. */
+  .hm-move > :global(.hm-media) { --r-card: 0px; display: flex; }
+  .hm-move > a.hm-media { display: block; }
+  .hm-words { padding: var(--sa-4) var(--sa-4) var(--sa-5); overflow-wrap: anywhere; }
+  .hm-move:not(.has-video) .hm-words { padding: var(--sa-pad); }
+  .hm-title {
+    margin-top: var(--sa-1);
+    font-size: var(--sa-t-page);
+    line-height: 1.1;
+  }
+  .hm-title > a { display: inline-block; padding-block: 0.375rem; }
+  /* Beside the last word, never on a line of its own. */
+  .hm-title > a::after {
+    display: inline-block;
+    width: 0.6em;
+    height: 0.6em;
+    margin-left: 0.15em;
+    vertical-align: 0.06em;
+  }
+  .hm-title + .sa-meta { margin-top: 0.125rem; }
+  .hm-notes { max-width: 38rem; margin-top: var(--sa-3); }
+
+  .hm-pair { display: grid; gap: var(--sa-section) var(--sa-6); }
+  .hm-pair > :global(*) { min-width: 0; }
+
+  @media (width >= 40rem) {
+    .hm-pin { margin-bottom: var(--sa-4); }
+    .hm-pin-words { flex: none; max-width: 55%; }
+    .hm-pin-text {
+      display: block;
+      flex: 1;
+      min-width: 0;
+      padding-left: var(--sa-4);
+      border-left: 1px solid var(--sa-hair);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hm-words { padding: var(--sa-5); }
+  }
+  @media (width >= 56rem) {
+    /* Picture left, words right, with the same white edge round the picture. */
+    .hm-move.has-video {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      align-items: start;
+      padding: 0.75rem;
+    }
+    .hm-move > :global(.hm-media) { --r-card: var(--sa-r-inner); border-radius: var(--sa-r-inner); overflow: hidden; }
+    .hm-move.has-video .hm-words { align-self: center; padding: var(--sa-4) var(--sa-6); }
+    .hm-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* A short laptop window: a smaller picture, so that all of it, its controls
+     included, is on the first screen. */
+  @media (width >= 56rem) and (height < 46rem) {
+    .hm-move.has-video { --_h: 43svh; --sv-max-h: var(--_h); grid-template-columns: calc(var(--_h) * 16 / 9) minmax(0, 1fr); }
+  }
+</style>
 
 <script>
   // "Your password is saved" belongs to the visit that saved it: a reload, or

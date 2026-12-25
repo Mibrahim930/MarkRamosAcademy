@@ -11,50 +11,92 @@ interface Props {
   class?: string;
 }
 const { video, crop = false, class: className } = Astro.props;
+const still = `/api/students/poster/${video.id}`;
+// A phone video, taller than the box: it stands whole in the middle, on a
+// blurred copy of itself (the same file, fetched once), not between black bars.
+const tall = Boolean(video.width && video.height && video.width / video.height < 1.6);
 ---
 
-<div class:list={['pt-box', crop && 'pt-crop', className]} aria-hidden="true">
-  {video.hasPoster && <img src={`/api/students/poster/${video.id}`} alt="" loading="lazy" decoding="async" />}
-  <span class="pt-play"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z"></path></svg></span>
+<div class:list={['pt-box', crop && 'pt-crop', video.hasPoster && 'pt-has-still', className]} aria-hidden="true">
+  {video.hasPoster && tall && <img class="pt-back" src={still} alt="" loading="lazy" decoding="async" />}
+  {video.hasPoster && <img class="pt-still" src={still} alt="" loading="lazy" decoding="async" />}
+  <span class="pt-play"><svg viewBox="0 0 24 24" focusable="false"><path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path></svg></span>
 </div>
 
 <style>
   .pt-box {
     position: relative;
-    display: grid;
-    place-items: center;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    background: #1b1b1b;
+    /* No still: a dark screen with a play mark. */
+    background: linear-gradient(160deg, #2e2e2e, #161616);
   }
-  /* A tall phone video sits in the middle with dark either side, as in the player. */
+  /* While the still loads: a quiet grey of the same size, never a black flash. */
+  .pt-has-still { background: color-mix(in oklab, var(--ink) 12%, var(--bg)); }
   .pt-box > img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: #000;
   }
+  .pt-box > .pt-back {
+    object-fit: cover;
+    filter: blur(18px) brightness(0.7);
+    transform: scale(1.2);
+  }
+  /* An edge a shade darker than the picture, so a pale mat never melts into the card. */
+  .pt-has-still::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.07);
+  }
+  /* In the corner, clear of the move itself. */
   .pt-play {
-    position: relative;
+    position: absolute;
+    bottom: 0.75rem;
+    left: 0.75rem;
     display: grid;
     place-items: center;
-    width: 3rem;
-    height: 3rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: 50%;
-    background: rgb(0 0 0 / 0.65);
+    background: rgb(12 12 12 / 0.62);
+    backdrop-filter: blur(8px) saturate(1.4);
     color: #fff;
   }
   .pt-play > svg {
-    width: 55%;
+    width: 60%;
     fill: currentColor;
+  }
+  .pt-box:not(.pt-has-still) > .pt-play {
+    inset: 0;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: auto;
+    background: rgb(255 255 255 / 0.16);
+  }
+  /* A small picture in a row: filled, with a small mark. (Twice, because a
+     row is a phone's width or, in an .is-list, any width.) */
+  :global(.is-list) .pt-crop > img { object-fit: cover; }
+  :global(.is-list) .pt-crop > .pt-back { display: none; }
+  :global(.is-list) .pt-crop > .pt-play {
+    inset: auto auto 0.375rem 0.375rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
   }
   @media (width < 40rem) {
     .pt-crop > img { object-fit: cover; }
-    .pt-crop > .pt-play {
-      width: 2rem;
-      height: 2rem;
+    .pt-crop > .pt-back { display: none; }
+    .pt-crop > .pt-play,
+    .pt-crop:not(.pt-has-still) > .pt-play {
+      inset: auto auto 0.375rem 0.375rem;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin: 0;
     }
   }
 </style>

@@ -4,7 +4,7 @@
 // move of the day and class video together, and can be narrowed to what a
 // video teaches (its position) and who it is for (its program). The other
 // list is the announcements.
-import Base from '../../layouts/Base.astro';
+import StudentLayout from '../../layouts/Student.astro';
 import PostCard from '../../components/students/PostCard.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
 import type { StudentPage } from '../../components/students/StudentNav.astro';
@@ -36,7 +36,7 @@ const sections = {
     find: 'Find an announcement',
     nouns: ['announcement', 'announcements'],
   },
-} satisfies Partial<Record<StudentPage, Section>>;
+} satisfies Partial<Record<StudentLayout, Section>>;
 
 const param = Astro.params.section ?? '';
 // The moves and the class videos each had a list of their own before the
@@ -95,11 +95,8 @@ const shownPage = noneFound ? 1 : page;
 const narrowedTo = [search && `"${search}"`, positionLabel(position), programLabel(program)].filter(Boolean).join(', ');
 ---
 
-<Base
+<StudentLayout
   title={`${section.title}${shownPage > 1 ? `, page ${shownPage}` : ''} | Students | ${site.name}`}
-  noindex
-  hideMobileBar
-  hideChat
 >
   <StudentBar title={section.title} student={student} current={name} note={shownPage > 1 ? `Page ${shownPage}` : undefined} />
   <section class="section section-snug">
@@ -184,7 +181,7 @@ const narrowedTo = [search && `"${search}"`, positionLabel(position), programLab
       }
     </div>
   </section>
-</Base>
+</StudentLayout>
 
 <script>
   // The two lists of the library show their result as soon as one is chosen

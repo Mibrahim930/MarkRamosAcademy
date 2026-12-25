@@ -1,7 +1,7 @@
 ---
 // Student sign-in: the student's own email address and password. Accounts are
 // made by staff (/admin/students/); there is no sign-up here.
-import Base from '../../layouts/Base.astro';
+import StudentLayout from '../../layouts/Student.astro';
 import PasswordField from '../../components/students/PasswordField.astro';
 import {
   clearLoginAttempts,
@@ -96,7 +96,7 @@ if (Astro.request.method === 'POST') {
 const staff = isAdminSession(Astro.cookies);
 ---
 
-<Base title={`${error ? 'Error: ' : ''}Student login | ${site.name}`} noindex hideMobileBar hideChat>
+<StudentLayout title={`${error ? 'Error: ' : ''}Student login | ${site.name}`}>
   <section class="section">
     <div class="wrap">
       <div class="mx-auto max-w-md">
@@ -175,4 +175,4 @@ const staff = isAdminSession(Astro.cookies);
       </div>
     </div>
   </section>
-</Base>
+</StudentLayout>

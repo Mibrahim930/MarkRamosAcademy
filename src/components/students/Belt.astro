@@ -1,5 +1,6 @@
 ---
-// A student's own belt: the site's belt drawing (ui/BeltBar.astro) with the
+// A student's own belt: the site's belt drawing (ui/BeltBar.astro), finished
+// with rows of stitching, a soft fold of light and a fine edge, and with the
 // rank said in words for a screen reader. Nothing at all for a student whose
 // belt no coach has set.
 import BeltBar from '../ui/BeltBar.astro';
@@ -20,8 +21,35 @@ const words = beltWords(belt, stripes);
 {
   found && words && (
     /* A width of its own: the belt must not follow the length of the name above it. */
-    <div class:list={['max-w-full', size === 'sm' ? 'w-44' : 'w-64', className]} role="img" aria-label={words}>
+    <div class:list={['bt', size === 'sm' ? 'bt-sm' : 'bt-md', className]} role="img" aria-label={words}>
       <BeltBar rank={found.id} stripes={stripes} size={size} />
     </div>
   )
 }
+
+<style>
+  .bt {
+    position: relative;
+    width: 16rem;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 3px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  }
+  .bt-sm { width: 11rem; }
+  .bt > :global(.belt) { height: 1.25rem; box-shadow: none; }
+  .bt-sm > :global(.belt) { height: 0.875rem; }
+  /* Over the drawing: light across the cloth, the stitching, and an edge, so
+     that a white stripe is never open to a white page and a black belt shows
+     on the dark band. */
+  .bt::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      linear-gradient(rgb(255 255 255 / 0.2), transparent 45%, rgb(0 0 0 / 0.2)),
+      repeating-linear-gradient(rgb(0 0 0 / 0.16) 0 1px, transparent 1px 4px);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 24%, transparent);
+  }
+</style>

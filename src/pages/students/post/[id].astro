@@ -3,7 +3,7 @@
 // video large, study controls under it and the coach's notes in full.
 // Signed-in students only (src/middleware.ts); a post dated ahead is a 404 for
 // them until its day. Staff looking around may open it early.
-import Base from '../../../layouts/Base.astro';
+import StudentLayout from '../../../layouts/Student.astro';
 import LinkedText from '../../../components/students/LinkedText.astro';
 import NoteBox from '../../../components/students/NoteBox.astro';
 import SaveButton from '../../../components/students/SaveButton.astro';
@@ -82,7 +82,7 @@ const besides = [
 ];
 ---
 
-<Base title={`${tabTitle} | Students | ${site.name}`} noindex hideMobileBar hideChat>
+<StudentLayout title={`${tabTitle} | Students | ${site.name}`}>
   <div class="pp-page">
     <StudentBar
       title={post?.title ?? (missing ? 'This post is not here' : 'Student area')}
@@ -175,7 +175,7 @@ const besides = [
       </div>
     </section>
   </div>
-</Base>
+</StudentLayout>
 
 <style>
   /* A title or a note may hold one very long word or address. */
