@@ -1,17 +1,21 @@
 ---
-// The tabs of the student area: one capsule of dark glass with a lighter glass
-// lens on the page that is open. It rests across the lower edge of the dark
-// band (StudentBar.astro) and stays under the site's header while the page
-// scrolls beneath it.
+// The tabs of the student area: one capsule of glass with a brighter glass
+// lens on the page that is open. It rests at the foot of the dark band
+// (StudentBar.astro), and stays under the site's header while the page scrolls
+// beneath it.
+//
+// Glass takes its tone from what is behind it. On the black band it is clear,
+// with white words; over the page it is light and frosted, with black words.
+// One number, --sn-tone (0 to 1), says how far it has turned; the lines under
+// the bar work it out from the scroll position and every colour in the style
+// below follows from it.
 //
 // Underneath it is a plain row of links. Without JavaScript it is a still
-// glass bar with the open page marked. With it the lens leans towards the
-// mouse, follows a finger along the bar (letting go on a tab opens it) and the
-// arrow keys, and travels on to the next page. How it moves is worked out in
-// src/lib/tabLens.ts; how the bar passes from page to page is in students.css,
-// section 9.
-//
-// All tabs are equally wide, so moving the lens takes nothing but a transform.
+// glass bar in the band with the open page marked. With it the lens leans
+// towards the mouse, follows a finger along the bar (letting go on a tab opens
+// it) and the arrow keys, and travels on to the next page. How it moves is
+// worked out in src/lib/tabLens.ts; where the bar stands while the page scrolls
+// and how it passes from page to page is in students.css, section 9.
 import type { Student } from '../../server/students';
 
 export type StudentPage = 'home' | 'library' | 'announcements' | 'saved' | 'account';
@@ -37,7 +41,14 @@ const here = links.findIndex(({ page }) => page === current);
 
 <nav class="sn on-hero" aria-label="Student area" style={`--sn-tabs: ${links.length}; --sn-here: ${Math.max(here, 0)}`}>
   <div class="sn-glass" data-student-tabs>
-    <span class:list={['sn-lens', here < 0 && 'is-away']} aria-hidden="true" data-tab-lens><span class="sn-drop"><span class="sn-lift"></span></span></span>
+    <span class="sn-tone is-clear" aria-hidden="true"></span>
+    <span class="sn-tone is-light" aria-hidden="true"></span>
+    <span class:list={['sn-lens', here < 0 && 'is-away']} aria-hidden="true" data-tab-lens>
+      <span class="sn-drop">
+        <span class="sn-skin is-clear"></span>
+        <span class="sn-skin is-light"></span>
+      </span>
+    </span>
     <ul class="sn-row" role="list">
       {
         links.map(({ page, href, label, short }) => (
@@ -58,33 +69,59 @@ const here = links.findIndex(({ page }) => page === current);
       }
     </ul>
   </div>
-  {/* Before the first picture of the page: put the lens where the page before
-      left it, and let it finish the trip. The script below takes it from there. */}
+  {/* In the page itself, so that the first picture is right already. */}
   <script is:inline>
     (() => {
-      try {
-        const lens = document.querySelector('[data-tab-lens]');
-        const last = JSON.parse(sessionStorage.getItem('sa-tabs'));
-        const visit = window.navigation?.activation;
-        const from = visit?.from?.url || document.referrer;
-        if (!last || !from || new URL(from).pathname !== last.path || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        if ((visit?.navigationType ?? performance.getEntriesByType('navigation')[0]?.type) === 'reload') return;
-        const tabs = [...document.querySelectorAll('.sn-tab')];
-        if (tabs.length !== last.tabs || lens.classList.contains('is-away')) return;
-        const gone = Date.now() - last.at;
-        if (last.tab === tabs.findIndex((tab) => tab.hasAttribute('aria-current'))) {
-          if (gone < last.ms) lens.animate({ transform: last.frames }, last.ms).currentTime = gone;
-        } else {
-          // Another link brought the student here: wait there for the script, but not for ever.
-          lens.animate({ transform: [last.frames.at(-1), last.frames.at(-1)] }, 600);
-        }
-      } catch {}
+      const nav = document.currentScript.parentElement;
+      const lens = nav.querySelector('[data-tab-lens]');
+      const remember = (name, value) => { try { sessionStorage.setItem(name, value); } catch {} };
+      const recall = (name) => { try { return JSON.parse(sessionStorage.getItem(name)); } catch { return null; } };
+
+      // The tone. It turns while the band's lower edge comes up to the bar and
+      // a little way under it, and the words change colour while there is
+      // still nothing but black behind them.
+      let tone = -1;
+      const turn = () => {
+        const edge = nav.previousElementSibling.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom;
+        nav.toggleAttribute('data-past', edge < -58); // the band is out of sight above the bar
+        let next = Math.min(Math.max((12 - edge) / 24, 0), 1);
+        // Where a word changes colour (at 0.2 and 0.65, in the style) the glass
+        // steps over the greys on which neither black nor white reads well.
+        for (const at of [0.2, 0.65]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
+        if (next === tone) return;
+        if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-bar-light', next > 0.5);
+        tone = next;
+        nav.style.setProperty('--sn-tone', tone);
+      };
+      const cameLight = recall('sa-bar-light');
+      nav.toggleAttribute('data-live', true); // from here on it may follow the page
+      turn();
+      for (const event of ['scroll', 'resize', 'pageshow']) addEventListener(event, turn, { passive: true });
+
+      // The page before: carry on with its tone, put the lens where it left it
+      // and let it finish the trip. The script below takes it from there.
+      const last = recall('sa-lens-trip');
+      const visit = window.navigation?.activation;
+      const from = visit?.from?.url || document.referrer;
+      if (!last || !from || new URL(from).pathname !== last.path || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if ((visit?.navigationType ?? performance.getEntriesByType('navigation')[0]?.type) === 'reload') return;
+      if (cameLight !== tone > 0.5) nav.animate({ '--sn-tone': [Number(cameLight), tone] }, 180);
+      const tabs = [...nav.querySelectorAll('.sn-tab')];
+      const here = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
+      if (tabs.length !== last.tabs || here < 0) return;
+      const gone = Date.now() - last.at;
+      if (here !== last.tab) {
+        // Another link brought the student here: wait there for the script, but not for ever.
+        const { width, height, transform } = last.frames;
+        const there = { width: width.at(-1), height: height.at(-1), transform: transform.at(-1) };
+        lens.animate([there, there], 600);
+      } else if (gone < last.ms) lens.animate(last.frames, last.ms).currentTime = gone;
     })();
   </script>
 </nav>
 
 <script>
-  import { heldAt, leaning, lensAt, onTab, pose, still, tabUnder, trip, type Lens, type Spot } from '../../lib/tabLens';
+  import { heldAt, leaning, lensAt, onTab, pose, still, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
 
   const bar = document.querySelector<HTMLElement>('[data-student-tabs]');
   const nav = bar?.closest('nav');
@@ -100,6 +137,8 @@ const here = links.findIndex(({ page }) => page === current);
     let to: Spot = onTab(Math.max(home, 0));
     let since = performance.now();
     let playing: Animation | undefined;
+    /** The trip it is on, or was on last: what the next page needs to carry on with it. */
+    let last: { frames: Frames; ms: number; at: number } | undefined;
     const now = (): Lens => lensAt(from, to, (performance.now() - since) / 1000);
 
     /** The tab whose word is bright, and whether there is a lens to see at all. */
@@ -109,53 +148,46 @@ const here = links.findIndex(({ page }) => page === current);
     };
     /** Sends the lens to a tab, or part of the way (leaning), from wherever it is now. */
     const send = (tab: number, spot: Spot = onTab(Math.max(tab, 0))) => {
-      const start = lens.classList.contains('is-away') || calm.matches ? still(spot) : now();
+      // On its way there already: a press has sent it, and now comes the click.
+      if (last && !lens.classList.contains('is-away') && tabs[tab]?.hasAttribute('data-lit') && spot[0] === to[0] && spot[1] === to[1]) return;
+      from = lens.classList.contains('is-away') || calm.matches ? still(spot) : now();
       light(tab);
-      from = start;
       to = spot;
       since = performance.now();
-      const { frames, ms } = trip(from, to, tabs.length);
+      last = { ...trip(from, to, tabs.length), at: Date.now() };
       playing?.cancel();
-      lens.style.transform = frames.at(-1)!;
-      // Played by the browser itself: a page busy loading does not make it stutter.
-      if (!calm.matches && frames.some((frame) => frame !== frames[0])) playing = lens.animate({ transform: frames }, ms);
-      return { frames, ms };
+      Object.assign(lens.style, pose(still(to), tabs.length));
+      playing = calm.matches || last.ms < 20 ? undefined : lens.animate(last.frames, last.ms);
     };
     const goHome = () => send(home);
 
     /** Tells the next page of the student area where the lens is. */
-    const leaveWord = (tab: number, { frames, ms }: { frames: string[]; ms: number }) => {
+    const leaveWord = (tab: number) => {
       try {
-        sessionStorage.setItem('sa-tabs', JSON.stringify({ path: location.pathname, tabs: tabs.length, tab, at: Date.now(), from, to, frames, ms }));
+        sessionStorage.setItem('sa-lens-trip', JSON.stringify({ path: location.pathname, tabs: tabs.length, tab, from, to, ...last }));
       } catch {
         // No storage: the next page simply starts with the lens in its place.
       }
     };
-    const readWord = () => {
-      try {
-        return JSON.parse(sessionStorage.getItem('sa-tabs') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot } | null;
-      } catch {
-        return null;
-      }
-    };
     /** Carries on from where the page before had the lens. */
     const arrive = () => {
-      const last = readWord();
-      if (last?.tabs !== tabs.length) return;
-      [from, to] = [last.from, last.to];
-      since = performance.now() - (Date.now() - last.at);
-      goHome();
+      try {
+        const word = JSON.parse(sessionStorage.getItem('sa-lens-trip') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot } | null;
+        if (word?.tabs !== tabs.length) return;
+        [from, to] = [word.from, word.to];
+        since = performance.now() - (Date.now() - word.at);
+        last = undefined;
+      } catch {
+        // Nothing to carry on with.
+      }
     };
 
     // The few lines under the bar have started it already, if there is a trip to finish.
     const waiting = lens.getAnimations().filter((animation) => !(animation instanceof CSSTransition));
-    if (waiting.length > 0 && home >= 0) {
-      arrive();
-      waiting.forEach((animation) => animation.cancel());
-    }
-    light(home);
-    bar.toggleAttribute('data-live', true);
-    leaveWord(home, trip(still(onTab(Math.max(home, 0))), onTab(Math.max(home, 0)), tabs.length));
+    if (waiting.length > 0) arrive();
+    goHome();
+    waiting.forEach((animation) => animation.cancel());
+    leaveWord(home);
 
     /* ---- On the way to another page --------------------------------------- */
     let leaving = false;
@@ -164,7 +196,7 @@ const here = links.findIndex(({ page }) => page === current);
       clearTimeout(giveUp);
       leaving = false;
       goHome();
-      leaveWord(home, trip(still(to), to, tabs.length));
+      leaveWord(home);
     };
     bar.addEventListener('click', (event) => {
       const tab = tabs.findIndex((el) => el.contains(event.target as Node));
@@ -172,7 +204,8 @@ const here = links.findIndex(({ page }) => page === current);
       // Into a new tab or window: this page stays.
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       leaving = true;
-      leaveWord(tab, send(tab));
+      send(tab);
+      leaveWord(tab);
       // Still here long after (no connection, or stopped): show the truth again.
       clearTimeout(giveUp);
       giveUp = window.setTimeout(stay, 10_000);
@@ -197,9 +230,9 @@ const here = links.findIndex(({ page }) => page === current);
       clearTimeout(giveUp);
       leaving = false;
       letGo();
-      if (calm.matches || home < 0) goHome();
-      else arrive();
-      leaveWord(home, trip(still(to), to, tabs.length));
+      if (!calm.matches && home >= 0) arrive();
+      goHome();
+      leaveWord(home);
     });
 
     /* ---- Mouse: it leans towards the tab under the pointer ----------------- */
@@ -235,12 +268,25 @@ const here = links.findIndex(({ page }) => page === current);
       tabs[next]?.focus({ preventScroll: true });
     });
     bar.addEventListener('focusin', (event) => {
-      // The bar is in view wherever the page is; Base.astro would scroll the page for it.
-      event.stopPropagation();
-      settle();
+      // While the bar follows the page it is in view already; Base.astro would scroll the page for it.
+      if (getComputedStyle(nav).position === 'sticky') event.stopPropagation();
+      // Not for a tap, which gives focus too, between the press and the click.
+      if ((event.target as Element).matches(':focus-visible')) settle();
     });
     bar.addEventListener('focusout', (event) => {
       if (!bar.contains(event.relatedTarget as Node | null)) settle();
+    });
+
+    /* ---- Typing on a phone: the bar makes room (students.css 9) and comes back ---- */
+    const FIELDS = 'textarea, select, input';
+    const phone = matchMedia('(width < 48rem)');
+    const band = nav.previousElementSibling;
+    addEventListener('focusout', (event) => {
+      const [left, next] = [event.target, event.relatedTarget].map((el) => el instanceof Element && el.matches(FIELDS));
+      if (!left || next || !phone.matches || calm.matches) return;
+      // Only where it returns under the header, not to its place in the band.
+      if (getComputedStyle(nav).position !== 'sticky' || !band || band.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom) return;
+      bar.animate({ opacity: [0, 1], translate: ['0 -12px', '0 0'] }, { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
     });
 
     /* ---- Finger (or mouse button): press, slide along, let go on a tab ----- */
@@ -281,7 +327,7 @@ const here = links.findIndex(({ page }) => page === current);
       }
       to = [from.left.x, from.right.x];
       since = time;
-      lens.style.transform = pose(from, tabs.length);
+      Object.assign(lens.style, pose(from, tabs.length));
       held.frame = requestAnimationFrame(follow);
     };
 
@@ -355,38 +401,59 @@ const here = links.findIndex(({ page }) => page === current);
 </script>
 
 <style>
-  /* The strip the bar floats in. It lies across the lower edge of the dark
-     band and stops under the site's header and its 2px rule; where it does not
-     follow the page at all is in students.css, section 9. Only the glass takes
-     clicks, never the empty strip beside it. */
+  /* How far the glass has turned from clear to light; see the script above. */
+  @property --sn-tone {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  /* The strip the bar stands in: over the foot of the dark band, which keeps
+     the room for it. How it follows the page is in students.css, section 9.
+     Only the glass takes clicks, never the empty strip beside it. */
   .sn {
-    --sn-gutter: 1.25rem; /* the page's own edge, as .wrap */
+    /* In px where a phone is short of room: with the browser's text at twice
+       its size the bar keeps its height and the words are never smaller. */
+    --sn-gutter: 20px; /* the page's own edge, as .wrap */
     --sn-edge: 4px;
-    top: calc(var(--header-h) + 2px + var(--sa-bar-gap));
+    /* The lens at rest: one tab wide. */
+    --sn-tab: calc((100% - 2 * var(--sn-edge)) / var(--sn-tabs));
+    --sn-lens: calc(var(--sa-bar-h) - 2 * var(--sn-edge));
+    --sn-light: var(--sn-tone);
+    /* A word changes from white to black when the glass behind it is the
+       middle grey on which either can be read. The lens, being brighter, gets
+       there before the rest of the bar. */
+    --sn-word: hsl(0 0% clamp(0%, (0.65 - var(--sn-tone)) * 100000%, 100%));
+    --sn-word-lit: hsl(0 0% clamp(0%, (0.2 - var(--sn-tone)) * 100000%, 100%));
+    /* The other words are a little quieter, but not while it turns. */
+    --sn-quiet: calc(0.84 + 0.16 * min(1, 12 * var(--sn-tone) * (1 - var(--sn-tone))));
     z-index: calc(var(--z-header) - 1);
     display: flex;
     max-width: 72rem;
     height: var(--sa-bar-h);
-    margin: calc(var(--sa-bar-h) / -2) auto 0;
+    margin: calc(-1 * (var(--sa-bar-h) + var(--sa-bar-foot))) auto var(--sa-bar-foot);
     padding-inline: var(--sn-gutter);
     pointer-events: none;
   }
-  /* Dark glass: what is behind it blurs, warms up and dims. The tint is what
-     keeps the words readable over anything at all (white included). */
+  /* Lines of text cut short in the gap between the site's header and the bar
+     would be so much litter: over the page the gap has the page's colour. */
+  .sn::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sa-bar-gap)) 0 auto;
+    height: var(--sa-bar-gap);
+    background: linear-gradient(var(--sa-page) 45%, transparent);
+    opacity: 0;
+    transition: opacity var(--dur);
+  }
+  .sn[data-past]::before { opacity: 1; }
   .sn-glass {
     position: relative;
     flex: 1;
     min-width: 0;
     border-radius: var(--sa-r-pill);
-    background: rgb(11 11 11 / 0.77);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.14),
-      inset 0 -10px 14px -10px rgb(255 255 255 / 0.14),
-      0 0 0 0.5px rgb(0 0 0 / 0.35),
-      0 2px 4px rgb(0 0 0 / 0.1),
-      0 8px 20px -8px rgb(0 0 0 / 0.32);
-    -webkit-backdrop-filter: blur(16px) saturate(200%);
-    backdrop-filter: blur(16px) saturate(200%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
     pointer-events: auto;
     touch-action: pan-y pinch-zoom;
     -webkit-user-select: none;
@@ -395,28 +462,58 @@ const here = links.findIndex(({ page }) => page === current);
     -webkit-tap-highlight-color: transparent;
     view-transition-name: sa-tabs;
   }
-  /* The fine edge: light falls on the upper left and comes out at the lower right. */
-  .sn-glass::before,
-  .sn-drop::before {
+  .sn-tone,
+  .sn-skin {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--sa-r-pill);
+    pointer-events: none;
+  }
+  .sn-tone { z-index: -2; }
+  :is(.sn-tone, .sn-skin).is-clear { opacity: calc(1 - var(--sn-light)); }
+  :is(.sn-tone, .sn-skin).is-light { opacity: var(--sn-light); }
+
+  /* On the band: clear glass. Hardly any colour, only light: it falls on the
+     upper left, runs along the edge and comes out at the lower right. */
+  .sn-tone.is-clear {
+    background:
+      radial-gradient(90% 160% at 12% -40%, rgb(255 255 255 / 0.22), transparent 70%),
+      radial-gradient(80% 150% at 92% 140%, rgb(255 255 255 / 0.14), transparent 70%),
+      rgb(255 255 255 / 0.055);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 -4px 9px -6px rgb(255 255 255 / 0.2);
+  }
+  .is-clear::before {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
     padding: 1px;
-    background: linear-gradient(150deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.12) 32%, rgb(255 255 255 / 0.1) 68%, rgb(255 255 255 / 0.36));
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.16) 30%, rgb(255 255 255 / 0.12) 66%, rgb(255 255 255 / 0.42));
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    pointer-events: none;
+  }
+  /* Over the page: light frosted glass. The tint is what keeps the words
+     readable over anything at all, black included. */
+  .sn-tone.is-light {
+    background: linear-gradient(rgb(246 246 246 / 0.68), rgb(238 238 238 / 0.57));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      inset 0 0 0 1px rgb(255 255 255 / 0.35),
+      0 0 0 0.5px rgb(0 0 0 / 0.16),
+      0 1px 3px rgb(0 0 0 / 0.08),
+      0 8px 24px -6px rgb(0 0 0 / 0.22);
   }
 
-  /* The lens: one tab wide, standing on the open page's tab. Only its
-     transform ever changes, so nothing is laid out or painted again. */
+  /* The lens: a brighter capsule on the open page's tab. */
   .sn-lens {
     position: absolute;
     top: var(--sn-edge);
-    bottom: var(--sn-edge);
     left: var(--sn-edge);
-    width: calc((100% - 2 * var(--sn-edge)) / var(--sn-tabs));
+    width: var(--sn-tab);
+    height: var(--sn-lens);
     transform: translateX(calc(var(--sn-here) * 100%));
+    contain: layout;
     will-change: transform;
     transition: opacity var(--sa-dur);
   }
@@ -424,39 +521,53 @@ const here = links.findIndex(({ page }) => page === current);
   .sn-drop {
     position: absolute;
     inset: 0;
-    border-radius: var(--sa-r-pill);
-    background: linear-gradient(rgb(255 255 255 / 0.21), rgb(255 255 255 / 0.11));
+    transition: scale 260ms cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .sn-skin.is-clear {
+    background: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.155));
     box-shadow:
       inset 0 1px 1px rgb(255 255 255 / 0.18),
       inset 0 -8px 10px -8px rgb(255 255 255 / 0.2),
       0 2px 6px rgb(0 0 0 / 0.25);
-    transition: scale 260ms cubic-bezier(0.3, 1.35, 0.5, 1);
   }
-  /* What shows once it is picked up: a brighter edge, a shadow of its own, and
-     tint enough to hold the word where it stands out over the bar's edge. */
-  .sn-lift {
+  /* The white part of the page's own two-way switches (.sa-tabs), a touch see-through. */
+  .sn-skin.is-light {
+    background: linear-gradient(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.86));
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.08),
+      0 1px 4px rgb(0 0 0 / 0.16);
+  }
+  /* What shows once it is picked up: a brighter edge and a shadow of its own. */
+  .sn-skin::after {
+    content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: rgb(11 11 11 / 0.22);
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
+  }
+  .sn-skin.is-clear::after {
     box-shadow:
       inset 0 1px 1px rgb(255 255 255 / 0.42),
       inset 0 -8px 10px -8px rgb(255 255 255 / 0.3),
       0 6px 16px rgb(0 0 0 / 0.38);
-    opacity: 0;
-    transition: opacity 200ms var(--ease-out);
   }
-  /* The one red: a short mark on the lens's lower edge, where the open page's
-     mark has always been. */
+  .sn-skin.is-light::after {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.9),
+      0 6px 18px -2px rgb(0 0 0 / 0.26);
+  }
+  /* The one red: a short line under the word of the open page. */
   .sn-drop::after {
     content: '';
     position: absolute;
-    bottom: 0;
-    left: calc(50% - 0.6875rem);
-    width: 1.375rem;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
+    bottom: 4px;
+    left: calc(50% - 8px);
+    width: 16px;
+    height: 2.5px;
+    border-radius: 9px;
     background: var(--brand);
+    will-change: transform; /* a layer of its own: else it is a pixel thicker in one frame than in the next */
   }
 
   .sn-row {
@@ -474,21 +585,23 @@ const here = links.findIndex(({ page }) => page === current);
     height: 100%;
     border-radius: var(--sa-r-pill);
     /* As large as the page's small text, or as large as "Account" fits. */
-    font-size: min(0.9375rem, calc(((100vw - 2 * var(--sn-gutter) - 2 * var(--sn-edge)) / var(--sn-tabs) - 0.5rem) / 3.8));
+    font-size: min(0.9375rem, calc(((100vw - 2 * var(--sn-gutter) - 2 * var(--sn-edge)) / var(--sn-tabs) - 8px) / 3.8));
     font-weight: 600;
     white-space: nowrap;
-    color: var(--hero-ink);
+    color: var(--sn-word);
     cursor: pointer;
     -webkit-user-drag: none;
-    /* The bar is always in view, but it stands where the page keeps clear
-       (scroll-padding, students.css 9), and the keyboard would scroll the page
-       up to it. For that sum the tab counts as lying below the bar. */
-    scroll-margin: -5.5rem 0 5.5rem;
+    /* A bar that follows the page is always in view, but it stands where the
+       page keeps clear (scroll-padding, students.css 9), and the keyboard would
+       scroll the page up to it. For that sum the tab counts as lying below it. */
+    scroll-margin: calc(-1 * var(--sn-below, 0px)) 0 var(--sn-below, 0px);
   }
-  .sn-word { transition: opacity var(--dur), scale 200ms var(--ease-out); }
-  .sn-tab:not([aria-current]) > .sn-word,
-  .sn-glass[data-live] .sn-tab:not([data-lit]) > .sn-word { opacity: 0.84; }
-  .sn-glass .sn-tab[data-lit] > .sn-word { opacity: 1; }
+  .sn-word { opacity: var(--sn-quiet); transition: opacity var(--dur), scale 200ms var(--ease-out); }
+  /* The word the lens is on, or on its way to; without a script, the open page's. */
+  .sn-tab[data-lit],
+  .sn-glass:not(:has([data-lit])) .sn-tab[aria-current] { color: var(--sn-word-lit); }
+  .sn-tab[data-lit] > .sn-word,
+  .sn-glass:not(:has([data-lit])) .sn-tab[aria-current] > .sn-word { opacity: 1; }
   /* The ring lies on the lens's own edge, which comes along with it. */
   .sn-tab:focus-visible { outline: none; }
   .sn-tab:focus-visible::after {
@@ -496,48 +609,68 @@ const here = links.findIndex(({ page }) => page === current);
     position: absolute;
     inset: var(--sn-edge) 0;
     border-radius: inherit;
-    outline: 3px solid var(--hero-ink);
+    outline: 3px solid currentColor;
     outline-offset: -2px;
     pointer-events: none;
   }
+  /* Under the mouse a tab lights up; the lens has a light of its own. */
   @media (hover: hover) {
-    .sn-glass .sn-tab:hover > .sn-word { opacity: 1; }
+    .sn-tab::before {
+      content: '';
+      position: absolute;
+      inset: var(--sn-edge) 0;
+      z-index: -1; /* on the glass, under the lens */
+      border-radius: inherit;
+      background: currentColor;
+      opacity: 0;
+      transition: opacity var(--dur);
+    }
+    .sn-tab:not([aria-current], [data-lit]):hover::before { opacity: 0.09; }
+    .sn-tab:hover > .sn-word { opacity: 1; }
   }
 
   /* Pressed, the lens gives; moved along, it rises out of the bar under the
      finger and the word in it grows a little. */
   .sn-glass[data-press] .sn-drop { scale: 0.96 0.92; }
   .sn-glass[data-slide] .sn-drop { scale: 1.12 1.36; }
-  .sn-glass[data-slide] .sn-lift { opacity: 1; }
+  .sn-glass[data-slide] .sn-skin::after { opacity: 1; }
   .sn-glass[data-slide] .sn-tab[data-lit] > .sn-word { scale: 1.07; }
 
-  @media (width < 23.5rem) {
-    .sn { --sn-gutter: 0.75rem; }
+  @media (width < 22.5rem) {
+    .sn { --sn-gutter: 12px; }
   }
   @media (width >= 40rem) {
     .sn { --sn-gutter: 2rem; }
     .sn-glass { flex: none; }
-    .sn-row { grid-template-columns: repeat(var(--sn-tabs), minmax(7rem, 1fr)); }
+    .sn-row { grid-template-columns: repeat(var(--sn-tabs), 7rem); }
   }
   @media (width >= 48rem) {
-    .sn-tab { padding-inline: 0.875rem; }
+    .sn-row { grid-template-columns: repeat(var(--sn-tabs), 8rem); }
   }
 
-  /* Solid where glass cannot be had, or is not wanted. */
+  /* Solid where glass cannot be had, or is not wanted. It turns in one step,
+     words and all. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .sn-glass { background: #1d1d1d; }
+    .sn { --sn-light: clamp(0, (var(--sn-tone) - 0.2) * 100000, 1); --sn-word: var(--sn-word-lit); }
+    .sn-tone.is-clear { background: #242424; }
+    .sn-tone.is-light { background: #efefef; }
   }
   @media (prefers-reduced-transparency: reduce) {
-    .sn-glass { background: #1d1d1d; -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .sn-drop { background: #4a4a4a; }
+    .sn { --sn-light: clamp(0, (var(--sn-tone) - 0.2) * 100000, 1); --sn-word: var(--sn-word-lit); }
+    .sn-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .sn-tone.is-clear { background: #242424; }
+    .sn-tone.is-light { background: #efefef; }
+    .sn-skin.is-clear { background: #4a4a4a; }
+    .sn-skin.is-light { background: #fff; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sn-lens, .sn-drop, .sn-lift, .sn-word { transition: none; }
+    .sn::before, .sn-lens, .sn-drop, .sn-skin::after, .sn-word, .sn-tab::before { transition: none; }
     .sn-glass:is([data-press], [data-slide]) :is(.sn-drop, .sn-word) { scale: none; }
   }
   @media (forced-colors: active) {
-    .sn-glass { border: 1px solid CanvasText; }
-    .sn-lens { display: none; }
+    .sn-glass { border: 1px solid CanvasText; background: Canvas; }
+    .sn-tone, .sn-lens, .sn::before { display: none; }
+    .sn-tab { color: LinkText; }
     .sn-word { opacity: 1 !important; }
     .sn-tab[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   }
