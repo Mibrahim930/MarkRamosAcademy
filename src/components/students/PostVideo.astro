@@ -15,29 +15,30 @@ const { video, label, class: className } = Astro.props;
 const sized = Boolean(video.width && video.height);
 const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 const src = `/api/students/video/${video.id}`;
+const still = video.hasPoster ? `/api/students/poster/${video.id}` : undefined;
+// A phone video, taller than a screen is wide: where the box is wider than the
+// video, a blurred copy of its still (the same file, fetched once) fills the sides.
+const tall = Boolean(video.width && video.height && video.width / video.height < 1.6);
 ---
 
 <div class:list={['sv-box', className]} data-student-video-box>
+  {tall && still && <img class="sv-back" src={still} alt="" decoding="async" aria-hidden="true" />}
   <div class="sv-frame" style={`--sv-ratio: ${ratio}`}>
     <video
       class="sv-video"
       controls
       playsinline
       preload="none"
-      poster={video.hasPoster ? `/api/students/poster/${video.id}` : undefined}
+      poster={still}
       src={src}
       aria-label={label}
       data-student-video
       data-sized={sized ? '' : undefined}></video>
-    {
-      !video.hasPoster && (
-        <button type="button" class="sv-start" aria-label={`Play. ${label}`} data-student-video-start hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M8 5l11 7-11 7z" fill="currentColor" />
-          </svg>
-        </button>
-      )
-    }
+    <button type="button" class:list={['sv-start', !still && 'is-plain']} aria-label={`Play. ${label}`} data-student-video-start hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path>
+      </svg>
+    </button>
   </div>
   <p class="sv-problem" role="alert" data-student-video-problem></p>
 </div>
@@ -96,9 +97,10 @@ const src = `/api/students/video/${video.id}`;
     true,
   );
 
-  // No still picture: a dark box with a play mark. The browser's own controls
-  // stay out of the way until play is pressed, so an iPhone does not draw a
-  // second play mark on top. Without JavaScript the plain player shows.
+  // Until play is pressed: the still (or a dark box) under one large play mark.
+  // The browser's own controls stay out of the way until then: there is nothing
+  // to seek in yet, and an iPhone would draw a second play mark on top. Without
+  // JavaScript the plain player shows.
   for (const start of document.querySelectorAll<HTMLButtonElement>('[data-student-video-start]')) {
     const video = start.parentElement?.querySelector('video');
     if (!video) continue;
@@ -122,33 +124,47 @@ const src = `/api/students/video/${video.id}`;
 
 <style>
   .sv-box {
+    position: relative;
     display: flex;
     justify-content: center;
     background: #000;
+    overflow: hidden;
+  }
+  .sv-back {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(24px) brightness(0.55);
+    transform: scale(1.2);
   }
   /* The video's own shape at the largest size that fits, whether or not the
      file has been loaded, so nothing moves when play is pressed. A phone video
      is often taller than it is wide: it never grows past most of the screen,
-     and the box's black fills the sides. */
+     and the box fills the sides. */
   .sv-frame {
     --_max-h: var(--sv-max-h, min(78svh, 46rem));
     position: relative;
     width: min(100%, calc(var(--_max-h) * var(--sv-ratio)));
     aspect-ratio: var(--sv-ratio);
+    overflow: hidden;
   }
-  /* Out of the flow, so the file's own size cannot stretch the frame. */
+  /* Out of the flow, so the file's own size cannot stretch the frame. A pixel
+     over it on every side: a frame of 350.7 px would show a black hairline. */
   .sv-video {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    inset: -1px;
+    max-width: none;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
     background: #000;
     object-fit: contain;
   }
   /* Inside the frame, which cuts off anything outside it. */
   .sv-video:focus-visible {
     outline-color: #fff;
-    outline-offset: -4px;
+    outline-offset: -5px;
   }
   .sv-start {
     position: absolute;
@@ -156,19 +172,45 @@ const src = `/api/students/video/${video.id}`;
     display: grid;
     width: 100%;
     place-items: center;
-    background: #1c1c1c;
     color: #fff;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* No still: a dark screen, as on the cards. */
+  .sv-start.is-plain {
+    background: linear-gradient(160deg, #2e2e2e, #161616);
   }
   .sv-start[hidden] {
     display: none;
   }
   .sv-start svg {
-    width: 4rem;
-    height: 4rem;
-    padding: 0.75rem;
-    border: 2px solid currentColor;
+    width: 4.5rem;
+    height: 4.5rem;
+    padding: 1.125rem;
     border-radius: 50%;
+    background: rgb(12 12 12 / 0.58);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(12px) saturate(1.4);
+    fill: currentColor;
+    transition:
+      scale var(--dur) var(--ease-out),
+      background-color var(--dur);
+  }
+  .sv-start.is-plain svg {
+    background: rgb(255 255 255 / 0.16);
+  }
+  @media (hover: hover) {
+    .sv-start:hover svg {
+      background: rgb(12 12 12 / 0.74);
+    }
+    .sv-start.is-plain:hover svg {
+      background: rgb(255 255 255 / 0.24);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sv-start:active svg {
+      scale: 0.94;
+    }
   }
   .sv-start:focus-visible {
     outline-color: #fff;
@@ -183,7 +225,7 @@ const src = `/api/students/video/${video.id}`;
     font-weight: 600;
     text-align: center;
   }
-  .sv-box[data-failed] .sv-frame {
+  .sv-box[data-failed] :is(.sv-frame, .sv-back) {
     display: none;
   }
   .sv-box[data-failed] .sv-problem {
@@ -198,6 +240,5 @@ const src = `/api/students/video/${video.id}`;
   /* The box takes the site's rounded corners. */
   :global(html[data-round]) .sv-box {
     border-radius: var(--r-card);
-    overflow: hidden;
   }
 </style>

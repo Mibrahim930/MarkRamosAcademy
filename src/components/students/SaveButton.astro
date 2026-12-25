@@ -51,6 +51,7 @@ const { postId, saved, problem } = Astro.props;
           button.value = save ? '0' : '1';
           button.setAttribute('aria-pressed', String(save));
           label.textContent = save ? 'Saved' : 'Save';
+          form.setAttribute('data-saved-now', '');
         }
       } catch {
         message = 'This was not saved. Check your connection and try again.';
@@ -69,29 +70,51 @@ const { postId, saved, problem } = Astro.props;
   .sb-form {
     display: contents;
   }
+  /* The same width for "Save" and "Saved". */
+  .sb-button {
+    flex: none;
+    min-width: 7.5rem;
+  }
+  @media (width < 40rem) {
+    .sb-form .sb-button {
+      min-width: 6.75rem;
+      padding-inline: var(--sa-4);
+    }
+  }
   .sb-button svg {
-    width: 1.125em;
-    height: 1.125em;
-    fill: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-left: -0.125rem;
+    fill: transparent;
     stroke: currentColor;
-    stroke-width: 2.5;
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+    transition: fill var(--dur);
   }
   /* Saved: a filled mark in a filled button, and the word changes. */
-  .sb-button[aria-pressed='true'] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--bg);
-  }
   .sb-button[aria-pressed='true'] svg {
     fill: currentColor;
   }
-  /* On its way: dimmed until the answer is back. */
-  .sb-button[aria-busy='true'] {
-    opacity: 0.5;
+  /* Just pressed, not on arriving at the page: the mark settles into place. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-saved-now] .sb-button[aria-pressed='true'] svg {
+      animation: sb-settle 260ms var(--ease-out);
+    }
+  }
+  @keyframes sb-settle {
+    from {
+      scale: 0.7;
+    }
+    50% {
+      scale: 1.12;
+    }
   }
   .sb-status {
     flex-basis: 100%;
+    font-size: var(--sa-t-small);
     font-weight: 600;
+    line-height: 1.45;
+    color: var(--brand-text);
   }
   /* What the button already shows is only said to screen readers. */
   .sb-status:not([data-problem]) {
