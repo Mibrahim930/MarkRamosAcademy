@@ -242,9 +242,10 @@ had two Opus agents at high effort review it independently: one the code, one by
 - The reviews found no privacy or database fault. They did find the notes box drawn without a
   border (a `textarea` inside `.field` had no style outside the staff pages; `global.css` has it
   now), and the smaller things listed in the two commits after the feature commit.
-- On the preview: ten posts titled "TEST · ..." with positions and programs, and one student,
-  "Test Student" (test-student@example.com, blue belt, two stripes), whose set-up link he was given
-  in chat. Belts and notes need a signed-in student: the no-sign-in visitor sees neither.
+- On the preview: ten posts titled "TEST · ..." with positions and programs (their videos are clips
+  cut from the academy's own public reel), and one student: the owner's own account (white belt, one
+  stripe), which he asked for. The earlier "Test Student" was removed at his word. Belts and notes
+  need a signed-in student: the no-sign-in visitor sees neither.
 - Something to ask Mark: a move **of the day** means a coach posts daily. Two of the five products
   use a weekly focus instead.
 
