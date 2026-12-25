@@ -39,6 +39,14 @@ export const programLabel = (id: string | null | undefined): string | null => la
 export const cleanPosition = (typed: string | null | undefined): string => (positionLabel(typed) ? String(typed) : '');
 export const cleanProgram = (typed: string | null | undefined): string => (programLabel(typed) ? String(typed) : '');
 
+/** The positions and programs whose name holds this word, whatever its case: what a search for it also finds. */
+export function labelMatches(word: string): { positions: string[]; programs: string[] } {
+  const wanted = word.toLowerCase();
+  const holding = (list: readonly { id: string; label: string }[]) =>
+    wanted ? list.filter((item) => item.label.toLowerCase().includes(wanted)).map((item) => item.id) : [];
+  return { positions: holding(POSITIONS), programs: holding(LIBRARY_PROGRAMS) };
+}
+
 /** A post's labels as its card shows them: "Guard · No-Gi", or '' for none. */
 export const postLabels = (post: { position: string | null; program: string | null }): string =>
   [positionLabel(post.position), programLabel(post.program)].filter(Boolean).join(' · ');

@@ -106,7 +106,8 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
           <div class="wrap">
             <p class="eyebrow text-muted" id="move-heading">{move && move.date !== today ? 'Latest move' : 'Move of the day'}</p>
             {move ? (
-              <div class:list={['mt-4 grid items-start gap-(--space-head)', move.video && 'lg:grid-cols-[1.25fr_1fr]']}>
+              /* On a phone a tall video is kept short enough to be whole on the first screen. */
+              <div class:list={['mt-4 grid items-start gap-(--space-head) max-sm:[--sv-max-h:min(44svh,46rem)]', move.video && 'lg:grid-cols-[1.25fr_1fr]']}>
                 {move.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="min-w-0" />}
                 {/* Without a still the player would have to load part of the
                     video to show anything, so the box opens the post instead.

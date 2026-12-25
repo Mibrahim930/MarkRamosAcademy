@@ -197,9 +197,14 @@ const narrowedTo = [search && `"${search}"`, positionLabel(position), programLab
     form.addEventListener('submit', () => {
       for (const field of fields) field.disabled = field.value === '';
     });
-    // Back to this page from the result: the fields work again.
+    // Back to this page from a result: the fields work again, and say what
+    // this page's list shows, not what was chosen before leaving it.
     addEventListener('pageshow', () => {
-      for (const field of fields) field.disabled = false;
+      const shown = new URLSearchParams(location.search);
+      for (const field of fields) {
+        field.disabled = false;
+        field.value = shown.get(field.name) ?? '';
+      }
     });
     for (const select of form.querySelectorAll<HTMLSelectElement>('[data-find-now]')) {
       let byKeyboard = false;

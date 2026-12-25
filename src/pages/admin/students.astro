@@ -234,7 +234,7 @@ const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | n
   if (!done || done.id !== s.id) return null;
   const messages: Record<string, string> = {
     added: `${s.name} was added. Send them a set-up link so they can choose a password.`,
-    edited: `Saved. ${s.name} signs in with ${s.email}.${
+    edited: `Saved. ${s.name} signs in with ${s.email}.${beltWords(s.belt, s.stripes) ? ` ${beltWords(s.belt, s.stripes)}.` : ''}${
       done.linkCancelled ? ` The link made before no longer works. Send ${s.name} a new link.` : ''
     }`,
     paused: `${s.name} was paused and signed out. They cannot sign in until you resume them.`,
@@ -586,7 +586,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                           </select>
                         </div>
                         <div class="field min-w-0">
-                          <label for="edit-stripes">Stripes</label>
+                          <label for="edit-stripes">Stripes or degrees</label>
                           <select id="edit-stripes" name="stripes">
                             {Array.from({ length: STRIPES_MAX + 1 }, (_, n) => (
                               <option value={n} selected={(editing.stripes ?? s.stripes) === n}>{n}</option>

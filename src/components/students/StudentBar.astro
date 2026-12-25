@@ -40,7 +40,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
         {note && <p class="hero-muted mt-1 font-semibold md:mt-0">{note}</p>}
       </div>
       {/* On the home page, under the greeting: where the student stands. */}
-      {current === 'home' && student?.belt && <Belt belt={student.belt} stripes={student.stripes} class="mt-3 mb-1" />}
+      {current === 'home' && student?.belt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="mt-3 mb-1" />}
     </div>
     {
       student && (

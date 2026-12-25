@@ -57,6 +57,11 @@
   --belt-purple: #6b2fa0;
   --belt-blue: #1f4fbf;
   --belt-white: #ffffff;
+  /* The children's belts, for a student's own belt in the student area. */
+  --belt-grey: #9aa0a6;
+  --belt-yellow: #f2c230;
+  --belt-orange: #f07f24;
+  --belt-green: #2f9e44;
 
   --z-raise: 1;          /* a control lifted above a card's stretched link */
   --z-header: 30;
@@ -564,6 +569,10 @@
   .belt-blue { --belt: var(--belt-blue); --belt-bar: var(--belt-black); }
   .belt-purple { --belt: var(--belt-purple); --belt-bar: var(--belt-black); }
   .belt-brown { --belt: var(--belt-brown); --belt-bar: var(--belt-black); }
+  .belt-grey { --belt: var(--belt-grey); --belt-bar: var(--belt-black); }
+  .belt-yellow { --belt: var(--belt-yellow); --belt-bar: var(--belt-black); }
+  .belt-orange { --belt: var(--belt-orange); --belt-bar: var(--belt-black); }
+  .belt-green { --belt: var(--belt-green); --belt-bar: var(--belt-black); }
   :is(.on-hero, .on-dark) .belt { box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 35%, transparent); }
   .belt-bar {
     display: flex;
@@ -598,7 +607,7 @@
   .chip[aria-pressed="true"] { background-color: var(--ink); color: var(--bg); }
 
   .field label, .field legend { @apply mb-1.5 block text-sm font-semibold uppercase; letter-spacing: 0.08em; }
-  .field input, .field select {
+  .field input, .field select, .field textarea {
     @apply w-full px-3.5 text-base;
     min-height: var(--btn-h);
     background: var(--bg);
@@ -606,10 +615,12 @@
     border: 2px solid var(--ink);
     border-radius: 0;
   }
+  /* Several lines: room above and below the text, and only its height can be dragged. */
+  .field textarea { @apply block py-2.5; min-height: 7rem; resize: vertical; }
   /* A wrong field: brand-red border plus a bar down its left edge, so colour
      is not the only cue. (The chat's form has its own copy, because its
      scoped field styles would outrank this layer.) */
-  .field :is(input, select)[aria-invalid="true"] {
+  .field :is(input, select, textarea)[aria-invalid="true"] {
     border-color: var(--brand-text);
     box-shadow: inset 4px 0 0 var(--brand-text);
   }

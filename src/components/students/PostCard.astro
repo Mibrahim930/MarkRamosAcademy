@@ -5,7 +5,7 @@
 // On a phone it is a row: a small still on the left, the words on the right.
 import PostThumb from './PostThumb.astro';
 import type { StudentPost } from '../../server/studentPosts';
-import { postLabels } from '../../lib/library';
+import { positionLabel, programLabel } from '../../lib/library';
 import { firstLines, newMark, shortDate } from '../../lib/studentCards';
 
 interface Props {
@@ -20,15 +20,22 @@ interface Props {
   note?: string;
 }
 const { post, today, headingLevel: Heading = 'h3', brief = false, note } = Astro.props;
-// "Guard · No-Gi": how the library sorts it, when staff said.
-const labels = postLabels(post);
+// "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
+const facts = [shortDate(post.date, today), positionLabel(post.position), programLabel(post.program)].filter(Boolean);
 ---
 
 <article class="card card-link flex h-full min-w-0 max-sm:gap-3 max-sm:p-3 sm:flex-col">
   {post.video && <PostThumb video={post.video} crop class="max-sm:w-28 max-sm:shrink-0 max-sm:self-start max-sm:rounded-lg" />}
   <div class="min-w-0 flex-1 wrap-anywhere sm:p-(--card-p)">
     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
-      <span>{shortDate(post.date, today)}{labels && ` · ${labels}`}</span>
+      {/* Each with the dot after it, so a new line never starts with a dot. */}
+      <span>
+        {facts.map((fact, i) => (
+          <>
+            <span class="whitespace-nowrap">{fact}{i < facts.length - 1 && ' ·'}</span>{' '}
+          </>
+        ))}
+      </span>
       {post.video && <span class="sr-only">Video</span>}
       {post.isNew && <span class={newMark}>New</span>}
     </p>

@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ request, url, locals, redirect }) => {
   try {
     const done = await saveNote(student.id, input.postId, input.body, academyParts().date);
     if (wantsJson) return done ? json(200, { ok: true, kept: input.body !== '' }) : fail(404, 'This post is no longer here.');
-    return redirect(done ? `${postPage}?note-saved#your-notes` : '/students/saved/?gone', 303);
+    return redirect(done ? `${postPage}?${input.body ? 'note-saved' : 'note-cleared'}#your-notes` : '/students/saved/?gone', 303);
   } catch (err) {
     console.error('[students] could not save a note:', err instanceof Error ? err.message : err);
     return wantsJson ? fail(500, 'Your notes were not saved. Try again in a minute.') : redirect(`${postPage}?note-not-saved#your-notes`, 303);

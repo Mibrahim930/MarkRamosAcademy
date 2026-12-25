@@ -4,7 +4,8 @@
 // with up to four white stripes. Decorative: say the rank in text nearby.
 //   <BeltBar rank="black" stripes={4} class="mt-5 max-w-sm" />
 interface Props {
-  rank: 'white' | 'blue' | 'purple' | 'brown' | 'black';
+  /** The adults' belts, and the children's colours (grey to green) for a student's own belt. */
+  rank: 'white' | 'grey' | 'yellow' | 'orange' | 'green' | 'blue' | 'purple' | 'brown' | 'black';
   /** 0 to 4 (more are drawn as 4). */
   stripes?: number;
   size?: 'sm' | 'md' | 'lg';

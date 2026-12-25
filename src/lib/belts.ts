@@ -3,17 +3,17 @@
 // database, no Astro.
 import { isIsoDate } from '../server/time';
 
-/** The belts in the order they are earned: the children's colours, then the adults'. */
+/** The belts in the order they are earned: the children's colours, then the adults'. Drawn by ui/BeltBar.astro. */
 export const BELTS = [
-  { id: 'white', label: 'White', colour: '#f4f3ef' },
-  { id: 'grey', label: 'Grey', colour: '#9aa0a6' },
-  { id: 'yellow', label: 'Yellow', colour: '#f2c230' },
-  { id: 'orange', label: 'Orange', colour: '#f07f24' },
-  { id: 'green', label: 'Green', colour: '#2f9e44' },
-  { id: 'blue', label: 'Blue', colour: '#1f56c4' },
-  { id: 'purple', label: 'Purple', colour: '#6f3fb8' },
-  { id: 'brown', label: 'Brown', colour: '#7a4a2b' },
-  { id: 'black', label: 'Black', colour: '#141414' },
+  { id: 'white', label: 'White' },
+  { id: 'grey', label: 'Grey' },
+  { id: 'yellow', label: 'Yellow' },
+  { id: 'orange', label: 'Orange' },
+  { id: 'green', label: 'Green' },
+  { id: 'blue', label: 'Blue' },
+  { id: 'purple', label: 'Purple' },
+  { id: 'brown', label: 'Brown' },
+  { id: 'black', label: 'Black' },
 ] as const;
 export type BeltId = (typeof BELTS)[number]['id'];
 

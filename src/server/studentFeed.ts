@@ -3,6 +3,7 @@
 // student's page makes for a list or a count is here, so that the rule for
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
+import { labelMatches } from '../lib/library';
 import { LIBRARY_KINDS, postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { academyParts } from './time';
 
@@ -62,9 +63,19 @@ const newSql = (reader: Reader) =>
     ? sql()`(p.created_at > ${reader.newSince} or (p.kind <> 'announcement' and p.post_date > ${academyParts(reader.newSince).date}::date))`
     : sql()`false`;
 
+/**
+ * Every word of the search must be in the title or the notes, or in the name
+ * of the post's position or program: "takedown" finds what is filed under
+ * Takedowns, whatever its title.
+ */
 const matchSql = (search: string) => {
+  const words = search.split(' ').filter(Boolean);
   const patterns = searchPatterns(search);
-  return patterns.length ? sql()`(p.title || ' ' || p.body) ilike all(${patterns}::text[])` : sql()`true`;
+  return patterns.reduce((all, pattern, i) => {
+    const labelled = labelMatches(words[i]);
+    return sql()`${all} and ((p.title || ' ' || p.body) ilike ${pattern}
+      or p.position = any(${labelled.positions}::text[]) or p.program = any(${labelled.programs}::text[]))`;
+  }, sql()`true`);
 };
 
 /** One kind of post, or the library: the moves of the day and the class videos together. */

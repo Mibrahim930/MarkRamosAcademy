@@ -111,3 +111,14 @@ describe("a student's own notes", () => {
     assert.notEqual(parseNote(form({ post_id: ID, note: 'ab\r\n'.repeat(NOTE_MAX / 4).trimEnd() })), null);
   });
 });
+
+describe('a search also finds a post by what it is filed under', () => {
+  test('a word in the name of a position or a program', async () => {
+    const { labelMatches } = await import('../src/lib/library');
+    assert.deepEqual(labelMatches('takedown'), { positions: ['takedowns'], programs: [] });
+    assert.deepEqual(labelMatches('GUARD').positions, ['guard', 'passing']);
+    assert.deepEqual(labelMatches('gi').programs, ['adults', 'no-gi']);
+    assert.deepEqual(labelMatches('xyz'), { positions: [], programs: [] });
+    assert.deepEqual(labelMatches(''), { positions: [], programs: [] });
+  });
+});

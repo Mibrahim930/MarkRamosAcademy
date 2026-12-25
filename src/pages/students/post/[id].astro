@@ -66,7 +66,8 @@ const waiting = post && !visibleToStudents(post.kind, post.date, today);
 const problem = Astro.url.searchParams.has('not-changed') ? 'This was not saved. Try again in a minute.' : undefined;
 // The student's own notes: theirs to write once the post is up for students.
 const canNote = Boolean(student && post && !waiting);
-const noteOutcome = Astro.url.searchParams.has('note-saved') ? 'saved' : Astro.url.searchParams.has('note-not-saved') ? 'failed' : undefined;
+const asked = Astro.url.searchParams;
+const noteOutcome = asked.has('note-saved') ? 'saved' : asked.has('note-cleared') ? 'cleared' : asked.has('note-not-saved') ? 'failed' : undefined;
 // Two class videos often share a title: the date tells their browser tabs apart.
 const tabTitle = post ? `${post.title}, ${shortDate(post.date, today)}` : missing ? 'Post not found' : 'Student area';
 const sortedAs = post
@@ -114,13 +115,15 @@ const besides = [
                       <time datetime={post.date}>{postDateLabel(post.date, today)}</time>
                     </p>
                     {/* How the library sorts it: each opens the library at the others like it. */}
-                    {sortedAs.length > 0 && (
+                    {(sortedAs.length > 0 || canNote) && (
                       <p class="flex flex-wrap gap-x-4">
                         {sortedAs.map(({ label, href }) => (
                           <a class="link inline-flex min-h-11 items-center" href={href}>
                             <span class="sr-only">More in </span>{label}
                           </a>
                         ))}
+                        {/* Under a tall video and long notes the box is a long way down. */}
+                        {canNote && <a class="link inline-flex min-h-11 items-center" href="#your-notes">{note ? 'Your notes' : 'Add your notes'}</a>}
                       </p>
                     )}
                   </div>
