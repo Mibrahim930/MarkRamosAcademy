@@ -89,18 +89,18 @@ const here = links.findIndex(({ page }) => page === current);
         // steps over the greys on which neither black nor white reads well.
         for (const at of [0.2, 0.65]) if (Math.abs(next - at) < 0.05) next = next < at ? at - 0.05 : at + 0.05;
         if (next === tone) return;
-        if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-tabs-light', next > 0.5);
+        if (tone < 0 || next > 0.5 !== tone > 0.5) remember('sa-bar-light', next > 0.5);
         tone = next;
         nav.style.setProperty('--sn-tone', tone);
       };
-      const cameLight = recall('sa-tabs-light');
+      const cameLight = recall('sa-bar-light');
       nav.toggleAttribute('data-live', true); // from here on it may follow the page
       turn();
       for (const event of ['scroll', 'resize', 'pageshow']) addEventListener(event, turn, { passive: true });
 
       // The page before: carry on with its tone, put the lens where it left it
       // and let it finish the trip. The script below takes it from there.
-      const last = recall('sa-tabs');
+      const last = recall('sa-lens-trip');
       const visit = window.navigation?.activation;
       const from = visit?.from?.url || document.referrer;
       if (!last || !from || new URL(from).pathname !== last.path || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -164,7 +164,7 @@ const here = links.findIndex(({ page }) => page === current);
     /** Tells the next page of the student area where the lens is. */
     const leaveWord = (tab: number) => {
       try {
-        sessionStorage.setItem('sa-tabs', JSON.stringify({ path: location.pathname, tabs: tabs.length, tab, from, to, ...last }));
+        sessionStorage.setItem('sa-lens-trip', JSON.stringify({ path: location.pathname, tabs: tabs.length, tab, from, to, ...last }));
       } catch {
         // No storage: the next page simply starts with the lens in its place.
       }
@@ -172,7 +172,7 @@ const here = links.findIndex(({ page }) => page === current);
     /** Carries on from where the page before had the lens. */
     const arrive = () => {
       try {
-        const word = JSON.parse(sessionStorage.getItem('sa-tabs') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot } | null;
+        const word = JSON.parse(sessionStorage.getItem('sa-lens-trip') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot } | null;
         if (word?.tabs !== tabs.length) return;
         [from, to] = [word.from, word.to];
         since = performance.now() - (Date.now() - word.at);
@@ -419,6 +419,7 @@ const here = links.findIndex(({ page }) => page === current);
     /* The lens at rest: one tab wide. */
     --sn-tab: calc((100% - 2 * var(--sn-edge)) / var(--sn-tabs));
     --sn-lens: calc(var(--sa-bar-h) - 2 * var(--sn-edge));
+    --sn-light: var(--sn-tone);
     /* A word changes from white to black when the glass behind it is the
        middle grey on which either can be read. The lens, being brighter, gets
        there before the rest of the bar. */
@@ -469,8 +470,8 @@ const here = links.findIndex(({ page }) => page === current);
     pointer-events: none;
   }
   .sn-tone { z-index: -2; }
-  :is(.sn-tone, .sn-skin).is-clear { opacity: calc(1 - var(--sn-tone)); }
-  :is(.sn-tone, .sn-skin).is-light { opacity: var(--sn-tone); }
+  :is(.sn-tone, .sn-skin).is-clear { opacity: calc(1 - var(--sn-light)); }
+  :is(.sn-tone, .sn-skin).is-light { opacity: var(--sn-light); }
 
   /* On the band: clear glass. Hardly any colour, only light: it falls on the
      upper left, runs along the edge and comes out at the lower right. */
@@ -647,12 +648,15 @@ const here = links.findIndex(({ page }) => page === current);
     .sn-row { grid-template-columns: repeat(var(--sn-tabs), 8rem); }
   }
 
-  /* Solid where glass cannot be had, or is not wanted. */
+  /* Solid where glass cannot be had, or is not wanted. It turns in one step,
+     words and all. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .sn { --sn-light: clamp(0, (var(--sn-tone) - 0.2) * 100000, 1); --sn-word: var(--sn-word-lit); }
     .sn-tone.is-clear { background: #242424; }
     .sn-tone.is-light { background: #efefef; }
   }
   @media (prefers-reduced-transparency: reduce) {
+    .sn { --sn-light: clamp(0, (var(--sn-tone) - 0.2) * 100000, 1); --sn-word: var(--sn-word-lit); }
     .sn-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
     .sn-tone.is-clear { background: #242424; }
     .sn-tone.is-light { background: #efefef; }
