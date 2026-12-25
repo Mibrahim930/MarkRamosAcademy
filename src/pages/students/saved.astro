@@ -1,0 +1,79 @@
+---
+// The posts a student has saved, the last one saved first, twelve to a page.
+// Private to the student: nobody else, staff included, sees this list.
+import Base from '../../layouts/Base.astro';
+import PostCard from '../../components/students/PostCard.astro';
+import StudentBar from '../../components/students/StudentBar.astro';
+import type { StudentPost } from '../../server/studentPosts';
+import { listSaved } from '../../server/studentSaves';
+import { academyParts } from '../../server/time';
+import { site } from '../../data/site';
+
+const PER_PAGE = 12;
+const pageParam = Number(Astro.url.searchParams.get('page') ?? '1');
+const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+const student = Astro.locals.student ?? null;
+const today = academyParts().date;
+
+let posts: StudentPost[] = [];
+let more = false;
+let failed = false;
+if (student) {
+  try {
+    ({ posts, more } = await listSaved(student.id, today, PER_PAGE, (page - 1) * PER_PAGE));
+  } catch (err) {
+    console.error('[students] could not load saved posts:', err);
+    failed = true;
+    Astro.response.status = 503;
+  }
+}
+// Sent here by the Save button, without JavaScript, on a post that has gone.
+const gone = Astro.url.searchParams.has('gone');
+const empty = !student
+  ? 'Saving is for students. Each student sees their own saved posts here.'
+  : page > 1
+    ? 'There is nothing further back.'
+    : 'Press Save on any move or class video and it is kept here.';
+---
+
+<Base title={`Saved | Students | ${site.name}`} noindex hideMobileBar hideChat>
+  <StudentBar title="Saved" student={student} current="archive" />
+  <section class="section section-snug">
+    <div class="wrap">
+      {failed && <p class="text-lead" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+      {gone && (
+        <p class="mb-(--space-head) border-l-4 border-ink bg-surface px-4 py-3 font-semibold" role="status">
+          That post is no longer here.
+        </p>
+      )}
+      {!failed && posts.length === 0 && <p class="text-lead text-muted">{empty}</p>}
+      {
+        posts.length > 0 && (
+          <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="list">
+            {posts.map((post) => (
+              <li class="min-w-0">
+                <PostCard post={post} today={today} headingLevel="h2" />
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      {
+        (page > 1 || more) && (
+          <nav class="mt-(--space-head) btn-row" aria-label="Pages">
+            {page > 1 && (
+              <a class="btn btn-outline" href={page === 2 ? '/students/saved/' : `/students/saved/?page=${page - 1}`}>
+                Newer
+              </a>
+            )}
+            {more && (
+              <a class="btn btn-outline" href={`/students/saved/?page=${page + 1}`}>
+                Older
+              </a>
+            )}
+          </nav>
+        )
+      }
+    </div>
+  </section>
+</Base>
