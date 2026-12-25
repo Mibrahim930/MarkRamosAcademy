@@ -32,7 +32,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 121 tests, build) before every deploy.
+`npm run check` (type check, 211 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -143,48 +143,109 @@ string from the new version appears (some strings are in the linked CSS, not the
   footer without class times; belt notes on two title stats ("Purple & Brown Belt", "Brown Belt");
   the two program one-liners.
 
-## Student section (built 2026-12-25; on the PREVIEW, not on the live site)
+## Student section (built and polished 2026-12-25; on the PREVIEW, not on the live site)
 
 The user: "add a student login section where students can go in and see the move of the day, videos
 from the class, and other announcements". His choices: **each student has an account**, **videos are
 uploaded to the site**, **the way in is a footer link only** ("Student login", bottom of every page).
-He said "Deploy to preview" on 12-25. **The live site does not have it: that needs his word.**
+He said "Deploy to preview" and, after trying it, "Works on my iPhone". Asked whether to publish it he
+said **"Not yet"**: the live site does not have it and needs his word.
 
-- **Students** (`/students/`, `src/pages/students/`, `src/server/students.ts`): sign in with email and
-  password. No sign-up and no email is sent: staff add a student on `/admin/students/` and the page
-  shows a one-time set-up link (7 days) to text or email; the student chooses the password there. A
-  forgotten password is a new link. Pause locks a student out at once; Remove deletes the account.
-  Passwords are scrypt hashes; the 30-day session cookie is tied to a per-student key.
-- **Posts** (`/admin/student-posts/`, `src/server/studentPosts.ts`): move of the day, class video
-  (needs a video), announcement. The student home shows the newest move large, three earlier moves,
-  announcements, then class videos; `/students/moves|videos|announcements/` list everything.
-  Posts are deleted, not edited. Staff signed in to `/admin` can open `/students/` to look.
-- **Videos** (`src/server/media.mjs`): the browser sends the file straight to the video store through
-  a signed address and plays it from there (`/api/students/video/<id>` checks the sign-in, then
-  redirects to an address that works for 6 hours). The store is a Railway bucket (`VIDEO_BUCKET*`
-  variables) or a folder (`VIDEO_DIR`) locally. Limit 2 GB a video (`VIDEO_MAX_MB`). Videos are
-  stored as uploaded: nothing is converted or shrunk.
-  - The upload is cross-origin, so the bucket needs a CORS rule. Railway has no setting for it that
-    the tools reach, so the site sets it itself the first time staff upload from an address, and
-    waits until the bucket applies it (a new rule takes a moment: the very first upload on the
-    preview was refused for that reason before the wait was added).
-- **On the preview now:** bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region
-  sjc), wired to `web-preview` by variable references. `web-preview` now also has `ADMIN_PASSWORD`
-  and `SESSION_SECRET` (it had neither), so its staff area works; he was given the password in chat
-  and it can be read or changed in Railway. Checked there on 12-25 with a test video: upload, post,
-  playback as staff and as a student (phone-sized browser), refusal without sign-in, and deletion
-  from the bucket. The test student and post were removed. The user then tried it on his iPhone
-  (uploading from Photos, playing back) and answered "Works on my iPhone" (12-25).
-- **To go live** (his word first): a second bucket for `web`, the same four `VIDEO_BUCKET*`
-  variables as references to it (`web` already has `SESSION_SECRET` and a staff password), fast-forward
-  `main`, pin `web`.
-- **Not done, told to him:** no email to students (set-up links are handed over by staff); the privacy
-  policy does not mention student accounts or class videos yet; staff cannot edit a post or a
-  student's name or email.
-  The chat button and the phone's "Free week / Call us" bar are left off student pages (our choice).
-- Local run: Postgres 16 from `/usr/lib/postgresql/16/bin` with its data under `/tmp` (run it as the
-  `postgres` user), then `DATABASE_URL=... ADMIN_PASSWORD=... SESSION_SECRET=... VIDEO_DIR=/tmp/...
-  SITE_VARIANT=interactive node server.mjs`.
+Later the same day he asked for a polish round: "have opus 5.6 agents go through the dashboard and
+come up with premium and useful features and work together to make this section polished and ready to
+go live", up to six agents, the lead orchestrating; then "switch the agents effort to high",
+"continuously check on the agents", "give them check points so that at any point we can pause them",
+and "review everything and fix anything you would change when they are done". How it was run: three
+scouts (student experience, staff workflow, testing and security), four builders on branches
+`polish/accounts|posts|home|player` with separate file lists, an independent reviewer per branch whose
+findings went back to the builder, two final testers on the merged result (end to end; design, wording
+and accessibility), then the lead's own review and fixes. Agents were started with
+`model: "opus", effort: "high", isolation: "worktree"`; effort cannot be changed on a running agent
+(stop it and start again). Every builder committed checkpoints and kept a PROGRESS.md.
+
+### What students have (`/students/`, `src/pages/students/`, `src/components/students/`)
+- Sign in with email and password. A band at the top of every page: the title, Sign out, and six
+  links (Home, Moves, Class videos, Announcements, Saved, Account; "Videos" and "News" on phones).
+- **Home**: a pinned announcement as one short strip, then the **move of the day** (the one inline
+  player; "Latest move" when it is not today's), three earlier moves, the next classes (from the
+  timetable and closed days), announcements, class videos. Everything but the move of the day is a
+  still picture that opens the post's page, so a phone loads no video until play is pressed.
+  "N new since your last visit" and "New" marks come from `students.previous_seen_at`.
+- **A page per post** (`/students/post/<id>/`) with a study player: Half speed, Quarter speed, Back 5
+  seconds, loop a part. **Save** and a Saved page (`student_saves`, private to the student).
+- **Lists** with search and paging; an account page to change the password.
+- A move or class video **dated ahead is hidden from students everywhere** (pages, lists, counts,
+  search, its video file and still) until its day in New Jersey. The rule is `visibleToStudents` in
+  `src/lib/studentText.ts`, written once in SQL as `visibleSql` in `src/server/studentFeed.ts`.
+
+### What staff have (`/admin/students/`, `/admin/student-posts/`, one shared staff password)
+- **Students**: add one, or paste many (a check screen first); search and filters; edit a name or
+  email; pause, resume, remove. **Set-up links are made by a button** ("Send set-up link": Share or
+  Copy a ready text; the site sends no email). A link dies when it is used, when the password changes,
+  on pause or resume, when the email is corrected, when a new one is made.
+- **Posts**: move of the day, class video (needs a video), announcement. The video starts uploading
+  when it is chosen; each step is retried by itself; a finished upload that was never posted is
+  offered again for a day. **Edit** a post (keep, replace or remove its video). Date a move or class
+  video up to 30 days ahead and it goes up on its day; pin an announcement for up to 60 days.
+- Staff signed in to `/admin` can open the student area (a line says so, with the way back).
+
+### How it holds together (read before changing it)
+- `src/server/students.ts`: accounts, scrypt passwords, the signed session cookie (30 days, renewed in
+  use for up to 180 days after the last real sign-in), visits. `src/server/auth.ts`: sign-in attempts
+  are counted BEFORE the password is checked (8 per email and connection, 60 per connection, 40 per
+  email, per 15 minutes). Password checks: 2 at once site-wide with 20 waiting; one connection gets 4
+  at once and 16 waiting (`passwordWorkFor`), so a class on the gym's Wi-Fi all get in and one
+  connection hammering the sign-in cannot shut others out. Railway overwrites `X-Real-IP`, so the
+  address cannot be faked there (checked on the preview).
+- `src/server/studentPosts.ts`: what staff write; `postColumns`, `postsWithVideo` and `toPost` are the
+  one definition of a post and its video, used by `studentFeed.ts` (lists) and `studentSaves.ts` (one
+  post, saves) too. A video is a post's video only when it is finished and not discarded.
+- **Videos must never be left in the store without a record.** Deleting removes the stored file first
+  and keeps the post if the store refuses. A discarded upload keeps its row (`discarded_at`) for a day,
+  because a file can land late; the clean-up (`pruneUnusedVideos`) runs when staff open the posts page.
+  A press of Post never sends the form without the video that was chosen.
+- `src/server/media.mjs`: the bucket (signed PUT from the browser, signed GET for playback, the
+  cross-origin rule set by the site itself) or a folder locally. Unchanged in the polish round.
+- `src/server/db.ts`: later columns go in the three marked blocks with `add column if not exists`. The
+  unique index on `student_posts.video_id` is preceded by a statement that clears a duplicate, so the
+  schema can never fail on old data (that would take the bookings and timetable with it).
+- The privacy page has a section "The student area" and corrected sentences. **He and Mark have not
+  read the wording.** It makes no claim about parents' permission for filming.
+
+### On the preview
+Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), wired to `web-preview`
+by variable references; `web-preview` has `ADMIN_PASSWORD` and `SESSION_SECRET` (he was given the
+password in chat; it can be read or changed in Railway). The preview database may hold the student and
+posts he made while trying it: do not clear it.
+
+### To go live (his word first)
+A second bucket for `web` and the same four `VIDEO_BUCKET*` variables as references to it (`web`
+already has `SESSION_SECRET` and a staff password), fast-forward `main`, pin `web`.
+
+### Not done, told to him
+- **Real iPhone checks still open** for the polish round: the Share sheet for set-up links, uploading
+  from Photos with the new upload page, the study controls in Safari (sound at slow speed, the loop,
+  Apple's full-screen player), the row of links.
+- **Videos are stored as uploaded.** An iPhone HEVC .mov may not play in some Android or Windows
+  browsers; try one real iPhone clip on his Windows PC and an Android phone before launch.
+- A drop in the middle of a file sends the whole file again (resumable uploads were left out).
+- The site sends no email to students. A public sign-up form (a join link staff approve) was proposed
+  by a scout and left out: it changes "staff add each student", which he chose.
+- A playback address works for 6 hours for whoever has it, also after a pause.
+- The "next classes" strip shows January 1 as "Closed: Open mat only, time TBD" (the holiday entry's
+  own words): it needs the real time from Mark.
+- Mark should decide on parents' permission for filming children.
+
+### Working on it
+- Local run: Postgres 16 from `/usr/lib/postgresql/16/bin`, run as the `postgres` user, with its data
+  in a folder that user can always reach (`/tmp/<name>` owned by postgres: NOT under the session's
+  scratch folder, whose parent is reset to root-only and makes Postgres panic). Then
+  `DATABASE_URL=... ADMIN_PASSWORD=... SESSION_SECRET=... VIDEO_DIR=/tmp/... SITE_VARIANT=interactive
+  node server.mjs`.
+- No test touches a database, so the queries are only covered by running the site: after a change to
+  `studentPosts.ts`, `studentFeed.ts`, `studentSaves.ts` or `students.ts`, walk through it in a browser.
+- Agents' worktrees live in `.claude/worktrees/` (add it to `.git/info/exclude` on a fresh clone, or
+  `git add -A` will commit them as links).
 
 ## Built but switched OFF, waiting for a decision
 
