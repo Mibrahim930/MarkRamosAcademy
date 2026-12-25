@@ -2,8 +2,23 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { programs } from '../src/data/programs';
 import { beltWords, BELTS, cleanBelt, cleanStripes, promotedProblem, STRIPES_MAX } from '../src/lib/belts';
-import { cleanPosition, cleanProgram, LIBRARY_PROGRAMS, libraryHref, POSITIONS, positionLabel, postLabels, programLabel } from '../src/lib/library';
-import { PostInput } from '../src/server/studentPosts';
+import {
+  cleanPosition,
+  cleanProgram,
+  cleanSection,
+  labelMatches,
+  labelsIn,
+  LIBRARY_PROGRAMS,
+  LIBRARY_SECTIONS,
+  libraryHref,
+  POSITIONS,
+  positionLabel,
+  positionsIn,
+  postLabels,
+  programLabel,
+  programsIn,
+} from '../src/lib/library';
+import { labelsFor, PostInput } from '../src/server/studentPosts';
 import { cleanNote, NOTE_MAX, parseNote } from '../src/server/studentSaves';
 
 const ID = '3f0e8a52-6f0e-4b7a-9d55-0f6c1d2e3a4b';
@@ -40,6 +55,15 @@ describe('how the library is sorted', () => {
     assert.equal(libraryHref({ page: 1 }), '/students/library/');
   });
 
+  test('the address carries the section, which the first one does not need', () => {
+    assert.equal(libraryHref({ section: 'technique' }), '/students/library/');
+    assert.equal(libraryHref({ section: 'competition' }), '/students/library/?show=competition');
+    assert.equal(
+      libraryHref({ section: 'competition', search: 'final', program: 'no-gi', page: 3 }),
+      '/students/library/?show=competition&q=final&program=no-gi&page=3',
+    );
+  });
+
   test('the staff form keeps the two for a move or a class video, and drops what is not on the lists', () => {
     const base = { kind: 'move', date: '2026-12-25', title: 'Scissor sweep', body: '' };
     const chosen = PostInput.parse({ ...base, position: 'guard', program: 'adults' });
@@ -49,6 +73,44 @@ describe('how the library is sorted', () => {
     assert.equal(none.position, '');
     assert.equal(none.program, '');
     assert.equal(PostInput.parse({ ...base, position: 'flying', program: 'yoga' }).position, '');
+  });
+});
+
+describe("the library's two sections", () => {
+  test('by the names the owner gave them, moves first', () => {
+    assert.deepEqual(LIBRARY_SECTIONS.map((s) => s.label), ['Move of the day', 'Competition videos']);
+  });
+
+  test('an address opens the section it names, and the first one for anything else', () => {
+    assert.equal(cleanSection('competition'), 'competition');
+    for (const asked of [null, undefined, '', 'technique', 'Competition', 'notes', 'constructor']) {
+      assert.equal(cleanSection(asked), 'technique', String(asked));
+    }
+  });
+
+  test('a competition video has a program but no position, and "Competition" is not one of its programs', () => {
+    assert.deepEqual(positionsIn('technique'), POSITIONS);
+    assert.deepEqual(programsIn('technique'), LIBRARY_PROGRAMS);
+    assert.deepEqual(positionsIn('competition'), []);
+    assert.deepEqual(programsIn('competition').map((p) => p.label), ['Gi', 'No-Gi', 'Kids', 'Judo & Wrestling']);
+  });
+
+  test('only the labels a section has count in it', () => {
+    assert.deepEqual(labelsIn('technique', { position: 'guard', program: 'competition' }), { position: 'guard', program: 'competition' });
+    assert.deepEqual(labelsIn('competition', { position: 'guard', program: 'kids' }), { position: '', program: 'kids' });
+    assert.deepEqual(labelsIn('competition', { position: null, program: 'competition' }), { position: '', program: '' });
+    assert.deepEqual(labelsIn('technique', { position: 'Guard', program: 'toString' }), { position: '', program: '' });
+    assert.deepEqual(labelsIn('technique', {}), { position: '', program: '' });
+  });
+
+  test('what is stored with a post follows its kind, whatever the hidden fields of the form still hold', () => {
+    const chosen = { position: 'back', program: 'competition' };
+    assert.deepEqual(labelsFor({ kind: 'move', ...chosen }), { position: 'back', program: 'competition' });
+    assert.deepEqual(labelsFor({ kind: 'class', ...chosen }), { position: 'back', program: 'competition' });
+    assert.deepEqual(labelsFor({ kind: 'competition', ...chosen }), { position: null, program: null });
+    assert.deepEqual(labelsFor({ kind: 'competition', position: 'back', program: 'no-gi' }), { position: null, program: 'no-gi' });
+    assert.deepEqual(labelsFor({ kind: 'announcement', position: 'back', program: 'no-gi' }), { position: null, program: null });
+    assert.deepEqual(labelsFor({ kind: 'move', position: '', program: '' }), { position: null, program: null });
   });
 });
 
@@ -113,12 +175,18 @@ describe("a student's own notes", () => {
 });
 
 describe('a search also finds a post by what it is filed under', () => {
-  test('a word in the name of a position or a program', async () => {
-    const { labelMatches } = await import('../src/lib/library');
+  test('a word in the name of a position or a program', () => {
     assert.deepEqual(labelMatches('takedown'), { positions: ['takedowns'], programs: [] });
     assert.deepEqual(labelMatches('GUARD').positions, ['guard', 'passing']);
     assert.deepEqual(labelMatches('gi').programs, ['adults', 'no-gi']);
     assert.deepEqual(labelMatches('xyz'), { positions: [], programs: [] });
     assert.deepEqual(labelMatches(''), { positions: [], programs: [] });
+  });
+
+  test('what kind of post it is finds nothing: only the title, the notes and those two names count', () => {
+    assert.deepEqual(labelMatches('competition'), { positions: [], programs: ['competition'] });
+    for (const word of ['video', 'videos', 'move', 'class', 'match', 'tournament']) {
+      assert.deepEqual(labelMatches(word), { positions: [], programs: [] }, word);
+    }
   });
 });

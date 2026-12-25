@@ -372,6 +372,11 @@
 @media (hover: hover) {
   .sa .sa-tabs > :hover { color: var(--ink); }
 }
+/* Windows high contrast takes the white and the shadow away: the one shown in its own colours. */
+@media (forced-colors: active) {
+  .sa .sa-tabs { padding: 2px; border: 1px solid CanvasText; }
+  .sa .sa-tabs > :is([aria-current='page'], [aria-pressed='true']) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 /* What something is sorted as. A link chip looks 2.25rem high and takes a 2.75rem finger. */
 .sa .sa-chip {
   position: relative;

@@ -1,26 +1,32 @@
 // What students see in the student area: the move of the day, videos from
-// classes, and announcements. Staff write them on /admin/student-posts/.
+// classes and competitions, and announcements. Staff write them on /admin/student-posts/.
 // A post may carry one uploaded video (src/server/media.mjs keeps the file).
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { z } from 'zod';
 import type { ClassSlot, Day } from '../data/schedule';
-import { cleanPosition, cleanProgram } from '../lib/library';
+import { cleanPosition, cleanProgram, labelsIn, type LibrarySection } from '../lib/library';
 import { POST_FUTURE_DAYS_MAX } from '../lib/studentText';
 import { ensureSchema, sql, withTimeout } from './db';
 import { deleteStored, maxVideoBytes, mediaEnabled, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
 import { academyParts, addDays, formatDateLong, isIsoDate } from './time';
 
-export const POST_KINDS = ['move', 'class', 'announcement'] as const;
+/** The database knows this list too: a new kind also goes into the check in src/server/db.ts ("[posts]"). */
+export const POST_KINDS = ['move', 'class', 'competition', 'announcement'] as const;
 export type PostKind = (typeof POST_KINDS)[number];
 
-/** How each kind is named to staff and students. */
-/** The kinds that make up the library: everything but the announcements. */
-export const LIBRARY_KINDS = ['move', 'class'] as const satisfies readonly PostKind[];
+/** The section of the library a kind is listed in (src/lib/library.ts); null for an announcement, which is in none. */
+export const sectionOf = (kind: PostKind): LibrarySection | null =>
+  kind === 'announcement' ? null : kind === 'competition' ? 'competition' : 'technique';
 
+/** The kinds that are nothing without a video. A move of the day may be words only. */
+export const needsVideo = (kind: PostKind): boolean => kind === 'class' || kind === 'competition';
+
+/** How each kind is named to staff and students. */
 export const KIND_LABELS: Record<PostKind, string> = {
   move: 'Move of the day',
   class: 'Class video',
+  competition: 'Competition video',
   announcement: 'Announcement',
 };
 
@@ -28,6 +34,11 @@ export const POST_TITLE_MAX = 100;
 export const POST_BODY_MAX = 2000;
 /** How many days ahead an announcement may be kept at the top of the student home. */
 export const PIN_DAYS_MAX = 60;
+/**
+ * The oldest date a competition video may have. Coaches competed long before
+ * the academy opened; a year before this one is a slip of the keyboard ("1919").
+ */
+export const COMPETITION_DATE_MIN = '1990-01-01';
 /** The largest still picture kept with a video, in bytes. */
 export const POSTER_MAX_BYTES = 80 * 1024;
 
@@ -41,7 +52,7 @@ export interface PostVideo {
 export interface StudentPost {
   id: string;
   kind: PostKind;
-  /** 'YYYY-MM-DD': the day the move or class was, or the day the announcement is for. */
+  /** 'YYYY-MM-DD': the day the move, class or match was, or the day the announcement is for. */
   date: string;
   title: string;
   body: string;
@@ -69,7 +80,10 @@ export const cleanNotes = (text: string): string => cleanTitle(text.replace(/\r\
 /** The post form as staff fill it in. The messages are written for staff. */
 export const PostInput = z.object({
   kind: z.enum(POST_KINDS, { error: 'Choose what kind of post this is.' }),
-  date: z.string().refine(isIsoDate, 'Choose a date.'),
+  // A year typed as "19" arrives as 0019, which is not a real date here.
+  date: z.string().refine(isIsoDate, {
+    error: ({ input }) => (input ? 'That is not a real date. Type the year with four digits.' : 'Choose a date.'),
+  }),
   title: z
     .string()
     .transform(cleanTitle)
@@ -84,7 +98,7 @@ export const PostInput = z.object({
     .trim()
     .refine((value) => value === '' || isIsoDate(value), 'Choose a real date for the top of the student home, or leave it empty.')
     .default(''),
-  /** Only a move or class video keeps these (see labelsFor); '' for none, and for anything not on the lists. */
+  /** Each kind keeps the ones it can have (see labelsFor); '' for none, and for anything not on the lists. */
   position: z.string().default('').transform(cleanPosition),
   program: z.string().default('').transform(cleanProgram),
 });
@@ -107,20 +121,27 @@ export const formatPostDay = (date: string, today: string): string => formatPost
 
 /**
  * What is wrong with a post's date, in words for staff, or null. A date far
- * ahead would keep a move first in the list for years. `kept` is the date the
- * post already has: correcting the title of an old post must stay possible.
+ * ahead would keep a move first in the list for years. An old match may be
+ * posted; anything else more than a year back is taken for a mistake. `kept`
+ * is the post as it is now: correcting the title of an old post must stay
+ * possible, but an old match does not become an old move by changing its kind.
  */
-export function postDateProblem(kind: PostKind, date: string, today: string, kept?: string): string | null {
+export function postDateProblem(kind: PostKind, date: string, today: string, kept?: Pick<StudentPost, 'kind' | 'date'>): string | null {
   if (kind === 'announcement') {
     if (date > yearsFrom(today, 1)) return 'An announcement can be dated up to a year ahead. Check the year.';
   } else {
     const last = addDays(today, POST_FUTURE_DAYS_MAX);
     if (date > last) {
-      const what = kind === 'move' ? 'A move' : 'A class video';
+      const what = kind === 'move' ? 'A move' : `A ${KIND_LABELS[kind].toLowerCase()}`;
       return `${what} can be dated up to ${POST_FUTURE_DAYS_MAX} days ahead. The last day you can choose is ${formatPostDate(last, today)}.`;
     }
   }
-  if (date < yearsFrom(today, -1) && date !== kept) return 'That date is more than a year ago. Check the year.';
+  if (kind === 'competition') {
+    return date < COMPETITION_DATE_MIN ? `A competition video can be dated back to ${COMPETITION_DATE_MIN.slice(0, 4)}. Check the year.` : null;
+  }
+  if (date < yearsFrom(today, -1) && !(kept?.date === date && kept.kind !== 'competition')) {
+    return 'That date is more than a year ago, and only a competition video can be that old. Check the year, or what kind of post this is.';
+  }
   return null;
 }
 
@@ -158,9 +179,12 @@ export function videoPlan(
 /** The day to store: only an announcement is kept at the top. */
 const pinFor = (input: PostFields): string | null => (input.kind === 'announcement' && input.pinUntil ? input.pinUntil : null);
 
-/** The library labels to store: an announcement is not in the library and has none. */
-const labelsFor = (input: PostFields): { position: string | null; program: string | null } =>
-  input.kind === 'announcement' ? { position: null, program: null } : { position: input.position || null, program: input.program || null };
+/** The library labels to store: those of the kind's section. An announcement is not in the library and has none. */
+export function labelsFor(input: Pick<PostFields, 'kind' | 'position' | 'program'>): { position: string | null; program: string | null } {
+  const section = sectionOf(input.kind);
+  const labels = section ? labelsIn(section, input) : null;
+  return { position: labels?.position || null, program: labels?.program || null };
+}
 
 /**
  * Today's classes as titles for a class video: the class that finished most

@@ -1,6 +1,7 @@
 ---
-// One post: a move of the day, a class video or an announcement, with the
-// video large, study controls with it and the coach's notes in full.
+// One post: a move of the day, a video from class or a competition, or an
+// announcement, with the video large, study controls with it and the coach's
+// notes in full.
 // Signed-in students only (src/middleware.ts); a post dated ahead is a 404 for
 // them until its day. Staff looking around may open it early.
 import StudentLayout from '../../../layouts/Student.astro';
@@ -12,7 +13,7 @@ import StudyPlayer from '../../../components/students/StudyPlayer.astro';
 import { libraryHref, positionLabel, programLabel } from '../../../lib/library';
 import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
-import { KIND_LABELS, type PostKind, type StudentPost } from '../../../server/studentPosts';
+import { KIND_LABELS, sectionOf, type PostKind, type StudentPost } from '../../../server/studentPosts';
 import { isUuid } from '../../../server/students';
 import { isSaved, neighboursOf, noteFor, postDateLabel, postFor, viewerFor, type Neighbour } from '../../../server/studentSaves';
 import { academyParts, formatDateLong } from '../../../server/time';
@@ -23,6 +24,7 @@ const library = { href: '/students/library/', label: 'The whole library', page: 
 const lists = {
   move: library,
   class: library,
+  competition: { href: libraryHref({ section: 'competition' }), label: 'All competition videos', page: 'library' },
   announcement: { href: '/students/announcements/', label: 'All announcements', page: 'announcements' },
 } as const satisfies Record<PostKind, { href: string; label: string; page: string }>;
 
@@ -46,7 +48,7 @@ try {
     // not up yet do the links carry on through the others that are waiting.
     const among = visibleToStudents(post.kind, post.date, today) ? 'student' : viewer;
     [{ newer, older }, saved, note] = await Promise.all([
-      neighboursOf(among, id, today),
+      neighboursOf(among, post, today),
       student ? isSaved(student.id, id) : false,
       student ? noteFor(student.id, id) : '',
     ]);
@@ -77,10 +79,11 @@ const phoneDate = (date: string) => {
   const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
   return `${short} · ${monthDay.format(new Date(`${date}T00:00:00Z`))}`;
 };
+const section = (post && sectionOf(post.kind)) ?? undefined;
 const sortedAs = post
   ? [
-      { label: positionLabel(post.position), href: libraryHref({ position: post.position ?? '' }) },
-      { label: programLabel(post.program), href: libraryHref({ program: post.program ?? '' }) },
+      { label: positionLabel(post.position), href: libraryHref({ section, position: post.position ?? '' }) },
+      { label: programLabel(post.program), href: libraryHref({ section, program: post.program ?? '' }) },
     ].filter((item) => item.label)
   : [];
 /** The coach's notes as paragraphs: an empty line between two is a gap, not a whole line. */
@@ -143,7 +146,7 @@ const besides = [
                   </div>
                   {student && !waiting && <SaveButton postId={post.id} saved={saved} problem={problem} />}
                 </div>
-                {/* How the library sorts it: each opens the library at the others like it. */}
+                {/* How the library sorts it: each opens its section of the library at the others like it. */}
                 {(sortedAs.length > 0 || canNote) && (
                   <div class="pp-sorted">
                     {sortedAs.map(({ label, href }) => (

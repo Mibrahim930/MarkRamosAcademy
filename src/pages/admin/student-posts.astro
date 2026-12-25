@@ -1,7 +1,7 @@
 ---
 // What students see in the student area: staff post the move of the day, a
-// video from a class, or an announcement, each with an optional video, and
-// can correct it afterwards (?edit=<id> opens the same form filled in).
+// video from a class or a competition, or an announcement, each with a video if
+// there is one, and can correct it afterwards (?edit=<id> opens the same form filled in).
 //
 // The video goes from this page straight to the video store as soon as it is
 // chosen (the script at the bottom); the post is saved once it has arrived.
@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
-import { LIBRARY_PROGRAMS, POSITIONS, postLabels } from '../../lib/library';
+import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS, postLabels } from '../../lib/library';
 import { firstLines } from '../../lib/studentCards';
 import { visibleToStudents } from '../../lib/studentText';
 import { isSameOrigin } from '../../server/auth';
@@ -31,6 +31,7 @@ import {
   isSamePost,
   KIND_LABELS,
   listPosts,
+  needsVideo,
   PIN_DAYS_MAX,
   pinProblem,
   POST_BODY_MAX,
@@ -156,7 +157,7 @@ if (Astro.request.method === 'POST') {
           for (const issue of parsed.error.issues) errors[String(issue.path[0] ?? 'form')] ??= issue.message;
         } else {
           const input = parsed.data;
-          const dateWrong = postDateProblem(input.kind, input.date, today, editing?.date);
+          const dateWrong = postDateProblem(input.kind, input.date, today, editing ?? undefined);
           const pinWrong = input.kind === 'announcement' ? pinProblem(input.pinUntil, today) : null;
           if (dateWrong) errors.date = dateWrong;
           if (pinWrong) errors.pinUntil = pinWrong;
@@ -172,10 +173,11 @@ if (Astro.request.method === 'POST') {
           } else if ('problem' in plan) {
             if (plan.problem === 'choose') errors.video = 'Choose the new video, or keep the one that is there.';
             else errors.form = CHANGED;
-          } else if (input.kind === 'class' && !video) {
+          } else if (needsVideo(input.kind) && !video) {
+            const what = `A ${KIND_LABELS[input.kind].toLowerCase()}`;
             errors.video = current
-              ? 'A class video needs a video. Replace it instead, or change what the post is.'
-              : 'A class video post needs a video. Choose one.';
+              ? `${what} needs a video. Replace it instead, or change what the post is.`
+              : `${what} post needs a video. Choose one.`;
           }
 
           if (Object.keys(errors).length === 0) {
@@ -272,8 +274,8 @@ const errorList = [...new Set(Object.values(errors))];
 const doneKey = query.get('done') ?? '';
 const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
 const doneTitle = ({ deleted: 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
-// Without a video store a class video cannot be posted, so it is not offered (an old one can still be edited).
-const kinds = POST_KINDS.filter((kind) => videoOn || kind !== 'class' || values.kind === 'class');
+// Without a video store a post that needs a video cannot be made, so it is not offered (an old one can still be edited).
+const kinds = POST_KINDS.filter((kind) => videoOn || !needsVideo(kind) || values.kind === kind);
 /** The finished video the form opens with ("Use it" without JavaScript). */
 const chosenVideo = waiting.find((video) => video.id === values.videoId);
 const maxLabel = sizeLabel(maxVideoBytes());
@@ -283,6 +285,7 @@ const useLink = (id: string) => `${HERE}?${editing ? `edit=${editing.id}&` : ''}
 const kindHelp: Record<PostKind, string> = {
   move: 'The newest one is shown at the top of the student area, and all of them are in the library. Choose a later date and students see it from that day.',
   class: 'A video from a class. It goes in the library with the moves. Choose a later date and students see it from that day.',
+  competition: 'A match or a tournament, new or old. It goes in the library under "Competition videos", not on the student home. Give it the date it took place. Choose a later date and students see it from that day.',
   announcement: 'News for students: a seminar, a belt test, a schedule change. It shows at once; the date is the day it is about.',
 };
 ---
@@ -290,7 +293,7 @@ const kindHelp: Record<PostKind, string> = {
 <Admin title={`${errorList.length ? 'Error: ' : ''}${editing ? `Edit: ${editing.title}` : 'Student posts'}`} section="student-posts">
   <h1>Student posts</h1>
   <p class="mt-1 text-muted">
-    What signed-in students see: the move of the day, videos from class, and announcements.
+    What signed-in students see: the move of the day, videos from class and competitions, and announcements.
     <a class="-my-2.5 inline-block py-2.5 underline" href="/students/">See the student area</a>.
   </p>
 
@@ -371,10 +374,17 @@ const kindHelp: Record<PostKind, string> = {
 
         <fieldset class="field">
           <legend>What is it?</legend>
-          <div class="choices">
+          <div class:list={['choices', kinds.length === 4 && 'is-four']}>
             {kinds.map((kind) => (
               <label class="choice">
-                <input type="radio" name="kind" value={kind} checked={values.kind === kind} required />
+                <input
+                  type="radio"
+                  name="kind"
+                  value={kind}
+                  checked={values.kind === kind}
+                  required
+                  data-needs-video={needsVideo(kind) ? '' : undefined}
+                />
                 {KIND_LABELS[kind]}
               </label>
             ))}
@@ -429,7 +439,7 @@ const kindHelp: Record<PostKind, string> = {
             />
             <p class="field-problem" id="title-problem" data-problem="title" hidden={!errors.title}>{errors.title}</p>
             <p id="title-help" class="help">
-              The move's name, the class it was filmed in, or the headline of the announcement.
+              The move's name, the class it was filmed in, the match, or the headline of the announcement.
             </p>
             <datalist id="class-names">
               {classNames.map((n) => (
@@ -438,9 +448,9 @@ const kindHelp: Record<PostKind, string> = {
             </datalist>
           </div>
         </div>
-        {/* How the library sorts a move or a class video. Not asked of an announcement. */}
+        {/* How the library sorts a video. Not asked of an announcement, and a match has no one position. */}
         <div class="sort-field sorting">
-          <div class="field min-w-0">
+          <div class="field min-w-0 for-technique">
             <label for="position">Position (optional)</label>
             <select id="position" name="position" aria-describedby="sort-help">
               <option value="">Not chosen</option>
@@ -454,12 +464,15 @@ const kindHelp: Record<PostKind, string> = {
             <select id="program" name="program" aria-describedby="sort-help">
               <option value="">Not chosen</option>
               {LIBRARY_PROGRAMS.map(({ id, label }) => (
-                <option value={id} selected={values.program === id}>{label}</option>
+                <option value={id} selected={values.program === id} data-not-for-matches={id === COMPETITION_PROGRAM ? '' : undefined}>
+                  {label}
+                </option>
               ))}
             </select>
           </div>
           <p id="sort-help" class="help">
-            What the video teaches and who it is for. Students use these two to find it in the library.
+            <span class="for-technique">What the video teaches and who it is for. Students use these two to find it in the library.</span>
+            <span class="for-competition">Which program the match belongs to. Students use it to find the video in the library.</span>
           </p>
         </div>
         <div class="field pin-field">
@@ -727,6 +740,11 @@ const kindHelp: Record<PostKind, string> = {
     .choices { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 0 0 2px; }
     .choices .choice { margin: 0 0 0 -2px; }
   }
+  /* Two by two until four go on one line. */
+  @media (40rem <= width < 53rem) {
+    .choices.is-four { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 2px 2px; }
+    .choices.is-four .choice { margin: 0 0 -2px -2px; }
+  }
 
   .sorting { display: grid; gap: 1.25rem 1rem; }
   .sorting .help { margin-top: -0.75rem; }
@@ -896,6 +914,11 @@ const kindHelp: Record<PostKind, string> = {
   @supports selector(:has(*)) {
     #post-form:not(:has([name='kind'][value='announcement']:checked)) .pin-field { display: none; }
     #post-form:has([name='kind'][value='announcement']:checked) .sort-field { display: none; }
+    #post-form:has([name='kind'][value='competition']:checked) .for-technique,
+    #post-form:not(:has([name='kind'][value='competition']:checked)) .for-competition { display: none; }
+    @media (width < 40rem) {
+      #post-form:has([name='kind'][value='competition']:checked) .sorting { grid-template-columns: minmax(0, 1fr); }
+    }
     #post-form:has([name='video_change']):not(:has([name='video_change'][value='replace']:checked)) .video-field { display: none; }
   }
 </style>
@@ -949,7 +972,11 @@ const kindHelp: Record<PostKind, string> = {
     const LARGE_BYTES = 300 * 1024 ** 2;
 
     /* ----- What the choices in the form show ----- */
-    const chosen = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
+    const picked = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
+    const chosen = (name: string) => picked(name)?.value;
+    const programs = find<HTMLSelectElement>('#program');
+    const notForMatches = find<HTMLOptionElement>('#program [data-not-for-matches]');
+    let wasChosen = false;
     // On a post that has a video, a new one counts only while "Replace video" is chosen.
     const wantsVideo = () => fileInput !== null && (chosen('video_change') ?? 'replace') === 'replace';
     function showKind() {
@@ -958,7 +985,21 @@ const kindHelp: Record<PostKind, string> = {
       const titles = find('[data-class-titles]');
       if (titles) titles.hidden = kind !== 'class';
       const optional = find('[data-video-optional]');
-      if (optional) optional.hidden = kind === 'class' || chosen('video_change') !== undefined;
+      if (optional) optional.hidden = Boolean(picked('kind')?.hasAttribute('data-needs-video')) || chosen('video_change') !== undefined;
+      // The "Competition" program says nothing about a competition video: it is not offered there (and never
+      // stored). Going on to another kind brings it back, and chooses it again if it was chosen and nothing
+      // else has been since: going past a kind changes nothing.
+      if (programs && notForMatches && notForMatches.isConnected === (kind === 'competition')) {
+        if (kind === 'competition') {
+          wasChosen = notForMatches.selected;
+          notForMatches.remove();
+        } else {
+          const again = wasChosen && programs.value === '';
+          notForMatches.selected = false; // or adding it would take the choice made meanwhile
+          programs.append(notForMatches);
+          if (again) programs.value = notForMatches.value;
+        }
+      }
     }
     form.addEventListener('change', showKind);
     showKind();

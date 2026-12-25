@@ -38,8 +38,8 @@ const empty: [string, string?] = !student
   : page > 1
     ? ['There are no older posts.']
     : notes
-      ? ['No notes yet.', 'Open a move or a class video and write what you want to remember under "Your notes".']
-      : ['Nothing saved yet.', 'Press Save on a move, class video or announcement to keep it here.'];
+      ? ['No notes yet.', 'Open a move or a video and write what you want to remember under "Your notes".']
+      : ['Nothing saved yet.', 'Press Save on a move, video or announcement to keep it here.'];
 /** This list at another page. */
 const pageHref = (n: number, which = notes) => {
   const query = new URLSearchParams();

@@ -36,15 +36,15 @@ export function linkParts(text: string): TextPart[] {
   return parts;
 }
 
-/** How many days ahead staff may date a move or a class video. */
+/** How many days ahead staff may date a move, a class video or a competition video. */
 export const POST_FUTURE_DAYS_MAX = 30;
 
 /**
- * Whether students can see a post yet. A move or a class video dated ahead
- * stays hidden until its day (staff use that to line posts up); an
- * announcement shows at once, because its date is the day it is about.
+ * Whether students can see a post yet. A move, a class video or a competition
+ * video dated ahead stays hidden until its day (staff use that to line posts
+ * up); an announcement shows at once, because its date is the day it is about.
  * Dates are academy-local 'YYYY-MM-DD' strings, which compare as text.
  */
-export function visibleToStudents(kind: 'move' | 'class' | 'announcement', date: string, today: string): boolean {
+export function visibleToStudents(kind: 'move' | 'class' | 'competition' | 'announcement', date: string, today: string): boolean {
   return kind === 'announcement' || date <= today;
 }

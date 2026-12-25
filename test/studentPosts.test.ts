@@ -2,16 +2,21 @@
 // the day at the top, notes, titles from the timetable and the words shown
 // to staff. Nothing here touches the database.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { defaultClasses, type ClassSlot } from '../src/data/schedule';
 import {
   classTitles,
+  COMPETITION_DATE_MIN,
   cleanNotes,
   cleanTitle,
   formatPostDate,
   formatPostDay,
+  KIND_LABELS,
+  needsVideo,
   pinProblem,
   POST_BODY_MAX,
+  POST_KINDS,
   postDateProblem,
   PostInput,
   sentLabel,
@@ -22,14 +27,34 @@ import {
 
 const TODAY = '2026-12-25';
 
+describe('the kinds of post', () => {
+  test('the database takes every kind the site has, and no other', () => {
+    // The last list in the schema is the one in force: it is put in place on every start.
+    const schema = readFileSync(new URL('../src/server/db.ts', import.meta.url), 'utf8');
+    const lists = [...schema.matchAll(/check \(kind in \(([^)]*)\)\)( not valid)?/g)];
+    assert.deepEqual(lists.at(-1)?.[1].split(',').map((kind) => kind.replaceAll("'", '')), [...POST_KINDS]);
+    assert.ok(lists.at(-1)?.[2], '"not valid": rows that are there already must never stop the schema');
+    assert.match(schema, /drop constraint if exists student_posts_kind_check;\s*alter table student_posts add constraint student_posts_kind_check\b/);
+  });
+
+  test('the form takes a competition video, and like a class video it needs a video', () => {
+    assert.equal(PostInput.parse({ kind: 'competition', date: TODAY, title: 'Blue belt final', body: '' }).kind, 'competition');
+    assert.equal(PostInput.safeParse({ kind: 'match', date: TODAY, title: 'Blue belt final', body: '' }).success, false);
+    assert.deepEqual(POST_KINDS.filter(needsVideo), ['class', 'competition']);
+    assert.equal(KIND_LABELS.competition, 'Competition video');
+  });
+});
+
 describe('the date of a post', () => {
-  test('a move or a class video may be dated up to 30 days ahead', () => {
-    for (const kind of ['move', 'class'] as const) {
+  test('a move, a class video or a competition video may be dated up to 30 days ahead', () => {
+    for (const kind of ['move', 'class', 'competition'] as const) {
       assert.equal(postDateProblem(kind, TODAY, TODAY), null);
       assert.equal(postDateProblem(kind, '2027-01-24', TODAY), null, '30 days');
       assert.match(postDateProblem(kind, '2027-01-25', TODAY) ?? '', /up to 30 days ahead.*Sunday, January 24, 2027\.$/, '31 days');
       assert.ok(postDateProblem(kind, '2062-12-25', TODAY));
     }
+    assert.match(postDateProblem('move', '2027-01-25', TODAY) ?? '', /^A move can/);
+    assert.match(postDateProblem('competition', '2027-01-25', TODAY) ?? '', /^A competition video can/);
   });
 
   test('an announcement may be dated up to a year ahead', () => {
@@ -39,12 +64,41 @@ describe('the date of a post', () => {
 
   test('nothing is dated more than a year back, unless that is the date the post already has', () => {
     for (const kind of ['move', 'class', 'announcement'] as const) {
+      const old = { kind, date: '2025-12-24' };
       assert.equal(postDateProblem(kind, '2025-12-25', TODAY), null);
-      assert.match(postDateProblem(kind, '2025-12-24', TODAY) ?? '', /more than a year ago/);
-      assert.equal(postDateProblem(kind, '2025-12-24', TODAY, '2025-12-24'), null, 'fixing a typo in an old post');
-      assert.ok(postDateProblem(kind, '2025-12-23', TODAY, '2025-12-24'));
+      assert.match(postDateProblem(kind, '2025-12-24', TODAY) ?? '', /more than a year ago, and only a competition video/);
+      assert.equal(postDateProblem(kind, '2025-12-24', TODAY, old), null, 'fixing a typo in an old post');
+      assert.ok(postDateProblem(kind, '2025-12-23', TODAY, old));
     }
-    assert.ok(postDateProblem('move', '2062-01-01', TODAY, '2062-01-01'), 'a date far ahead is refused even when it was there');
+    assert.equal(postDateProblem('class', '2025-12-24', TODAY, { kind: 'move', date: '2025-12-24' }), null, 'an old move that was a class video');
+    assert.ok(postDateProblem('move', '2062-01-01', TODAY, { kind: 'move', date: '2062-01-01' }), 'a date far ahead is refused even when it was there');
+  });
+
+  test('a competition video may be of an old match', () => {
+    for (const date of ['2025-12-24', '2019-03-02', '2004-02-29', COMPETITION_DATE_MIN]) {
+      assert.equal(postDateProblem('competition', date, TODAY), null, date);
+    }
+    for (const date of ['1989-12-31', '1919-03-02', '0202-01-01']) {
+      assert.match(postDateProblem('competition', date, TODAY) ?? '', /dated back to 1990\. Check the year/, date);
+    }
+  });
+
+  test('an old match does not become an old post of another kind', () => {
+    const match = { kind: 'competition', date: '2019-03-02' } as const;
+    for (const kind of ['move', 'class', 'announcement'] as const) {
+      assert.match(postDateProblem(kind, match.date, TODAY, match) ?? '', /only a competition video can be that old/, kind);
+      assert.equal(postDateProblem(kind, '2026-12-01', TODAY, match), null, 'with a date it may have, it does');
+    }
+    assert.equal(postDateProblem('competition', match.date, TODAY, match), null);
+    assert.equal(postDateProblem('competition', '2025-12-24', TODAY, { kind: 'class', date: '2025-12-24' }), null, 'an old class video may');
+  });
+
+  test('a year typed with two digits is said to be that, not taken for no date', () => {
+    const post = { kind: 'competition', title: 'Blue belt final', body: '' };
+    const said = (date: string) => PostInput.safeParse({ ...post, date }).error?.issues[0].message;
+    assert.equal(said('2019-03-02'), undefined);
+    assert.equal(said('0019-03-02'), 'That is not a real date. Type the year with four digits.');
+    assert.equal(said(''), 'Choose a date.');
   });
 
   test('February 29 is an ordinary day', () => {
@@ -57,6 +111,7 @@ describe('the date of a post', () => {
   test('the year is written only when it is not this year', () => {
     assert.equal(formatPostDate('2026-12-24', TODAY), 'Thursday, December 24');
     assert.equal(formatPostDate('2027-01-04', TODAY), 'Monday, January 4, 2027');
+    assert.equal(formatPostDate('2019-03-02', TODAY), 'Saturday, March 2, 2019');
     assert.equal(formatPostDay('2027-01-09', TODAY), 'January 9, 2027');
     assert.equal(formatPostDay('2027-01-09', '2027-01-02'), 'January 9');
   });

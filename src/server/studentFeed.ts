@@ -3,8 +3,8 @@
 // student's page makes for a list or a count is here, so that the rule for
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
-import { labelMatches } from '../lib/library';
-import { LIBRARY_KINDS, postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import { labelMatches, type LibrarySection } from '../lib/library';
+import { POST_KINDS, postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { academyParts } from './time';
 
 /** Who is reading, and when. */
@@ -78,17 +78,28 @@ const matchSql = (search: string) => {
   }, sql()`true`);
 };
 
-/** One kind of post, or the library: the moves of the day and the class videos together. */
-export type Feed = PostKind | 'library';
+/** One kind of post, or one section of the library (src/lib/library.ts). */
+export type Feed = PostKind | LibrarySection;
 
-/** Which posts of a feed to list or count: a search, and the library's two filters (src/lib/library.ts). */
+/**
+ * What the student home is made of. The competition videos are not in it: they
+ * are found in the library's own section and nowhere on the home (the owner's
+ * word), so the home does not count them as new either.
+ */
+export const HOME_FEEDS = ['technique', 'announcement'] as const satisfies readonly Feed[];
+
+/** Which posts of a feed to list or count: a search, and the library's filters (src/lib/library.ts). */
 export interface FeedFilter {
   search?: string;
   position?: string;
   program?: string;
 }
 
-const feedSql = (feed: Feed) => (feed === 'library' ? sql()`p.kind in ${sql()([...LIBRARY_KINDS])}` : sql()`p.kind = ${feed}`);
+/** The kinds of post a feed lists. */
+export const kindsIn = (feed: Feed): PostKind[] => POST_KINDS.filter((kind) => kind === feed || sectionOf(kind) === feed);
+
+/** The posts of one feed or several, as a condition on a post `p`. */
+export const feedSql = (...feeds: Feed[]) => sql()`p.kind in ${sql()(feeds.flatMap(kindsIn))}`;
 
 const filterSql = ({ search = '', position = '', program = '' }: FeedFilter) => sql()`
   ${matchSql(search)}
@@ -126,12 +137,12 @@ export async function countMatches(feed: Feed, reader: Reader, filter: FeedFilte
   return row.n;
 }
 
-/** How many posts of any kind are new to the reader. */
-export async function countNew(reader: Reader): Promise<number> {
+/** How many posts of these feeds are new to the reader. */
+export async function countNew(feeds: readonly Feed[], reader: Reader): Promise<number> {
   if (!reader.newSince) return 0;
   await ensureSchema();
   const [row] = await sql()<{ n: number }[]>`
-    select count(*)::int as n from student_posts p where ${visibleSql(reader)} and ${newSql(reader)}`;
+    select count(*)::int as n from student_posts p where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${newSql(reader)}`;
   return row.n;
 }
 
