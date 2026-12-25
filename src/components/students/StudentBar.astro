@@ -102,7 +102,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
   .sb-main :global(.sb-belt) { width: 9rem; margin-left: auto; }
   .sb-note { font-size: var(--sa-t-small); line-height: 1.35; }
   /* The bar is at the foot of the screen (students.css 9): no room for it here. */
-  @media (width >= 244px) and (width < 48rem) and (height >= 26rem) {
+  @media screen and (width >= 244px) and (width < 48rem) and (height >= 26rem) {
     .sb { padding-bottom: var(--sa-bar-foot); }
   }
   /* Or straight under the band, on a page zoomed in very far. */
