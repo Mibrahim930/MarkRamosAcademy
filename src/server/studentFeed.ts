@@ -66,7 +66,7 @@ const newSql = (reader: Reader) =>
 /**
  * Every word of the search must be in the title or the notes, or in the name
  * of the post's position or program: "takedown" finds what is filed under
- * Takedowns, whatever its title. "Competition" finds every competition video.
+ * Takedowns, whatever its title.
  */
 const matchSql = (search: string) => {
   const words = search.split(' ').filter(Boolean);
@@ -74,8 +74,7 @@ const matchSql = (search: string) => {
   return patterns.reduce((all, pattern, i) => {
     const labelled = labelMatches(words[i]);
     return sql()`${all} and ((p.title || ' ' || p.body) ilike ${pattern}
-      or p.position = any(${labelled.positions}::text[]) or p.program = any(${labelled.programs}::text[])
-      or p.kind = any(${labelled.kinds}::text[]))`;
+      or p.position = any(${labelled.positions}::text[]) or p.program = any(${labelled.programs}::text[]))`;
   }, sql()`true`);
 };
 

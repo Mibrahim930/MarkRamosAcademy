@@ -374,7 +374,7 @@ const kindHelp: Record<PostKind, string> = {
 
         <fieldset class="field">
           <legend>What is it?</legend>
-          <div class="choices">
+          <div class:list={['choices', kinds.length === 4 && 'is-four']}>
             {kinds.map((kind) => (
               <label class="choice">
                 <input
@@ -472,7 +472,7 @@ const kindHelp: Record<PostKind, string> = {
           </div>
           <p id="sort-help" class="help">
             <span class="for-technique">What the video teaches and who it is for. Students use these two to find it in the library.</span>
-            <span class="for-competition">Whether it was Gi, No-Gi or a kids match. Students use it to find the video in the library.</span>
+            <span class="for-competition">Which program the match belongs to. Students use it to find the video in the library.</span>
           </p>
         </div>
         <div class="field pin-field">
@@ -740,6 +740,11 @@ const kindHelp: Record<PostKind, string> = {
     .choices { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 0 0 2px; }
     .choices .choice { margin: 0 0 0 -2px; }
   }
+  /* Two by two until four go on one line. */
+  @media (40rem <= width < 53rem) {
+    .choices.is-four { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 2px 2px; }
+    .choices.is-four .choice { margin: 0 0 -2px -2px; }
+  }
 
   .sorting { display: grid; gap: 1.25rem 1rem; }
   .sorting .help { margin-top: -0.75rem; }
@@ -971,6 +976,7 @@ const kindHelp: Record<PostKind, string> = {
     const chosen = (name: string) => picked(name)?.value;
     const programs = find<HTMLSelectElement>('#program');
     const notForMatches = find<HTMLOptionElement>('#program [data-not-for-matches]');
+    let wasChosen = false;
     // On a post that has a video, a new one counts only while "Replace video" is chosen.
     const wantsVideo = () => fileInput !== null && (chosen('video_change') ?? 'replace') === 'replace';
     function showKind() {
@@ -980,11 +986,19 @@ const kindHelp: Record<PostKind, string> = {
       if (titles) titles.hidden = kind !== 'class';
       const optional = find('[data-video-optional]');
       if (optional) optional.hidden = Boolean(picked('kind')?.hasAttribute('data-needs-video')) || chosen('video_change') !== undefined;
-      // The "Competition" program says nothing about a competition video: it is not offered there (and never stored).
+      // The "Competition" program says nothing about a competition video: it is not offered there (and never
+      // stored). Going on to another kind brings it back, and chooses it again if it was chosen and nothing
+      // else has been since: going past a kind changes nothing.
       if (programs && notForMatches && notForMatches.isConnected === (kind === 'competition')) {
-        if (kind === 'competition') notForMatches.remove();
-        else programs.append(notForMatches);
-        notForMatches.selected = false;
+        if (kind === 'competition') {
+          wasChosen = notForMatches.selected;
+          notForMatches.remove();
+        } else {
+          const again = wasChosen && programs.value === '';
+          notForMatches.selected = false; // or adding it would take the choice made meanwhile
+          programs.append(notForMatches);
+          if (again) programs.value = notForMatches.value;
+        }
       }
     }
     form.addEventListener('change', showKind);

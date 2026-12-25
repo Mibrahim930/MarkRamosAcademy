@@ -64,17 +64,12 @@ export const labelsIn = (section: LibrarySection, { position, program }: { posit
   program: programsIn(section).some(({ id }) => id === program) ? String(program) : '',
 });
 
-/**
- * What a search for this word also finds, whatever its case: the positions and
- * programs whose name holds it, and every competition video for a word of
- * their section's name ("competition", "comp", "videos").
- */
-export function labelMatches(word: string): { positions: string[]; programs: string[]; kinds: 'competition'[] } {
+/** The positions and programs whose name holds this word, whatever its case: what a search for it also finds. */
+export function labelMatches(word: string): { positions: string[]; programs: string[] } {
   const wanted = word.toLowerCase();
   const holding = (list: readonly { id: string; label: string }[]) =>
     wanted ? list.filter((item) => item.label.toLowerCase().includes(wanted)).map((item) => item.id) : [];
-  const named = wanted !== '' && LIBRARY_SECTIONS[1].label.toLowerCase().split(' ').some((part) => part.startsWith(wanted));
-  return { positions: holding(POSITIONS), programs: holding(LIBRARY_PROGRAMS), kinds: named ? ['competition'] : [] };
+  return { positions: holding(POSITIONS), programs: holding(LIBRARY_PROGRAMS) };
 }
 
 /** A post's labels as its card shows them: "Guard · No-Gi", or '' for none. */

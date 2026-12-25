@@ -176,16 +176,17 @@ describe("a student's own notes", () => {
 
 describe('a search also finds a post by what it is filed under', () => {
   test('a word in the name of a position or a program', () => {
-    assert.deepEqual(labelMatches('takedown'), { positions: ['takedowns'], programs: [], kinds: [] });
+    assert.deepEqual(labelMatches('takedown'), { positions: ['takedowns'], programs: [] });
     assert.deepEqual(labelMatches('GUARD').positions, ['guard', 'passing']);
     assert.deepEqual(labelMatches('gi').programs, ['adults', 'no-gi']);
-    assert.deepEqual(labelMatches('xyz'), { positions: [], programs: [], kinds: [] });
-    assert.deepEqual(labelMatches(''), { positions: [], programs: [], kinds: [] });
+    assert.deepEqual(labelMatches('xyz'), { positions: [], programs: [] });
+    assert.deepEqual(labelMatches(''), { positions: [], programs: [] });
   });
 
-  test("the name of their own section finds the competition videos, a piece from the middle of it does not", () => {
-    for (const word of ['Competition', 'comp', 'videos', 'video']) assert.deepEqual(labelMatches(word).kinds, ['competition'], word);
-    for (const word of ['petit', 'deo', 'move', 'class', 'tournament']) assert.deepEqual(labelMatches(word).kinds, [], word);
-    assert.deepEqual(labelMatches('competition').programs, ['competition'], 'and the moves filed under the Competition program');
+  test('what kind of post it is finds nothing: only the title, the notes and those two names count', () => {
+    assert.deepEqual(labelMatches('competition'), { positions: [], programs: ['competition'] });
+    for (const word of ['video', 'videos', 'move', 'class', 'match', 'tournament']) {
+      assert.deepEqual(labelMatches(word), { positions: [], programs: [] }, word);
+    }
   });
 });
