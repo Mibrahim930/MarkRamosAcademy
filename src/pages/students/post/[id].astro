@@ -70,6 +70,13 @@ const asked = Astro.url.searchParams;
 const noteOutcome = asked.has('note-saved') ? 'saved' : asked.has('note-cleared') ? 'cleared' : asked.has('note-not-saved') ? 'failed' : undefined;
 // Two class videos often share a title: the date tells their browser tabs apart.
 const tabTitle = post ? `${post.title}, ${shortDate(post.date, today)}` : missing ? 'Post not found' : 'Student area';
+/** The date on a phone, always one line: "Yesterday · Dec 24", "Mon, Dec 21". */
+const phoneDate = (date: string) => {
+  const short = shortDate(date, today);
+  if (/\d/.test(short)) return short;
+  const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+  return `${short} · ${monthDay.format(new Date(`${date}T00:00:00Z`))}`;
+};
 const sortedAs = post
   ? [
       { label: positionLabel(post.position), href: libraryHref({ position: post.position ?? '' }) },
@@ -103,7 +110,7 @@ const besides = [
           <div class="sa-empty">
             <p class="sa-empty-title">It may have been taken down, or the link is not quite right.</p>
             <div class="pp-ways">
-              <a class="btn btn-primary" href="/students/">Student home</a>
+              <a class="btn btn-outline" href="/students/">Student home</a>
               <a class="btn btn-outline" href="/students/library/">Library</a>
             </div>
           </div>
@@ -125,9 +132,12 @@ const besides = [
                     <p class="sa-meta">
                       {/* Where it needs two lines, it breaks after "Today", not inside the date. */}
                       <time datetime={post.date}>
-                        {postDateLabel(post.date, today).split(' · ').map((part, i, all) => (
-                          <><span class="inline-block text-balance">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
-                        ))}
+                        <span class="pp-date-full">
+                          {postDateLabel(post.date, today).split(' · ').map((part, i, all) => (
+                            <><span class="inline-block text-balance">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
+                          ))}
+                        </span>
+                        <span class="pp-date-phone">{phoneDate(post.date)}</span>
                       </time>
                     </p>
                   </div>
@@ -196,6 +206,14 @@ const besides = [
     gap: var(--sa-2);
     margin-top: var(--sa-3);
   }
+  /* The smallest phones: one under the other, the same width. */
+  @media (width < 23rem) {
+    .pp-ways {
+      display: grid;
+      justify-self: stretch;
+      justify-content: stretch;
+    }
+  }
   .pp-waiting {
     margin-bottom: var(--sa-4);
   }
@@ -227,6 +245,9 @@ const besides = [
   }
   .pp-what > .sa-meta {
     margin-top: var(--sa-1);
+  }
+  .pp-date-full {
+    display: none;
   }
   .pp-sorted {
     display: flex;
@@ -326,6 +347,12 @@ const besides = [
   }
 
   @media (width >= 40rem) {
+    .pp-date-full {
+      display: inline;
+    }
+    .pp-date-phone {
+      display: none;
+    }
     .pp-post {
       gap: var(--sa-4);
     }
@@ -369,10 +396,10 @@ const besides = [
        at the height that leaves room for them (the owner's window is 576 px
        high). What it is and the notes stand beside it. */
     .pp-with-video {
-      --sv-max-h: min(61svh, 46rem);
+      --sv-max-h: min(58.7svh, 46rem);
       --_w: round(down, var(--sv-max-h) * var(--pp-ratio), 2px);
       --_side: 22rem;
-      grid-template: 'video about' auto 'video own' 1fr / min(max(var(--_w), 36rem), 100% - var(--_side)) minmax(0, 1fr);
+      grid-template: 'video about' auto 'video own' 1fr / min(max(var(--_w), 37.5rem), 100% - var(--_side)) minmax(0, 1fr);
       column-gap: var(--sa-5);
       align-items: start;
     }
@@ -395,13 +422,17 @@ const besides = [
     .pp-two .pp-jump {
       display: none;
     }
+    /* Without the jump link and with nothing to sort by, no empty row either. */
+    .pp-two .pp-sorted:not(:has(.sa-chip)) {
+      display: none;
+    }
     .pp-post:not(.pp-with-video, .pp-two) {
       max-width: 46rem;
     }
   }
   @media (width >= 72rem) {
     .pp-with-video {
-      --_side: 24rem;
+      --_side: 27.5rem;
     }
   }
 </style>

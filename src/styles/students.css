@@ -271,6 +271,8 @@
   .sa .sa-more:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   .sa :is(.sa-more, .sa-go):hover::after { translate: 2px 0; }
 }
+/* The focus ring round words alone: soft corners, like every other ring. */
+.sa :is(.sa-more, .sa-go, .link, .pp-jump):focus-visible { border-radius: 0.5rem; }
 
 /* 5. Fields: real, native controls ------------------------------- */
 .sa .field :is(label, legend) {
@@ -559,7 +561,7 @@
 .sa .sa-notice.is-done::before { mask-image: var(--sa-i-check); }
 .sa .sa-notice.is-error {
   background: color-mix(in oklab, var(--brand) 7%, var(--bg));
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 28%, transparent); /* inside: as wide as the fields under it */
 }
 .sa .sa-notice.is-error::before { background: var(--brand-text); mask-image: var(--sa-i-alert); }
 /* A list with nothing in it yet: a surface of its own, never a stray line. */

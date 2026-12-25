@@ -616,7 +616,7 @@ const kindHelp: Record<PostKind, string> = {
                         <span>At the top until <span class="min-[24rem]:whitespace-nowrap">{formatPostDay(post.pinUntil, today)}</span></span>
                       </p>
                     )}
-                    {post.body && <p class="posted-body line-clamp-2 whitespace-pre-line text-muted">{firstLines(post.body)}</p>}
+                    {post.body && <p class="posted-body line-clamp-2 text-muted">{firstLines(post.body)}</p>}
                   </div>
                 </div>
                 <div class="trio">

@@ -141,7 +141,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
             <section class="sa-section" aria-labelledby={latest.length > 0 ? 'latest-heading' : undefined}>
               <div class="sa-head">
                 {latest.length > 0 && <h2 class="sa-title" id="latest-heading">Latest in the library</h2>}
-                <a class="sa-more" href="/students/library/">The whole library</a>
+                <a class="sa-more" href="/students/library/"><span class="hm-see">See all</span> <span class="hm-all">The whole library</span></a>
               </div>
               {latest.length > 0 && (
                 <ul class="sa-cards" role="list">
@@ -162,7 +162,9 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
             <section aria-labelledby="news-heading">
               <div class="sa-head">
                 <h2 class="sa-title" id="news-heading">Announcements</h2>
-                {(announcements.length > 0 || pinned) && <a class="sa-more" href="/students/announcements/">All announcements</a>}
+                {(announcements.length > 0 || pinned) && (
+                  <a class="sa-more" href="/students/announcements/"><span class="hm-see">See all</span> <span class="hm-all">All announcements</span></a>
+                )}
               </div>
               {announcements.length === 0 ? (
                 <p class="sa-surface sa-row text-muted">{pinned ? 'Nothing else right now.' : 'No announcements yet.'}</p>
@@ -257,6 +259,21 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   .hm-title + .sa-meta { margin-top: 0.125rem; }
   .hm-notes { max-width: 38rem; margin-top: var(--sa-3); }
 
+  /* A small phone has no room for the title and the link's whole name on one
+     line: "See all" shows, and the name is still there for screen readers. */
+  .hm-see { display: none; }
+  @media (width < 23.5rem) {
+    .hm-see { display: inline; }
+    .hm-all {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .hm-pair { display: grid; gap: var(--sa-section) var(--sa-6); }
   .hm-pair > :global(*) { min-width: 0; }
 
@@ -291,7 +308,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   /* A short laptop window: a smaller picture, so that all of it, its controls
      included, is on the first screen. */
   @media (width >= 56rem) and (height < 46rem) {
-    .hm-move.has-video { --_h: 43svh; --sv-max-h: var(--_h); grid-template-columns: calc(var(--_h) * 16 / 9) minmax(0, 1fr); }
+    .hm-move.has-video { --_h: 41svh; --sv-max-h: var(--_h); grid-template-columns: calc(var(--_h) * 16 / 9) minmax(0, 1fr); }
   }
 </style>
 

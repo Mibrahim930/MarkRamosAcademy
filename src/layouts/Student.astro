@@ -18,3 +18,17 @@ const { title } = Astro.props;
     <slot />
   </div>
 </Base>
+
+<script>
+  // The fade between student pages (section 9 of students.css) needs both
+  // pages to ask for it. Left to itself, Chromium starts it for any page of the
+  // site and then logs an uncaught error on one that does not. So on the way
+  // out of the student area it is called off here, before the next page has it.
+  addEventListener('pageswap', ({ viewTransition, activation }) => {
+    if (!viewTransition) return;
+    viewTransition.ready.catch(() => {});
+    viewTransition.finished.catch(() => {});
+    const next = activation?.entry?.url;
+    if (next && !new URL(next).pathname.startsWith('/students/')) viewTransition.skipTransition();
+  });
+</script>
