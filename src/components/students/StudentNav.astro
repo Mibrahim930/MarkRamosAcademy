@@ -270,7 +270,8 @@ const here = links.findIndex(({ page }) => page === current);
     bar.addEventListener('focusin', (event) => {
       // The bar is in view wherever the page is; Base.astro would scroll the page for it.
       event.stopPropagation();
-      settle();
+      // Not for a tap, which gives focus too, between the press and the click.
+      if ((event.target as Element).matches(':focus-visible')) settle();
     });
     bar.addEventListener('focusout', (event) => {
       if (!bar.contains(event.relatedTarget as Node | null)) settle();
