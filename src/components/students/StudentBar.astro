@@ -1,8 +1,8 @@
 ---
-// The top of every signed-in student page: a dark band with where you are and
-// the way out, and the glass tab bar lying across the band's lower edge. The
-// bar stands beside the band, not in it, so that it can stay in view while the
-// whole page scrolls (StudentNav.astro).
+// The top of every signed-in student page: a dark band with where you are, the
+// way out and, at its foot, the glass tab bar. In the markup the bar comes
+// after the band, not in it, so that it can stay in view while the whole page
+// scrolls (StudentNav.astro); the band keeps the room for it.
 import Belt from './Belt.astro';
 import StudentNav, { type StudentPage } from './StudentNav.astro';
 import { isAdminSession } from '../../server/auth';
@@ -75,14 +75,13 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
 }
 
 <style>
-  /* Two lines and room for the upper half of the tab bar: the area's name with
-     the way out at the far end, then the title with the belt (or a short note)
-     beside it. */
+  /* Two lines and the room for the tab bar: the area's name with the way out at
+     the far end, then the title with the belt (or a short note) beside it. */
   .sb {
     display: grid;
     grid-template: 'area out' auto 'main main' auto / minmax(0, 1fr) auto;
     align-items: center;
-    padding-block: 0.125rem calc(var(--sa-bar-h) / 2 + 0.625rem);
+    padding-block: 0.125rem calc(0.625rem + var(--sa-bar-h) + var(--sa-bar-foot));
   }
   /* As high as the button beside it, also where there is none (staff). */
   .sb-area { grid-area: area; display: flex; align-items: center; min-height: 2.75rem; }
@@ -130,7 +129,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     }
   }
   @media (width >= 48rem) {
-    .sb { padding-block: clamp(0.25rem, 2svh - 0.25rem, 1rem) calc(var(--sa-bar-h) / 2 + clamp(0.875rem, 2svh, 1.25rem)); }
+    .sb { padding-block: clamp(0.125rem, 2svh - 0.5rem, 0.875rem) calc(clamp(0.625rem, 2svh, 1.125rem) + var(--sa-bar-h) + var(--sa-bar-foot)); }
     .sb-main { justify-content: flex-start; }
     .sb-main :global(.sb-belt) { width: 11rem; margin-left: 0; }
     .sb-note { font-size: var(--sa-t-body); }

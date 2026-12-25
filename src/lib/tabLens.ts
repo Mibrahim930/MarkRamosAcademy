@@ -27,15 +27,17 @@ interface Spring {
 }
 const FRONT: Spring = { speed: 28, damping: 0.86 };
 const BACK: Spring = { speed: 19, damping: 0.88 };
+/** A longer trip is a little calmer: four tabs take 1.4 times as long as one. */
+const CALMER = 0.25;
 /** While a finger holds it the lens hardly trails. */
 const HELD_FRONT: Spring = { speed: 60, damping: 0.95 };
 const HELD_BACK: Spring = { speed: 34, damping: 0.95 };
 
-/** How far the lens reaches towards the tab under the mouse, in tabs. */
+/** How far the lens reaches towards the next tab when the mouse is on it, in tabs. */
 const REACH = 0.09;
 const FRAME = 1 / 60;
 /** Nothing takes longer than this, whatever it was doing before. */
-const LONGEST = 0.6;
+const LONGEST = 0.8;
 /** Closer than this to its place, and slower than this, an edge has arrived. */
 const NEAR = 0.002;
 const SLOW = 0.05;
@@ -56,10 +58,10 @@ export function springAt(from: Edge, to: number, { speed, damping }: Spring, t: 
 export const onTab = (tab: number): Spot => [tab, tab + 1];
 export const still = ([left, right]: Spot): Lens => ({ left: { x: left, v: 0 }, right: { x: right, v: 0 } });
 
-/** The mouse is on another tab: the near edge reaches for it, the far edge stays where it is. */
+/** The mouse is on another tab: the near edge reaches for it, less the further away it is; the far edge stays. */
 export function leaning(home: number, hovered: number): Spot {
-  if (hovered > home) return [home, home + 1 + REACH];
-  if (hovered < home) return [home - REACH, home + 1];
+  if (hovered > home) return [home, home + 1 + REACH / (hovered - home)];
+  if (hovered < home) return [home - REACH / (home - hovered), home + 1];
   return onTab(home);
 }
 
@@ -72,42 +74,61 @@ export function heldAt(finger: number, tabs: number): Spot {
 /** The tab under a finger, which may have strayed past either end. */
 export const tabUnder = (finger: number, tabs: number): number => Math.min(Math.max(Math.floor(finger), 0), tabs - 1);
 
+const at = (pace: number, { speed, damping }: Spring): Spring => ({ speed: speed * pace, damping });
+
 /** The lens `t` seconds after it set off from `from` for `to`. */
 export function lensAt(from: Lens, to: Spot, t: number, held = false): Lens {
-  const front = held ? HELD_FRONT : FRONT;
-  const back = held ? HELD_BACK : BACK;
-  const rightwards = to[0] + to[1] >= from.left.x + from.right.x;
+  const way = (to[0] + to[1] - from.left.x - from.right.x) / 2;
+  const rightwards = way >= 0;
+  const pace = held ? 1 : Math.max(Math.abs(way), 1) ** -CALMER;
+  const front = at(pace, held ? HELD_FRONT : FRONT);
+  const back = at(pace, held ? HELD_BACK : BACK);
   return {
     left: springAt(from.left, to[0], rightwards ? back : front, t),
     right: springAt(from.right, to[1], rightwards ? front : back, t),
   };
 }
 
+/** The lens as CSS: its size, and the transform that puts it in its place. */
+export interface Pose {
+  width: string;
+  height: string;
+  transform: string;
+}
+
 /**
- * The lens as a CSS transform of a box one tab wide that stands on the first
- * tab. The ends of the bar are walls: the lens gives a little against them. As
- * it grows longer it grows thinner, as a drop does.
+ * How the lens is drawn when it is there. It is a box of that size and not one
+ * tab scaled up, so its ends stay round and its edge stays fine however long
+ * it grows. As it grows longer it grows thinner, as a drop does. The ends of
+ * the bar are walls: the lens gives a little against them. (`--sn-tab` and
+ * `--sn-lens` are the size of the lens at rest; see the style in
+ * StudentNav.astro. A percentage in a transform is of the box's own size.)
  */
-export function pose(lens: Lens, tabs: number): string {
+export function pose(lens: Lens, tabs: number): Pose {
   const left = Math.max(lens.left.x, 0);
   const right = Math.min(lens.right.x, tabs);
   const width = Math.max(right - left, 0.7);
   const height = Math.min(Math.max(1 - 0.22 * (width - 1), 0.84), 1.04);
-  const move = (left + right - 1) / 2;
-  return `translateX(${round(move * 100)}%) scale(${round(width)}, ${round(height)})`;
+  return {
+    width: `calc(${round(width)} * var(--sn-tab))`,
+    height: `calc(${round(height)} * var(--sn-lens))`,
+    transform: `translate(${round((((left + right - width) / 2) / width) * 100)}%, ${round((1 / height - 1) * 50)}%)`,
+  };
 }
 const round = (n: number) => Number(n.toFixed(4));
 
 const arrived = (edge: Edge, to: number) => Math.abs(edge.x - to) < NEAR && Math.abs(edge.v) < SLOW;
 
-/** A whole trip as the frames of an animation, so the browser can play it without the page's help. */
-export function trip(from: Lens, to: Spot, tabs: number): { frames: string[]; ms: number } {
-  const frames = [pose(from, tabs)];
+/** A whole trip as the frames of an animation. */
+export type Frames = Record<keyof Pose, string[]>;
+export function trip(from: Lens, to: Spot, tabs: number): { frames: Frames; ms: number } {
+  const poses = [pose(from, tabs)];
   for (let t = FRAME; t < LONGEST; t += FRAME) {
     const lens = lensAt(from, to, t);
     if (arrived(lens.left, to[0]) && arrived(lens.right, to[1])) break;
-    frames.push(pose(lens, tabs));
+    poses.push(pose(lens, tabs));
   }
-  frames.push(pose(still(to), tabs));
-  return { frames, ms: Math.round((frames.length - 1) * FRAME * 1000) };
+  poses.push(pose(still(to), tabs));
+  const of = (property: keyof Pose) => poses.map((one) => one[property]);
+  return { frames: { width: of('width'), height: of('height'), transform: of('transform') }, ms: Math.round((poses.length - 1) * FRAME * 1000) };
 }
