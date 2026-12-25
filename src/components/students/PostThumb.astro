@@ -1,0 +1,60 @@
+---
+// A video's still picture with a play mark: what a card shows in place of a
+// player, so that a page of videos loads pictures only. A plain dark box when
+// the video has no still. It is decoration: the card's title is the link.
+import type { PostVideo } from '../../server/studentPosts';
+
+interface Props {
+  video: PostVideo;
+  /** Fill the box and lose the edges, for a very small box on a phone. */
+  crop?: boolean;
+  class?: string;
+}
+const { video, crop = false, class: className } = Astro.props;
+---
+
+<div class:list={['pt-box', crop && 'pt-crop', className]} aria-hidden="true">
+  {video.hasPoster && <img src={`/api/students/poster/${video.id}`} alt="" loading="lazy" decoding="async" />}
+  <span class="pt-play"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z"></path></svg></span>
+</div>
+
+<style>
+  .pt-box {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #1b1b1b;
+  }
+  /* A tall phone video sits in the middle with dark either side, as in the player. */
+  .pt-box > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+  .pt-play {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.65);
+    color: #fff;
+  }
+  .pt-play > svg {
+    width: 55%;
+    fill: currentColor;
+  }
+  @media (width < 40rem) {
+    .pt-crop > img { object-fit: cover; }
+    .pt-crop > .pt-play {
+      width: 2rem;
+      height: 2rem;
+    }
+  }
+</style>

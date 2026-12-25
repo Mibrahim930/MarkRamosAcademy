@@ -1,25 +1,41 @@
 ---
-// One post in the student area, as a card: the video (if any), its date,
-// title and the coach's notes.
-import PostVideo from './PostVideo.astro';
+// One post in the student area: the video's still (if there is one), the date,
+// the title and the first lines of the coach's notes. The whole card opens the
+// post's own page, where the video plays and the notes are complete.
+// On a phone it is a row: a small still on the left, the words on the right.
+import PostThumb from './PostThumb.astro';
 import type { StudentPost } from '../../server/studentPosts';
-import { formatDateLong } from '../../server/time';
+import { newMark, shortDate } from '../../lib/studentCards';
 
 interface Props {
-  post: StudentPost;
+  /** `isNew` (studentFeed.ts) adds the "New" mark. */
+  post: StudentPost & { isNew?: boolean };
   /** The academy's date today ('YYYY-MM-DD'), to say "Today". */
   today: string;
   headingLevel?: 'h2' | 'h3';
+  /** On a phone, leave the notes of a post with a video for its own page. */
+  brief?: boolean;
 }
-const { post, today, headingLevel: Heading = 'h3' } = Astro.props;
-const when = post.date === today ? `Today · ${formatDateLong(post.date)}` : formatDateLong(post.date);
+const { post, today, headingLevel: Heading = 'h3', brief = false } = Astro.props;
 ---
 
-<article class="card flex h-full flex-col">
-  {post.video && <PostVideo video={post.video} label={`Video: ${post.title}`} fit="card" />}
-  <div class="flex flex-1 flex-col p-(--card-p)">
-    <p class="text-sm font-semibold uppercase tracking-widest text-muted">{when}</p>
-    <Heading class="mt-1 text-h3">{post.title}</Heading>
-    {post.body && <p class="mt-2 whitespace-pre-line text-muted">{post.body}</p>}
+<article class="card card-link flex h-full min-w-0 max-sm:gap-3 max-sm:p-3 sm:flex-col">
+  {post.video && <PostThumb video={post.video} crop class="max-sm:w-28 max-sm:shrink-0 max-sm:self-start max-sm:rounded-lg" />}
+  <div class="min-w-0 flex-1 wrap-anywhere sm:p-(--card-p)">
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold uppercase tracking-widest text-muted">
+      {shortDate(post.date, today)}
+      {post.video && <span class="sr-only">Video</span>}
+      {post.isNew && <span class={newMark}>New</span>}
+    </p>
+    <Heading class="mt-1 text-h3 max-sm:text-xl max-sm:leading-tight">
+      <a class="stretched-link" href={`/students/post/${post.id}/`}>{post.title}</a>
+    </Heading>
+    {
+      post.body && (
+        <p class:list={['mt-2 line-clamp-3 whitespace-pre-line text-muted max-sm:text-sm', brief && post.video && 'max-sm:hidden']}>
+          {post.body}
+        </p>
+      )
+    }
   </div>
 </article>

@@ -1,0 +1,136 @@
+---
+// The links between the student area's pages, at the foot of the dark band
+// (StudentBar.astro). On a phone the row scrolls sideways inside itself.
+import type { Student } from '../../server/students';
+
+export type StudentPage = 'home' | 'moves' | 'videos' | 'announcements' | 'saved' | 'account';
+
+interface Props {
+  /** Null when staff are looking around: they have nothing saved and no account here. */
+  student: Student | null;
+  /** The page to mark as the current one; none for a page that is not in the row. */
+  current?: StudentPage;
+}
+const { student, current } = Astro.props;
+
+const links: { page: StudentPage; href: string; label: string }[] = [
+  { page: 'home', href: '/students/', label: 'Home' },
+  { page: 'moves', href: '/students/moves/', label: 'Moves' },
+  { page: 'videos', href: '/students/videos/', label: 'Class videos' },
+  { page: 'announcements', href: '/students/announcements/', label: 'Announcements' },
+];
+if (student) {
+  links.push({ page: 'saved', href: '/students/saved/', label: 'Saved' }, { page: 'account', href: '/students/account/', label: 'Account' });
+}
+---
+
+<nav class="sn" aria-label="Student area">
+  <div class="sn-scroll" data-student-nav>
+    <ul class="sn-row" role="list">
+      {
+        links.map(({ page, href, label }) => (
+          <li>
+            <a class="sn-item inset-focus" href={href} aria-current={page === current ? 'page' : undefined}>
+              {label}
+            </a>
+          </li>
+        ))
+      }
+      {
+        !student && (
+          <li class="sn-last">
+            <a class="sn-item sn-quiet inset-focus" href="/admin/student-posts/">Back to staff pages</a>
+          </li>
+        )
+      }
+    </ul>
+  </div>
+  {/* Outside the part that scrolls, so it is on the screen without a swipe. */}
+  {
+    student && (
+      <form method="post" action="/api/students/logout" class="sn-end">
+        <button type="submit" class="sn-item sn-quiet inset-focus">Sign out</button>
+      </form>
+    )
+  }
+</nav>
+
+<script>
+  // On a phone the links may be wider than their row: start with the current
+  // one in view, and follow the keyboard. Only the row scrolls, never the page.
+  const row = document.querySelector<HTMLElement>('[data-student-nav]');
+  const center = (link: Element) => {
+    if (!row) return;
+    const { left, width } = link.getBoundingClientRect();
+    row.scrollLeft += left - row.getBoundingClientRect().left - (row.clientWidth - width) / 2;
+  };
+  const here = row?.querySelector('[aria-current]');
+  if (here) center(here);
+  row?.addEventListener('focusin', (event) => {
+    // Not on a tap: the link would move under the finger.
+    if (event.target instanceof Element && event.target.matches(':focus-visible')) center(event.target);
+  });
+</script>
+
+<style>
+  .sn {
+    --sn-gutter: 1.25rem;
+    --sn-pad: 0.5rem; /* either side of a link: room for a finger and the focus ring */
+    display: flex;
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+  /* The links run to the left edge of the screen and fade out at either end
+     of their row, so it is plain that there are more. */
+  .sn-scroll {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 1.25rem calc(100% - 1.25rem), transparent);
+  }
+  .sn-scroll::-webkit-scrollbar { display: none; }
+  .sn-row {
+    display: flex;
+    gap: 0.125rem;
+    width: max-content;
+    min-width: 100%;
+    /* The words, not their padding, line up with the page's edge. */
+    padding-inline: calc(var(--sn-gutter) - var(--sn-pad));
+  }
+  .sn-last { margin-left: auto; }
+  .sn-end { padding-right: calc(var(--sn-gutter) - var(--sn-pad)); }
+  .sn-item {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: var(--sn-pad);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .sn-item[aria-current] {
+    background: linear-gradient(currentColor, currentColor) 50% 100% / calc(100% - 2 * var(--sn-pad)) 3px no-repeat;
+  }
+  .sn-item:not([aria-current]) { color: color-mix(in oklab, var(--hero-ink) 78%, var(--hero-bg)); }
+  .sn-quiet { font-weight: 400; }
+  /* The scrolling row cuts off anything outside it, the focus ring too. */
+  .sn-item:focus-visible { outline-offset: -3px; }
+  /* The smallest phones: a little closer, so the start of the next link shows. */
+  @media (width < 22.5rem) {
+    .sn { --sn-pad: 0.3125rem; }
+    .sn-item { font-size: 0.875rem; }
+  }
+  /* The same side margins as .wrap. */
+  @media (width >= 40rem) {
+    .sn { --sn-gutter: 2rem; }
+  }
+  @media (width >= 48rem) {
+    .sn-row { gap: 0.75rem; }
+  }
+  @media (hover: hover) {
+    .sn-item:hover { color: var(--hero-ink); }
+  }
+</style>
