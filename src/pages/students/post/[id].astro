@@ -126,7 +126,7 @@ const besides = [
                       {/* Where it needs two lines, it breaks after "Today", not inside the date. */}
                       <time datetime={post.date}>
                         {postDateLabel(post.date, today).split(' · ').map((part, i, all) => (
-                          <><span class="inline-block">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
+                          <><span class="inline-block text-balance">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
                         ))}
                       </time>
                     </p>
