@@ -36,7 +36,7 @@ describe('posts dated ahead', () => {
     // Writing a query needs an address but never connects to it.
     process.env.DATABASE_URL = 'postgres://nobody@127.0.0.1:1/none';
     const today = '2026-12-25';
-    const query = visibleSql({ today, newSince: null }) as unknown as { strings: string[]; args: string[] };
+    const query = visibleSql({ today }) as unknown as { strings: string[]; args: string[] };
     delete process.env.DATABASE_URL;
     assert.deepEqual(query.args, [today]);
     // The condition is simple enough to read as JavaScript.

@@ -9,7 +9,8 @@ import type { AstroCookies } from 'astro';
 import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
-import type { PostKind, StudentPost } from './studentPosts';
+import { visibleSql } from './studentFeed';
+import { postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 import { formatDateLong } from './time';
 
@@ -23,55 +24,15 @@ export type Viewer = 'student' | 'staff';
  */
 export const viewerFor = (cookies: AstroCookies): Viewer => (isAdminSession(cookies) ? 'staff' : 'student');
 
-interface Row {
-  id: string;
-  kind: PostKind;
-  post_date: string;
-  title: string;
-  body: string;
-  created_at: Date;
-  pin_until: string | null;
-  updated_at: Date | null;
-  video_id: string | null;
-  has_poster: boolean | null;
-  width: number | null;
-  height: number | null;
-}
-
-const toPost = (row: Row): StudentPost => ({
-  id: row.id,
-  kind: row.kind,
-  date: row.post_date,
-  title: row.title,
-  body: row.body,
-  createdAt: row.created_at,
-  pinUntil: row.pin_until,
-  updatedAt: row.updated_at,
-  video: row.video_id
-    ? { id: row.video_id, hasPoster: Boolean(row.has_poster), width: row.width, height: row.height }
-    : null,
-});
-
-// The columns of a post `p` with its finished video `v`.
-const columns = () => sql()`
-  p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
-  to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
-  v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height`;
-
 // visibleToStudents() as a condition on a post `p`, for queries that count or
-// page through posts and so cannot check them afterwards.
-const visible = (viewer: Viewer, today: string) =>
-  viewer === 'staff' ? sql()`true` : sql()`(p.kind = 'announcement' or p.post_date <= ${today}::date)`;
+// page through posts and so cannot check them afterwards. Staff see every post.
+const visible = (viewer: Viewer, today: string) => (viewer === 'staff' ? sql()`true` : visibleSql({ today }));
 
 /** One post, or null when there is none or this viewer may not see it yet. */
 export async function postFor(viewer: Viewer, id: string, today: string): Promise<StudentPost | null> {
   if (!isUuid(id)) return null;
   await ensureSchema();
-  const [row] = await sql()<Row[]>`
-    select ${columns()}
-    from student_posts p
-    left join student_videos v on v.id = p.video_id and v.status = 'ready'
-    where p.id = ${id}`;
+  const [row] = await sql()<PostRow[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id}`;
   if (!row) return null;
   if (viewer === 'student' && !visibleToStudents(row.kind, row.post_date, today)) return null;
   return toPost(row);
@@ -149,11 +110,11 @@ export async function listSaved(
   offset = 0,
 ): Promise<{ posts: StudentPost[]; more: boolean }> {
   await ensureSchema();
-  const rows = await sql()<Row[]>`
-    select ${columns()}
+  const rows = await sql()<PostRow[]>`
+    select ${postColumns()}
     from student_saves s
     join student_posts p on p.id = s.post_id
-    left join student_videos v on v.id = p.video_id and v.status = 'ready'
+    left join student_videos v on v.id = p.video_id and v.status = 'ready' and v.discarded_at is null
     where s.student_id = ${studentId} and ${visible('student', today)}
     order by s.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;

@@ -3,7 +3,7 @@
 // student's page makes for a list or a count is here, so that the rule for
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
-import type { PostKind, StudentPost } from './studentPosts';
+import { postColumns, postsWithVideo, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { academyParts } from './time';
 
 /** Who is reading, and when. */
@@ -39,39 +39,19 @@ export const searchPatterns = (search: string): string[] =>
     .filter(Boolean)
     .map((word) => `%${word.replace(/[\\%_]/g, '\\$&')}%`);
 
-interface Row {
-  id: string;
-  kind: PostKind;
-  post_date: string;
-  title: string;
-  body: string;
-  created_at: Date;
-  pin_until: string | null;
-  updated_at: Date | null;
+interface Row extends PostRow {
   is_new: boolean;
-  video_id: string | null;
-  has_poster: boolean | null;
-  width: number | null;
-  height: number | null;
 }
 
-const toPost = (row: Row): FeedPost => ({
-  id: row.id,
-  kind: row.kind,
-  date: row.post_date,
-  title: row.title,
-  body: row.body,
-  createdAt: row.created_at,
-  pinUntil: row.pin_until,
-  updatedAt: row.updated_at,
-  isNew: row.is_new,
-  video: row.video_id
-    ? { id: row.video_id, hasPoster: Boolean(row.has_poster), width: row.width, height: row.height }
-    : null,
-});
+const toFeedPost = (row: Row): FeedPost => ({ ...toPost(row), isNew: row.is_new });
 
-/** visibleToStudents (src/lib/studentText.ts) in SQL. test/studentFeed.test.ts holds the two together. */
-export const visibleSql = (reader: Reader) => sql()`(p.kind = 'announcement' or p.post_date <= ${reader.today}::date)`;
+/**
+ * visibleToStudents (src/lib/studentText.ts) in SQL, as a condition on a post
+ * `p`. test/studentFeed.test.ts holds the two together. This is the only place
+ * the rule is written in SQL: studentSaves.ts uses it too.
+ */
+export const visibleSql = (reader: Pick<Reader, 'today'>) =>
+  sql()`(p.kind = 'announcement' or p.post_date <= ${reader.today}::date)`;
 
 /**
  * New since the last visit: posted after it (by when it was posted, because
@@ -88,11 +68,8 @@ const matchSql = (search: string) => {
 };
 
 const selectSql = (reader: Reader) => sql()`
-  select p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
-         to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at, ${newSql(reader)} as is_new,
-         v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height
-  from student_posts p
-  left join student_videos v on v.id = p.video_id and v.status = 'ready'
+  select ${postColumns()}, ${newSql(reader)} as is_new
+  from ${postsWithVideo()}
   where ${visibleSql(reader)}`;
 
 /**
@@ -109,7 +86,7 @@ export async function listFeed(
     ${selectSql(reader)} and p.kind = ${kind} and ${matchSql(search)}
     order by p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
-  return { posts: rows.slice(0, limit).map(toPost), more: rows.length > limit };
+  return { posts: rows.slice(0, limit).map(toFeedPost), more: rows.length > limit };
 }
 
 /** How many posts of one kind match a search. */
@@ -137,5 +114,5 @@ export async function pinnedAnnouncement(reader: Reader): Promise<FeedPost | nul
     ${selectSql(reader)} and p.kind = 'announcement' and p.pin_until >= ${reader.today}::date
     order by p.created_at desc
     limit 1`;
-  return row ? toPost(row) : null;
+  return row ? toFeedPost(row) : null;
 }

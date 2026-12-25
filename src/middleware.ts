@@ -91,7 +91,13 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
       // Whoever holds a session cookie may well be signed in: sending them to
       // the sign-in page would only have them type a password that cannot be checked.
       if (unreachable) return isApi ? fail(503, studentAreaDown, undefined, { 'Retry-After': '60' }) : studentAreaDownPage();
-      if (isApi) return json(401, { ok: false, error: 'Not signed in' });
+      // A script asks for JSON and shows its own message. A form sent without
+      // one (Save or Sign out with JavaScript off) is a person looking at the
+      // answer: send them to sign in, not to a line of JSON.
+      if (isApi) {
+        const person = request.method === 'POST' && (request.headers.get('accept') ?? '').includes('text/html');
+        return person ? context.redirect('/students/login/', 303) : json(401, { ok: false, error: 'Not signed in' });
+      }
       // Come back to the page asked for after signing in. A form that was posted
       // is gone by then, so its page is opened without the query.
       const wanted = studentReturnPath(opensPage ? path + url.search : path);

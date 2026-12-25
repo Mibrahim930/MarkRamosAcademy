@@ -168,7 +168,8 @@ export function sentLabel(sentAt: Date, now: Date = new Date()): string {
   return sent.date === academyParts(now).date ? time : `${formatDateLong(sent.date).split(',')[0]}, ${time}`;
 }
 
-interface Row {
+/** A post as the queries below and in studentFeed.ts and studentSaves.ts read it. */
+export interface PostRow {
   id: string;
   kind: PostKind;
   post_date: string;
@@ -182,8 +183,22 @@ interface Row {
   width: number | null;
   height: number | null;
 }
+type Row = PostRow;
 
-const toPost = (row: Row): StudentPost => ({
+/**
+ * Every query that reads posts is built from these two, so that what counts
+ * as a post's video is said once: a finished upload that has not been
+ * discarded. `p` is the post and `v` its video.
+ */
+export const postColumns = () => sql()`
+  p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
+  to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
+  v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height`;
+export const postsWithVideo = () => sql()`
+  student_posts p
+  left join student_videos v on v.id = p.video_id and v.status = 'ready' and v.discarded_at is null`;
+
+export const toPost = (row: PostRow): StudentPost => ({
   id: row.id,
   kind: row.kind,
   date: row.post_date,
@@ -204,13 +219,9 @@ const toPost = (row: Row): StudentPost => ({
 export async function listPosts(kinds: readonly PostKind[], limit: number, offset = 0): Promise<{ posts: StudentPost[]; more: boolean }> {
   await ensureSchema();
   const rows = await sql()<Row[]>`
-    select p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
-           to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
-           v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height
-    from student_posts p
-    left join student_videos v on v.id = p.video_id and v.status = 'ready'
+    select ${postColumns()} from ${postsWithVideo()}
     where p.kind in ${sql()(kinds as PostKind[])}
-    order by p.post_date desc, p.created_at desc
+    order by p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map(toPost), more: rows.length > limit };
 }
@@ -218,13 +229,7 @@ export async function listPosts(kinds: readonly PostKind[], limit: number, offse
 /** One post, or null when it is not there (any more). */
 export async function getPost(id: string): Promise<StudentPost | null> {
   await ensureSchema();
-  const [row] = await sql()<Row[]>`
-    select p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
-           to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at,
-           v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height
-    from student_posts p
-    left join student_videos v on v.id = p.video_id and v.status = 'ready'
-    where p.id = ${id}`;
+  const [row] = await sql()<Row[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id}`;
   return row ? toPost(row) : null;
 }
 
