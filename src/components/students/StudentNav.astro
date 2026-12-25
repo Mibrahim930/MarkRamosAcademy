@@ -37,7 +37,7 @@ const here = links.findIndex(({ page }) => page === current);
 
 <nav class="sn on-hero" aria-label="Student area" style={`--sn-tabs: ${links.length}; --sn-here: ${Math.max(here, 0)}`}>
   <div class="sn-glass" data-student-tabs>
-    <span class:list={['sn-lens', here < 0 && 'is-away']} aria-hidden="true" data-tab-lens><span class="sn-drop"></span></span>
+    <span class:list={['sn-lens', here < 0 && 'is-away']} aria-hidden="true" data-tab-lens><span class="sn-drop"><span class="sn-lift"></span></span></span>
     <ul class="sn-row" role="list">
       {
         links.map(({ page, href, label, short }) => (
@@ -416,7 +416,21 @@ const here = links.findIndex(({ page }) => page === current);
       inset 0 1px 1px rgb(255 255 255 / 0.18),
       inset 0 -8px 10px -8px rgb(255 255 255 / 0.2),
       0 2px 6px rgb(0 0 0 / 0.25);
-    transition: scale 240ms var(--ease-out);
+    transition: scale 260ms cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  /* What shows once it is picked up: a brighter edge, a shadow of its own, and
+     tint enough to hold the word where it stands out over the bar's edge. */
+  .sn-lift {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(11 11 11 / 0.22);
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.42),
+      inset 0 -8px 10px -8px rgb(255 255 255 / 0.3),
+      0 6px 16px rgb(0 0 0 / 0.38);
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
   }
   /* The one red: a short mark on the lens's lower edge, where the open page's
      mark has always been. */
@@ -439,6 +453,7 @@ const here = links.findIndex(({ page }) => page === current);
     padding-inline: var(--sn-edge);
   }
   .sn-tab {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -451,20 +466,35 @@ const here = links.findIndex(({ page }) => page === current);
     color: var(--hero-ink);
     cursor: pointer;
     -webkit-user-drag: none;
+    /* The bar is always in view, but it stands where the page keeps clear
+       (scroll-padding, students.css 9), and the keyboard would scroll the page
+       up to it. For that sum the tab counts as lying below the bar. */
+    scroll-margin: -5.5rem 0 5.5rem;
   }
   .sn-word { transition: opacity var(--dur), scale 200ms var(--ease-out); }
   .sn-tab:not([aria-current]) > .sn-word,
   .sn-glass[data-live] .sn-tab:not([data-lit]) > .sn-word { opacity: 0.8; }
   .sn-glass .sn-tab[data-lit] > .sn-word { opacity: 1; }
-  .sn-tab:focus-visible { outline: 3px solid var(--hero-ink); outline-offset: -6px; }
+  /* The ring lies on the lens's own edge, which comes along with it. */
+  .sn-tab:focus-visible { outline: none; }
+  .sn-tab:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: var(--sn-edge) 0;
+    border-radius: inherit;
+    outline: 3px solid var(--hero-ink);
+    outline-offset: -2px;
+    pointer-events: none;
+  }
   @media (hover: hover) {
     .sn-glass .sn-tab:hover > .sn-word { opacity: 1; }
   }
 
-  /* Pressed, the lens gives; held and moved, it swells towards the finger and
-     the word under it grows with it. */
+  /* Pressed, the lens gives; moved along, it rises out of the bar under the
+     finger and the word in it grows a little. */
   .sn-glass[data-press] .sn-drop { scale: 0.96 0.92; }
-  .sn-glass[data-slide] .sn-drop { scale: 1.06 1.18; }
+  .sn-glass[data-slide] .sn-drop { scale: 1.12 1.36; }
+  .sn-glass[data-slide] .sn-lift { opacity: 1; }
   .sn-glass[data-slide] .sn-tab[data-lit] > .sn-word { scale: 1.07; }
 
   @media (width < 23.5rem) {
@@ -488,7 +518,7 @@ const here = links.findIndex(({ page }) => page === current);
     .sn-drop { background: #4a4a4a; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .sn-lens, .sn-drop, .sn-word { transition: none; }
+    .sn-lens, .sn-drop, .sn-lift, .sn-word { transition: none; }
     .sn-glass:is([data-press], [data-slide]) :is(.sn-drop, .sn-word) { scale: none; }
   }
   @media (forced-colors: active) {

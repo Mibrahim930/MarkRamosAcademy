@@ -32,7 +32,7 @@ const HELD_FRONT: Spring = { speed: 60, damping: 0.95 };
 const HELD_BACK: Spring = { speed: 34, damping: 0.95 };
 
 /** How far the lens reaches towards the tab under the mouse, in tabs. */
-const REACH = 0.13;
+const REACH = 0.09;
 const FRAME = 1 / 60;
 /** Nothing takes longer than this, whatever it was doing before. */
 const LONGEST = 0.6;
