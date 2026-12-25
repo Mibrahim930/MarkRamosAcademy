@@ -20,18 +20,14 @@ interface Props {
   brief?: boolean;
   /** The student's own notes under the post: shown in place of the coach's. */
   note?: string;
-  /** Say that a post is a competition video. Not needed in a list of nothing else. */
+  /** Say that a post is a competition video, in place of its program. Not needed in a list of nothing else. */
   sayKind?: boolean;
 }
 const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true } = Astro.props;
 // "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
-// A match among moves says what it is: "Today · Competition video · No-Gi".
-const facts = [
-  shortDate(post.date, today),
-  sayKind && post.kind === 'competition' && KIND_LABELS.competition,
-  positionLabel(post.position),
-  programLabel(post.program),
-].filter(Boolean);
+// Among other posts a match says what it is instead: "Today · Competition video", one line on a phone.
+const sortedAs = sayKind && post.kind === 'competition' ? [KIND_LABELS.competition] : [positionLabel(post.position), programLabel(post.program)];
+const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
 ---
 
 <article class:list={['sa-card', !post.video && 'is-text']}>

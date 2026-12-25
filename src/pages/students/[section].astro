@@ -314,7 +314,11 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
   @media (width < 21rem) {
     .lb-lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  /* A phone set to very large text: one control to a row. */
+  /* A phone set to large text: the sections' names in two lines each. */
+  @media (width < 19.75rem) {
+    .lb-switch > a { padding-inline: var(--sa-1); overflow-wrap: normal; white-space: normal; text-align: center; line-height: 1.25; }
+  }
+  /* Very large text: one control to a row. */
   @media (width < 17.5rem) {
     .lb-find { grid-template-columns: minmax(0, 1fr); }
     .lb-find .lb-lists { grid-template-columns: minmax(0, 1fr); }
@@ -334,11 +338,12 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
   }
   /* Over three cards all of it is one row, in the same three columns: the switch
      above the first card, the search above the second, the lists above the third. */
-  @media (width >= 72rem) {
+  @media (width >= 70rem) {
     .has-switch { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sa-5); align-items: center; }
     .lb-switch { width: auto; }
     .lb-switch > a { flex-basis: 0; padding-inline: var(--sa-2); }
     .has-switch > .lb-find { grid-column: 2 / -1; grid-template-columns: minmax(0, 1fr) auto calc((100% - var(--sa-5)) / 2 + var(--sa-4)); }
+    .has-switch .lb-find input { padding-right: var(--sa-1); } /* "Find a move or a class", whole */
     .lb-lists { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); margin-left: var(--sa-4); }
   }
 </style>

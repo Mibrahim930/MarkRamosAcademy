@@ -2,6 +2,7 @@
 // the day at the top, notes, titles from the timetable and the words shown
 // to staff. Nothing here touches the database.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { defaultClasses, type ClassSlot } from '../src/data/schedule';
 import {
@@ -10,8 +11,11 @@ import {
   cleanTitle,
   formatPostDate,
   formatPostDay,
+  KIND_LABELS,
+  needsVideo,
   pinProblem,
   POST_BODY_MAX,
+  POST_KINDS,
   postDateProblem,
   PostInput,
   sentLabel,
@@ -22,14 +26,34 @@ import {
 
 const TODAY = '2026-12-25';
 
+describe('the kinds of post', () => {
+  test('the database takes every kind the site has, and no other', () => {
+    // The last list in the schema is the one in force: it is put in place on every start.
+    const schema = readFileSync(new URL('../src/server/db.ts', import.meta.url), 'utf8');
+    const lists = [...schema.matchAll(/check \(kind in \(([^)]*)\)\)( not valid)?/g)];
+    assert.deepEqual(lists.at(-1)?.[1].split(',').map((kind) => kind.replaceAll("'", '')), [...POST_KINDS]);
+    assert.ok(lists.at(-1)?.[2], '"not valid": rows that are there already must never stop the schema');
+    assert.match(schema, /drop constraint if exists student_posts_kind_check;\s*alter table student_posts add constraint student_posts_kind_check\b/);
+  });
+
+  test('the form takes a competition video, and like a class video it needs a video', () => {
+    assert.equal(PostInput.parse({ kind: 'competition', date: TODAY, title: 'Blue belt final', body: '' }).kind, 'competition');
+    assert.equal(PostInput.safeParse({ kind: 'match', date: TODAY, title: 'Blue belt final', body: '' }).success, false);
+    assert.deepEqual(POST_KINDS.filter(needsVideo), ['class', 'competition']);
+    assert.equal(KIND_LABELS.competition, 'Competition video');
+  });
+});
+
 describe('the date of a post', () => {
-  test('a move or a class video may be dated up to 30 days ahead', () => {
-    for (const kind of ['move', 'class'] as const) {
+  test('a move, a class video or a competition video may be dated up to 30 days ahead', () => {
+    for (const kind of ['move', 'class', 'competition'] as const) {
       assert.equal(postDateProblem(kind, TODAY, TODAY), null);
       assert.equal(postDateProblem(kind, '2027-01-24', TODAY), null, '30 days');
       assert.match(postDateProblem(kind, '2027-01-25', TODAY) ?? '', /up to 30 days ahead.*Sunday, January 24, 2027\.$/, '31 days');
       assert.ok(postDateProblem(kind, '2062-12-25', TODAY));
     }
+    assert.match(postDateProblem('move', '2027-01-25', TODAY) ?? '', /^A move can/);
+    assert.match(postDateProblem('competition', '2027-01-25', TODAY) ?? '', /^A competition video can/);
   });
 
   test('an announcement may be dated up to a year ahead', () => {
@@ -38,7 +62,7 @@ describe('the date of a post', () => {
   });
 
   test('nothing is dated more than a year back, unless that is the date the post already has', () => {
-    for (const kind of ['move', 'class', 'announcement'] as const) {
+    for (const kind of POST_KINDS) {
       assert.equal(postDateProblem(kind, '2025-12-25', TODAY), null);
       assert.match(postDateProblem(kind, '2025-12-24', TODAY) ?? '', /more than a year ago/);
       assert.equal(postDateProblem(kind, '2025-12-24', TODAY, '2025-12-24'), null, 'fixing a typo in an old post');

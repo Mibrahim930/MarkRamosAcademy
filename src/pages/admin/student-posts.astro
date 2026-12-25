@@ -911,6 +911,9 @@ const kindHelp: Record<PostKind, string> = {
     #post-form:has([name='kind'][value='announcement']:checked) .sort-field { display: none; }
     #post-form:has([name='kind'][value='competition']:checked) .for-technique,
     #post-form:not(:has([name='kind'][value='competition']:checked)) .for-competition { display: none; }
+    @media (width < 40rem) {
+      #post-form:has([name='kind'][value='competition']:checked) .sorting { grid-template-columns: minmax(0, 1fr); }
+    }
     #post-form:has([name='video_change']):not(:has([name='video_change'][value='replace']:checked)) .video-field { display: none; }
   }
 </style>

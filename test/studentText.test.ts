@@ -39,10 +39,12 @@ describe('web addresses in notes', () => {
 });
 
 describe('when students can see a post', () => {
-  test('a move or class video dated ahead waits for its day', () => {
+  test('a move, class video or competition video dated ahead waits for its day', () => {
     assert.equal(visibleToStudents('move', '2026-12-26', '2026-12-25'), false);
     assert.equal(visibleToStudents('class', '2026-12-25', '2026-12-25'), true);
     assert.equal(visibleToStudents('move', '2026-12-24', '2026-12-25'), true);
+    assert.equal(visibleToStudents('competition', '2026-12-26', '2026-12-25'), false);
+    assert.equal(visibleToStudents('competition', '2026-12-25', '2026-12-25'), true);
   });
   test('an announcement shows at once, whatever its date', () => {
     assert.equal(visibleToStudents('announcement', '2027-01-09', '2026-12-25'), true);

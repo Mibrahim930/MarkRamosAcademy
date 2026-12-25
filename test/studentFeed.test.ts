@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
-import { cleanSearch, SEARCH_MAX, searchPatterns, visibleSql } from '../src/server/studentFeed';
+import { cleanSearch, kindsIn, SEARCH_MAX, searchPatterns, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
 
 describe('the search box', () => {
@@ -28,6 +28,20 @@ describe('the search box', () => {
 
   test('the characters ilike treats specially stand for themselves', () => {
     assert.deepEqual(searchPatterns('100% a_b c\\d'), ['%100\\%%', '%a\\_b%', '%c\\\\d%']);
+  });
+});
+
+describe('which posts a list holds', () => {
+  test('every kind but the announcements is in the library, in one section', () => {
+    assert.deepEqual(kindsIn('library'), ['move', 'class', 'competition']);
+    assert.deepEqual(kindsIn('technique'), ['move', 'class']);
+    assert.deepEqual(kindsIn('competition'), ['competition']);
+    assert.deepEqual([...kindsIn('technique'), ...kindsIn('competition')], kindsIn('library'));
+  });
+
+  test('the move of the day on the home page is a move, never a match', () => {
+    assert.deepEqual(kindsIn('move'), ['move']);
+    assert.deepEqual(kindsIn('announcement'), ['announcement']);
   });
 });
 

@@ -107,6 +107,9 @@ blow the bar up.
   7rem from 640px, 8rem from 768px. Under the mouse a tab lights up by 9%. Solid colours stand in where glass cannot be
   had or is not wanted.
 - Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
+  Plain links with the view in the address (`?show=notes`, `?show=competition`); the first view has the plain address. On
+  a phone the full width, one half each. The library's switch comes first, then the search and its lists, 12px apart. From
+  70rem the three stand in one row over the three columns of cards, so the switch costs the laptop no height.
 - Chips (what a post is sorted as): `<a class="sa-chip">Guard</a>`, 8px apart.
 - Links: in a sentence `link` (thin grey underline). A link that leads on: `sa-more` (words and a chevron). The title of
   the one feature on a page: `sa-go` on the link (chevron after the last word; see `.hm-title` in index.astro).
