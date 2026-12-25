@@ -1,4 +1,4 @@
-# Start here (updated 2026-12-24)
+# Start here (updated 2026-12-25)
 
 This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section 0 ("How the owner
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
@@ -149,15 +149,18 @@ default without his word.**
 
 | Option | Link (preview) | Waiting on |
 |---|---|---|
-| Belt screen A: headline and Book button on the first screen | `/?introv=a` | Him. Both agents and the lead recommend A. Asked several times, not answered. |
-| Belt screen B: slim bottom bar with the name and Book button | `/?introv=b` | Him |
-| Belt screen C: A, shown once per visitor | `/?introv=c` | Him |
 | Shorter phone home page: a lineage teaser linking to /coaches/ | `/?lineage=teaser` | Him |
+
+**The belt screen choice is dropped** (the user, 2026-12-25: "get rid of the belt screen decision").
+The belt intro's first screen stays as it is; do not ask about options A, B or C again. Their code
+is still in the site, switched off (`/?introv=a|b|c`: `home/IntroOverlay.astro`,
+`home/IntroReplay.astro`, `index.astro` and a hook in `BeltIntro.astro`); he has not said whether to
+delete it.
 
 ## Waiting on him or on Mark
 
 Questions put to the user on 2026-12-19, not yet answered:
-1. Which belt screen (table above), and whether to switch on the lineage teaser.
+1. Whether to switch on the lineage teaser (table above).
 2. Move the server from `sfo` to a US East region (about a minute of downtime)?
 3. The open chat box covers the right side of his laptop window; leave it, or make it smaller?
 4. When he is done reviewing, remove comment mode (`REVIEW_KEY`, `ReviewMode.astro`, `/api/review`).
