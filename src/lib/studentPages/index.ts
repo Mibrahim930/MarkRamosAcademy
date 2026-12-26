@@ -3,6 +3,7 @@
 import { aside } from './aside';
 import { setUpBar } from './bar';
 import { setUpContent } from './content';
+import { forgetEverywhere } from './pages';
 import { setUpPlaces } from './places';
 import { setUpPressed } from './pressed';
 import { setUpSwap } from './swap';
@@ -10,6 +11,8 @@ import { setUpSwap } from './swap';
 const area = document.querySelector<HTMLElement>('.sa');
 const nav = area?.querySelector<HTMLElement>(':scope > .sn');
 if (area) {
+  // Signed in or out, or as someone else: what other tabs and windows keep may be another student's.
+  forgetEverywhere();
   // These belong to the document, and stay.
   const bar = nav && setUpBar(nav);
   setUpPressed(area);

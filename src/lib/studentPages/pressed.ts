@@ -32,13 +32,14 @@ const linkAt = (target: EventTarget | null): { link: HTMLAnchorElement; place: H
   if (link.closest('.sn')) return;
   return { link, place: (link.matches('.stretched-link') && link.closest<HTMLElement>(WHOLE)) || link };
 };
-const plain = (event: MouseEvent) => !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+/** Not one that asks for a new tab or window, or for a menu. */
+export const isPlain = (event: MouseEvent) => !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /** Once for as long as the document lives: it listens on the student area, not on its links. */
 export function setUpPressed(area: HTMLElement) {
   let start: { id: number; x: number; y: number } | undefined;
   area.addEventListener('pointerdown', (event) => {
-    const found = event.isPrimary && plain(event) ? linkAt(event.target) : undefined;
+    const found = event.isPrimary && isPlain(event) ? linkAt(event.target) : undefined;
     if (!found) return;
     start = { id: event.pointerId, x: event.clientX, y: event.clientY };
     hold(found.place, 10_000);
@@ -60,7 +61,7 @@ export function setUpPressed(area: HTMLElement) {
     letGo();
   });
   addEventListener('click', (event) => {
-    const found = plain(event) ? linkAt(event.target) : undefined;
+    const found = isPlain(event) ? linkAt(event.target) : undefined;
     if (found) hold(found.place, 10_000);
   });
   // Not leaving after all: stopped, or the student stays with unsaved notes.

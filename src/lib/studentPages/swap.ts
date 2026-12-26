@@ -1,19 +1,20 @@
-// A tab of the bar opens its page in place: the page is fetched as the tab is
-// tapped, the same request the browser would make, and what stands in .sa above
-// and below the bar is replaced in one step. The header, the footer and the bar
+// A tab of the bar opens its page in place: the page was fetched ahead, or is
+// fetched as the tab is tapped (pages.ts), and what stands in .sa above and
+// below the bar is replaced in one step. The header, the footer and the bar
 // stay, and with them the lens on its way. The old page stands until then.
 //
 // It is a shortcut and never the only way. Whatever is not exactly as expected
 // (signed out, an error, another set of tabs, a new version of the site, a dead
-// connection) goes to the browser, which opens the page as any link does. Nothing
-// is kept of a page that is gone. `?swap=0` turns it off for this browser
+// connection) goes to the browser, which opens the page as any link does; that
+// holds for a page that was fetched ahead as for one that comes now. `?swap=0` turns it off for this browser
 // session, `?swap=1` on again.
+import { setUpAhead } from './ahead';
 import type { Bar } from './bar';
 import { clearContent, setUpContent } from './content';
 import { notesUnsaved } from './notes';
 import { moveOn } from './places';
-import { askFor, Nothing, silence } from './pages';
-import { letGo } from './pressed';
+import { getPage, Nothing, silence } from './pages';
+import { isPlain, letGo } from './pressed';
 import { hushed, missingStyles, swapsAfter } from './rules';
 
 const ON = 'sa-swap';
@@ -89,12 +90,19 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     bar.stay();
   };
 
+  // Comment mode pins its notes to the page it was loaded on.
+  const inPlace = () => on && !document.querySelector('[data-rvw]') && !new URLSearchParams(location.search).has('review');
+  const ahead = setUpAhead([...nav.querySelectorAll<HTMLAnchorElement>('.sn-tab')], () => coming !== undefined || !inPlace());
+  nav.addEventListener('pointerdown', (event) => {
+    const tab = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('.sn-tab');
+    if (tab && event.isPrimary && isPlain(event)) ahead.touched(tab.href);
+  });
+
   /** Opens a tab in place; false if the browser is to do it. */
   bar.opens((link, tab) => {
     coming?.abort();
     coming = undefined;
-    // Comment mode pins its notes to the page it was loaded on.
-    if (!on || notesUnsaved() || document.querySelector('[data-rvw]') || new URLSearchParams(location.search).has('review')) return false;
+    if (!inPlace() || notesUnsaved()) return false;
     if (link.origin !== location.origin || link.target) return false;
     const mine = (coming = new AbortController());
     open(link.href, tab, mine.signal).then(
@@ -113,11 +121,12 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
   });
 
   async function open(url: string, tab: number, over: AbortSignal) {
-    const text = await askFor(url, over);
+    // The tab of the page that is open: the student wants to see what is new on it.
+    const { html, asked } = await getPage(url, over, url === location.href);
     const { signal, end } = silence(over);
     let page: Document | undefined;
     try {
-      page = new DOMParser().parseFromString(hushed(text), 'text/html');
+      page = new DOMParser().parseFromString(hushed(html), 'text/html');
       const next = page.querySelector('#main > .sa');
       const nextBar = next?.querySelector(':scope > .sn');
       if (!next || !nextBar || !nextBar.previousElementSibling || !nextBar.nextElementSibling) throw new Error('not a student page');
@@ -132,6 +141,7 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       coming = undefined; // from here on it is not to be stopped
       try {
         put(url, tab, page, next, nextBar);
+        ahead.opened(asked);
       } catch {
         location.assign(url);
       }
@@ -170,7 +180,7 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
   addEventListener('submit', (event) => event.defaultPrevented || drop());
   addEventListener('click', (event) => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) drop();
+    if (link && !event.defaultPrevented && isPlain(event)) drop();
   });
   addEventListener('popstate', drop);
 }

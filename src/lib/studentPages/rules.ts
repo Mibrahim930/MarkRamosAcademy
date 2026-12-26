@@ -13,6 +13,29 @@ export const LIMIT_MS = 8000;
 /** Answers that say there is nothing to open; a browser that gets one stays on its page. */
 export const isNothing = (status: number): boolean => status === 204 || status === 205;
 
+/** A page that was fetched longer ago than this is fetched again before it is shown. */
+const KEEP_MS = 60_000;
+/** Whether a page asked for so long ago may still be shown. (Less than nothing: the clock was put back.) */
+export const isFresh = (age: number): boolean => age >= 0 && age < KEEP_MS;
+
+/**
+ * Longer than this since a page was opened, and the student may have been away:
+ * then only opening a page asks the server for one. Far under the 4 hours
+ * between two visits (src/server/students.ts), so that what is fetched ahead
+ * belongs to the visit the student is on.
+ */
+const AWAY_MS = 10 * 60_000;
+/** Whether pages the student may open next are fetched now. */
+export const fetchesAhead = (now: { sinceOpened: number; hidden: boolean; saveData: boolean; connection: string | undefined }): boolean =>
+  now.sinceOpened >= 0 && now.sinceOpened < AWAY_MS && !now.hidden && !now.saveData && !/(^|-)2g$/.test(now.connection ?? '');
+
+/** The stylesheets a page names, without reading it as a page. */
+export const stylesIn = (html: string): string[] =>
+  [...html.slice(0, html.indexOf('</head>')).matchAll(/<link\b[^>]*>/g)].flatMap(([tag]) => {
+    const href = /\brel="stylesheet"/.test(tag) && /\bhref="([^"]+)"/.exec(tag)?.[1];
+    return href ? [href] : [];
+  });
+
 /** What is asked of an answer before it is looked into: a page, and the very one that was asked for. */
 export const isPage = (answer: { status: number; type: string; redirected: boolean; contentType: string | null }): boolean =>
   answer.status === 200 && answer.type === 'basic' && !answer.redirected && /^text\/html\b/i.test(answer.contentType ?? '');

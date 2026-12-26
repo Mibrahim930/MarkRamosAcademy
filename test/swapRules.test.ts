@@ -2,7 +2,7 @@
 // (src/lib/studentPages/rules.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hushed, isNothing, isPage, LIMIT_MS, missingStyles, swapsAfter } from '../src/lib/studentPages/rules';
+import { fetchesAhead, hushed, isFresh, isNothing, isPage, LIMIT_MS, missingStyles, stylesIn, swapsAfter } from '../src/lib/studentPages/rules';
 
 const answer = { status: 200, type: 'basic', redirected: false, contentType: 'text/html; charset=utf-8' };
 
@@ -60,4 +60,33 @@ test('missing styles come in at the place they have on their own page', () => {
   ]);
   assert.deepEqual(missingStyles(['a'], ['z', 'a']), [{ style: 'z', after: undefined }]);
   assert.deepEqual(missingStyles(['a', 'b'], ['b', 'a']), []);
+});
+
+test('a kept page is shown for a minute, and not after the clock was changed', () => {
+  assert.equal(isFresh(0), true);
+  assert.equal(isFresh(59_999), true);
+  assert.equal(isFresh(60_000), false);
+  assert.equal(isFresh(-1), false);
+});
+
+test('pages are fetched ahead only for a student who is there, on a connection that costs nothing', () => {
+  const now = { sinceOpened: 300, hidden: false, saveData: false, connection: '4g' };
+  assert.equal(fetchesAhead(now), true);
+  // Safari does not say what the connection is.
+  assert.equal(fetchesAhead({ ...now, connection: undefined }), true);
+  assert.equal(fetchesAhead({ ...now, connection: '3g' }), true);
+  for (const connection of ['2g', 'slow-2g']) assert.equal(fetchesAhead({ ...now, connection }), false);
+  assert.equal(fetchesAhead({ ...now, saveData: true }), false);
+  assert.equal(fetchesAhead({ ...now, hidden: true }), false);
+  // A phone that wakes: asking the server for a page then could write down a visit
+  // nobody made, and "new since your last visit" would forget what came in between.
+  assert.equal(fetchesAhead({ ...now, sinceOpened: 5 * 3600_000 }), false);
+  assert.equal(fetchesAhead({ ...now, sinceOpened: 10 * 60_000 }), false);
+  assert.equal(fetchesAhead({ ...now, sinceOpened: -1 }), false);
+});
+
+test('the stylesheets of a page are read from its head alone', () => {
+  const html = '<head><link rel="preload" href="/f.woff2" as="font"><link rel="stylesheet" href="/_astro/a.css"><link href="/_astro/b.css" rel="stylesheet"></head><body><link rel="stylesheet" href="/c.css"></body>';
+  assert.deepEqual(stylesIn(html), ['/_astro/a.css', '/_astro/b.css']);
+  assert.deepEqual(stylesIn('not signed in'), []);
 });
