@@ -173,7 +173,7 @@ that large browser text does not blow the bar up.
   a seventh at most (`glide`; more, and its ends would show it), and a third quicker: over before the next page is there. Under a finger it is where the finger is, in the same frame.
   Letting go on a tab opens it; moving it and putting it back opens nothing. A tap opens the page as the finger lifts, by
   script: an iPhone gives the click itself only 32 ms later at the least.
-- Between student pages a computer cross-fades (180 ms). A phone does not: there the fade cost 65 ms before the next page was
+- Between student pages that are loaded in full a computer cross-fades (180 ms); the tabs change the page in place (section 10). A phone does not: there the fade cost 65 ms before the next page was
   seen at all and 180 ms until it was whole, and a phone's own tabs do not fade either. The tab bar takes no part in the fade:
   the next page carries on with the same trip of the lens, with or without view transitions. On a computer the bar glides back
   to its place in the band while its glass clears; on a phone it does not move (`students.css` 9). Give nothing else a `view-transition-name`.
@@ -182,17 +182,35 @@ that large browser text does not blow the bar up.
   it did under the header) and slides out below for two things (`data-away`):
   - an on-screen keyboard that is really up. A field with the focus is not enough: that is so with a hardware keyboard, in a
     narrow window and after a wrong password too. The keyboard shows in the visual viewport, which it makes shorter;
-  - a video that has been started and is on the screen, playing or paused. Pausing and then marking a part is what the study
-    controls are for, and they stand where the bar would be. The line that answers a press there, or "Save notes", keeps it
-    away too when it stands behind it.
-  It is back when the page is scrolled on, when the video has ended or gone out of sight, or the keyboard has gone: but never
-  while a finger is down, nor within a second of one. The Tab key always brings it back.
+  - a video: while it plays in view, and once it was started for as long as the player or its study controls stand where the
+    bar would be, playing, paused or ended. It goes by where things are, not by what the video did last (`aside.ts`; the
+    browser tells, nothing listens to the scroll). The line that answers "Save notes" keeps it away too when it stands behind it.
+  It is back when none of that is so any more: but never while a finger is down, nor within a second of one. The Tab key
+  always brings it back.
 - Nothing ends up under it: an anchor or a focused control lands clear of it (`scroll-padding` on `html`; a card as a whole,
   by the bar's script), and the footer has room for it under its last links.
 - Hover styles only inside `@media (hover: hover)`. With `prefers-reduced-motion: reduce` nothing moves; the global rule
   does not reach `::before` and `::after`, so switch those off yourself.
 
-## 10. Do / do not
+## 10. How a page changes
+- **A card, a tab or a link answers in the frame it is touched and stays pressed until the next page is there**
+  (`data-held`, `src/lib/studentPages/pressed.ts`; the look is the same as `:active`). It is the only sign of waiting: no
+  spinner, no grey boxes, no fade. Style a new kind of link for both: `:is(:active, [data-held])`.
+- **The tabs change the page in place** (`swap.ts`). The tapped tab's page is fetched, the same request the browser would make,
+  and everything in `.sa` above and below the bar is replaced in one step; the header, the footer and the bar stay. The old
+  page stands until then. The address, the title and the bar follow, the page starts at its top, and the focus goes to its
+  `h1`, so that the keyboard goes on from there and a screen reader says which page it is.
+- **It is a shortcut, never the only way.** Signed out, an error, other tabs, a script this page does not have (a new
+  version of the site), no answer in 4 s, comment mode, notes that are not saved: the browser opens the page as any link.
+  Cards, Back and Forward, forms and every other link always do. Nothing is kept of a page that is gone.
+- **So a script on a student page never looks the document over once at load.** It is a part in `content.ts`: it gets the
+  content and a `signal`, adds its listeners with that signal, and ends whatever else it starts (an observer, a timer, a
+  video) when the signal says so. No `<script>` in a page or a component of the area; the bar stands directly in `.sa`.
+- Styles need nothing special: a page's own come in with it, at the place in the order they have there.
+- `?swap=0` in the address of a student page turns it off for that browser session, `?swap=1` on again: to compare, and to
+  rule it out when something looks wrong.
+
+## 11. Do / do not
 | Do | Do not |
 |---|---|
 | "Save notes" | "SAVE NOTES" in tracked capitals |
