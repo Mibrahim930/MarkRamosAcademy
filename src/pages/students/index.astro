@@ -213,7 +213,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   }
   .hm-pin .stretched-link::after { border-radius: var(--sa-r-card); }
   .hm-pin:has(.stretched-link:focus-visible) { outline: 3px solid var(--brand-text); outline-offset: 3px; }
-  .hm-pin:has(.stretched-link:active) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+  .hm-pin:is(:has(.stretched-link:active), [data-held]) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
   @media (hover: hover) {
     .hm-pin:hover::after { translate: 2px 0; }
   }

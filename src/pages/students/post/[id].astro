@@ -325,7 +325,7 @@ const besides = [
     outline-offset: -4px;
     border-radius: var(--sa-r-card);
   }
-  .pp-besides a:active {
+  .pp-besides a:is(:active, [data-held]) {
     background: var(--sa-tint);
   }
   .pp-beside {
