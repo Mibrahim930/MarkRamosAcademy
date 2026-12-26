@@ -1,19 +1,23 @@
-// The history of pages that were changed in place (swap.ts). The browser knows
-// one document there, whatever it showed. So each place in the history gets a
-// name, and how far down the reader was in it is kept here, for as long as the
-// browser tab is open. Back and Forward load the page in full, and it opens
-// where the reader left it: the address, the content and the place agree.
+// The history of pages that are changed in place (swap.ts). The browser knows
+// one document there, whatever it showed, and cannot put the reader back in it
+// by itself. So each place in the history gets a name, and how far down the
+// reader was in it is kept here, for as long as the browser tab is open. Back
+// and Forward bring the page of that place in, in place too, and it opens where
+// the reader left it: the address, the content and the place agree. The same
+// holds for a page that is loaded in full, by a reload or from elsewhere.
 import { clearContent } from './content';
 import { notesUnsaved } from './notes';
+import { newest } from './rules';
 
 /** Also read by the few lines in src/layouts/Student.astro that put the reader back. */
 const KEY = 'sa-places';
-const address = () => location.pathname + location.search;
+/** More places than a browser keeps in the history of a tab. */
+const MOST = 100;
+const address = ({ pathname, search }: { pathname: string; search: string } = location) => pathname + search;
 
-/** What the document shows; the address runs ahead of it when the reader goes back. */
-let shown = address();
-let name = history.state?.sa as string | undefined;
-let turning = false;
+/** What the document shows, and in which place; the browser's address runs ahead of it when the reader goes back. */
+let shown = '';
+let name = '';
 
 const places = (): Record<string, number> => {
   try {
@@ -22,63 +26,94 @@ const places = (): Record<string, number> => {
     return {}; // No storage: a page opens at its top.
   }
 };
+/** Writes down where the reader is on the page that is shown. */
 const keep = () => {
-  if (!name) return;
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ ...places(), [name]: Math.round(scrollY) }));
+    sessionStorage.setItem(KEY, JSON.stringify(newest(places(), name, scrollY, MOST)));
   } catch {
     // As above.
   }
 };
 /** Puts the reader where they were in the place that is open now, if that is known. */
 const putBack = () => {
-  const top = name ? places()[name] : undefined;
-  if (top !== undefined && Math.abs(scrollY - top) > 1) scrollTo({ top, behavior: 'instant' });
+  const top = places()[name];
+  if (top !== undefined && top !== scrollY) scrollTo({ top, behavior: 'instant' });
 };
-/** Names the place in the history that is open now, unless it has a name. */
-const named = () => {
-  name ??= Math.random().toString(36).slice(2);
+/** The place in the history that is open now shows what the document shows. It is given a name, unless it has one. */
+const settle = () => {
+  shown = address();
+  name = history.state?.sa ?? Math.random().toString(36).slice(2);
   if (history.state?.sa !== name) history.replaceState({ ...history.state, sa: name }, '');
   // Else the browser would scroll the old content to where the new one was left.
   history.scrollRestoration = 'manual';
 };
 
+/** Whether this is the page that is shown. */
+export const isShown = (url: string) => address(new URL(url)) === shown;
+
 /** The next page is in: its address, and a place of its own unless it is the same page again, as with any link. */
 export function moveOn(url: string) {
-  if (url !== location.href) {
-    named();
-    keep();
-    name = undefined;
-    history.pushState(null, '', url);
-  }
-  named();
-  shown = address();
+  keep();
+  if (url !== location.href) history.pushState(null, '', url);
+  settle();
 }
 
-/** Once for as long as the document lives. `turn` is told when another page of the history is about to be loaded. */
-export function setUpPlaces(turn: () => void) {
+/** The page of another place in the history is in, the one the browser has gone to already. How far down the reader was in it. */
+export function moveBack(): number {
+  keep();
+  settle();
+  return places()[name] ?? 0;
+}
+
+/**
+ * Asks before notes are lost that were typed and not saved; the browser asks
+ * before a page is left, but Back within this document it does not call
+ * leaving. If the student stays, so does the history.
+ */
+export function mayGoBack(): boolean {
+  if (!notesUnsaved()) return true;
+  if (confirm('Leave this page? Your notes are not saved yet.')) {
+    clearContent(); // and with it the notes: the browser is not to ask once more
+    return true;
+  }
+  history.pushState(null, '', shown);
+  settle();
+  return false;
+}
+
+interface Turn {
+  /** Another page of the history is wanted: the one at the browser's address. */
+  to(): void;
+  /** The one that is shown is wanted after all. */
+  stay(): void;
+}
+
+/** Once for as long as the document lives. */
+export function setUpPlaces(turn: Turn) {
+  settle();
   // The few lines in the page have done it, as far as the page was there by then.
   putBack();
-  addEventListener('pagehide', () => turning || keep());
+  addEventListener('pagehide', keep);
+  // A phone may end a page that is put aside without another word.
+  document.addEventListener('visibilitychange', () => document.hidden && keep());
+  // On to another part of the same page (#your-notes): where the reader is, before the browser goes there.
+  addEventListener(
+    'click',
+    (event) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (link?.hash && address(link) === shown) keep();
+    },
+    true,
+  );
   addEventListener('popstate', () => {
-    if (!turning) keep();
-    // The same page: another part of it (#main), or it was opened twice.
-    if (!turning && address() === shown) {
-      name = history.state?.sa;
+    if (address() === shown) {
+      // That other part: a new place, and the reader is there. Or between two parts of the page, or it was opened twice.
+      if (!history.state?.sa) return settle();
+      keep();
+      settle();
       putBack();
-      return;
-    }
-    // The browser asks before a page is left, but this one it does not call leaving.
-    if (notesUnsaved() && !confirm('Leave this page? Your notes are not saved yet.')) {
-      name = undefined;
-      history.pushState(null, '', shown);
-      named();
-      return;
-    }
-    turning = true;
-    clearContent();
-    turn();
-    location.reload();
+      turn.stay();
+    } else if (mayGoBack()) turn.to();
   });
   // Kept whole by the browser, but gone back to at another of its places.
   addEventListener('pageshow', (event) => event.persisted && address() !== shown && location.reload());

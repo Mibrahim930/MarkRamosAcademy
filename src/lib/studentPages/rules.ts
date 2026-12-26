@@ -36,6 +36,26 @@ export const stylesIn = (html: string): string[] =>
     return href ? [href] : [];
   });
 
+/**
+ * Whether a link in the student area opens its page in place: another page of
+ * the area, in this window. Not the pages for signing in, which have no tabs,
+ * nor a part of a page, nor what turns something on or off for the whole
+ * browser session (?swap=, and ?review= for comment mode).
+ */
+export const opensInPlace = (link: { origin: string; pathname: string; search: string; hash: string; target: string }, download: boolean, origin: string): boolean =>
+  link.origin === origin &&
+  (link.target === '' || link.target === '_self') &&
+  !download &&
+  !link.hash &&
+  /^\/students\/(?!(login|welcome)(\/|$))/.test(link.pathname) &&
+  !/[?&](swap|review)\b/.test(link.search);
+
+/** What is known of the places in the history with this one added, and only the newest of them. */
+export const newest = (places: Record<string, number>, name: string, top: number, most: number): Record<string, number> => {
+  const { [name]: _, ...others } = places;
+  return Object.fromEntries([...Object.entries(others), [name, top] as const].slice(-most));
+};
+
 /** What is asked of an answer before it is looked into: a page, and the very one that was asked for. */
 export const isPage = (answer: { status: number; type: string; redirected: boolean; contentType: string | null }): boolean =>
   answer.status === 200 && answer.type === 'basic' && !answer.redirected && /^text\/html\b/i.test(answer.contentType ?? '');
