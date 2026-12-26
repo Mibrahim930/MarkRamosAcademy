@@ -13,7 +13,7 @@ import { setUpAhead } from './ahead';
 import type { Bar } from './bar';
 import { clearContent, setUpContent } from './content';
 import { notesUnsaved } from './notes';
-import { isShown, mayGoBack, moveBack, moveOn } from './places';
+import { comeBack, isShown, mayGoBack, moveBack, moveOn } from './places';
 import { askAgain, forgetEverywhere, getPage, Nothing, silence } from './pages';
 import { isPlain, letGo } from './pressed';
 import { AGAIN_MS, hasOtherStyles, hushed, missingStyles, opensInPlace, swapsAfter } from './rules';
@@ -183,6 +183,8 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
 
   async function open(mine: NonNullable<typeof coming>) {
     const { url, way, over } = mine;
+    // A Back that was still on its way is called off.
+    const here = way.back ? undefined : comeBack();
     // The page that is open, once more: the student wants to see what is new on it.
     const { html, asked } = await getPage(url, over.signal, !way.back && isShown(url));
     const { signal, end } = silence(over.signal);
@@ -203,6 +205,7 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       const scripts = new Set(scriptsIn(document));
       if (next.dataset.build !== area.dataset.build || !scriptsIn(page).every((script) => scripts.has(script)) || hasOtherStyles(stylesOf(document), stylesOf(page))) throw new Error('another version');
       await bringStyles(page, signal);
+      await here;
       await inOneStep(url, way, () => {
         // Typed while the page was on its way.
         if (signal.aborted || (notesUnsaved() && !way.back)) throw new Error('not now');
@@ -312,9 +315,11 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     loading = true;
   });
   // The browser itself knows best, where it says so: Back to a page of another document too, and when nothing came of it.
+  // (Within this document places.ts and the clicks above tell.)
   window.navigation?.addEventListener('navigate', (event) => {
+    if (event.destination.sameDocument) return;
     drop();
-    if (!event.destination.sameDocument && event.downloadRequest === null && isWeb(event.destination.url)) loading = true;
+    if (event.downloadRequest === null && isWeb(event.destination.url)) loading = true;
   });
   window.navigation?.addEventListener('navigateerror', () => (loading = false));
   addEventListener('pageshow', (event) => event.persisted && (loading = false));

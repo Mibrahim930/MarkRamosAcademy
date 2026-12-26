@@ -57,13 +57,39 @@ const settle = () => {
   history.scrollRestoration = 'manual';
 };
 
+/** The browser is on its way back to the place that is shown. */
+let returning: { there: Promise<void>; arrived: () => void } | undefined;
+/**
+ * The browser has gone to another place of the history, and the student has not
+ * followed: something else was pressed before its page was there, or the student
+ * stays with unsaved notes. It is sent back to the place that is shown, so that
+ * the history is as if it had never left. There at once, as a rule: no page is loaded.
+ */
+export function comeBack(): Promise<void> {
+  if (returning) return returning.there;
+  const away = step - (history.state?.step ?? step);
+  if (!away) return Promise.resolve();
+  let arrived = () => {};
+  const there = new Promise<void>((resolve) => (arrived = resolve));
+  returning = { there, arrived };
+  history.go(away);
+  // Should nothing come of it, the next page simply goes in where the browser is.
+  setTimeout(() => {
+    if (returning?.there !== there) return;
+    returning = undefined;
+    arrived();
+  }, 500);
+  return there;
+}
+
 /** Whether this is the page that is shown. */
 export const isShown = (url: string) => address(new URL(url)) === shown;
 
 /** The next page is in: its address, and a place of its own unless it is the same page again, as with any link. */
 export function moveOn(url: string) {
   keep();
-  if (url !== location.href) history.pushState(mark(step + 1), '', url);
+  // It comes after the place the browser is at, whatever is shown.
+  if (url !== location.href) history.pushState(mark((history.state?.step ?? step) + 1), '', url);
   settle();
 }
 
@@ -85,13 +111,11 @@ export function mayGoBack(): boolean {
     clearContent(); // and with it the notes: the browser is not to ask once more
     return true;
   }
-  const back = step - history.state?.step;
-  if (back) history.go(back);
-  else {
-    // It is not known how far away it is: then it gets a new place.
+  if (history.state?.step === undefined || history.state.step === step) {
+    // It is not known how far away the shown place is: then it gets a new one.
     history.pushState(mark(step + 1), '', shown);
     settle();
-  }
+  } else void comeBack();
   return false;
 }
 
@@ -135,6 +159,12 @@ export function setUpPlaces(turn: Turn) {
     true,
   );
   addEventListener('popstate', () => {
+    if (returning) {
+      const { arrived } = returning;
+      returning = undefined;
+      arrived();
+      if (history.state?.sa === name) return; // else the student was quicker, and is somewhere else again
+    }
     if (address() === shown) {
       // That other part: a new place, and the reader is there. Or between two parts of the page, or it was opened twice.
       if (!history.state?.sa) return settle();
