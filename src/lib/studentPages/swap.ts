@@ -86,6 +86,34 @@ function introduce(page: Document) {
 /** How a page is asked for: with a tab of the bar, by Back or Forward, or else with a link. */
 type Way = { tab?: number; back?: boolean };
 
+/**
+ * What a new page does for a screen reader and for a keyboard. The reader hears
+ * what page it is: the heading has the focus. The keyboard starts at the
+ * beginning of the page: the first Tab goes to "Skip to content", unless the
+ * student has pressed somewhere before.
+ */
+function introduceTo(heading: HTMLElement) {
+  // Only a script (or a finger on it) gives the heading the focus, now or when the
+  // window has it again, and never to bring it into view: Base.astro would
+  // scroll the page for it, away from where the reader is put.
+  heading.addEventListener('focusin', (event) => event.stopPropagation());
+  heading.focus({ preventScroll: true });
+  const moved = new AbortController();
+  const { signal } = moved;
+  heading.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Tab' || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+      const first = document.querySelector<HTMLElement>('body a[href]');
+      if (!first) return;
+      event.preventDefault();
+      first.focus();
+    },
+    { signal },
+  );
+  for (const event of ['pointerdown', 'blur']) heading.addEventListener(event, () => moved.abort(), { signal });
+}
+
 /** Once for as long as the document lives. */
 export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: Parameters<typeof setUpContent>[1]) {
   const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('.sn-tab')];
@@ -257,10 +285,8 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       pressing = null;
     }
     scrollTo({ top, behavior: 'instant' });
-    // What a new page does for a keyboard and a screen reader: both start at its
-    // beginning, and the reader hears what page it is. The focus on the page's
-    // heading does that in one; left on what was tapped, neither would know of the change.
-    area.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+    const heading = area.querySelector<HTMLElement>('h1');
+    if (heading) introduceTo(heading);
     bar.arrived(tab);
     setUpContent(area, more);
     dispatchEvent(new Event('sa-content'));
