@@ -199,7 +199,7 @@ that large browser text does not blow the bar up.
 - **The page changes in place** (`swap.ts`): with a tab, with a card or any other link to a page of the student area, with Back
   and with Forward. Everything in `.sa` above and below the bar is replaced in one step; the header, the footer and the bar
   stay. The old page stands until then. The address, the title and the bar follow, and the focus goes to the page's `h1`, so
-  that the keyboard goes on from there and a screen reader says which page it is. A new page starts at its top; Back and Forward
+  that a screen reader says which page it is; the first Tab goes to "Skip to content", as on any new page. A new page starts at its top; Back and Forward
   put the reader exactly where they were (`places.ts`), after a reload in the middle too.
 - **It is a shortcut, never the only way.** Signed out, an error, other tabs, a new version of the site, 8 s without a word from
   the server, comment mode, notes that are not saved: the browser opens the page as any link. The browser always does it for a form
@@ -209,8 +209,9 @@ that large browser text does not blow the bar up.
 - **The other tabs' pages are fetched ahead** (`ahead.ts`), a moment after a page has opened and as a finger lands on a tab, so that a
   tap does not wait for the server. A page is kept for one minute from when it was asked for (`pages.ts`), in the document's own
   memory and nowhere else; it is gone when the page is left or put aside, and in every tab of the browser when the student saves
-  something or signs in or out. Not with Save-Data or on 2g. **And only for a student who has just opened a page**: opening one can
-  write a visit down on the server, and a phone that wakes in a pocket must not use up "new since your last visit".
+  something, signs in or out, or an answer shows that the session is over. Not with Save-Data or on 2g. **And only for a student who has just opened a page**: the
+  request says that nobody has opened this one (`x-fetch-ahead`), so the server writes no visit down for it, and "new since your last
+  visit" is not used up. The visit is written by the first page opened after a rest, which is never one that was fetched ahead.
 - **So a script on a student page never looks the document over once at load.** It is a part in `content.ts`: it gets the
   content and a `signal`, adds its listeners with that signal, and ends whatever else it starts (an observer, a timer, a
   video) when the signal says so. No `<script>` in a page or a component of the area; the bar stands directly in `.sa`.

@@ -3,9 +3,38 @@
 Builder's log for the lead. Branch: this worktree's. Lab: a local Postgres on 5545, the site on 4620, and a proxy on 4621 that
 adds 35 ms to every request and can answer slowly or wrongly. "Before" is `claude/modest-carson-nybwh6`, built once and kept, on 4622/4623.
 
+## The second tester's findings (on `2d30dc4`)
+Each was reproduced first with the tester's own script, then fixed, then run again with that script and with a suite of its own.
+1. **Back and Forward lost the place** wherever nothing had been focused by a pointer (an iPhone never focuses a tapped link). The
+   focus on the heading set off the site's own "bring what has the focus clear of the header" (Base.astro), which scrolled the page, and
+   the wrong place was then written down. The heading now keeps that event to itself, also when the window is left and looked at again.
+   Proven: `d3` (public site, reload, another page; both sizes), `d4`, `a13` A and B, `a3` (four histories of 15 steps and back against
+   `?swap=0`, now with the scroll: 174 of 174); 16 moves of Back and Forward with the focus refused, keyboard only, after a reload, after
+   the public site, both sizes, the same with the swap off. A new page opens at its top with its heading where a full load has it.
+   *And the first Tab key* goes to "Skip to content" as after a full load; twelve Tabs in a row are the same, and after a press on the
+   heading the keyboard goes on from there, as after a full load.
+2. **A session that ended elsewhere** (paused, password changed on another device): the first answer that is not a page, or shows other tabs,
+   empties what is kept in every window at once, before the sign-in page is there. It did not before (6 of 8 checks failed). What is
+   left: until something is asked, a kept page can still be opened, for up to a minute after it was fetched.
+3. **"Stay" after a Back that was overtaken** left the address on another page. A new place is now numbered from where the browser is, and
+   when something else is pressed before Back's page is there, the browser first returns to the page that is shown: the history is as if
+   Back had not been pressed, as with full loads. `a5`, `a15`; 18 pairs compared with full loads, the same. (Six more, Back twice from a
+   script, cannot be compared: there Chromium drops the press after them. In place it counts.)
+4. **A page that keeps coming** is waited for, each piece counts: in ten pieces over 12 s it is there after 12.1 s and asked for once
+   (was 20.1 and twice); 30 pieces over 18 s too; one that stops half way is given up 8 s after its last piece.
+5. **What is fetched ahead writes no visit down**: the request carries `x-fetch-ahead`, and the server (`opensAPage` in
+   `src/server/students.ts`, used by `src/middleware.ts`) counts only pages that are opened. Proven with the database, the 4 hours running out while
+   a page is open: a finger that lands and slides off and a round after Save write nothing; a tab after 11 minutes' rest and a card
+   after 5 hours do, and "new" counts from the visit before. While a student goes on without a rest of 10 minutes no new visit begins, so
+   something can stay "new" a little longer, never shorter.
+6. **"Leave" on a slow Back**: the post works on until the next page is there (video, Save), and what is typed after "leave" is asked
+   about again. **An empty answer to Back** changes nothing: address, page and notes stay, and Back works again. Also: Back overtaken by a link to
+   the public site, then Back, leads to the post.
+
 ## Job 1: an answer slower than the limit was asked for twice. DONE
 - The request that is on its way is kept and its answer used when it comes (`pages.ts`). Given up is only what falls silent for
-  `LIMIT_MS`, now 8 s: before the first word of the answer, between its head and its end, or while its styles come.
+  `LIMIT_MS`, now 8 s. (Said here before, and not true until the second tester's finding 4: the clock did not start afresh with each
+  piece of the page. Now it does.)
 - Why 8 s. Longest honest silence measured: 2.2 s before the answer and 2.6 s for a stylesheet (slow-2g: 2 s there and back,
   50 kbit/s); the server gives a page up itself after 5 s. 5 + 2.2 is under 8, and 8 is under the 10 s after which the bar shows
   the open page's tab again.
@@ -35,12 +64,12 @@ The price: a connection that died is noticed after 8 s instead of 4.
   fetched afresh.
 - Not fetched ahead: more than 10 minutes after the page on the screen was opened, by the clock on the wall (so: never as a phone wakes,
   never after a page came back from the browser's own store); while the page is not in view; with Save-Data; on 2g and slow-2g; in
-  comment mode; with `?swap=0`; after the first answer that is not a plain page (one failure ends the round).
+  comment mode; with `?swap=0`; after the first answer that is not a plain page (one failure ends the round, and empties what is kept).
 - The open tab tapped again always asks the server.
 - "N new since your last visit" (`src/server/students.ts`): `previous_seen_at` moves only when a page is opened more than 4 hours after
-  `last_seen_at`. Opening the page has just moved it if it was due, so what is fetched ahead finds nothing due. Proven with the
-  database: a visit due, page opened, round of four: the row the same before and after the round; the same "10 new" on Home from memory;
-  a page that sleeps 5 hours and wakes writes nothing, and a finger that lands on a tab and leaves it neither.
+  `last_seen_at`. What is fetched ahead now says so to the server and never moves it (second tester's finding 5; before, it could when the
+  4 hours ended while the page was open). The first page opened after a rest of more than 10 minutes is never one that was fetched ahead,
+  and that writes the visit.
 - Video: a kept page holds `/api/students/video/<id>`, never a signed address; those (6 h) are made when play is pressed.
 - iPhones do not tell a page about Low Data Mode, so there it is not respected (Safari has neither `navigator.connection` nor the
   media query).
@@ -96,8 +125,9 @@ Its own scripts were run again against this build, and each finding has a run of
   | laptop, after 0 / 20 / 100 | 97 / 97 / 97 | 1335 / 1412 / 1419 | 2 / 11 / 12 | 2.04 / 2.58 / 2.65 MB |
 - The fade on a computer (180 ms, links and Back) is kept as it was, now within the document: films of a card, of Back and of Back from far
   down a post, before and after, show the same pictures, the bar gliding from under the header too. Tabs have none, as before.
-- Proven besides, at phone and laptop size (about 270 checks, all pass): the place after ten steps and ten back with a reload in the
-  middle; `#your-notes` and Back from it; title and focus; Enter on a card; a video that plays stops, gives up its file and leaves the page,
+- **The place on Back was not proven as I had written.** My runs tapped links in a way that gave them the focus, and that hid that the page
+  opened at 32 px or 0 when nothing had the focus: see the second tester's finding 1.
+- Proven besides, at phone and laptop size (about 270 checks, all pass): ten steps and ten back with a reload in the middle; `#your-notes` and Back from it; title and focus; Enter on a card; a video that plays stops, gives up its file and leaves the page,
   and plays again after Forward; speed, repeating part, Save and notes on a post arrived at in place and on one come back to; unsaved
   notes ask on a tab, a link, Back, Forward, a reload, signing out and closing the tab, in the words there were; typing while Back is on its way;
   404, 503 and a redirect on a card and on Back; comment mode; modifier keys, middle and right click, `target`, `download`; `?swap=0/1`; no
