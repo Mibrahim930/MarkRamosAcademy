@@ -2,7 +2,7 @@
 // The student's own notes under a post: what they took from the class, in
 // their words. Private: no page shows them to anyone else. A small form:
 // without JavaScript the page reloads with the notes kept; with it they are
-// kept in place. Not shown to staff or visitors, who have no notes.
+// kept in place (src/lib/studentPages/notes.ts). Not shown to staff or visitors, who have no notes.
 import { NOTE_MAX } from '../../server/studentSaves';
 
 interface Props {
@@ -42,69 +42,6 @@ const said =
     </div>
   </div>
 </form>
-
-<script>
-  for (const form of document.querySelectorAll<HTMLFormElement>('[data-note-form]')) {
-    const button = form.querySelector<HTMLButtonElement>('button')!;
-    const box = form.querySelector<HTMLTextAreaElement>('textarea')!;
-    const status = form.querySelector<HTMLElement>('[data-note-status]')!;
-    let kept = box.value;
-    let busy = false;
-    // For the eye only: what is typed is not kept yet, or is on its way. (Said
-    // aloud, it would talk over the typing; leaving the page asks anyway.)
-    const now = form.querySelector<HTMLElement>('[data-note-now]')!;
-    function showNow() {
-      askBeforeLeaving();
-      now.textContent = busy ? 'Saving' : box.value !== kept ? 'Not saved yet' : '';
-    }
-    // Typing again after a save: the line about the last save no longer holds.
-    box.addEventListener('input', () => {
-      if (!busy) status.textContent = '';
-      showNow();
-    });
-    // Leaving with notes that were typed and not saved asks first. Only then is
-    // there anything to ask: otherwise the browser leaves without stopping here.
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    function askBeforeLeaving() {
-      if (box.value !== kept) addEventListener('beforeunload', ask);
-      else removeEventListener('beforeunload', ask);
-    }
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (busy) return; // a second tap while the first is on its way
-      busy = true;
-      button.setAttribute('aria-busy', 'true');
-      status.textContent = '';
-      showNow();
-      const sent = box.value;
-      let problem = true;
-      let message = sent.trim() ? 'Your notes are saved.' : 'Your notes were cleared.';
-      try {
-        const response = await fetch(form.action, {
-          method: 'POST',
-          headers: { Accept: 'application/json' },
-          body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, note: sent }),
-        });
-        if (response.status === 401) {
-          message = 'You have been signed out. Copy your notes, reload the page and sign in again.';
-        } else if (!response.ok) {
-          const answer = await response.json().catch(() => null);
-          message = answer?.error ?? 'Your notes were not saved. Try again in a minute.';
-        } else {
-          problem = false;
-          kept = sent;
-        }
-      } catch {
-        message = 'Your notes were not saved. Check your connection and try again.';
-      }
-      status.toggleAttribute('data-problem', problem);
-      status.textContent = message;
-      button.removeAttribute('aria-busy');
-      busy = false;
-      showNow();
-    });
-  }
-</script>
 
 <style>
   /* The student's own page in the notebook: their words on white. */

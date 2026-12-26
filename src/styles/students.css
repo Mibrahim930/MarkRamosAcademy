@@ -108,6 +108,8 @@
 .sa .sa-main { padding-block: var(--sa-page-top) var(--sa-8); }
 .sa .sa-section { margin-top: var(--sa-section); }
 
+/* Told to a keyboard and a screen reader as where the page begins; nothing to press, so no ring. */
+.sa .sa-page-title:focus { outline: none; }
 .sa .sa-page-title {
   font-size: var(--sa-t-page);
   line-height: 1.05;
@@ -199,7 +201,7 @@
     color var(--dur),
     opacity var(--dur);
 }
-.sa .btn:active { scale: 0.98; }
+.sa .btn:is(:active, [data-held]) { scale: 0.98; }
 .sa .btn-sm {
   min-height: 2.75rem;
   font-size: 0.9375rem;
@@ -227,9 +229,9 @@
   .sa .btn-outline[aria-pressed='true']:hover { background: color-mix(in oklab, var(--ink) 82%, var(--bg)); }
   .sa .btn-quiet:hover { background: var(--sa-tint); }
 }
-.sa .btn-primary:active { background: color-mix(in oklab, var(--brand) 78%, var(--ink)); }
-.sa .btn-outline:not([aria-pressed='true']):active { background: color-mix(in oklab, var(--ink) 10%, var(--bg)); }
-.sa .btn-quiet:active { background: var(--sa-tint-press); }
+.sa .btn-primary:is(:active, [data-held]) { background: color-mix(in oklab, var(--brand) 78%, var(--ink)); }
+.sa .btn-outline:not([aria-pressed='true']):is(:active, [data-held]) { background: color-mix(in oklab, var(--ink) 10%, var(--bg)); }
+.sa .btn-quiet:is(:active, [data-held]) { background: var(--sa-tint-press); }
 /* On its way: only shows if the answer takes longer than a blink. */
 .sa .btn[aria-busy='true'] {
   opacity: 0.55;
@@ -280,6 +282,9 @@
   .sa .sa-more:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   .sa :is(.sa-more, .sa-go):hover::after { translate: 2px 0; }
 }
+/* Pressed, and until what it opens is there (`data-held`, src/lib/studentPages/pressed.ts):
+   words alone step back, a surface or a button takes its tint. */
+.sa :is(.sa-more, .sa-go, .link):is(:active, [data-held]) { opacity: 0.55; }
 /* The focus ring round words alone: soft corners, like every other ring. */
 .sa :is(.sa-more, .sa-go, .link, .pp-jump):focus-visible { border-radius: 0.5rem; }
 
@@ -374,6 +379,7 @@
 @media (hover: hover) {
   .sa .sa-tabs > :hover { color: var(--ink); }
 }
+.sa .sa-tabs > a:not([aria-current='page']):is(:active, [data-held]) { background: var(--sa-tint-press); color: var(--ink); }
 /* Windows high contrast takes the white and the shadow away: the one shown in its own colours. */
 @media (forced-colors: active) {
   .sa .sa-tabs { padding: 2px; border: 1px solid CanvasText; }
@@ -397,7 +403,7 @@
 @media (hover: hover) {
   .sa a.sa-chip:hover { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
 }
-.sa a.sa-chip:active { background: color-mix(in oklab, var(--ink) 10%, var(--bg)); }
+.sa a.sa-chip:is(:active, [data-held]) { background: color-mix(in oklab, var(--ink) 10%, var(--bg)); }
 /* The "New" mark, first in a meta line: a red dot and the word, not a badge. */
 .sa .sa-new {
   margin-right: 0.25rem;
@@ -478,7 +484,7 @@
   outline-offset: 3px;
 }
 .sa .sa-card .stretched-link::after { border-radius: var(--sa-r-card); }
-.sa .sa-card:has(.stretched-link:active) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+.sa .sa-card:is(:has(.stretched-link:active), [data-held]) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
 
 .sa .sa-cards { position: relative; }
 .sa .sa-cards > li { position: relative; min-width: 0; }
@@ -680,6 +686,6 @@ html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 80px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sa .sn-glass { transition: none !important; }
-  .sa .btn:active { scale: 1; }
+  .sa .btn:is(:active, [data-held]) { scale: 1; }
   .sa :is(.sa-more, .sa-go)::after { translate: none !important; }
 }

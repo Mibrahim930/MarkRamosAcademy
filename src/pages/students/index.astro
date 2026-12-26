@@ -213,7 +213,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
   }
   .hm-pin .stretched-link::after { border-radius: var(--sa-r-card); }
   .hm-pin:has(.stretched-link:focus-visible) { outline: 3px solid var(--brand-text); outline-offset: 3px; }
-  .hm-pin:has(.stretched-link:active) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+  .hm-pin:is(:has(.stretched-link:active), [data-held]) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
   @media (hover: hover) {
     .hm-pin:hover::after { translate: 2px 0; }
   }
@@ -312,9 +312,3 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     .hm-move.has-video { --_h: 41svh; --sv-max-h: var(--_h); grid-template-columns: calc(var(--_h) * 16 / 9) minmax(0, 1fr); }
   }
 </style>
-
-<script>
-  // "Your password is saved" belongs to the visit that saved it: a reload, or
-  // the page kept on a Home Screen, must not say it again.
-  if (new URLSearchParams(location.search).has('welcome')) history.replaceState(history.state, '', location.pathname);
-</script>

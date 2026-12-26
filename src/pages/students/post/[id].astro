@@ -99,101 +99,99 @@ const besides = [
 ---
 
 <StudentLayout title={`${tabTitle} | Students | ${site.name}`}>
-  <div class="pp-page">
-    <StudentBar
-      title={post?.title ?? (missing ? 'This post is not here' : 'Student area')}
-      student={student}
-      current={list ? list.page : 'archive'}
-      asStudentsSee={!waiting}
-    />
-    <div class="wrap sa-main">
-      {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}
-      {
-        missing && (
-          <div class="sa-empty">
-            <p class="sa-empty-title">It may have been taken down, or the link is not quite right.</p>
-            <div class="pp-ways">
-              <a class="btn btn-outline" href="/students/">Student home</a>
-              <a class="btn btn-outline" href="/students/library/">Library</a>
-            </div>
+  <StudentBar
+    title={post?.title ?? (missing ? 'This post is not here' : 'Student area')}
+    student={student}
+    current={list ? list.page : 'archive'}
+    asStudentsSee={!waiting}
+  />
+  <div class="wrap sa-main pp-page">
+    {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}
+    {
+      missing && (
+        <div class="sa-empty">
+          <p class="sa-empty-title">It may have been taken down, or the link is not quite right.</p>
+          <div class="pp-ways">
+            <a class="btn btn-outline" href="/students/">Student home</a>
+            <a class="btn btn-outline" href="/students/library/">Library</a>
           </div>
-        )
-      }
-      {
-        post && list && (
-          <>
-            {waiting && <p class="sa-notice pp-waiting">Students will see this from {formatDateLong(post.date)}.</p>}
-            <article
-              class:list={['pp-post', video ? 'pp-with-video' : canNote && 'pp-two', upright && 'pp-upright']}
-              style={video ? `--pp-ratio: ${ratio}` : undefined}
-            >
-              {video && <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" />}
-              <div class="sa-surface pp-about">
-                <div class="pp-head">
-                  <div class="pp-what">
-                    <p class="sa-card-title">{KIND_LABELS[post.kind]}</p>
-                    <p class="sa-meta">
-                      {/* Where it needs two lines, it breaks after "Today", not inside the date. */}
-                      <time datetime={post.date}>
-                        <span class="pp-date-full">
-                          {postDateLabel(post.date, today).split(' · ').map((part, i, all) => (
-                            <><span class="inline-block text-balance">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
-                          ))}
-                        </span>
-                        <span class="pp-date-phone">{phoneDate(post.date)}</span>
-                      </time>
-                    </p>
-                  </div>
-                  {student && !waiting && <SaveButton postId={post.id} saved={saved} problem={problem} />}
+        </div>
+      )
+    }
+    {
+      post && list && (
+        <>
+          {waiting && <p class="sa-notice pp-waiting">Students will see this from {formatDateLong(post.date)}.</p>}
+          <article
+            class:list={['pp-post', video ? 'pp-with-video' : canNote && 'pp-two', upright && 'pp-upright']}
+            style={video ? `--pp-ratio: ${ratio}` : undefined}
+          >
+            {video && <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" />}
+            <div class="sa-surface pp-about">
+              <div class="pp-head">
+                <div class="pp-what">
+                  <p class="sa-card-title">{KIND_LABELS[post.kind]}</p>
+                  <p class="sa-meta">
+                    {/* Where it needs two lines, it breaks after "Today", not inside the date. */}
+                    <time datetime={post.date}>
+                      <span class="pp-date-full">
+                        {postDateLabel(post.date, today).split(' · ').map((part, i, all) => (
+                          <><span class="inline-block text-balance">{part}{i < all.length - 1 && ' ·'}</span>{' '}</>
+                        ))}
+                      </span>
+                      <span class="pp-date-phone">{phoneDate(post.date)}</span>
+                    </time>
+                  </p>
                 </div>
-                {/* How the library sorts it: each opens its section of the library at the others like it. */}
-                {(sortedAs.length > 0 || canNote) && (
-                  <div class="pp-sorted">
-                    {sortedAs.map(({ label, href }) => (
-                      <a class="sa-chip" href={href}>
-                        <span class="sr-only">More in </span>{label}
-                      </a>
-                    ))}
-                    {/* Under a tall video and long notes the box is a long way down. */}
-                    {canNote && <a class="pp-jump" href="#your-notes">{note ? 'Your notes' : 'Add your notes'}</a>}
-                  </div>
-                )}
-                {post.body && (
-                  <div class="pp-notes sa-lead sa-paras">
-                    {paragraphs(post.body).map((text) => <p><LinkedText text={text} /></p>)}
-                  </div>
-                )}
+                {student && !waiting && <SaveButton postId={post.id} saved={saved} problem={problem} />}
               </div>
-              {canNote && <NoteBox postId={post.id} note={note} outcome={noteOutcome} />}
-            </article>
-
-            <nav class="sa-section" aria-labelledby="more-posts">
-              <div class="sa-head">
-                <h2 class="sa-title" id="more-posts">More posts</h2>
-                <a class="sa-more" href={list.href}>{list.label}</a>
-              </div>
-              {(newer || older) && (
-                <ul class="sa-surface pp-besides" role="list">
-                  {besides.map(
-                    ({ label, to }) =>
-                      to && (
-                        <li class:list={[label === 'Newer' && 'is-newer']}>
-                          <a href={`/students/post/${to.id}/`}>
-                            <span class="pp-beside">
-                              <span class="sa-meta">{label} · {shortDate(to.date, today)}</span>
-                              <span class="sa-card-title">{to.title}</span>
-                            </span>
-                          </a>
-                        </li>
-                      ),
-                  )}
-                </ul>
+              {/* How the library sorts it: each opens its section of the library at the others like it. */}
+              {(sortedAs.length > 0 || canNote) && (
+                <div class="pp-sorted">
+                  {sortedAs.map(({ label, href }) => (
+                    <a class="sa-chip" href={href}>
+                      <span class="sr-only">More in </span>{label}
+                    </a>
+                  ))}
+                  {/* Under a tall video and long notes the box is a long way down. */}
+                  {canNote && <a class="pp-jump" href="#your-notes">{note ? 'Your notes' : 'Add your notes'}</a>}
+                </div>
               )}
-            </nav>
-          </>
-        )
-      }
-    </div>
+              {post.body && (
+                <div class="pp-notes sa-lead sa-paras">
+                  {paragraphs(post.body).map((text) => <p><LinkedText text={text} /></p>)}
+                </div>
+              )}
+            </div>
+            {canNote && <NoteBox postId={post.id} note={note} outcome={noteOutcome} />}
+          </article>
+
+          <nav class="sa-section" aria-labelledby="more-posts">
+            <div class="sa-head">
+              <h2 class="sa-title" id="more-posts">More posts</h2>
+              <a class="sa-more" href={list.href}>{list.label}</a>
+            </div>
+            {(newer || older) && (
+              <ul class="sa-surface pp-besides" role="list">
+                {besides.map(
+                  ({ label, to }) =>
+                    to && (
+                      <li class:list={[label === 'Newer' && 'is-newer']}>
+                        <a href={`/students/post/${to.id}/`}>
+                          <span class="pp-beside">
+                            <span class="sa-meta">{label} · {shortDate(to.date, today)}</span>
+                            <span class="sa-card-title">{to.title}</span>
+                          </span>
+                        </a>
+                      </li>
+                    ),
+                )}
+              </ul>
+            )}
+          </nav>
+        </>
+      )
+    }
   </div>
 </StudentLayout>
 
@@ -325,7 +323,7 @@ const besides = [
     outline-offset: -4px;
     border-radius: var(--sa-r-card);
   }
-  .pp-besides a:active {
+  .pp-besides a:is(:active, [data-held]) {
     background: var(--sa-tint);
   }
   .pp-beside {

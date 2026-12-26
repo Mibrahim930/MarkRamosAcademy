@@ -3,6 +3,7 @@
 // checks the sign-in and sends it on to the video store. Nothing of the file
 // is fetched until the student presses play, whether or not there is a still
 // picture to show first: a page of videos must open quickly on a phone.
+// Its script is src/lib/studentPages/video.ts.
 import type { PostVideo } from '../../server/studentPosts';
 
 interface Props {
@@ -25,7 +26,8 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
   {tall && still && <img class="sv-back" src={still} alt="" decoding="async" aria-hidden="true" />}
   <div class="sv-frame" style={`--sv-ratio: ${ratio}`}>
     {/* No `controls` until play is pressed: an iPhone builds its whole control
-        panel (a script of its own) for a video that has them, on every page opened. */}
+        panel (a script of its own) for a video that has them, on every page opened.
+        Where scripts are off the browser shows its controls by itself. */}
     <video
       class="sv-video"
       playsinline
@@ -40,89 +42,9 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
         <path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path>
       </svg>
     </button>
-    {/* Without JavaScript: the browser's plain player, in front of the two above. */}
-    <noscript>
-      <video class="sv-video" controls playsinline preload="none" poster={still} src={src} aria-label={label}></video>
-    </noscript>
   </div>
   <p class="sv-problem" role="alert" data-student-video-problem></p>
 </div>
-
-<script>
-  // These listen on the whole page, so one copy serves every player on it.
-  // Media events do not bubble, but they can be caught on the way down.
-  const isStudentVideo = (target: EventTarget | null): target is HTMLVideoElement =>
-    target instanceof HTMLVideoElement && target.hasAttribute('data-student-video');
-
-  // One video at a time: starting one pauses any other that is playing.
-  document.addEventListener(
-    'play',
-    (event) => {
-      if (!isStudentVideo(event.target)) return;
-      for (const video of document.querySelectorAll<HTMLVideoElement>('[data-student-video]')) {
-        if (video !== event.target) video.pause();
-      }
-    },
-    true,
-  );
-
-  // A video that cannot play says so, in the player's place. The player alone
-  // only goes grey: the post was deleted, the sign-in ran out, the address
-  // expired in a tab left open, or this phone cannot play the format.
-  function showProblem(video: HTMLVideoElement) {
-    // "Aborted" is the student's own doing (leaving the page), not a fault.
-    if (!video.error || video.error.code === MediaError.MEDIA_ERR_ABORTED) return;
-    const box = video.closest<HTMLElement>('[data-student-video-box]');
-    const problem = box?.querySelector<HTMLElement>('[data-student-video-problem]');
-    if (!box || !problem || box.hasAttribute('data-failed')) return;
-    if (document.fullscreenElement === video) void document.exitFullscreen().catch(() => {});
-    const hadFocus = box.contains(document.activeElement);
-    box.setAttribute('data-failed', '');
-    problem.textContent =
-      'This video cannot be played right now. Reload the page. If it still does not play, tell a coach.';
-    if (hadFocus) {
-      problem.tabIndex = -1;
-      problem.focus();
-    }
-  }
-  document.addEventListener('error', (event) => isStudentVideo(event.target) && showProblem(event.target), true);
-
-  // A video without a recorded size (staff's browser could not read it) is
-  // given its own shape once the file says what that is.
-  document.addEventListener(
-    'loadedmetadata',
-    (event) => {
-      const video = event.target;
-      if (!isStudentVideo(video) || video.hasAttribute('data-sized') || !video.videoWidth || !video.videoHeight) return;
-      const frame = video.parentElement;
-      if (frame?.style.getPropertyValue('--sv-ratio')) {
-        frame.style.setProperty('--sv-ratio', `${video.videoWidth} / ${video.videoHeight}`);
-      }
-    },
-    true,
-  );
-
-  // Until play is pressed: the still (or a dark box) under one large play mark.
-  // The browser's own controls come with the first play: until then there is
-  // nothing to seek in, and an iPhone would draw a second play mark on top.
-  for (const start of document.querySelectorAll<HTMLButtonElement>('[data-student-video-start]')) {
-    const video = start.parentElement?.querySelector('video');
-    if (!video) continue;
-    // Also when something else starts it (the study controls, a media key).
-    video.addEventListener(
-      'play',
-      () => {
-        const hadFocus = document.activeElement === start;
-        video.controls = true;
-        start.hidden = true;
-        if (hadFocus) video.focus();
-      },
-      { once: true },
-    );
-    // A refused play or a failed load is dealt with by the error message above.
-    start.addEventListener('click', () => void video.play().catch(() => {}));
-  }
-</script>
 
 <style>
   .sv-box {
@@ -184,6 +106,12 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
   }
   .sv-start[hidden] {
     display: none;
+  }
+  /* Nothing would answer it; the browser's own controls are there instead. */
+  @media (scripting: none) {
+    .sv-start {
+      display: none;
+    }
   }
   .sv-start svg {
     width: 4.5rem;

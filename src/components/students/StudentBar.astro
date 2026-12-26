@@ -38,7 +38,8 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
   <div class="wrap sb wrap-anywhere">
     <p class="eyebrow hero-muted sb-area">Students</p>
     <div class="sb-main">
-      <h1 class="sa-page-title">{title}</h1>
+      {/* It takes the focus when its page has come in place (src/lib/studentPages/swap.ts). */}
+      <h1 class="sa-page-title" tabindex="-1">{title}</h1>
       {/* On the home page, beside the greeting: where the student stands. */}
       {showBelt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="sb-belt" />}
       {/* Beside the title where there is room, so the page's own content starts sooner. */}
