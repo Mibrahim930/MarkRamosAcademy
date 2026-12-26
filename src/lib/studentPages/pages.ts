@@ -52,7 +52,16 @@ async function askFor(url: string, over: AbortSignal, priority: RequestPriority)
       forgetEverywhere();
       throw new Error('not that page');
     }
-    return await answer.text();
+    if (!answer.body) return await answer.text();
+    // Piece by piece, for a page that keeps coming is not lost, however slowly it comes.
+    const pieces = answer.body.getReader();
+    const words = new TextDecoder();
+    let html = '';
+    for (let piece = await pieces.read(); !piece.done; piece = await pieces.read()) {
+      heard();
+      html += words.decode(piece.value, { stream: true });
+    }
+    return html + words.decode();
   } finally {
     end();
   }
