@@ -14,7 +14,7 @@ import type { Bar } from './bar';
 import { clearContent, setUpContent } from './content';
 import { notesUnsaved } from './notes';
 import { isShown, mayGoBack, moveBack, moveOn } from './places';
-import { askAgain, getPage, Nothing, silence } from './pages';
+import { askAgain, forgetEverywhere, getPage, Nothing, silence } from './pages';
 import { isPlain, letGo } from './pressed';
 import { AGAIN_MS, hasOtherStyles, hushed, missingStyles, opensInPlace, swapsAfter } from './rules';
 
@@ -193,7 +193,11 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       const nextBar = next?.querySelector(':scope > .sn');
       if (!next || !nextBar || !nextBar.previousElementSibling || !nextBar.nextElementSibling) throw new Error('not a student page');
       const tab = [...nextBar.querySelectorAll('.sn-tab')].findIndex((el) => el.hasAttribute('aria-current'));
-      if (tabsOf(nextBar) !== tabsOf(nav) || tab < 0 || tab !== (way.tab ?? tab)) throw new Error('other tabs');
+      if (tabsOf(nextBar) !== tabsOf(nav)) {
+        forgetEverywhere(); // signed in or out meanwhile: what is kept is not for whoever this is
+        throw new Error('other tabs');
+      }
+      if (tab < 0 || tab !== (way.tab ?? tab)) throw new Error('not marked as that page');
       if (page.querySelector('[data-rvw]')) throw new Error('comment mode');
       // The site has a new version, or that page brings a script with it that this one does not have.
       const scripts = new Set(scriptsIn(document));

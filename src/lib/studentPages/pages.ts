@@ -47,7 +47,11 @@ async function askFor(url: string, over: AbortSignal, priority: RequestPriority)
     const answer = await fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' }, signal, priority });
     heard();
     if (isNothing(answer.status)) throw new Nothing();
-    if (!isPage({ status: answer.status, type: answer.type, redirected: answer.redirected, contentType: answer.headers.get('content-type') })) throw new Error('not that page');
+    if (!isPage({ status: answer.status, type: answer.type, redirected: answer.redirected, contentType: answer.headers.get('content-type') })) {
+      // The first sign that the student is signed out, however that came about.
+      forgetEverywhere();
+      throw new Error('not that page');
+    }
     return await answer.text();
   } finally {
     end();
