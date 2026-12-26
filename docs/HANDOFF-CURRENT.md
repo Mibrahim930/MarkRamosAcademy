@@ -28,6 +28,9 @@ go in and see the move of the day, videos from the class, and other announcement
 
 **Where it stands.**
 - Working branch `claude/dazzling-hopper-wiufwb`, pushed. It continues `claude/vibrant-galileo-32whf9`.
+  **`main` does not have this file's newer versions**: its copy is the handoff of 12-24, so a session
+  that starts from `main` must fetch this branch and read the handoff here first. Beyond what the
+  preview runs, the branch holds only handoff and design-document commits.
 - **The preview** (`web-preview`) runs `598f7a4` (258 tests pass): the student section with the
   bottom bar, the library's two sections, the speed round, the second tester's four fixes, and the
   five tabs changing the page in place. The **live site is untouched** (`main` at `414c3b0`). Asked
