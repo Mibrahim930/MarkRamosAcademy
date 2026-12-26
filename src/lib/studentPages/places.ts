@@ -18,6 +18,9 @@ const address = ({ pathname, search }: { pathname: string; search: string } = lo
 /** What the document shows, and in which place; the browser's address runs ahead of it when the reader goes back. */
 let shown = '';
 let name = '';
+/** Where that place stands among those before and after it, and its whole address. */
+let step = 0;
+let href = '';
 
 const places = (): Record<string, number> => {
   try {
@@ -28,6 +31,7 @@ const places = (): Record<string, number> => {
 };
 /** Writes down where the reader is on the page that is shown. */
 const keep = () => {
+  if (!name) return;
   try {
     sessionStorage.setItem(KEY, JSON.stringify(newest(places(), name, scrollY, MOST)));
   } catch {
@@ -39,11 +43,15 @@ const putBack = () => {
   const top = places()[name];
   if (top !== undefined && top !== scrollY) scrollTo({ top, behavior: 'instant' });
 };
-/** The place in the history that is open now shows what the document shows. It is given a name, unless it has one. */
+/** The place in the history that is open now shows what the document shows. It is given a name and a number, unless it has them. */
 const settle = () => {
   shown = address();
-  name = history.state?.sa ?? Math.random().toString(36).slice(2);
-  if (history.state?.sa !== name) history.replaceState({ ...history.state, sa: name }, '');
+  const { sa, step: known } = history.state ?? {};
+  if (!sa) step += href === location.href ? 0 : 1; // the same address again takes the place of the one before
+  else step = known ?? step;
+  name = sa ?? Math.random().toString(36).slice(2);
+  href = location.href;
+  if (!sa) history.replaceState({ ...history.state, sa: name, step }, '');
   // Else the browser would scroll the old content to where the new one was left.
   history.scrollRestoration = 'manual';
 };
@@ -76,8 +84,13 @@ export function mayGoBack(): boolean {
     clearContent(); // and with it the notes: the browser is not to ask once more
     return true;
   }
-  history.pushState(null, '', shown);
-  settle();
+  const back = step - history.state?.step;
+  if (back) history.go(back);
+  else {
+    // It is not known how far away it is: then it gets a new place.
+    history.pushState(null, '', shown);
+    settle();
+  }
   return false;
 }
 
@@ -88,11 +101,26 @@ interface Turn {
   stay(): void;
 }
 
+/**
+ * The page that was loaded. While it was loading the reader may have gone back
+ * once more: then the address is another one by now, and nobody has been told.
+ * Both the server and the browser must say so, each in its own words.
+ */
+const loaded = document.querySelector<HTMLElement>('.sa')?.dataset.address;
+const asked = performance.getEntriesByType('navigation')[0]?.name;
+const overtaken = loaded !== undefined && loaded !== address() && asked !== undefined && address(new URL(asked)) !== address();
+
 /** Once for as long as the document lives. */
 export function setUpPlaces(turn: Turn) {
-  settle();
-  // The few lines in the page have done it, as far as the page was there by then.
-  putBack();
+  if (overtaken) {
+    shown = loaded;
+    history.scrollRestoration = 'manual';
+    turn.to();
+  } else {
+    settle();
+    // The few lines in the page have done it, as far as the page was there by then.
+    putBack();
+  }
   addEventListener('pagehide', keep);
   // A phone may end a page that is put aside without another word.
   document.addEventListener('visibilitychange', () => document.hidden && keep());

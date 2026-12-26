@@ -3,6 +3,7 @@
 // ../tabLens.ts; when the bar steps aside, in aside.ts.
 import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, QUICK, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../tabLens';
 import { low } from './aside';
+import { AGAIN_MS } from './rules';
 
 /** Two taps no further apart than this are one, as on the phone itself. */
 const DOUBLE = 500;
@@ -126,7 +127,9 @@ export function setUpBar(nav: HTMLElement): Bar | undefined {
     if (tab < 0 || event.defaultPrevented) return;
     // Into a new tab or window: this page stays.
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (tab === opened.tab && (leaving || Date.now() - opened.at < DOUBLE)) {
+    // The same tab once more is the same tap, or no news while its page is on the
+    // way; but not for ever: what was asked for may be lost.
+    if (tab === opened.tab && Date.now() - opened.at < (leaving ? AGAIN_MS : DOUBLE)) {
       event.preventDefault();
       return;
     }

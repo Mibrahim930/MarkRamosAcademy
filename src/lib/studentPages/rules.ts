@@ -10,6 +10,9 @@
  */
 export const LIMIT_MS = 8000;
 
+/** Pressed again this long after the first time, and the student means it: the page is asked for once more (a double tap is one tap). */
+export const AGAIN_MS = 2000;
+
 /** Answers that say there is nothing to open; a browser that gets one stays on its page. */
 export const isNothing = (status: number): boolean => status === 204 || status === 205;
 
@@ -28,6 +31,19 @@ const AWAY_MS = 10 * 60_000;
 /** Whether pages the student may open next are fetched now. */
 export const fetchesAhead = (now: { sinceOpened: number; hidden: boolean; saveData: boolean; connection: string | undefined }): boolean =>
   now.sinceOpened >= 0 && now.sinceOpened < AWAY_MS && !now.hidden && !now.saveData && !/(^|-)2g$/.test(now.connection ?? '');
+
+/** What a file of the site is for: its name without the part that changes with what is in it (/_astro/Student.CbOZc3fO.css). */
+const purpose = (file: string) => /\/([^/]+)\.[\w-]{8}\.css$/.exec(file)?.[1];
+/**
+ * Whether a page comes from another version of the site, by its styles: it
+ * wants a file that stands here with other content. (One that is not here at
+ * all only belongs to a page that was not open yet.) The old and the new one
+ * together would show the new page with the old one's rules.
+ */
+export const hasOtherStyles = (here: string[], wanted: string[]): boolean => {
+  const ours = new Map(here.flatMap((file) => (purpose(file) ? [[purpose(file), file]] : [])));
+  return wanted.some((file) => (ours.get(purpose(file)) ?? file) !== file);
+};
 
 /** The stylesheets a page names, without reading it as a page. */
 export const stylesIn = (html: string): string[] =>

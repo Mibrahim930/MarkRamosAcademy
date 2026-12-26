@@ -61,6 +61,8 @@ let changes = 0;
 interface Asked {
   page: Promise<Page>;
   stop: () => void;
+  /** Asks once more, beside the first time: what comes first is the page. A slow answer is not lost by it, a dead connection is made good. */
+  again: () => void;
   /** A page to be opened, not only fetched ahead. */
   wanted: boolean;
 }
@@ -68,17 +70,29 @@ const onTheWay = new Map<string, Asked>();
 
 function ask(url: string, priority: RequestPriority = 'auto'): Asked {
   const own = new AbortController();
-  const [asked, before] = [Date.now(), changes];
-  const done = () => onTheWay.get(url) === one && onTheWay.delete(url);
+  const before = changes;
+  let again = () => {};
+  const first = new Promise<Page>((resolve, reject) => {
+    let waiting = 0;
+    again = () => {
+      waiting++;
+      const asked = Date.now();
+      askFor(url, own.signal, priority).then(
+        (html) => resolve({ html, asked }),
+        (error: unknown) => --waiting || reject(error),
+      );
+    };
+  });
+  const done = () => {
+    own.abort(); // the other one, if it was asked twice
+    if (onTheWay.get(url) === one) onTheWay.delete(url);
+  };
   const one: Asked = {
     wanted: false,
-    stop: () => {
-      own.abort();
-      done();
-    },
-    page: askFor(url, own.signal, priority)
-      .then((html) => {
-        const page = { html, asked };
+    stop: done,
+    again,
+    page: first
+      .then((page) => {
         for (const [old, { asked }] of kept) if (!isFresh(Date.now() - asked)) kept.delete(old);
         if (before === changes) kept.set(url, page);
         return page;
@@ -86,6 +100,7 @@ function ask(url: string, priority: RequestPriority = 'auto'): Asked {
       .finally(done),
   };
   onTheWay.set(url, one);
+  again();
   return one;
 }
 
@@ -104,6 +119,9 @@ export function getPage(url: string, over: AbortSignal, anew = false): Promise<P
   over.addEventListener('abort', one.stop, { once: true });
   return one.page;
 }
+
+/** The student presses for a page that is still on its way. */
+export const askAgain = (url: string) => onTheWay.get(url)?.again();
 
 /** Fetches a page that may be opened next. Fails like any other request; nobody is waiting for it. */
 export const fetchAhead = (url: string, priority?: RequestPriority): Promise<Page> => (onTheWay.get(url) ?? ask(url, priority)).page;
