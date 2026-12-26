@@ -1,58 +1,78 @@
-# Start here (updated 2026-12-25)
+# Start here (updated 2026-12-25, late)
 
 This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section 0 ("How the owner
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## Paused here on 2026-12-25: the goal, where it stands, what comes next
-
-He said: "lets pause and update the handoff with our next steps and our original goal". Nothing is
-running. Start from this section.
+## Where it stands (2026-12-25, about 23:00 UTC): a speed round is running
 
 **The goal, in his words.** "the goal is to build Mark Ramos Academy's website and now we are
 building a student portal". The portal's first brief: "add a student login section where students can
 go in and see the move of the day, videos from the class, and other announcements."
 
-**Where it stands.**
-- The whole student portal is on the **preview** only (`web-preview`, commit `b3234b1`, 236 tests
-  pass). The **live site is untouched** (`main` at `414c3b0`). Asked twice whether to publish, he
-  said "Not yet" both times. Publishing needs "publish it" from him, in words.
-- Four rounds built it, all on 2026-12-25 and all described under "Student section" below:
-  accounts, video upload and staff pages; then one library, belts and private notes; then the new
-  look ("almost as if this was an Apple or Google product", his answer: "Looks good"); then the glass
-  tab bar.
-- Working branch `claude/vibrant-galileo-32whf9`, pushed. No other branch holds unmerged work.
+**This session (branch `claude/dazzling-hopper-wiufwb`, which continues `claude/vibrant-galileo-32whf9`).**
+He asked: "Build the bottom tab bar, with Opus 5.6 agents on Extra effort. Add in the library tab and
+separate two sections where you can choose from move of the day and Competition videos." Both are
+built, tested by independent testers, merged and **on the preview** (`web-preview`, commit `94e6c92`,
+251 tests). The **live site is untouched** (`main` at `414c3b0`); publishing needs "publish it" from
+him, in words. Details: "Fifth round" under "Student section" below.
+
+**Then, on his iPhone:** "looks good, but its very laggy and isn't smooth. Look over all the code we
+just added and make it all 100x better". Asked what lags: "switching between tabs and just clicking
+into anything". So the look of the bottom bar is approved; what he judges now is the time from a tap
+to the next page. What has been done about it, in order:
+1. **Everything moved from San Francisco to US East** at his word (he was told there is no backup and
+   said "Move it now"): Postgres first (its volume moved; every table kept its row count), then `web`,
+   `web-preview`, `web-interactive`. Region `us-east4-eqdc4a`. A student page on the preview starts
+   answering about 35 ms after the connection is open (was about 140). He tried again: **"Still laggy"**.
+2. Measured in Chromium (`devices['iPhone 13']`, CPU 4x, script in the session's scratch folder, gone
+   now): from `pointerdown` on a tab the response starts at about +85 ms, the new page's first paint
+   is at +250 to 330 ms, and the 180 ms cross-fade ends about half a second after the finger. Every
+   tap is a full page load. No real iPhone measurement exists: asked for a screen recording, he said
+   "Not right now".
+3. **A speed round is running** (if you read this and no later line says it ended, look at the
+   branches `worktree-agent-a8200bc240646536b` and `worktree-agent-af64cba67cbef46ce` and their
+   untracked `PROGRESS.md` in `.claude/worktrees/`, if the container still has them):
+   - the tab bar builder: on touch screens the lens moves by transform only, no scroll listener on
+     phones (an IntersectionObserver and two states, light and dark), no cross-fade on phones, and
+     where the time between the response and the first paint goes; then, read-only, a written
+     proposal for app-like taps (squeeze the full-page loads / Astro's `ClientRouter` inside the
+     student area with the bar persisted / our own swap), with numbers;
+   - the library builder: server time and queries per page, what a student page downloads before it
+     can paint (five stylesheets, three font preloads), the stills and their caching, scrolling;
+   - a tester was going over the bar as merged (`94e6c92`); its findings go to the tab bar builder.
+   He said "put it on the preview when it's done" (three times today): finished, tested, reviewed
+   work goes to the preview without asking again.
+4. My expectation, not yet proven: the real fix is to stop reloading the whole page on every tap
+   (the proposal above). It touches every script on a student page; get the proposal, decide, and
+   tell him plainly what changes before building it.
 
 **Next steps, in this order.**
-1. **Tab bar at the bottom on phones.** His words: "can we put it at the bottom maybe for the
-   phone". NOT started in code: the builder had only done the research when he paused. The brief,
-   the research and the plan are under "Fourth round" below. Laptop and desktop keep the bar at the
-   top. When it is done he wants it on the preview without being asked again ("put it on the preview
-   when it's done"), then pictures and a film.
-2. **"Im also only seeing 3 options."** He said it twice, with a phone and a laptop screenshot. In
-   both he was signed out: the line under the band read "Preview: open without signing in", and a
-   visitor gets Home, Library and News only (Saved and Account belong to an account). His own
-   account exists on the preview, has a password and was used on 12-25, so on a browser where he
-   signs in he sees all five. Do not assume that settles it: ask him which he wants, because it
-   keeps confusing him. The choices: he signs in on each device; or the preview shows all five tabs
-   to a visitor, with Saved and Account leading to the sign-in page; or the sign-in is switched back
-   on for the preview (remove `STUDENT_AREA_OPEN` from `web-preview`).
-3. **The tester's findings on the tab bar** (in "Fourth round" below, if any are listed as open).
-4. **His real iPhone has not confirmed the newest tab bar** (the one inside the black band). The
-   list of what to look at is in "Fourth round".
-5. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
-   Mark read the privacy page; Mark decides on filming children; one real iPhone clip is tried on a
-   Windows PC and an Android phone; a second video bucket for the live service.
-6. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
+1. Finish the speed round: review, merge, `npm run check`, deploy to the preview, tell him what to try.
+2. Decide on the app-like navigation from the builder's proposal; build it if the numbers say so.
+3. **His real iPhone has confirmed the look of the bottom bar ("looks good") but nothing else on the
+   list** under "Fifth round" (Safari's toolbar, long press, the keyboard, a playing video).
+4. **"Im also only seeing 3 options."** Still open from before: signed out he sees Home, Library and
+   News only. Signed out, the bottom bar now has three tabs as wide as five. Ask him which he wants
+   (he signs in on each device / the preview shows all five to a visitor / sign-in back on).
+5. The Competition section is **empty on the preview**: nobody here can sign in as staff (Railway
+   gives variable names only). He can post one at `/admin/student-posts/`.
+6. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
+   Mark read the privacy page (it still says only "videos from class"; a match also shows opponents
+   from other academies); Mark decides on filming children; one real iPhone clip is tried on a
+   Windows PC and an Android phone; a second video bucket for the live service; **database backups**
+   (none exist; Railway allows them only on its Pro plan).
+7. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
    email when something new is posted, events with "I'm coming", check-in with a class count.
 
-**How he has been working this session.**
+**How he has been working.**
 - He asks for agents by model and effort: "Opus 5.6 on Extra" is `model: "opus"` with
-  `effort: "xhigh"`; "you can spawn more Opus 5.6 on Extra agents to help out". Earlier rounds ran at
-  `effort: "high"`. Effort cannot be changed on a running agent. A builder that is resumed with a
+  `effort: "xhigh"`. Effort cannot be changed on a running agent. A builder that is resumed with a
   reviewer's findings (SendMessage to its id) works better than a new one: it knows the code.
-- He answers a look with a phone screenshot and one line. Take the screenshot as the truth over any
-  reviewer: the design critic praised the bar lying across the band's edge, and he disliked exactly that.
+- "continue to coordinate the agents and check on them while you review their work": a check on the
+  worktrees every ten minutes or so (commits, `PROGRESS.md`), told to him in a few lines.
+- He answers a look with a phone screenshot and one line, and a question with a choice from a short
+  list. Take the screenshot as the truth over any reviewer.
 - He wants checkpoints, check-ins on running agents, and to be able to pause at any point.
 
 ## Who you are working for
@@ -71,10 +91,17 @@ that"). A fix keeps the design. If a fix seems to need a visible change, say so 
 | What | Service (id) | Address | Runs |
 |---|---|---|---|
 | **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to `414c3b0` |
-| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/vibrant-galileo-32whf9`, pinned to `b3234b1` (since 12-25: the student section in its fourth round and the belt options removed); its own Railway Postgres and video bucket, a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
+| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/dazzling-hopper-wiufwb`, pinned to `94e6c92` (the student section in its fifth round, the belt options removed); a video bucket (`PreviewVideos`, still in `sjc`), a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
 | **Belt-rebuild preview** (separate, undecided) | `web-interactive` (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`) | https://web-interactive-production.up.railway.app/?intro=untie | branch `claude/hopeful-shannon-5wfuuf`, pinned to `4f6868a` |
 
 Since 2026-12-25 the preview is AHEAD of the live site: it has the student section and no longer has the belt screen options (see below).
+**All four services run in US East** (`us-east4-eqdc4a`) since 12-25, moved from `sfo` at his word.
+**There is one Postgres service in the project** (`Postgres`, `06ef6e23-33eb-4da9-9d64-ac7ce8d412a5`,
+one 5 GB volume), not one each as earlier handoffs said: the live site and the preview both get their
+`DATABASE_URL` from it. Its default database holds the student tables and no comment-mode notes, so it
+is the preview's; where exactly the live site's tables are (another database in the same server is
+the likely answer) has not been checked, because Railway gives variable names only. **It has no
+backups and no backup schedule**, and Railway allows them only on its Pro plan (he was told).
 **Do the January 1 jobs first if that day has passed** (see "Holidays" below). The real
 domain markramosacademy.com is still the old Wix site; nothing is launched there.
 
@@ -83,7 +110,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 236 tests, build) before every deploy.
+`npm run check` (type check, 251 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -102,8 +129,9 @@ string from the new version appears (some strings are in the linked CSS, not the
 
 ## Branches
 
-- `main`: the live site's code. `claude/vibrant-galileo-32whf9`: the working branch of 12-25, ahead of
-  `main` (student section, belt options removed); the preview runs it. `claude/trusting-cray-yrh8pr`:
+- `main`: the live site's code. `claude/dazzling-hopper-wiufwb`: the working branch since late 12-25,
+  ahead of `main` (student section, belt options removed); the preview runs it. It continues
+  `claude/vibrant-galileo-32whf9` (the branch of earlier on 12-25, now behind it). `claude/trusting-cray-yrh8pr`:
   the working branch of 12-22 to 12-24, equal to `main` apart from handoff commits. `claude/live-site-comments`: the working branch before
   that, now behind `main`. Start new work from `main` and show it on `web-preview`.
 - `claude/hopeful-shannon-5wfuuf`: the belt rebuild (GSAP ring-knot untie). Not merged, not
@@ -359,10 +387,10 @@ builder at extra-high effort, then a design-and-motion critic and an input teste
 - First version (the bar lay across the band's lower edge, dark glass): "i don't like how it is half
   on the white and black, is there a way to make it more natural". Fixed as above; his screenshot
   also showed Safari's own glass toolbar, which is the look he means by "liquid glass".
-- Then: "can we put it at the bottom maybe for the phone". Not built yet.
+- Then: "can we put it at the bottom maybe for the phone". Built in the fifth round (below).
 - He has not yet said anything about the version that is on the preview now.
 
-**Next: the bar at the bottom on phones (not started).** What was asked of the builder:
+**The bar at the bottom on phones was built in the fifth round (below).** What was asked of the builder:
 1. Phones only (narrower than 48rem, the site's own breakpoint); laptop and desktop unchanged.
 2. A floating capsule fixed at the bottom with side margins, safe above the home indicator and
    Safari's own bottom toolbar, which collapses and grows while scrolling.
@@ -423,6 +451,72 @@ fixing, and redo its "pinned bar" checks, because the bar's place and look chang
   navigations.
 - Not reached: delayed CSS or script, layout shift, scroll performance with the bar pinned, leaks,
   and a regression pass over sign-out, filters, Save, notes and the player with the bar in place.
+
+### Fifth round, 2026-12-25: the bar at the bottom on phones, and the library's two sections
+His words: "Build the bottom tab bar, with Opus 5.6 agents on Extra effort. Add in the library tab and
+separate two sections where you can choose from move of the day and Competition videos." Two Opus
+builders at extra-high effort in worktrees, an independent tester for each, findings back to the
+builder, then the lead's review and merge. On the preview since 12-25 (`94e6c92`).
+
+**The library's two sections.** Asked what he meant, he chose: competition videos are a **new kind of
+post** ("Competition video": matches, tournaments), and class videos stay with the moves. Then: "keep
+the competition filter, old matches, but only in the library tab", and, asked what "only in the
+library tab" covers: **all competition videos stay off the Home page**.
+- A switch at the top of `/students/library/` (`sa-tabs`, plain links): "Move of the day" (kinds
+  `move` and `class`, the plain address) and "Competition videos" (`?show=competition`, kind
+  `competition`). Search, filters, paging and "Show everything" stay inside the section. The first
+  section keeps Position and Program (with "Competition", his word); the second has Program only,
+  without "Competition". `src/lib/library.ts` (`LIBRARY_SECTIONS`, `positionsIn`, `programsIn`,
+  `labelsIn`, `libraryHref`), `sectionOf` and `needsVideo` in `studentPosts.ts`, `kindsIn`/`feedSql`
+  in `studentFeed.ts`. Newer and Older under a post stay inside its section.
+- **The database.** `student_posts.kind` is checked by `student_posts_kind_check`, which the
+  `[posts]` block of `db.ts` drops and adds again `not valid` on every start (rows there are never
+  examined, new writes are checked). A new kind goes into `POST_KINDS` and that one line; a test
+  holds the two together. Proved on a database made by the old code: no row changed. The old code
+  still runs against a database that holds competition videos, but cannot show them (a rollback).
+- **Old matches.** A competition video may be dated back to 1990-01-01 (`COMPETITION_DATE_MIN`);
+  every other kind keeps the one-year limit, and an old match cannot be turned into another kind
+  without a recent date. Cards and pages show the year. An old match sorts by its own date, so a
+  newly uploaded one can land on a later page of the section and of the staff's "Posted" list (told
+  to him).
+- **Home shows and counts none**: "Latest in the library" lists moves and class videos only, and
+  `countNew(HOME_FEEDS, ...)` leaves competition videos out of "N new since your last visit". Saved
+  and Your notes still list what a student saved; there the card says "Competition video".
+- Staff: a third video choice on the post form with the class video's upload flow. Passing over a
+  choice loses nothing (the "Competition" program comes back). Known and left: after choosing the
+  Competition program, switching to "Competition video", leaving the page and pressing Back, the
+  program is empty.
+- Left as they were on purpose: "The whole library" (home, and under a move or class video) keeps
+  its words and opens the first section; search does not hint at matches in the other section; a
+  card's meta line can end a line with a dot when it wraps (every card did before); with JavaScript
+  off a "Competition" program chosen for a competition video is dropped without a message.
+- The sign-in page (`login.astro` 109) and the privacy page still say only "videos from class".
+
+**The bar at the bottom on phones** (`StudentNav.astro`, `StudentBar.astro`, `tabLens.ts`,
+`students.css` section 9; `docs/STUDENT-DESIGN.md` 6 and 9 describe it). His iPhone: **"looks good"**,
+then the lag (top of this file).
+- Phones only (`width >= 244px and < 48rem and height >= 26rem`, the same three conditions in three
+  files): `position: fixed`, 12 px above the bottom plus the safe area, as wide as the cards, three
+  tabs as wide as five. No script and no `vh` in its position. Laptop and desktop are unchanged
+  (44 pictures byte-identical).
+- Light glass over the page, **dark over the black footer** (a departure from the plan of light
+  throughout, which looked muddy on black). Worst contrast measured 4.64:1.
+- It steps aside while a field has the focus and while a video plays in view (back half a second
+  after a pause), and while a study control's answer line would be behind it. A phone held sideways
+  or a window under 26rem high keeps the tabs in the band; under 244 px wide they stand in rows of
+  three.
+- The black band on an iPhone 13 is 91 px high (149 before); every page starts 58 px higher, which
+  more than pays for the library's switch (62 px).
+- The earlier tester's findings 1 to 7 were fixed in this round (6 remains only when the server
+  answers nothing at all). Finding 8 ("News" is not in the spoken name) is his call, untouched.
+- For new phone pictures do not use Playwright's emulated `deviceScaleFactor` (this Chromium then
+  blurs only the top half of the glass): a real window with `--force-device-scale-factor=2`.
+- **Still to try on his iPhone** (Chromium only so far): the bar staying above Safari's toolbar as
+  it shrinks and grows; the first tap with the toolbar shrunk; blur behind the bar and the turn to
+  dark over the footer; a slide and a long press (no link preview); a swipe that starts on the bar
+  scrolls the page; the bar going for the notes box and the library search and coming back at the
+  same height (iOS 26.0 is reported to shift such bars by about 24 px); a tall video playing, full
+  screen and picture in picture; the phone held sideways.
 
 ### On the preview
 Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), wired to `web-preview`
@@ -557,8 +651,8 @@ The belt rebuild: verdict so far "idk if I like it". Do not chase.
 - Five moderate npm advisories in build tooling (css-what through Astro). The CSP is still
   report-only (inline scripts remain).
 - "martial arts" and nearby town names appear nowhere on the site (search suggestion, not done).
-- One "TEST AUDIT" booking (test-audit-1@example.com) is still active in the preview database; the
-  preview has no staff password, so it cannot be cancelled from the admin.
+- One "TEST AUDIT" booking (test-audit-1@example.com) is still active in the preview database (the
+  preview has had a staff password since 12-25; he has it, this session does not).
 - There is no iPhone Safari in the cloud session: say so, and ask the user to check scrolling and video
   on the phone after any change to the lineage or the hero.
 - On 320 px phones the hero is slightly taller than the screen.

@@ -8,9 +8,15 @@ interface Props {
   video: PostVideo;
   /** Fill the box and lose the edges, for a very small box on a phone. */
   crop?: boolean;
+  /**
+   * On the first screen: painted together with the page, not a moment after it.
+   * The phone nearly always has the picture already (it is kept for a week).
+   */
+  first?: boolean;
   class?: string;
 }
-const { video, crop = false, class: className } = Astro.props;
+const { video, crop = false, first = false, class: className } = Astro.props;
+const when = first ? ({ loading: 'eager', decoding: 'sync' } as const) : ({ loading: 'lazy', decoding: 'async' } as const);
 const still = `/api/students/poster/${video.id}`;
 // A phone video, taller than the box: it stands whole in the middle, on a
 // blurred copy of itself (the same file, fetched once), not between black bars.
@@ -18,8 +24,9 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
 ---
 
 <div class:list={['pt-box', crop && 'pt-crop', video.hasPoster && 'pt-has-still', className]} aria-hidden="true">
-  {video.hasPoster && tall && <img class="pt-back" src={still} alt="" loading="lazy" decoding="async" />}
-  {video.hasPoster && <img class="pt-still" src={still} alt="" loading="lazy" decoding="async" />}
+  {video.hasPoster && tall && <img class="pt-back" src={still} alt="" {...when} />}
+  {video.hasPoster && <img class="pt-still" src={still} alt="" {...when} />}
+  {video.hasPoster && crop && <img class="pt-soft" src={still} alt="" {...when} />}
   <span class="pt-play"><svg viewBox="0 0 24 24" focusable="false"><path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path></svg></span>
 </div>
 
@@ -44,6 +51,15 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
     object-fit: cover;
     filter: blur(18px) brightness(0.7);
     transform: scale(1.2);
+  }
+  /* What the small mark of a row stands on: the picture itself, softened once.
+     A live blur (backdrop-filter) in every row looks the same and is worked out
+     again for every row in every frame while a finger scrolls. */
+  .pt-box > .pt-soft {
+    display: none;
+    object-fit: cover;
+    filter: blur(8px) saturate(1.4);
+    clip-path: circle(0.75rem at 1.125rem calc(100% - 1.125rem));
   }
   /* An edge a shade darker than the picture, so a pale mat never melts into the card. */
   .pt-has-still::after {
@@ -82,7 +98,9 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
      row is a phone's width or, in an .is-list, any width.) */
   :global(.is-list) .pt-crop > img { object-fit: cover; }
   :global(.is-list) .pt-crop > .pt-back { display: none; }
+  :global(.is-list) .pt-crop > .pt-soft { display: block; }
   :global(.is-list) .pt-crop > .pt-play {
+    backdrop-filter: none;
     inset: auto auto 0.375rem 0.375rem;
     width: 1.5rem;
     height: 1.5rem;
@@ -91,8 +109,10 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
   @media (width < 40rem) {
     .pt-crop > img { object-fit: cover; }
     .pt-crop > .pt-back { display: none; }
+    .pt-crop > .pt-soft { display: block; }
     .pt-crop > .pt-play,
     .pt-crop:not(.pt-has-still) > .pt-play {
+      backdrop-filter: none;
       inset: auto auto 0.375rem 0.375rem;
       width: 1.5rem;
       height: 1.5rem;

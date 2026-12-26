@@ -22,8 +22,10 @@ interface Props {
   note?: string;
   /** Say that a post is a competition video, in place of its program. Not needed in a list of nothing else. */
   sayKind?: boolean;
+  /** On the first screen of the page: its picture is painted with the page. */
+  first?: boolean;
 }
-const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true } = Astro.props;
+const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true, first = false } = Astro.props;
 // "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
 // Among other posts (what a student saved) a match says what it is instead: "Today · Competition video", one line on a phone.
 const named = sayKind && post.kind === 'competition';
@@ -32,7 +34,7 @@ const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
 ---
 
 <article class:list={['sa-card', !post.video && 'is-text']}>
-  {post.video && <PostThumb video={post.video} crop class="sa-card-thumb" />}
+  {post.video && <PostThumb video={post.video} crop first={first} class="sa-card-thumb" />}
   <div class="sa-card-words">
     <Heading class="sa-card-title">
       {/* The date is said with the title: two class videos often share one. */}

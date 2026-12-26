@@ -23,7 +23,9 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
   <div class="sp-in">
     <PostVideo video={video} label={label} />
     <div class="sp-panel">
-      <div class="sp-controls" data-study-controls hidden>
+      {/* In the page from the start, so that they are there with the first picture. */}
+      <noscript><style is:inline>.sp-controls { display: none !important; }</style></noscript>
+      <div class="sp-controls" data-study-controls>
         <div class="sp-group" role="group" aria-label="Speed and position">
           <p class="sp-label">Speed</p>
           <div class="sp-pair sp-pace">
@@ -232,8 +234,6 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
       document.fullscreenEnabled || (document as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled;
     const iphone = !webFullScreen && 'webkitEnterFullscreen' in video;
     root.querySelector<HTMLElement>('[data-study-iphone]')!.hidden = !iphone;
-
-    controls.hidden = false;
   }
 </script>
 
@@ -252,8 +252,8 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
     gap: var(--sa-3);
     padding: 0.875rem var(--sa-4) var(--sa-3);
   }
-  /* The controls come with the script. Where scripts run, their room is kept
-     from the start, so nothing under them moves. */
+  /* Where scripts run there are controls, and their panel keeps its height
+     whatever the line under them says, so nothing below it moves. */
   @media (scripting: enabled) {
     .sp:not(:has([data-failed])) .sp-panel {
       min-height: var(--sp-room);

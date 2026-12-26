@@ -6,7 +6,7 @@ import { describe, test } from 'node:test';
 import type { AstroCookies } from 'astro';
 import { POST } from '../src/pages/api/students/save';
 import { ADMIN_COOKIE, startSession } from '../src/server/auth';
-import { mayFetchVideo, parseSave, postDateLabel, postFor, viewerFor } from '../src/server/studentSaves';
+import { fileFor, parseSave, postDateLabel, postFor, stillFor, viewerFor } from '../src/server/studentSaves';
 
 const ID = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
 
@@ -32,7 +32,8 @@ test('a date is given in full, with the year only when it is another one', () =>
 test('an id that is not a uuid is nothing, without asking the database', async () => {
   assert.equal(await postFor('student', 'nope', '2026-12-25'), null);
   assert.equal(await postFor('staff', "' or 1=1", '2026-12-25'), null);
-  assert.equal(await mayFetchVideo('staff', '../x', '2026-12-25'), false);
+  assert.equal(await stillFor('staff', '../x', '2026-12-25'), null);
+  assert.equal(await fileFor('student', '../x', '2026-12-25'), null);
 });
 
 test('a browser signed in as staff looks as staff, whoever else it is signed in as', () => {

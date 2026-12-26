@@ -77,9 +77,9 @@ const tabs = [
     {
       posts.length > 0 && (
         <ul class:list={['sa-cards', notes && 'sv-notes']} role="list">
-          {posts.map((post) => (
+          {posts.map((post, i) => (
             <li>
-              <PostCard post={post} today={today} headingLevel="h2" note={post.note} brief />
+              <PostCard post={post} today={today} headingLevel="h2" note={post.note} brief first={i < 5} />
             </li>
           ))}
         </ul>

@@ -220,11 +220,11 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
       {
         posts.length > 0 && (
           <ul class:list={['sa-cards', !isLibrary && 'is-list']} role="list">
-            {posts.map((post) => (
+            {posts.map((post, i) => (
               <li>
                 {/* On a phone the library is titles and pictures, to look through fast. A
                     search also finds words in the notes, so then the notes show. */}
-                <PostCard post={post} today={today} headingLevel="h2" brief={isLibrary && !search} sayKind={false} />
+                <PostCard post={post} today={today} headingLevel="h2" brief={isLibrary && !search} sayKind={false} first={i < 5} />
               </li>
             ))}
           </ul>
