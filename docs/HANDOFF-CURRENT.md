@@ -1,10 +1,10 @@
-# Start here (updated 2026-12-25, late)
+# Start here (updated 2026-12-26)
 
 This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section 0 ("How the owner
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## Where it stands (2026-12-25, about 23:00 UTC): a speed round is running
+## Where it stands (2026-12-26, about 01:00 UTC): the speed round is done, one decision is open
 
 **The goal, in his words.** "the goal is to build Mark Ramos Academy's website and now we are
 building a student portal". The portal's first brief: "add a student login section where students can
@@ -13,56 +13,42 @@ go in and see the move of the day, videos from the class, and other announcement
 **This session (branch `claude/dazzling-hopper-wiufwb`, which continues `claude/vibrant-galileo-32whf9`).**
 He asked: "Build the bottom tab bar, with Opus 5.6 agents on Extra effort. Add in the library tab and
 separate two sections where you can choose from move of the day and Competition videos." Both are
-built, tested by independent testers, merged and **on the preview** (`web-preview`, commit `94e6c92`,
-251 tests). The **live site is untouched** (`main` at `414c3b0`); publishing needs "publish it" from
-him, in words. Details: "Fifth round" under "Student section" below.
+built, tested by independent testers and **on the preview**. Then, on his iPhone: "looks good, but its
+very laggy and isn't smooth. Look over all the code we just added and make it all 100x better"; asked
+what lags: "switching between tabs and just clicking into anything". A speed round followed (below);
+he tried an early build of it and said **"Feels better"**. The preview runs `7c6d21d` (254 tests).
+The **live site is untouched** (`main` at `414c3b0`); publishing needs "publish it" from him, in words.
+Details: "Fifth round" and "Speed round" under "Student section" below.
 
-**Then, on his iPhone:** "looks good, but its very laggy and isn't smooth. Look over all the code we
-just added and make it all 100x better". Asked what lags: "switching between tabs and just clicking
-into anything". So the look of the bottom bar is approved; what he judges now is the time from a tap
-to the next page. What has been done about it, in order:
-1. **Everything moved from San Francisco to US East** at his word (he was told there is no backup and
-   said "Move it now"): Postgres first (its volume moved; every table kept its row count), then `web`,
-   `web-preview`, `web-interactive`. Region `us-east4-eqdc4a`. A student page on the preview starts
-   answering about 35 ms after the connection is open (was about 140). He tried again: **"Still laggy"**.
-2. Measured in Chromium (`devices['iPhone 13']`, CPU 4x, script in the session's scratch folder, gone
-   now): from `pointerdown` on a tab the response starts at about +85 ms, the new page's first paint
-   is at +250 to 330 ms, and the 180 ms cross-fade ends about half a second after the finger. Every
-   tap is a full page load. No real iPhone measurement exists: asked for a screen recording, he said
-   "Not right now".
-3. **A speed round is running** (if you read this and no later line says it ended, look at the
-   branches `worktree-agent-a8200bc240646536b` and `worktree-agent-af64cba67cbef46ce` and their
-   untracked `PROGRESS.md` in `.claude/worktrees/`, if the container still has them):
-   - the tab bar builder: on touch screens the lens moves by transform only, no scroll listener on
-     phones (an IntersectionObserver and two states, light and dark), no cross-fade on phones, and
-     where the time between the response and the first paint goes; then, read-only, a written
-     proposal for app-like taps (squeeze the full-page loads / Astro's `ClientRouter` inside the
-     student area with the bar persisted / our own swap), with numbers;
-   - the library builder: server time and queries per page, what a student page downloads before it
-     can paint (five stylesheets, three font preloads), the stills and their caching, scrolling;
-   - a tester was going over the bar as merged (`94e6c92`); its findings go to the tab bar builder.
-   He said "put it on the preview when it's done" (three times today): finished, tested, reviewed
-   work goes to the preview without asking again.
-4. My expectation, not yet proven: the real fix is to stop reloading the whole page on every tap
-   (the proposal above). It touches every script on a student page; get the proposal, decide, and
-   tell him plainly what changes before building it.
+**Open right now.**
+1. **A tester's second pass** was running on `7c6d21d` when this was written (who may fetch stills
+   and videos after the query change, the video player, the bar stepping aside, the lens on touch,
+   the turn over the footer, regressions). If no later line here records its findings, run that
+   pass again: nobody has independently tested the speed round.
+2. **App-like taps: his decision.** Every tap still loads a whole document; that is the rest of the
+   wait. The proposal ("Speed round" below) is to swap only what is inside `.sa` with our own small
+   script. He was asked whether to build it; see the last lines of this section for his answer if
+   one was recorded.
+3. **His iPhone has confirmed** the look of the bottom bar ("looks good") and that the first speed
+   build "Feels better". Not yet tried on it: the list at the end of "Speed round".
 
 **Next steps, in this order.**
-1. Finish the speed round: review, merge, `npm run check`, deploy to the preview, tell him what to try.
-2. Decide on the app-like navigation from the builder's proposal; build it if the numbers say so.
-3. **His real iPhone has confirmed the look of the bottom bar ("looks good") but nothing else on the
-   list** under "Fifth round" (Safari's toolbar, long press, the keyboard, a playing video).
-4. **"Im also only seeing 3 options."** Still open from before: signed out he sees Home, Library and
-   News only. Signed out, the bottom bar now has three tabs as wide as five. Ask him which he wants
-   (he signs in on each device / the preview shows all five to a visitor / sign-in back on).
-5. The Competition section is **empty on the preview**: nobody here can sign in as staff (Railway
+1. Act on the tester's findings; merge, `npm run check`, deploy to the preview ("put it on the
+   preview when it's done", said five times: finished, tested, reviewed work goes there unasked).
+2. Build the app-like navigation if he said yes: in the order given in the proposal, stopping after
+   the five tabs swap so he can feel it.
+3. **"Im also only seeing 3 options."** Still open from before: signed out he sees Home, Library and
+   News only (the bar's three tabs are as wide as five). Ask him which he wants (he signs in on each
+   device / the preview shows all five to a visitor / sign-in back on).
+4. The Competition section is **empty on the preview**: nobody here can sign in as staff (Railway
    gives variable names only). He can post one at `/admin/student-posts/`.
-6. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
+5. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
    Mark read the privacy page (it still says only "videos from class"; a match also shows opponents
    from other academies); Mark decides on filming children; one real iPhone clip is tried on a
-   Windows PC and an Android phone; a second video bucket for the live service; **database backups**
+   Windows PC and an Android phone; a second video bucket for the live service, **in the East**
+   (the preview's is in San Jose, so pressing play still crosses the country); **database backups**
    (none exist; Railway allows them only on its Pro plan).
-7. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
+6. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
    email when something new is posted, events with "I'm coming", check-in with a class count.
 
 **How he has been working.**
@@ -70,10 +56,14 @@ to the next page. What has been done about it, in order:
   `effort: "xhigh"`. Effort cannot be changed on a running agent. A builder that is resumed with a
   reviewer's findings (SendMessage to its id) works better than a new one: it knows the code.
 - "continue to coordinate the agents and check on them while you review their work": a check on the
-  worktrees every ten minutes or so (commits, `PROGRESS.md`), told to him in a few lines.
+  worktrees every ten minutes or so (commits, `PROGRESS.md`), told to him in a few lines. A builder
+  that goes 45 minutes without a commit needs to be told to checkpoint.
 - He answers a look with a phone screenshot and one line, and a question with a choice from a short
-  list. Take the screenshot as the truth over any reviewer.
+  list. Take the screenshot as the truth over any reviewer. Asked for a screen recording of the lag
+  he said "Not right now".
 - He wants checkpoints, check-ins on running agents, and to be able to pause at any point.
+- Putting a build on the preview before its tester has finished was fine with him, said plainly:
+  his iPhone is the one test nobody here can run.
 
 ## Who you are working for
 
@@ -91,7 +81,7 @@ that"). A fix keeps the design. If a fix seems to need a visible change, say so 
 | What | Service (id) | Address | Runs |
 |---|---|---|---|
 | **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to `414c3b0` |
-| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/dazzling-hopper-wiufwb`, pinned to `94e6c92` (the student section in its fifth round, the belt options removed); a video bucket (`PreviewVideos`, still in `sjc`), a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
+| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/dazzling-hopper-wiufwb`, pinned to `7c6d21d` (the student section after its fifth round and the speed round, the belt options removed); a video bucket (`PreviewVideos`, still in `sjc`), a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
 | **Belt-rebuild preview** (separate, undecided) | `web-interactive` (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`) | https://web-interactive-production.up.railway.app/?intro=untie | branch `claude/hopeful-shannon-5wfuuf`, pinned to `4f6868a` |
 
 Since 2026-12-25 the preview is AHEAD of the live site: it has the student section and no longer has the belt screen options (see below).
@@ -110,7 +100,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 251 tests, build) before every deploy.
+`npm run check` (type check, 254 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
@@ -456,7 +446,7 @@ fixing, and redo its "pinned bar" checks, because the bar's place and look chang
 His words: "Build the bottom tab bar, with Opus 5.6 agents on Extra effort. Add in the library tab and
 separate two sections where you can choose from move of the day and Competition videos." Two Opus
 builders at extra-high effort in worktrees, an independent tester for each, findings back to the
-builder, then the lead's review and merge. On the preview since 12-25 (`94e6c92`).
+builder, then the lead's review and merge. On the preview since 12-25 (first as `94e6c92`).
 
 **The library's two sections.** Asked what he meant, he chose: competition videos are a **new kind of
 post** ("Competition video": matches, tournaments), and class videos stay with the moves. Then: "keep
@@ -517,6 +507,106 @@ then the lag (top of this file).
   scrolls the page; the bar going for the notes box and the library search and coming back at the
   same height (iOS 26.0 is reported to shift such bars by about 24 px); a tall video playing, full
   screen and picture in picture; the phone held sideways.
+
+### Speed round, 2026-12-25 and 26: "very laggy and isn't smooth"
+His words on the bottom bar: "looks good, but its very laggy and isn't smooth. Look over all the code
+we just added and make it all 100x better"; what lags: "switching between tabs and just clicking into
+anything". Both builders were resumed, each on its own files, with one tester. Everything below was
+measured in Chromium (`devices['iPhone 13']`, CPU slowed 4x or 6x); **no iPhone measurement exists**.
+
+**1. The servers moved to US East** (`us-east4-eqdc4a`) at his word; see the services section above.
+A student page starts answering about 35 ms after the connection is open (was about 140). He tried
+again: "Still laggy". So it was not the distance.
+
+**2. What was found and changed** (on the preview, `7c6d21d`):
+- **The cross-fade between student pages is off under 48rem wide** (`@view-transition` in
+  `students.css` 9 now needs `width >= 48rem`). It delayed the first paint by about 65 ms and then
+  ran for 180 ms, and the bar vanished or blurred for about a quarter of a second in 9 of 14 page
+  changes. Computers keep it.
+- **On a touch screen (`(hover: none)`) the lens is only moved and scaled** (`glide` in
+  `src/lib/tabLens.ts`), never resized: WebKit runs no transform off the main thread when a width
+  or height animates on the same element. At most 15% of stretch, a third quicker. With a mouse the
+  box still really changes size (`pose`), exactly as before.
+- **Nothing listens while a phone's page scrolls.** The turn to dark over the footer is two states
+  told by IntersectionObservers (`data-edge`, `data-dark` on the `nav`), faded in 100 ms through a
+  solid layer (`.sn-tone.is-solid`); never half and half. Worst contrast 5.83:1 at rest, 4.85:1
+  during the turn.
+- **A tap opens the tab as the finger lifts** (WebKit holds a link's click for at least 32 ms).
+  Listeners on `window` exist only while a finger is down. No `:has()` rule that changes under a
+  finger or at a focus change (they made a tap restyle every link on the page); the script sets
+  `data-away`, `data-keys` instead.
+- **The bar steps aside** (`data-away`) for a started video, playing or paused, until the page is
+  scrolled on 16 px, the video ends or leaves the screen; for an on-screen keyboard that is really
+  up (the visual viewport at least 120 px shorter), not for a field merely having the focus; and
+  for an answer line that would be behind it. It never returns under a finger or within a second
+  of a touch. (The first tester's worst finding: pause, tap "Start here", and the finger hit
+  "Library".) It does not print (`screen` in the three phone media queries). A card focused with
+  the Tab key clears it as a whole (in the bar's script). As wide as the cards on every phone.
+- **A `<video>` has no `controls` until play is pressed** (`PostVideo.astro`; a `<noscript>` copy
+  carries the plain player): Safari builds its whole control panel for a video that has them, on
+  Home and on every post page as it opens. The study controls are in the page from the first paint.
+- The play marks in a phone's rows stand on a softened copy of the still (`.pt-soft` in
+  `PostThumb.astro`) instead of a live `backdrop-filter`, which was worked out for every row in
+  every frame of a scroll. The first pictures of a page are not lazy. Date formatters are reused.
+- **A still and a video's address take one query**, which also decides whether the viewer may have
+  it: `stillFor` and `fileFor` in `studentSaves.ts` replace `mayFetchVideo` with `videoKey` and
+  `videoPoster`. The rule itself (staff: any finished video; a student: only one on a post they may
+  see) is unchanged.
+- Leaving a post asks only when notes are unsaved.
+- On a computer the bar no longer turns light inside the black band: it happened only with reduced
+  motion set (the site's reduced-motion rule gives every property a 0.01 ms transition, and the
+  script measured the bar 74 px too low). 4 of 120 loads before, 0 of 240 after.
+- Tried and taken out again: laying the footer out late (`content-visibility`) saved nothing and
+  moved the footer's words by a pixel.
+
+**3. What it bought, and what did not move.** Finger to the whole next page, CPU 4x, 35 ms from the
+server: Home to Library 469 to 260 ms, Library to News 393 to 295, News to Home 425 to 246, Library
+to a post 481 to 349. Main-thread work for a tap at 6x: 46 layouts and 212 ms of painting before,
+3 and 19 ms now. The server was never the cost: 3 to 16 ms a page with 3,000 posts, every query
+under 2 ms but a text search (7 ms), no index missing, no schema change; a repeat tap is one request
+of about 10 KB. Not measurable: the font preloads, the structured data, one stylesheet instead of
+five (up to 20 ms; student pages use 60 of the 117 KB of CSS they load).
+
+**4. The proposal he has been asked about: taps that answer like an app.** What is left of a tap is
+leaving one document for the next. Trials outside the site's code (focus, Back and page scripts not
+handled), finger down to the whole page, at CPU 4x and at full speed:
+
+| | 4x | full speed |
+|---|---|---|
+| Full page, as built | 265 ms | 139 ms |
+| Astro's `ClientRouter`, fetched on tap | 501 ms | 367 ms |
+| Our own swap of what is inside `.sa`, fetched on tap | 168 ms | 114 ms |
+| Our own swap, the page already in memory | 140 ms | 70 ms |
+
+- **Astro's `ClientRouter`: no** (read from its source in our 7.4.14 and its guide): it always runs
+  a view transition where the browser has one; it replaces the whole body while bundled scripts run
+  once, so the public header's Menu would go dead; a link to a public page is fetched and then
+  loaded again; its prefetch does nothing in Safari without cache headers, and our pages are
+  `no-store`.
+- **Our own swap: the recommendation.** Replace only what is inside `.sa`; header, footer and bar
+  stay, so the lens never stops. These scripts become "set up this content" and "clear up": the
+  library's form, notes, Save, the password field, the video, the study player, and the bar's
+  knowledge of the open page. `Base.astro` and `Header.astro` stay as they are. All student styles
+  load up front. Public links, sign-in, sign-out and comment mode stay full loads. Leaving unsaved
+  notes needs our own question, because the browser no longer asks. Other tabs' HTML may be kept in
+  the page's own memory (so `no-store` stays; sign-out is a full load and wipes it; older than a
+  minute is fetched again; a redirect or an error falls back to a full load). A visit is written at
+  most once in 4 hours, on opening a page, so fetching ahead just after a page opens cannot clear
+  "N new"; never fetch ahead when a phone wakes after a long rest. Video files keep their own check.
+- On his iOS 26: cross-document view transitions yes (from 18.2), speculation rules no (from
+  27.3), link prefetch not at all; Safari never keeps an https `no-store` page for Back, so the swap
+  would speed up Back too.
+- Risks: Back and scroll position, screen-reader focus and titles, a video still playing after a
+  swap, listeners piling up. Tests: the existing suites after 50 swaps, and Playwright's WebKit
+  (not installed in the cloud session).
+- **Order of work:** 1 cards stay pressed until the next page comes; 2 make the scripts re-runnable,
+  with full pages still on; 3 swap the five tabs, fetching on tap; 4 keep the tabs in memory;
+  5 posts and Back. **Stop after 3 and let him feel it.**
+
+**5. For his iPhone, not yet tried:** tap between tabs (the page should change at once and the bar
+should not blink); slide a finger along the bar (it should stick to the finger); stop scrolling
+right at the footer's edge (light or dark, never mixed); pause a video, then tap "Start here"; save
+notes and read the answer; and the older list under "Fifth round".
 
 ### On the preview
 Bucket `PreviewVideos` (id `6d575f87-fb56-4313-b2d4-3ef2a5cf014b`, region sjc), wired to `web-preview`
