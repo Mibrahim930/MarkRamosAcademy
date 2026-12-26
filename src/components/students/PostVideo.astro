@@ -26,7 +26,8 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
   {tall && still && <img class="sv-back" src={still} alt="" decoding="async" aria-hidden="true" />}
   <div class="sv-frame" style={`--sv-ratio: ${ratio}`}>
     {/* No `controls` until play is pressed: an iPhone builds its whole control
-        panel (a script of its own) for a video that has them, on every page opened. */}
+        panel (a script of its own) for a video that has them, on every page opened.
+        Where scripts are off the browser shows its controls by itself. */}
     <video
       class="sv-video"
       playsinline
@@ -41,10 +42,6 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
         <path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path>
       </svg>
     </button>
-    {/* Without JavaScript: the browser's plain player, in front of the two above. */}
-    <noscript>
-      <video class="sv-video" controls playsinline preload="none" poster={still} src={src} aria-label={label}></video>
-    </noscript>
   </div>
   <p class="sv-problem" role="alert" data-student-video-problem></p>
 </div>
@@ -109,6 +106,12 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
   }
   .sv-start[hidden] {
     display: none;
+  }
+  /* Nothing would answer it; the browser's own controls are there instead. */
+  @media (scripting: none) {
+    .sv-start {
+      display: none;
+    }
   }
   .sv-start svg {
     width: 4.5rem;

@@ -1,20 +1,26 @@
-// On a phone the tab bar steps aside (students.css 9) for two things: an
-// on-screen keyboard that is really up, and a video that has been started,
-// playing or paused, for as long as the student is with it. Pausing and then
-// marking a part is what the study controls are for, and they stand where the
-// bar would be. It is back when the page is scrolled on, or the video has ended
-// or gone out of sight; but never under a finger, nor within a second of one:
-// what was a button must not be a tab a moment later.
+// On a phone the tab bar steps aside (students.css 9) for an on-screen keyboard
+// that is really up, for a video that plays in view, and, once a video has been
+// started, for as long as the player or its study controls stand where the bar
+// would be: pausing (or letting it end) and then marking a part is what they are
+// for. It goes by where things are, not by what the video did last. It comes
+// back when none of it is so any more, but never under a finger, nor within a
+// second of one: what was a button must not be a tab a moment later.
 import type { SetUp } from './content';
 
+/** The bar floats at the foot of a phone's screen (the same query as in the styles). */
+export const low = matchMedia('screen and (width >= 244px) and (width < 48rem) and (height >= 26rem)');
+/** As near the bar as this is where the bar is, for a finger. */
+const NEAR = 8;
 const HANDS = ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup'];
 const isField = (target: EventTarget | null) => target instanceof Element && target.matches('textarea, input');
 
 export const aside = (nav: HTMLElement): SetUp => (content, signal) => {
   const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video]')];
   const inSight = new Set<HTMLVideoElement>();
-  /** A paused video that the page has not been scrolled on from. */
-  let paused: HTMLVideoElement | undefined;
+  /** A video or the study controls have been used: from here on they keep their place. */
+  let started = false;
+  /** Those that stand where the bar would be. */
+  const inPlace = new Set<Element>();
   /** The line that answers what was pressed last, for as long as the page has not been scrolled on from it. */
   let answer: Element | undefined;
   /** How far down the page was then. */
@@ -25,7 +31,7 @@ export const aside = (nav: HTMLElement): SetUp => (content, signal) => {
     const [line, place] = [el, nav].map((one) => one.getBoundingClientRect());
     return line!.bottom > place!.top && line!.top < place!.bottom;
   };
-  const needed = () => keyboard || (paused && inSight.has(paused)) || videos.some((video) => inSight.has(video) && plays(video)) || (answer && isBehind(answer));
+  const needed = () => keyboard || (started && inPlace.size > 0) || videos.some((video) => inSight.has(video) && plays(video)) || (answer && isBehind(answer));
 
   let away = false;
   let down = false;
@@ -59,21 +65,18 @@ export const aside = (nav: HTMLElement): SetUp => (content, signal) => {
     if (needed()) gone = performance.now();
     makeRoom();
   };
-  /** From here on, scrolling on brings the bar back. */
-  const waitForScroll = () => {
-    mark = scrollY;
-    addEventListener('scroll', scrolled, { passive: true, signal });
-  };
   const scrolled = () => {
     if (Math.abs(scrollY - mark) < 16) return;
     removeEventListener('scroll', scrolled);
     gone = performance.now();
-    paused = answer = undefined;
+    answer = undefined;
     makeRoom();
   };
-  const show = (line: Element | null | undefined) => {
-    answer = line ?? undefined;
-    waitForScroll();
+  /** From here on, scrolling on brings the bar back. */
+  const show = (line: Element) => {
+    answer = line;
+    mark = scrollY;
+    addEventListener('scroll', scrolled, { passive: true, signal });
     changed();
   };
   // With this content goes the reason for being away.
@@ -94,16 +97,43 @@ export const aside = (nav: HTMLElement): SetUp => (content, signal) => {
       },
       { threshold: 0.25 },
     );
-    signal.addEventListener('abort', () => sight.disconnect(), { once: true });
+    const panels = [...content.querySelectorAll('[data-study-controls]')];
+    // Told by the browser as well: the screen is cut down to the bar's place.
+    let places: IntersectionObserver | undefined;
+    const watchPlace = () => {
+      places?.disconnect();
+      inPlace.clear();
+      if (!low.matches) return changed(); // a bar that floats nowhere
+      const { top, bottom } = nav.getBoundingClientRect();
+      places = new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting } of entries) inPlace[isIntersecting ? 'add' : 'delete'](target);
+          changed();
+        },
+        { rootMargin: `${Math.round(NEAR - top)}px 0px ${Math.round(bottom - innerHeight)}px` },
+      );
+      for (const one of [...videos, ...panels]) places.observe(one);
+    };
+    const start = () => {
+      if (!started) addEventListener('resize', watchPlace, { signal });
+      if (!started) watchPlace();
+      started = true;
+    };
+    signal.addEventListener(
+      'abort',
+      () => {
+        sight.disconnect();
+        places?.disconnect();
+      },
+      { once: true },
+    );
     for (const video of videos) {
       sight.observe(video);
       for (const event of ['playing', 'pause', 'ended', 'error', 'enterpictureinpicture', 'leavepictureinpicture']) {
         video.addEventListener(
           event,
           () => {
-            gone = performance.now();
-            paused = event === 'pause' && !video.ended && !video.error ? video : undefined;
-            if (paused) waitForScroll();
+            if (event === 'playing') start();
             changed();
           },
           { signal },
@@ -111,12 +141,11 @@ export const aside = (nav: HTMLElement): SetUp => (content, signal) => {
       }
     }
     addEventListener('pageshow', changed, { signal });
-    const line = content.querySelector('[data-study-status]');
-    line?.closest('[data-study-controls]')?.addEventListener('click', () => show(line), { signal });
+    for (const panel of panels) panel.addEventListener('click', start, { signal });
   }
   // What became of the notes stands beside their button.
   const notes = content.querySelector<HTMLFormElement>('[data-note-form]');
-  notes?.addEventListener('submit', () => show(notes.lastElementChild), { signal });
+  notes?.addEventListener('submit', () => show(notes.lastElementChild!), { signal });
 
   // The keyboard. On an iPhone, and in Chrome on Android, it covers the foot of
   // the page and leaves the window's size alone: the bar is behind it, and in

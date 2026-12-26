@@ -2,6 +2,10 @@
 // finger, and the tone over the footer. How the lens moves is worked out in
 // ../tabLens.ts; when the bar steps aside, in aside.ts.
 import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, QUICK, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../tabLens';
+import { low } from './aside';
+
+/** Two taps no further apart than this are one, as on the phone itself. */
+const DOUBLE = 500;
 
 export interface Bar {
   /** Asked when a tab is opened; true if the page comes in place, false if the browser is to open it. */
@@ -26,8 +30,6 @@ export function setUpBar(nav: HTMLElement): Bar | undefined {
   /** A finger's screen: the lens is only moved and scaled, never given another size. */
   const touch = matchMedia('(hover: none)').matches;
   const draw = touch ? glide : pose;
-  /** The bar floats at the foot of a phone's screen (the same query as in the style). */
-  const low = matchMedia('screen and (width >= 244px) and (width < 48rem) and (height >= 26rem)');
   /** Its style where it comes to rest. */
   const rest = ([left, right]: Spot) => Object.assign(lens.style, touch ? { transform: `translateX(${left * 100}%)` } : pose(still([left, right]), tabs.length));
 
@@ -90,6 +92,10 @@ export function setUpBar(nav: HTMLElement): Bar | undefined {
     last = { frames: word.frames, ms: word.ms, at: word.at };
   };
 
+  /** The tab opened last, and when: a second tap on it is the same tap, also if this page has come between the two. */
+  const word = wordLeft();
+  let opened = word?.tab === home ? { tab: home, at: word.at } : { tab: -1, at: -Infinity };
+
   // The few lines in StudentNav.astro have started it already, if there is a trip to finish.
   const waiting = lens.getAnimations().filter((animation) => !(animation instanceof CSSTransition));
   if (waiting.length > 0) arrive();
@@ -120,6 +126,11 @@ export function setUpBar(nav: HTMLElement): Bar | undefined {
     if (tab < 0 || event.defaultPrevented) return;
     // Into a new tab or window: this page stays.
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (tab === opened.tab && (leaving || Date.now() - opened.at < DOUBLE)) {
+      event.preventDefault();
+      return;
+    }
+    opened = { tab, at: Date.now() };
     leaving = true;
     send(tab);
     leaveWord(tab);

@@ -2,10 +2,10 @@
 // a script the page reloads with the notes kept.
 import type { SetUp } from './content';
 
-/** The boxes on this page with something typed that is not kept yet. */
-const unsaved = new Set<HTMLFormElement>();
+/** Each box on this page: whether it holds something other than what is kept. */
+const boxes = new Set<() => boolean>();
 /** Leaving now would lose what the student has typed: only the browser may ask whether to. */
-export const notesUnsaved = () => unsaved.size > 0;
+export const notesUnsaved = () => [...boxes].some((unsaved) => unsaved());
 const ask = (event: BeforeUnloadEvent) => event.preventDefault();
 
 export const setUpNotes: SetUp = (content, signal) => {
@@ -13,15 +13,18 @@ export const setUpNotes: SetUp = (content, signal) => {
     const button = form.querySelector<HTMLButtonElement>('button')!;
     const box = form.querySelector<HTMLTextAreaElement>('textarea')!;
     const status = form.querySelector<HTMLElement>('[data-note-status]')!;
-    let kept = box.value;
+    // What the page came with. The box itself may hold more already: after Back a
+    // browser puts in again what was typed and never saved.
+    let kept = box.defaultValue;
     let busy = false;
     // For the eye only: what is typed is not kept yet, or is on its way. (Said
     // aloud, it would talk over the typing; leaving the page asks anyway.)
     const now = form.querySelector<HTMLElement>('[data-note-now]')!;
     const showNow = () => {
       askBeforeLeaving();
-      now.textContent = busy ? 'Saving' : box.value !== kept ? 'Not saved yet' : '';
+      now.textContent = busy ? 'Saving' : unsaved() ? 'Not saved yet' : '';
     };
+    const unsaved = () => box.value !== kept;
     // Typing again after a save: the line about the last save no longer holds.
     box.addEventListener(
       'input',
@@ -33,11 +36,19 @@ export const setUpNotes: SetUp = (content, signal) => {
     );
     // Leaving with notes that were typed and not saved asks first. Only then is
     // there anything to ask: otherwise the browser leaves without stopping here.
-    const askBeforeLeaving = () => {
-      unsaved[box.value !== kept && !signal.aborted ? 'add' : 'delete'](form);
-      (unsaved.size > 0 ? addEventListener : removeEventListener)('beforeunload', ask);
-    };
-    signal.addEventListener('abort', askBeforeLeaving, { once: true });
+    const askBeforeLeaving = () => (notesUnsaved() ? addEventListener : removeEventListener)('beforeunload', ask);
+    boxes.add(unsaved);
+    signal.addEventListener(
+      'abort',
+      () => {
+        boxes.delete(unsaved);
+        askBeforeLeaving();
+      },
+      { once: true },
+    );
+    // Words that are in the box as the page opens, or is shown again.
+    showNow();
+    addEventListener('pageshow', showNow, { signal });
     form.addEventListener(
       'submit',
       async (event) => {
