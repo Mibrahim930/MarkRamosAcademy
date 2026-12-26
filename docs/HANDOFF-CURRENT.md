@@ -4,7 +4,7 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## Where it stands (2026-12-26, about 01:15 UTC): the speed round is done, the in-place swap is being built
+## Where it stands (2026-12-26, about 02:30 UTC): the in-place swap for the five tabs is on the preview
 
 **The goal, in his words.** "the goal is to build Mark Ramos Academy's website and now we are
 building a student portal". The portal's first brief: "add a student login section where students can
@@ -16,28 +16,42 @@ separate two sections where you can choose from move of the day and Competition 
 built, tested by independent testers and **on the preview**. Then, on his iPhone: "looks good, but its
 very laggy and isn't smooth. Look over all the code we just added and make it all 100x better"; asked
 what lags: "switching between tabs and just clicking into anything". A speed round followed (below);
-he tried an early build of it and said **"Feels better"**. The preview runs `7c6d21d` (254 tests).
+he tried an early build of it and said **"Feels better"**. The preview runs `598f7a4` (258 tests):
+the speed round, the tester's second-pass fixes, and the five tabs changing the page in place.
 The **live site is untouched** (`main` at `414c3b0`); publishing needs "publish it" from him, in words.
 Details: "Fifth round" and "Speed round" under "Student section" below.
 
 **Open right now.**
 1. **The tester's second pass on `7c6d21d` is done** (01:50 UTC): the speed round is sound, and
    nobody can fetch a still or a video they could not before (532 requests in each of three rounds,
-   seven kinds of visitor, identical to `94e6c92`). Four findings went to the tab bar builder, to be
-   fixed in the swap's branch; **they are still on the preview until that is merged**: the bar still
-   slides over the study buttons when a video has ended, or was paused at the top and the page then
-   scrolled about 45 px (the next tap opens the Library); unsaved notes that the browser puts back
-   after Back are lost without a warning; a double tap on a tab loads the page twice; with
-   JavaScript off there are two players on top of each other. Left as they are: a tap on the bar
-   while the page coasts opens the tab; the bar stays away after a pause until the controls are
-   clear of it; a fast jump into the footer shows the bar light for a quarter of a second.
-2. **App-like taps: he said "Build the swap"** (2026-12-26, about 01:15 UTC). Every tap still loads
-   a whole document; that is the rest of the wait. The tab bar builder was resumed to build steps 1
-   to 3 of the proposal ("Speed round" below): pressed feedback, every student script made
-   re-runnable, and the five tabs swapped in place inside `.sa`, fetched on tap, with a full page
-   load for anything unusual and `?swap=0` to turn it off for a browser session. **Then stop and let
-   him feel it on the preview**; keeping tabs in memory, posts and Back wait for his word. If this
-   line is the last word on it, look at branch `worktree-agent-a8200bc240646536b`.
+   seven kinds of visitor, identical to `94e6c92`). Its four findings are fixed and on the preview
+   (`4e1e13f`, not re-tested by a tester): once a video has been started the bar stays away for as
+   long as a study control or the video's own controls stand in its place (an observer, no scroll
+   listener); unsaved notes that the browser puts back after Back ask again and say "Not saved yet";
+   a double tap on a tab asks once; without scripts there is one player and no play mark. Left as
+   they are: a tap on the bar while the page coasts opens the tab; a fast jump into the footer shows
+   the bar light for a quarter of a second.
+2. **App-like taps: he said "Build the swap"** (2026-12-26, about 01:15 UTC), and **steps 1 to 3 are
+   on the preview** since about 02:30 UTC (`598f7a4`): a tapped card or link stays pressed until the
+   next page is there (`src/lib/studentPages/pressed.ts`); every script of the student pages lives
+   in `src/lib/studentPages/` and sets up one content with an AbortSignal that clears it up
+   (`content.ts`; parts `video`, `study`, `find`, `notes`, `save`, `password`, and `aside`/`bar` for
+   the tab bar); the five tabs change the page in place (`swap.ts`, the pure rules in `rules.ts`,
+   the history in `places.ts`). The swap fetches the page as the browser would (`no-store`, the
+   session's cookie, redirects not followed) and replaces what stands in `.sa` around the bar;
+   **anything unusual is a full page load** (a redirect, not 200, not HTML, other tabs, a script the
+   page here does not have, comment mode, unsaved notes, slower than `LIMIT_MS`). Nothing is kept of
+   a page that is gone. Back and Forward reload the page in full and put the reader back where they
+   were; with unsaved notes they ask "Leave this page? Your notes are not saved yet." (new words:
+   the browser no longer asks there). Focus goes to the new page's `h1`. **`?swap=0` on any student
+   address turns it off for that browser session, `?swap=1` on again.** The lead's own run: 51 tab
+   taps at phone size with no document load, the home page after them the same as a fresh one, the
+   video, the search, Back and the switch working, 15 clicks at laptop size; and 12 taps against the
+   preview. On a computer the tabs now change without the 180 ms cross-fade (links that are not
+   tabs keep it). The builder was still proving it (fallbacks one by one, fifty swaps then every
+   behaviour script, the timing table, the limit by measurement, films, the design doc) when this
+   was written; **no independent tester has seen the swap**. Keeping tabs in memory, posts and Back
+   without a reload (steps 4 and 5) wait for his word after he has felt this on his iPhone.
 3. **His iPhone has confirmed** the look of the bottom bar ("looks good") and that the first speed
    build "Feels better". Not yet tried on it: the list at the end of "Speed round".
 
@@ -90,7 +104,7 @@ that"). A fix keeps the design. If a fix seems to need a visible change, say so 
 | What | Service (id) | Address | Runs |
 |---|---|---|---|
 | **Live site** (his words: "the live site") | `web` (`47cc2c31-f33f-443b-9fbf-c863fdb20600`) | https://web-production-9284c9e4.up.railway.app | `main`, pinned to `414c3b0` |
-| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/dazzling-hopper-wiufwb`, pinned to `7c6d21d` (the student section after its fifth round and the speed round, the belt options removed); a video bucket (`PreviewVideos`, still in `sjc`), a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
+| **Preview** (every edit goes here first) | `web-preview` (`65de2342-2799-432c-a4d9-44c966407b64`) | https://web-preview-production-8f752859.up.railway.app | branch `claude/dazzling-hopper-wiufwb`, pinned to `598f7a4` (the student section after its fifth round, the speed round and the in-place tabs, the belt options removed); a video bucket (`PreviewVideos`, still in `sjc`), a staff password since 12-25, no chat key, no email (its `ROUND_PREVIEW` variable no longer does anything) |
 | **Belt-rebuild preview** (separate, undecided) | `web-interactive` (`ebb582dc-ccaf-4d7d-a68e-2d4e0dd3da6c`) | https://web-interactive-production.up.railway.app/?intro=untie | branch `claude/hopeful-shannon-5wfuuf`, pinned to `4f6868a` |
 
 Since 2026-12-25 the preview is AHEAD of the live site: it has the student section and no longer has the belt screen options (see below).
@@ -109,7 +123,7 @@ domain markramosacademy.com is still the old Wix site; nothing is launched there
 Use the Railway MCP tool `connect-service-source` with `repo: Mibrahim930/MarkRamosAcademy`, the
 branch and the new `commitSha`; it builds at once (30 to 60 seconds). Then curl the site until a
 string from the new version appears (some strings are in the linked CSS, not the HTML). Run
-`npm run check` (type check, 254 tests, build) before every deploy.
+`npm run check` (type check, 258 tests, build) before every deploy.
 
 **Rules he has set:**
 - Preview first. Go live only when he says so in words ("publish it", "push it to the live site").
