@@ -1,8 +1,40 @@
-# Start here (updated 2026-12-26)
+# Start here (updated 2026-12-26, second session)
 
 This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section 0 ("How the owner
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
+
+## 2026-12-26, later session: the approved next steps are built and on the preview
+
+He said: "take on the next steps". Working branch **`claude/modest-carson-nybwh6`** (it continues
+`claude/dazzling-hopper-wiufwb`); the preview (`web-preview`) is pinned to it at `2d30dc4`. The live
+site is untouched (`main` at `414c3b0`).
+
+**What was built** (one Opus builder at extra-high effort; its numbers are in `PROGRESS.md` at the
+repo root, how it works in `docs/STUDENT-DESIGN.md` sections 9 and 10):
+- A slow answer is waited for and asked for once (given up only after 8 s of silence; was asked twice).
+- Tabs kept in memory: `src/lib/studentPages/pages.ts` (asks and keeps a page for one minute, in the
+  document's memory only) and `ahead.ts` (fetches the other tabs 0.3 s after a page opens and as a
+  finger lands on a tab). Dropped at every Save, note, sign-in or sign-out, and when the page is put
+  aside. Not with Save-Data, on 2g, or more than 10 minutes after the page was opened.
+- Posts, links, Back and Forward change the page in place (`swap.ts`, `places.ts`). Still full loads:
+  the library's search box and its two lists, sign-in and sign-out, the password form, `#` links.
+- The first tester's eight findings on the earlier swap (last press wins, Back upon Back, a
+  style-only new version, a finger down as the page changes, the same tab pressed again, Forward
+  refused, Skip to content after `?welcome`). `.sa` now carries `data-build` and `data-address`.
+- "Start here" in the last half second of a video is refused (`src/lib/studyPlayer.ts`, `4755ef4`),
+  at his word: "Fix Start here".
+
+**His iPhone, on this build: "Feels better".** It was put on the preview before its tester had
+finished, and he was told so.
+
+**Not done, not proven.** Everything was proven in Chromium only: nothing in Safari, no VoiceOver,
+no page restored from the back-forward cache. On Safari before 26.2 a tab pressed just as the browser
+goes Back to another document can still lose. iPhones do not tell a page about Low Data Mode. A 12 s
+answer is still asked for twice. See the end of `PROGRESS.md`.
+
+**Next.** The second tester's findings on `2d30dc4` (see below if they were added; otherwise run a
+tester first), then items 5 to 9 of the list in the section below, which still stand.
 
 ## Paused here on 2026-12-26 (about 02:40 UTC): the goal, where it stands, what comes next
 
