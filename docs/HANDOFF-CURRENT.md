@@ -7,7 +7,7 @@ file wins. `docs/LAUNCH.md` is the launch-day checklist.
 ## 2026-12-26, later session: the approved next steps are built and on the preview
 
 He said: "take on the next steps". Working branch **`claude/modest-carson-nybwh6`** (it continues
-`claude/dazzling-hopper-wiufwb`); the preview (`web-preview`) is pinned to it at `2d30dc4`. The live
+`claude/dazzling-hopper-wiufwb`); the preview (`web-preview`) is pinned to it (first at `2d30dc4`, now `0e8f5e9`). The live
 site is untouched (`main` at `414c3b0`).
 
 **What was built** (one Opus builder at extra-high effort; its numbers are in `PROGRESS.md` at the
@@ -33,8 +33,27 @@ no page restored from the back-forward cache. On Safari before 26.2 a tab presse
 goes Back to another document can still lose. iPhones do not tell a page about Low Data Mode. A 12 s
 answer is still asked for twice. See the end of `PROGRESS.md`.
 
-**Next.** The second tester's findings on `2d30dc4` (see below if they were added; otherwise run a
-tester first), then items 5 to 9 of the list in the section below, which still stand.
+**The second tester (on `2d30dc4`) and what was done about it.** Its six findings are fixed by the
+same builder and merged; the preview runs **`0e8f5e9`** (270 tests pass). Each is written up in
+`PROGRESS.md` under "The second tester's findings":
+1. Back and Forward lost the place on the page wherever nothing had been focused by a pointer (the
+   focus on the `h1` set off Base.astro's scroll clear of the header). Fixed; the lead reproduced it
+   on the preview before (600 became 32 on a phone, 0 on a laptop) and saw 600 kept after.
+2. A session ended elsewhere (paused by staff, password changed on another device): the first answer
+   that is not a page now empties what is kept, in every window. **Left open, to put to him:** until
+   something is asked of the server, a kept page can still be opened for up to a minute. Closing it
+   costs a request per tap.
+3. "Stay" with unsaved notes after an overtaken Back; 4. a page that keeps arriving slowly is waited
+   for; 5. a page fetched ahead carries `x-fetch-ahead` and the server writes no visit for it
+   (`opensAPage` in `src/server/students.ts`, used by `src/middleware.ts`); 6. two minor ones.
+
+**Not seen by a tester:** these six fixes (only the builder's own runs and the lead's check of
+finding 1 and of the tabs, a post and Back on the preview). Still nothing in Safari.
+The preview pins in the table further down are out of date: it runs this branch at `0e8f5e9`.
+
+**Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back) and put
+finding 2's open minute to him; a third tester on `0e8f5e9` if he wants one before publishing; then
+items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
 ## Paused here on 2026-12-26 (about 02:40 UTC): the goal, where it stands, what comes next
 
