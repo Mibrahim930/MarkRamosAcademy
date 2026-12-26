@@ -136,7 +136,7 @@ const here = links.findIndex(({ page }) => page === current);
 </nav>
 
 <script>
-  import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
+  import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, QUICK, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
 
   const bar = document.querySelector<HTMLElement>('[data-student-tabs]');
   const nav = bar?.closest('nav');
@@ -161,7 +161,7 @@ const here = links.findIndex(({ page }) => page === current);
     let playing: Animation | undefined;
     /** The trip it is on, or was on last: what the next page needs to carry on with it. */
     let last: { frames: Frames; ms: number; at: number } | undefined;
-    const now = (): Lens => lensAt(from, to, (performance.now() - since) / 1000);
+    const now = (): Lens => lensAt(from, to, (performance.now() - since) / 1000, false, touch ? QUICK : 1);
 
     /** The tab whose word is bright, and whether there is a lens to see at all. */
     let lit: number | undefined;
@@ -520,19 +520,21 @@ const here = links.findIndex(({ page }) => page === current);
       stop();
       const now = nav.hasAttribute('data-dark');
       if (now === to) return;
-      if (!calm.matches && low.matches && solid) {
-        // As far as the words can still be read; then they change colour, and the
-        // glass steps over the greys on which neither black nor white is readable.
+      const smooth = !calm.matches && low.matches && solid;
+      if (smooth && to) {
+        // As far as the black words can still be read. (The other way round there
+        // is no waiting: the page's white may be behind the white words already.)
         try {
-          await (to ? fade([1, 0.5], '.is-light', [1, 1]) : fade([0, 0.3], '.is-clear', [1, 0.5]));
+          await fade([1, 0.5], '.is-light', [1, 1]);
         } catch {
           return; // turned back on the way
         }
+        stop();
       }
+      // The words change colour, and the glass steps over the greys on which
+      // neither black nor white is readable.
       nav.toggleAttribute('data-dark', to);
-      if (turning.length === 0) return;
-      stop();
-      fade(to ? [0.3, 0] : [0.5, 1], to ? '.is-clear' : '.is-light', to ? [0.5, 1] : [0.6, 1]).then(stop, () => {});
+      if (smooth) fade(to ? [0.2, 0] : [0.5, 1], to ? '.is-clear' : '.is-light', to ? [0.4, 1] : [0.6, 1]).then(stop, () => {});
     };
     if (footer) {
       const watch = (margin: number, tell: (there: boolean) => void) =>
