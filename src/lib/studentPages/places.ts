@@ -5,8 +5,7 @@
 // and Forward bring the page of that place in, in place too, and it opens where
 // the reader left it: the address, the content and the place agree. The same
 // holds for a page that is loaded in full, by a reload or from elsewhere.
-import { clearContent } from './content';
-import { notesUnsaved } from './notes';
+import { giveUpNotes, notesUnsaved } from './notes';
 import { newest } from './rules';
 
 /** Also read by the few lines in src/layouts/Student.astro that put the reader back. */
@@ -108,7 +107,7 @@ export function moveBack(): number {
 export function mayGoBack(): boolean {
   if (!notesUnsaved()) return true;
   if (confirm('Leave this page? Your notes are not saved yet.')) {
-    clearContent(); // and with it the notes: the browser is not to ask once more
+    giveUpNotes(true); // the browser is not to ask once more
     return true;
   }
   if (history.state?.step === undefined || history.state.step === step) {
