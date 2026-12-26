@@ -70,11 +70,14 @@ export const loopReturn = (time: number, loop: Loop | null, waiting = false): nu
 /**
  * What "Start here" does at this moment. While a part repeats it moves that
  * part's beginning; past the part's end it begins a new one. Null when it
- * would leave the part too short.
+ * would leave the part too short, or no room for one before the video ends.
  */
 export function markStart(time: number, loop: Loop | null, duration: number): { start: number; loop: Loop | null } | null {
   const start = clampTime(time, duration);
-  if (!loop || start >= loop.end) return { start, loop: null };
+  if (!loop || start >= loop.end) {
+    const room = Number.isFinite(duration) && duration > 0 ? duration - start : Infinity;
+    return room >= LOOP_MIN_SECONDS - 1e-6 ? { start, loop: null } : null;
+  }
   const moved = makeLoop(start, loop.end, duration);
   return moved && { start: moved.start, loop: moved };
 }

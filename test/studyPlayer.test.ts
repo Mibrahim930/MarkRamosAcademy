@@ -91,6 +91,11 @@ describe('looping a part', () => {
     assert.deepEqual(markStart(3, loop, 60), { start: 3, loop: { start: 3, end: 19 } });
     assert.deepEqual(markStart(30, loop, 60), { start: 30, loop: null });
     assert.equal(markStart(18.8, loop, 60), null, 'too close to the end');
+    assert.equal(markStart(20, null, 20), null, 'at the very end of the video no end could follow');
+    assert.equal(markStart(19.8, null, 20), null);
+    assert.deepEqual(markStart(19.5, null, 20), { start: 19.5, loop: null }, 'half a second is room enough');
+    assert.equal(markStart(60, loop, 60), null, 'past the part, at the very end');
+    assert.deepEqual(markStart(5, null, NaN), { start: 5, loop: null }, 'length not known yet');
   });
 });
 
