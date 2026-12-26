@@ -312,9 +312,3 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     .hm-move.has-video { --_h: 41svh; --sv-max-h: var(--_h); grid-template-columns: calc(var(--_h) * 16 / 9) minmax(0, 1fr); }
   }
 </style>
-
-<script>
-  // "Your password is saved" belongs to the visit that saved it: a reload, or
-  // the page kept on a Home Screen, must not say it again.
-  if (new URLSearchParams(location.search).has('welcome')) history.replaceState(history.state, '', location.pathname);
-</script>

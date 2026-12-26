@@ -1,0 +1,94 @@
+// A video in the student area (PostVideo.astro).
+import type { SetUp } from './content';
+
+const isStudentVideo = (target: EventTarget | null): target is HTMLVideoElement =>
+  target instanceof HTMLVideoElement && target.hasAttribute('data-student-video');
+
+// A video that cannot play says so, in the player's place. The player alone
+// only goes grey: the post was deleted, the sign-in ran out, the address
+// expired in a tab left open, or this phone cannot play the format.
+function showProblem(video: HTMLVideoElement) {
+  // "Aborted" is the student's own doing (leaving the page), not a fault.
+  if (!video.error || video.error.code === MediaError.MEDIA_ERR_ABORTED) return;
+  const box = video.closest<HTMLElement>('[data-student-video-box]');
+  const problem = box?.querySelector<HTMLElement>('[data-student-video-problem]');
+  if (!box || !problem || box.hasAttribute('data-failed')) return;
+  if (document.fullscreenElement === video) void document.exitFullscreen().catch(() => {});
+  const hadFocus = box.contains(document.activeElement);
+  box.setAttribute('data-failed', '');
+  problem.textContent =
+    'This video cannot be played right now. Reload the page. If it still does not play, tell a coach.';
+  if (hadFocus) {
+    problem.tabIndex = -1;
+    problem.focus();
+  }
+}
+
+export const setUpVideo: SetUp = (content, signal) => {
+  const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video]')];
+  if (videos.length === 0) return;
+  // These listen on the whole area, so one copy serves every player on it.
+  // Media events do not bubble, but they can be caught on the way down.
+  const catching = { capture: true, signal };
+
+  // One video at a time: starting one pauses any other that is playing.
+  content.addEventListener(
+    'play',
+    (event) => {
+      if (!isStudentVideo(event.target)) return;
+      for (const video of videos) if (video !== event.target) video.pause();
+    },
+    catching,
+  );
+  content.addEventListener('error', (event) => isStudentVideo(event.target) && showProblem(event.target), catching);
+  // A video without a recorded size (staff's browser could not read it) is
+  // given its own shape once the file says what that is.
+  content.addEventListener(
+    'loadedmetadata',
+    (event) => {
+      const video = event.target;
+      if (!isStudentVideo(video) || video.hasAttribute('data-sized') || !video.videoWidth || !video.videoHeight) return;
+      const frame = video.parentElement;
+      if (frame?.style.getPropertyValue('--sv-ratio')) {
+        frame.style.setProperty('--sv-ratio', `${video.videoWidth} / ${video.videoHeight}`);
+      }
+    },
+    catching,
+  );
+
+  // Until play is pressed: the still (or a dark box) under one large play mark.
+  // The browser's own controls come with the first play: until then there is
+  // nothing to seek in, and an iPhone would draw a second play mark on top.
+  for (const start of content.querySelectorAll<HTMLButtonElement>('[data-student-video-start]')) {
+    const video = start.parentElement?.querySelector('video');
+    if (!video) continue;
+    // Also when something else starts it (the study controls, a media key).
+    video.addEventListener(
+      'play',
+      () => {
+        const hadFocus = document.activeElement === start;
+        video.controls = true;
+        start.hidden = true;
+        if (hadFocus) video.focus();
+      },
+      { once: true, signal },
+    );
+    // A refused play or a failed load is dealt with by the error message above.
+    start.addEventListener('click', () => void video.play().catch(() => {}), { signal });
+  }
+
+  // The content goes and the document stays: stop a video that was started, and
+  // give back what the browser holds for it (the file, the connection, the decoder).
+  signal.addEventListener(
+    'abort',
+    () => {
+      for (const video of videos) {
+        if (video.paused && video.readyState === HTMLMediaElement.HAVE_NOTHING && video.networkState !== HTMLMediaElement.NETWORK_LOADING) continue;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+    },
+    { once: true },
+  );
+};
