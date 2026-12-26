@@ -40,9 +40,9 @@ same builder and merged; the preview runs **`0e8f5e9`** (270 tests pass). Each i
    focus on the `h1` set off Base.astro's scroll clear of the header). Fixed; the lead reproduced it
    on the preview before (600 became 32 on a phone, 0 on a laptop) and saw 600 kept after.
 2. A session ended elsewhere (paused by staff, password changed on another device): the first answer
-   that is not a page now empties what is kept, in every window. **Left open, to put to him:** until
-   something is asked of the server, a kept page can still be opened for up to a minute. Closing it
-   costs a request per tap.
+   that is not a page now empties what is kept, in every window. **Decided by him: "Keep the gap".** Until something is asked of the server, a kept
+   page can still be opened for up to a minute (the student's own pages; a video always asks the
+   server). Leave it unless he or Mark asks for a paused student to be cut off at once.
 3. "Stay" with unsaved notes after an overtaken Back; 4. a page that keeps arriving slowly is waited
    for; 5. a page fetched ahead carries `x-fetch-ahead` and the server writes no visit for it
    (`opensAPage` in `src/server/students.ts`, used by `src/middleware.ts`); 6. two minor ones.
@@ -51,8 +51,7 @@ same builder and merged; the preview runs **`0e8f5e9`** (270 tests pass). Each i
 finding 1 and of the tabs, a post and Back on the preview). Still nothing in Safari.
 The preview pins in the table further down are out of date: it runs this branch at `0e8f5e9`.
 
-**Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back) and put
-finding 2's open minute to him; a third tester on `0e8f5e9` if he wants one before publishing; then
+**Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
 ## Paused here on 2026-12-26 (about 02:40 UTC): the goal, where it stands, what comes next
