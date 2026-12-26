@@ -21,10 +21,16 @@ The **live site is untouched** (`main` at `414c3b0`); publishing needs "publish 
 Details: "Fifth round" and "Speed round" under "Student section" below.
 
 **Open right now.**
-1. **A tester's second pass** was running on `7c6d21d` when this was written (who may fetch stills
-   and videos after the query change, the video player, the bar stepping aside, the lens on touch,
-   the turn over the footer, regressions). If no later line here records its findings, run that
-   pass again: nobody has independently tested the speed round.
+1. **The tester's second pass on `7c6d21d` is done** (01:50 UTC): the speed round is sound, and
+   nobody can fetch a still or a video they could not before (532 requests in each of three rounds,
+   seven kinds of visitor, identical to `94e6c92`). Four findings went to the tab bar builder, to be
+   fixed in the swap's branch; **they are still on the preview until that is merged**: the bar still
+   slides over the study buttons when a video has ended, or was paused at the top and the page then
+   scrolled about 45 px (the next tap opens the Library); unsaved notes that the browser puts back
+   after Back are lost without a warning; a double tap on a tab loads the page twice; with
+   JavaScript off there are two players on top of each other. Left as they are: a tap on the bar
+   while the page coasts opens the tab; the bar stays away after a pause until the controls are
+   clear of it; a fast jump into the footer shows the bar light for a quarter of a second.
 2. **App-like taps: he said "Build the swap"** (2026-12-26, about 01:15 UTC). Every tap still loads
    a whole document; that is the rest of the wait. The tab bar builder was resumed to build steps 1
    to 3 of the proposal ("Speed round" below): pressed feedback, every student script made
