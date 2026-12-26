@@ -4,6 +4,8 @@
 // it is scoped to the .sa wrapper below, so the header, the footer and the
 // public pages are untouched. Student pages are never indexed, and carry
 // neither the phone's "Free week" bar nor the chat for new visitors.
+import { statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import Base from './Base.astro';
 import '../styles/students.css';
 
@@ -11,10 +13,19 @@ interface Props {
   title: string;
 }
 const { title } = Astro.props;
+// For changing the page in place (src/lib/studentPages): what address this page
+// answers, and which build of the site it comes from (when this very file was
+// built). A page from another build is loaded in full.
+let build: number | undefined;
+try {
+  build = statSync(fileURLToPath(import.meta.url)).mtimeMs;
+} catch {
+  // Then its scripts and styles tell.
+}
 ---
 
 <Base title={title} noindex hideMobileBar hideChat>
-  <div class="sa">
+  <div class="sa" data-address={Astro.url.pathname + Astro.url.search} data-build={build}>
     <slot />
   </div>
   {/* Back to a page that was left for another in place (src/lib/studentPages/places.ts): it opens where it was. */}

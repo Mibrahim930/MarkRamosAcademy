@@ -1,6 +1,7 @@
 // Save on a post's page (SaveButton.astro), done in place. Without a script
 // the page reloads with the post saved.
 import type { SetUp } from './content';
+import { changing } from './pages';
 
 export const setUpSave: SetUp = (content, signal) => {
   for (const form of content.querySelectorAll<HTMLFormElement>('[data-save-form]')) {
@@ -19,11 +20,13 @@ export const setUpSave: SetUp = (content, signal) => {
         let problem = true;
         let message = save ? 'Kept on your Saved page.' : 'Taken off your Saved page.';
         try {
-          const response = await fetch(form.action, {
-            method: 'POST',
-            headers: { Accept: 'application/json' },
-            body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, save: button.value }),
-          });
+          const response = await changing(
+            fetch(form.action, {
+              method: 'POST',
+              headers: { Accept: 'application/json' },
+              body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, save: button.value }),
+            }),
+          );
           if (response.status === 401) {
             message = 'You have been signed out. Reload the page and sign in again.';
           } else if (!response.ok) {

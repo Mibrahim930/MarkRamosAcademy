@@ -1,19 +1,22 @@
-// A tab of the bar opens its page in place: the page is fetched as the tab is
-// tapped, the same request the browser would make, and what stands in .sa above
-// and below the bar is replaced in one step. The header, the footer and the bar
-// stay, and with them the lens on its way. The old page stands until then.
+// The pages of the student area change in place: a tab of the bar, a card or
+// any other link to one of them, Back and Forward. The page was fetched ahead or
+// is fetched now (pages.ts), and what stands in .sa above and below the bar is
+// replaced in one step. The header, the footer and the bar stay, and with them
+// the lens on its way. The old page stands until then.
 //
 // It is a shortcut and never the only way. Whatever is not exactly as expected
-// (signed out, an error, another set of tabs, a new version of the site, a slow
-// answer) goes to the browser, which opens the page as any link does. Nothing
-// is kept of a page that is gone. `?swap=0` turns it off for this browser
+// (signed out, an error, another set of tabs, a new version of the site, a dead
+// connection) goes to the browser, which opens the page as any link does; that
+// holds for a page that was fetched ahead as for one that comes now. `?swap=0` turns it off for this browser
 // session, `?swap=1` on again.
+import { setUpAhead } from './ahead';
 import type { Bar } from './bar';
 import { clearContent, setUpContent } from './content';
 import { notesUnsaved } from './notes';
-import { moveOn } from './places';
-import { letGo } from './pressed';
-import { hushed, isPage, LIMIT_MS, missingStyles, swapsAfter } from './rules';
+import { isShown, mayGoBack, moveBack, moveOn } from './places';
+import { askAgain, getPage, Nothing, silence } from './pages';
+import { isPlain, letGo } from './pressed';
+import { AGAIN_MS, hasOtherStyles, hushed, missingStyles, opensInPlace, swapsAfter } from './rules';
 
 const ON = 'sa-swap';
 let on = true;
@@ -28,6 +31,10 @@ const STYLES = 'link[rel="stylesheet"], style';
 const styleOf = (el: Element) => el.getAttribute('href') ?? el.textContent!;
 const scriptOf = (el: HTMLScriptElement) => el.getAttribute('src') ?? el.textContent!;
 const scriptsIn = (doc: Document) => [...doc.querySelectorAll<HTMLScriptElement>('script:not([type="application/ld+json"])')].map(scriptOf);
+const stylesOf = (doc: Document) => [...doc.head.querySelectorAll('link[rel="stylesheet"]')].map(styleOf);
+const isSame = (one: string, other: string) => one.split('#')[0] === other.split('#')[0];
+/** Not a telephone number or an email address, which leave the page where it is. */
+const isWeb = (url: string) => /^https?:/.test(url);
 const tabsOf = (nav: Element) => [...nav.querySelectorAll('.sn-tab')].map((tab) => tab.getAttribute('href')).join(' ');
 
 /** Puts in the styles that page has and this one has not, and waits for those that are files. */
@@ -76,105 +83,221 @@ function introduce(page: Document) {
   }
 }
 
+/** How a page is asked for: with a tab of the bar, by Back or Forward, or else with a link. */
+type Way = { tab?: number; back?: boolean };
+
 /** Once for as long as the document lives. */
 export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: Parameters<typeof setUpContent>[1]) {
+  const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('.sn-tab')];
   /** The page on its way. */
-  let coming: AbortController | undefined;
+  let coming: { url: string; way: Way; pressed: number; over: AbortController } | undefined;
   /** The student has gone elsewhere meanwhile. */
   const drop = () => {
     if (!coming) return;
-    coming.abort();
+    coming.over.abort();
     coming = undefined;
     bar.stay();
   };
+  /**
+   * The browser is loading a page in full. What is chosen now is left to it too:
+   * only that ends the load before, which would else take this page's place when
+   * it is done. What was pressed last is what opens.
+   */
+  let loading = false;
 
-  /** Opens a tab in place; false if the browser is to do it. */
-  bar.opens((link, tab) => {
-    coming?.abort();
+  // Comment mode pins its notes to the page it was loaded on.
+  const inPlace = () => on && !document.querySelector('[data-rvw]') && !new URLSearchParams(location.search).has('review');
+  const ahead = setUpAhead(tabs, () => coming !== undefined || loading || !inPlace());
+  nav.addEventListener('pointerdown', (event) => {
+    const tab = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('.sn-tab');
+    if (tab && event.isPrimary && isPlain(event)) ahead.touched(tab.href);
+  });
+
+  /** Leaves it to the browser. */
+  const inFull = (url: string, { back }: Way) => {
+    loading = true;
+    if (!back) return location.assign(url);
+    clearContent();
+    location.reload(); // it is at that address already
+  };
+
+  /** Opens a page in place; false if the browser is to do it. */
+  const go = (url: string, way: Way): boolean => {
+    // Pressed once more while it is on its way.
+    if (coming?.url === url && !way.back && !coming.way.back) {
+      if (Date.now() - coming.pressed > AGAIN_MS) {
+        coming.pressed = Date.now();
+        askAgain(url);
+      }
+      return true;
+    }
+    if (way.tab === undefined) drop();
+    coming?.over.abort();
     coming = undefined;
-    // Comment mode pins its notes to the page it was loaded on.
-    if (!on || notesUnsaved() || document.querySelector('[data-rvw]') || new URLSearchParams(location.search).has('review')) return false;
-    if (link.origin !== location.origin || link.target) return false;
-    const mine = (coming = new AbortController());
-    open(link.href, tab, mine.signal).then(
+    // Notes that are not saved: only the browser may ask. (Back has asked by now.)
+    if (loading || !inPlace() || notesUnsaved()) return false;
+    const mine = (coming = { url, way, pressed: Date.now(), over: new AbortController() });
+    open(mine).then(
       () => {
         if (coming === mine) coming = undefined;
       },
-      () => {
+      (error: unknown) => {
         if (coming !== mine) return; // another page was chosen on the way
         coming = undefined;
-        mine.abort();
-        location.assign(link.href);
+        mine.over.abort();
+        if (!(error instanceof Nothing) || way.back) return inFull(url, way);
+        letGo();
+        bar.stay();
       },
     );
     return true;
-  });
+  };
 
-  async function open(url: string, tab: number, over: AbortSignal) {
-    const limit = new AbortController();
-    const timer = setTimeout(() => limit.abort(), LIMIT_MS);
-    over.addEventListener('abort', () => limit.abort(), { once: true });
-    const { signal } = limit;
+  async function open(mine: NonNullable<typeof coming>) {
+    const { url, way, over } = mine;
+    // The page that is open, once more: the student wants to see what is new on it.
+    const { html, asked } = await getPage(url, over.signal, !way.back && isShown(url));
+    const { signal, end } = silence(over.signal);
     let page: Document | undefined;
     try {
-      // The same request a tap makes, so visits are counted as they are (src/server/students.ts).
-      const answer = await fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' }, signal });
-      if (!isPage({ status: answer.status, type: answer.type, redirected: answer.redirected, contentType: answer.headers.get('content-type') })) throw new Error('not that page');
-      page = new DOMParser().parseFromString(hushed(await answer.text()), 'text/html');
-      const next = page.querySelector('#main > .sa');
+      page = new DOMParser().parseFromString(hushed(html), 'text/html');
+      const next = page.querySelector<HTMLElement>('#main > .sa');
       const nextBar = next?.querySelector(':scope > .sn');
       if (!next || !nextBar || !nextBar.previousElementSibling || !nextBar.nextElementSibling) throw new Error('not a student page');
-      if (tabsOf(nextBar) !== tabsOf(nav) || !nextBar.querySelectorAll('.sn-tab')[tab]?.hasAttribute('aria-current')) throw new Error('other tabs');
+      const tab = [...nextBar.querySelectorAll('.sn-tab')].findIndex((el) => el.hasAttribute('aria-current'));
+      if (tabsOf(nextBar) !== tabsOf(nav) || tab < 0 || tab !== (way.tab ?? tab)) throw new Error('other tabs');
       if (page.querySelector('[data-rvw]')) throw new Error('comment mode');
-      // A script this page does not have: that page brings something with it, or the site has a new version.
+      // The site has a new version, or that page brings a script with it that this one does not have.
       const scripts = new Set(scriptsIn(document));
-      if (!scriptsIn(page).every((script) => scripts.has(script))) throw new Error('other scripts');
+      if (next.dataset.build !== area.dataset.build || !scriptsIn(page).every((script) => scripts.has(script)) || hasOtherStyles(stylesOf(document), stylesOf(page))) throw new Error('another version');
       await bringStyles(page, signal);
-      // Typed while the page was on its way: only the browser may ask.
-      if (signal.aborted || notesUnsaved()) throw new Error('not now');
-      clearTimeout(timer);
-      coming = undefined; // from here on it is not to be stopped
-      try {
-        put(url, tab, page, next, nextBar);
-      } catch {
-        location.assign(url);
-      }
+      await inOneStep(url, way, () => {
+        // Typed while the page was on its way.
+        if (signal.aborted || (notesUnsaved() && !way.back)) throw new Error('not now');
+        coming = undefined; // from here on it is not to be stopped
+        if (way.back && !mayGoBack()) return bar.stay();
+        try {
+          put(url, way, tab, page!, next, nextBar);
+          ahead.opened(asked);
+        } catch {
+          inFull(url, way);
+        }
+      });
     } finally {
-      clearTimeout(timer);
+      end();
       // Chromium keeps a document that was only read for as long as there is a video in it.
       page?.querySelectorAll('video').forEach((video) => video.remove());
     }
   }
 
+  // Where the browser fades from one student page to the next (students.css 9), a
+  // link and Back do so here too. The tabs do not, neither with their own pages
+  // nor on the way back between them.
+  const fading = matchMedia('(prefers-reduced-motion: no-preference) and (width >= 48rem)');
+  const isTabs = (url: string) => tabs.some((tab) => isSame(tab.href, url));
+  async function inOneStep(url: string, { tab, back }: Way, change: () => void) {
+    if (tab !== undefined || !fading.matches || !('onpageswap' in window) || !document.startViewTransition || (back && isTabs(url) && tabs.some((one) => isShown(one.href)))) return change();
+    // Scrolled out of sight: it comes from under the header, not over it, as in bar.ts.
+    if (nav.firstElementChild!.getBoundingClientRect().bottom < 0) nav.setAttribute('data-pinned', '');
+    const fade = document.startViewTransition(() => {
+      nav.removeAttribute('data-pinned');
+      change();
+    });
+    fade.ready.catch(() => {});
+    fade.finished.catch(() => {});
+    await fade.updateCallbackDone;
+  }
+
+  // What was under a finger (or the mouse button) as the page changed is gone, and
+  // what stands there now was not meant: the click that follows opens nothing.
+  let pressing: EventTarget | null = null;
+  let gone = false;
+  let timer = 0;
+  const lifted = () => {
+    pressing = null;
+    gone = false;
+  };
+  const lifting = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(lifted, 700); // the click comes before that, if one comes
+  };
+  addEventListener('pointerdown', ({ target }) => {
+    clearTimeout(timer);
+    lifted();
+    pressing = target;
+  }, true);
+  addEventListener('pointerup', lifting, true);
+  addEventListener('pointercancel', lifting, true);
+  addEventListener('click', (event) => {
+    if (!event.isTrusted) return; // made by a script: a tab, as the finger lifts (bar.ts)
+    if (gone) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    lifted();
+  }, true);
+
   /** All in one go, so that no frame shows half of it. */
-  function put(url: string, tab: number, page: Document, next: Element, nextBar: Element) {
+  function put(url: string, { back }: Way, tab: number, page: Document, next: Element, nextBar: Element) {
     // Copied, not moved: in the document it was read into, a video has tried its
     // file already and failed, there being no page to play it on.
     const nodes = [...next.childNodes].map((node) => (node === nextBar ? nextBar : document.importNode(node, true)));
     const at = nodes.indexOf(nextBar);
+    let top = 0;
+    if (back) top = moveBack();
+    else moveOn(url);
     letGo();
     clearContent();
-    moveOn(url);
     introduce(page);
     for (const node of [...area.childNodes]) if (node !== nav) node.remove();
     nav.before(...nodes.slice(0, at));
     nav.after(...nodes.slice(at + 1));
-    scrollTo({ top: 0, behavior: 'instant' });
+    if (pressing instanceof Element && !pressing.isConnected) {
+      gone = true;
+      pressing = null;
+    }
+    scrollTo({ top, behavior: 'instant' });
     // What a new page does for a keyboard and a screen reader: both start at its
     // beginning, and the reader hears what page it is. The focus on the page's
-    // heading does that in one; left on the tab, neither would know of the change.
+    // heading does that in one; left on what was tapped, neither would know of the change.
     area.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
     bar.arrived(tab);
     setUpContent(area, more);
     dispatchEvent(new Event('sa-content'));
   }
 
-  // Another link, a form, Back: that is where the student is going now.
-  window.navigation?.addEventListener('navigate', drop);
-  addEventListener('submit', (event) => event.defaultPrevented || drop());
+  bar.opens((link, tab) => link.origin === location.origin && !link.target && go(link.href, { tab }));
+  const isOurs = (link: HTMLAnchorElement) => opensInPlace(link, link.hasAttribute('download'), location.origin);
+  // Any other link, once nobody else has taken the click; and a form: that is where the student is going now.
   addEventListener('click', (event) => {
-    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (link && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) drop();
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+    if (!link || event.defaultPrevented || !isPlain(event)) return;
+    if (area.contains(link) && !nav.contains(link) && isOurs(link) && go(link.href, {})) return event.preventDefault();
+    drop();
+    if (!link.target && !link.hasAttribute('download') && isWeb(link.href) && !isSame(link.href, location.href)) loading = true;
   });
-  addEventListener('popstate', drop);
+  addEventListener('submit', (event) => {
+    if (event.defaultPrevented) return;
+    drop();
+    loading = true;
+  });
+  // The browser itself knows best, where it says so: Back to a page of another document too, and when nothing came of it.
+  window.navigation?.addEventListener('navigate', (event) => {
+    drop();
+    if (!event.destination.sameDocument && event.downloadRequest === null && isWeb(event.destination.url)) loading = true;
+  });
+  window.navigation?.addEventListener('navigateerror', () => (loading = false));
+  addEventListener('pageshow', (event) => event.persisted && (loading = false));
+
+  return {
+    /** A link is all but opened: its page is asked for a moment before the click. */
+    meant: (link: HTMLAnchorElement) => isOurs(link) && ahead.touched(link.href),
+    /** Back or Forward: the browser is at the address already. */
+    to() {
+      drop();
+      bar.going(location.pathname);
+      if (!go(location.href, { back: true })) inFull(location.href, { back: true });
+    },
+    stay: drop,
+  };
 }

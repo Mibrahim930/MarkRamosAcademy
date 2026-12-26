@@ -1,6 +1,7 @@
 // The student's own notes under a post (NoteBox.astro), kept in place. Without
 // a script the page reloads with the notes kept.
 import type { SetUp } from './content';
+import { changing } from './pages';
 
 /** Each box on this page: whether it holds something other than what is kept. */
 const boxes = new Set<() => boolean>();
@@ -62,11 +63,13 @@ export const setUpNotes: SetUp = (content, signal) => {
         let problem = true;
         let message = sent.trim() ? 'Your notes are saved.' : 'Your notes were cleared.';
         try {
-          const response = await fetch(form.action, {
-            method: 'POST',
-            headers: { Accept: 'application/json' },
-            body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, note: sent }),
-          });
+          const response = await changing(
+            fetch(form.action, {
+              method: 'POST',
+              headers: { Accept: 'application/json' },
+              body: new URLSearchParams({ post_id: form.querySelector<HTMLInputElement>('[name=post_id]')!.value, note: sent }),
+            }),
+          );
           if (response.status === 401) {
             message = 'You have been signed out. Copy your notes, reload the page and sign in again.';
           } else if (!response.ok) {

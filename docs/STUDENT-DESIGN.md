@@ -173,7 +173,7 @@ that large browser text does not blow the bar up.
   a seventh at most (`glide`; more, and its ends would show it), and a third quicker: over before the next page is there. Under a finger it is where the finger is, in the same frame.
   Letting go on a tab opens it; moving it and putting it back opens nothing. A tap opens the page as the finger lifts, by
   script: an iPhone gives the click itself only 32 ms later at the least.
-- Between student pages that are loaded in full a computer cross-fades (180 ms); the tabs change the page in place (section 10). A phone does not: there the fade cost 65 ms before the next page was
+- Behind a card or any other link, and on the way back from it, a computer cross-fades (180 ms), whether the page is loaded in full or changed in place (section 10); the tabs change at once. A phone does not fade: there the fade cost 65 ms before the next page was
   seen at all and 180 ms until it was whole, and a phone's own tabs do not fade either. The tab bar takes no part in the fade:
   the next page carries on with the same trip of the lens, with or without view transitions. On a computer the bar glides back
   to its place in the band while its glass clears; on a phone it does not move (`students.css` 9). Give nothing else a `view-transition-name`.
@@ -196,18 +196,31 @@ that large browser text does not blow the bar up.
 - **A card, a tab or a link answers in the frame it is touched and stays pressed until the next page is there**
   (`data-held`, `src/lib/studentPages/pressed.ts`; the look is the same as `:active`). It is the only sign of waiting: no
   spinner, no grey boxes, no fade. Style a new kind of link for both: `:is(:active, [data-held])`.
-- **The tabs change the page in place** (`swap.ts`). The tapped tab's page is fetched, the same request the browser would make,
-  and everything in `.sa` above and below the bar is replaced in one step; the header, the footer and the bar stay. The old
-  page stands until then. The address, the title and the bar follow, the page starts at its top, and the focus goes to its
-  `h1`, so that the keyboard goes on from there and a screen reader says which page it is.
-- **It is a shortcut, never the only way.** Signed out, an error, other tabs, a script this page does not have (a new
-  version of the site), no answer in 4 s, comment mode, notes that are not saved: the browser opens the page as any link.
-  Cards, Back and Forward, forms and every other link always do. Nothing is kept of a page that is gone.
+- **The page changes in place** (`swap.ts`): with a tab, with a card or any other link to a page of the student area, with Back
+  and with Forward. Everything in `.sa` above and below the bar is replaced in one step; the header, the footer and the bar
+  stay. The old page stands until then. The address, the title and the bar follow, and the focus goes to the page's `h1`, so
+  that the keyboard goes on from there and a screen reader says which page it is. A new page starts at its top; Back and Forward
+  put the reader exactly where they were (`places.ts`), after a reload in the middle too.
+- **It is a shortcut, never the only way.** Signed out, an error, other tabs, a new version of the site, 8 s without a word from
+  the server, comment mode, notes that are not saved: the browser opens the page as any link. The browser always does it for a form
+  (the search and the lists of the library, signing in and out, a new password), a link with `#`, `target` or `download`, a click
+  with a modifier key, and every page outside the student area. While it loads one, whatever is pressed next is left to it too:
+  what was pressed last is what opens.
+- **The other tabs' pages are fetched ahead** (`ahead.ts`), a moment after a page has opened and as a finger lands on a tab, so that a
+  tap does not wait for the server. A page is kept for one minute from when it was asked for (`pages.ts`), in the document's own
+  memory and nowhere else; it is gone when the page is left or put aside, and in every tab of the browser when the student saves
+  something or signs in or out. Not with Save-Data or on 2g. **And only for a student who has just opened a page**: opening one can
+  write a visit down on the server, and a phone that wakes in a pocket must not use up "new since your last visit".
 - **So a script on a student page never looks the document over once at load.** It is a part in `content.ts`: it gets the
   content and a `signal`, adds its listeners with that signal, and ends whatever else it starts (an observer, a timer, a
   video) when the signal says so. No `<script>` in a page or a component of the area; the bar stands directly in `.sa`.
-- Styles need nothing special: a page's own come in with it, at the place in the order they have there.
-- `?swap=0` in the address of a student page turns it off for that browser session, `?swap=1` on again: to compare, and to
+- **A script that changes something another page shows** sends it through `changing()` (`pages.ts`, as `save.ts` and `notes.ts` do),
+  or the student may see the page as it was for up to a minute.
+- Styles need nothing special: a page's own come in with it, at the place in the order they have there. A style file that is here
+  already under the same name with other content is a new version of the site, so no two pages of the area may bring files of the
+  same name (their names come from the page files: `index`, `[section]`, `[id]`).
+- `.sa` carries the address the page answers and the time its build was made (`Student.astro`), for the script alone.
+- `?swap=0` in the address of a student page turns all of it off for that browser session, `?swap=1` on again: to compare, and to
   rule it out when something looks wrong.
 
 ## 11. Do / do not

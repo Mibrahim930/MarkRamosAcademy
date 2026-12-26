@@ -32,26 +32,35 @@ const linkAt = (target: EventTarget | null): { link: HTMLAnchorElement; place: H
   if (link.closest('.sn')) return;
   return { link, place: (link.matches('.stretched-link') && link.closest<HTMLElement>(WHOLE)) || link };
 };
-const plain = (event: MouseEvent) => !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+/** Not one that asks for a new tab or window, or for a menu. */
+export const isPlain = (event: MouseEvent) => !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-/** Once for as long as the document lives: it listens on the student area, not on its links. */
-export function setUpPressed(area: HTMLElement) {
-  let start: { id: number; x: number; y: number } | undefined;
+/**
+ * Once for as long as the document lives: it listens on the student area, not on
+ * its links. `meant` is told of a link as soon as it is all but certain that it
+ * is being opened: a mouse button that goes down on it, a finger that lifts (one
+ * that lands may be about to scroll).
+ */
+export function setUpPressed(area: HTMLElement, meant: (link: HTMLAnchorElement) => void) {
+  let start: { id: number; x: number; y: number; link: HTMLAnchorElement } | undefined;
   area.addEventListener('pointerdown', (event) => {
-    const found = event.isPrimary && plain(event) ? linkAt(event.target) : undefined;
+    const found = event.isPrimary && isPlain(event) ? linkAt(event.target) : undefined;
     if (!found) return;
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY, link: found.link };
     hold(found.place, 10_000);
+    if (event.pointerType === 'mouse') meant(found.link);
   });
   // The click is a moment behind the finger that lifts, on an iPhone 32 ms and
   // more. Should none come (the finger rolled off, or only its menu opened), it lets go.
   area.addEventListener('pointerup', (event) => {
     if (start?.id !== event.pointerId) return;
     const far = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+    const { link } = start;
     start = undefined;
     if (!held) return;
-    if (far > SLOP) letGo();
-    else hold(held, 700);
+    if (far > SLOP) return letGo();
+    hold(held, 700);
+    if (event.pointerType !== 'mouse') meant(link);
   });
   // The finger scrolls the page.
   addEventListener('pointercancel', (event) => {
@@ -60,7 +69,7 @@ export function setUpPressed(area: HTMLElement) {
     letGo();
   });
   addEventListener('click', (event) => {
-    const found = plain(event) ? linkAt(event.target) : undefined;
+    const found = isPlain(event) ? linkAt(event.target) : undefined;
     if (found) hold(found.place, 10_000);
   });
   // Not leaving after all: stopped, or the student stays with unsaved notes.
