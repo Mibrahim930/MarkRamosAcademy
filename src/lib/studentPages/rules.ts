@@ -1,8 +1,17 @@
 // The sums behind changing the page in place (swap.ts): pure functions only, so
 // they can be tested without a browser.
 
-/** Longer than this without the whole answer, and the browser is left to do it its own way, with its own sign of loading. */
-export const LIMIT_MS = 4000;
+/**
+ * Nothing heard for this long, and the browser is left to do it its own way,
+ * with its own sign of loading. Not a slow answer but a dead connection: the
+ * server gives up a page itself after 5 s (src/middleware.ts), and on the
+ * slowest connection a phone knows (2 s there and back) nothing is silent for
+ * more than 2.6. A second before the bar would show the open page's tab again.
+ */
+export const LIMIT_MS = 8000;
+
+/** Answers that say there is nothing to open; a browser that gets one stays on its page. */
+export const isNothing = (status: number): boolean => status === 204 || status === 205;
 
 /** What is asked of an answer before it is looked into: a page, and the very one that was asked for. */
 export const isPage = (answer: { status: number; type: string; redirected: boolean; contentType: string | null }): boolean =>

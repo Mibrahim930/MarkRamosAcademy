@@ -4,16 +4,17 @@
 // stay, and with them the lens on its way. The old page stands until then.
 //
 // It is a shortcut and never the only way. Whatever is not exactly as expected
-// (signed out, an error, another set of tabs, a new version of the site, a slow
-// answer) goes to the browser, which opens the page as any link does. Nothing
+// (signed out, an error, another set of tabs, a new version of the site, a dead
+// connection) goes to the browser, which opens the page as any link does. Nothing
 // is kept of a page that is gone. `?swap=0` turns it off for this browser
 // session, `?swap=1` on again.
 import type { Bar } from './bar';
 import { clearContent, setUpContent } from './content';
 import { notesUnsaved } from './notes';
 import { moveOn } from './places';
+import { askFor, Nothing, silence } from './pages';
 import { letGo } from './pressed';
-import { hushed, isPage, LIMIT_MS, missingStyles, swapsAfter } from './rules';
+import { hushed, missingStyles, swapsAfter } from './rules';
 
 const ON = 'sa-swap';
 let on = true;
@@ -100,27 +101,23 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       () => {
         if (coming === mine) coming = undefined;
       },
-      () => {
+      (error: unknown) => {
         if (coming !== mine) return; // another page was chosen on the way
         coming = undefined;
         mine.abort();
-        location.assign(link.href);
+        if (error instanceof Nothing) bar.stay();
+        else location.assign(link.href);
       },
     );
     return true;
   });
 
   async function open(url: string, tab: number, over: AbortSignal) {
-    const limit = new AbortController();
-    const timer = setTimeout(() => limit.abort(), LIMIT_MS);
-    over.addEventListener('abort', () => limit.abort(), { once: true });
-    const { signal } = limit;
+    const text = await askFor(url, over);
+    const { signal, end } = silence(over);
     let page: Document | undefined;
     try {
-      // The same request a tap makes, so visits are counted as they are (src/server/students.ts).
-      const answer = await fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' }, signal });
-      if (!isPage({ status: answer.status, type: answer.type, redirected: answer.redirected, contentType: answer.headers.get('content-type') })) throw new Error('not that page');
-      page = new DOMParser().parseFromString(hushed(await answer.text()), 'text/html');
+      page = new DOMParser().parseFromString(hushed(text), 'text/html');
       const next = page.querySelector('#main > .sa');
       const nextBar = next?.querySelector(':scope > .sn');
       if (!next || !nextBar || !nextBar.previousElementSibling || !nextBar.nextElementSibling) throw new Error('not a student page');
@@ -132,7 +129,6 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       await bringStyles(page, signal);
       // Typed while the page was on its way: only the browser may ask.
       if (signal.aborted || notesUnsaved()) throw new Error('not now');
-      clearTimeout(timer);
       coming = undefined; // from here on it is not to be stopped
       try {
         put(url, tab, page, next, nextBar);
@@ -140,7 +136,7 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
         location.assign(url);
       }
     } finally {
-      clearTimeout(timer);
+      end();
       // Chromium keeps a document that was only read for as long as there is a video in it.
       page?.querySelectorAll('video').forEach((video) => video.remove());
     }
