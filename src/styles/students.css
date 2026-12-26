@@ -600,7 +600,11 @@
    started, and except where the room is needed for something better. Then it
    goes back to its place in the band, which moves nothing: a sticky box always
    keeps its place. */
-.sa .sn { position: relative; }
+.sa .sn { position: relative; transition-property: none; }
+/* (The site's rule for reduced motion gives every element a transition of a
+   hundredth of a millisecond, on all its properties. When the bar let go of the
+   header, on a post with a video, `top` was for that moment what it had been:
+   the script measured the bar 74px too low and turned it light in the band.) */
 .sa .sn[data-live] { position: sticky; top: calc(var(--header-h) + 2px + var(--sa-bar-gap)); --sn-below: 88px; }
 /* What an anchor or the keyboard brings into view stops clear of both. */
 html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 80px); }
