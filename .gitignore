@@ -5,3 +5,5 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+# Agents' working copies of this repository; their work is merged from their branches.
+.claude/worktrees/
