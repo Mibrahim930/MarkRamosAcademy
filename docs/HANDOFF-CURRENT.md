@@ -4,7 +4,7 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## Where it stands (2026-12-26, about 01:00 UTC): the speed round is done, one decision is open
+## Where it stands (2026-12-26, about 01:15 UTC): the speed round is done, the in-place swap is being built
 
 **The goal, in his words.** "the goal is to build Mark Ramos Academy's website and now we are
 building a student portal". The portal's first brief: "add a student login section where students can
@@ -25,18 +25,21 @@ Details: "Fifth round" and "Speed round" under "Student section" below.
    and videos after the query change, the video player, the bar stepping aside, the lens on touch,
    the turn over the footer, regressions). If no later line here records its findings, run that
    pass again: nobody has independently tested the speed round.
-2. **App-like taps: his decision.** Every tap still loads a whole document; that is the rest of the
-   wait. The proposal ("Speed round" below) is to swap only what is inside `.sa` with our own small
-   script. He was asked whether to build it; see the last lines of this section for his answer if
-   one was recorded.
+2. **App-like taps: he said "Build the swap"** (2026-12-26, about 01:15 UTC). Every tap still loads
+   a whole document; that is the rest of the wait. The tab bar builder was resumed to build steps 1
+   to 3 of the proposal ("Speed round" below): pressed feedback, every student script made
+   re-runnable, and the five tabs swapped in place inside `.sa`, fetched on tap, with a full page
+   load for anything unusual and `?swap=0` to turn it off for a browser session. **Then stop and let
+   him feel it on the preview**; keeping tabs in memory, posts and Back wait for his word. If this
+   line is the last word on it, look at branch `worktree-agent-a8200bc240646536b`.
 3. **His iPhone has confirmed** the look of the bottom bar ("looks good") and that the first speed
    build "Feels better". Not yet tried on it: the list at the end of "Speed round".
 
 **Next steps, in this order.**
 1. Act on the tester's findings; merge, `npm run check`, deploy to the preview ("put it on the
    preview when it's done", said five times: finished, tested, reviewed work goes there unasked).
-2. Build the app-like navigation if he said yes: in the order given in the proposal, stopping after
-   the five tabs swap so he can feel it.
+2. Finish the swap for the five tabs (he said yes), have a tester go over it, put it on the preview,
+   ask how it feels; then steps 4 and 5 of the proposal at his word.
 3. **"Im also only seeing 3 options."** Still open from before: signed out he sees Home, Library and
    News only (the bar's three tabs are as wide as five). Ask him which he wants (he signs in on each
    device / the preview shows all five to a visitor / sign-in back on).
