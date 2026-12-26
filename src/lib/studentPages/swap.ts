@@ -229,7 +229,8 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
   addEventListener('pointerup', lifting, true);
   addEventListener('pointercancel', lifting, true);
   addEventListener('click', (event) => {
-    if (gone && event.isTrusted) {
+    if (!event.isTrusted) return; // made by a script: a tab, as the finger lifts (bar.ts)
+    if (gone) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }

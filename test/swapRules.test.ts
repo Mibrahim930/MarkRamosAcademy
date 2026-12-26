@@ -2,7 +2,7 @@
 // (src/lib/studentPages/rules.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fetchesAhead, hushed, isFresh, isNothing, isPage, LIMIT_MS, missingStyles, stylesIn, swapsAfter } from '../src/lib/studentPages/rules';
+import { AGAIN_MS, fetchesAhead, hasOtherStyles, hushed, isFresh, isNothing, isPage, LIMIT_MS, missingStyles, newest, opensInPlace, stylesIn, swapsAfter } from '../src/lib/studentPages/rules';
 
 const answer = { status: 200, type: 'basic', redirected: false, contentType: 'text/html; charset=utf-8' };
 
@@ -30,6 +30,10 @@ test('a slow answer is waited for, and a dead connection is not', () => {
   assert.ok(LIMIT_MS >= 5000 + 2200);
   // The bar shows the open page's tab again after 10 s (bar.ts): by then the browser is at it.
   assert.ok(LIMIT_MS < 10_000);
+});
+
+test('the same tab pressed again asks once more, before the connection is given up and not at a double tap', () => {
+  assert.ok(AGAIN_MS > 500 && AGAIN_MS < LIMIT_MS / 2);
 });
 
 test('?swap=0 turns it off and ?swap=1 on; anything else leaves it as it was', () => {
@@ -89,4 +93,34 @@ test('the stylesheets of a page are read from its head alone', () => {
   const html = '<head><link rel="preload" href="/f.woff2" as="font"><link rel="stylesheet" href="/_astro/a.css"><link href="/_astro/b.css" rel="stylesheet"></head><body><link rel="stylesheet" href="/c.css"></body>';
   assert.deepEqual(stylesIn(html), ['/_astro/a.css', '/_astro/b.css']);
   assert.deepEqual(stylesIn('not signed in'), []);
+});
+
+test('a style sheet that has changed is a new version of the site; one that is not here yet is not', () => {
+  const here = ['/_astro/Base.DlcL17yn.css', '/_astro/Student.CbOZc3fO.css', '.a{color:red}', '/_astro/index.CxeJHxvK.css'];
+  assert.equal(hasOtherStyles(here, here), false);
+  // The library brings its own, and has none of the home page's.
+  assert.equal(hasOtherStyles(here, ['/_astro/Base.DlcL17yn.css', '/_astro/Student.CbOZc3fO.css', '/_astro/_section_.DNhGAHa4.css', '.b{color:blue}']), false);
+  assert.equal(hasOtherStyles(here, ['/_astro/Base.DlcL17yn.css', '/_astro/Student.B-9_xQ2z.css']), true);
+  // "Student" and "StudentBar" are two files.
+  assert.equal(hasOtherStyles(here, ['/_astro/StudentBar.BSjzr-pq.css']), false);
+  assert.equal(hasOtherStyles([], here), false);
+});
+
+test('a link opens in place only if it is another page of the student area, in this window', () => {
+  const at = (href: string, target = '', download = false) => {
+    const { origin, pathname, search, hash } = new URL(href, 'https://academy.test/students/');
+    return opensInPlace({ origin, pathname, search, hash, target }, download, 'https://academy.test');
+  };
+  for (const href of ['/students/', '/students/post/1b2c/', '/students/library/?page=2&q=review', '/students/saved/?show=notes']) assert.equal(at(href), true, href);
+  assert.equal(at('/students/library/', '_self'), true);
+  for (const href of ['/', '/schedule/', '/admin/student-posts/', '/studentsx/', '/students', 'https://other.test/students/', '/students/login/', '/students/login', '/students/welcome/abc/', '/students/post/1/#your-notes', '/students/?swap=0', '/students/library/?q=a&review=key']) assert.equal(at(href), false, href);
+  assert.equal(at('/students/', '_blank'), false);
+  assert.equal(at('/students/', '', true), false);
+});
+
+test('how far down the reader was is known for the newest places only', () => {
+  assert.deepEqual(newest({}, 'a', 5, 3), { a: 5 });
+  assert.deepEqual(Object.keys(newest({ a: 1, b: 2, c: 3 }, 'd', 4, 3)), ['b', 'c', 'd']);
+  // A place that is left again is the newest again.
+  assert.deepEqual(Object.entries(newest({ a: 1, b: 2, c: 3 }, 'a', 9.5, 3)), [['b', 2], ['c', 3], ['a', 9.5]]);
 });

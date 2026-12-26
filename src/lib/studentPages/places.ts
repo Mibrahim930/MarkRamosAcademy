@@ -43,15 +43,16 @@ const putBack = () => {
   const top = places()[name];
   if (top !== undefined && top !== scrollY) scrollTo({ top, behavior: 'instant' });
 };
-/** The place in the history that is open now shows what the document shows. It is given a name and a number, unless it has them. */
+/** The mark of a new place in the history. */
+const mark = (step: number) => ({ sa: Math.random().toString(36).slice(2), step });
+/** The place in the history that is open now shows what the document shows. It is given a mark, unless it has one. */
 const settle = () => {
   shown = address();
-  const { sa, step: known } = history.state ?? {};
-  if (!sa) step += href === location.href ? 0 : 1; // the same address again takes the place of the one before
-  else step = known ?? step;
-  name = sa ?? Math.random().toString(36).slice(2);
+  // The same address again has taken the place of the one before; any other comes after it.
+  if (!history.state?.sa) history.replaceState({ ...history.state, ...mark(href === location.href ? step : step + 1) }, '');
+  name = history.state.sa;
+  step = history.state.step ?? step;
   href = location.href;
-  if (!sa) history.replaceState({ ...history.state, sa: name, step }, '');
   // Else the browser would scroll the old content to where the new one was left.
   history.scrollRestoration = 'manual';
 };
@@ -62,7 +63,7 @@ export const isShown = (url: string) => address(new URL(url)) === shown;
 /** The next page is in: its address, and a place of its own unless it is the same page again, as with any link. */
 export function moveOn(url: string) {
   keep();
-  if (url !== location.href) history.pushState(null, '', url);
+  if (url !== location.href) history.pushState(mark(step + 1), '', url);
   settle();
 }
 
@@ -88,7 +89,7 @@ export function mayGoBack(): boolean {
   if (back) history.go(back);
   else {
     // It is not known how far away it is: then it gets a new place.
-    history.pushState(null, '', shown);
+    history.pushState(mark(step + 1), '', shown);
     settle();
   }
   return false;
