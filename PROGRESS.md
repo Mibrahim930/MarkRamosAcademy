@@ -81,7 +81,7 @@ Its own scripts were run again against this build, and each finding has a run of
 7. **Refusing to leave on Forward** goes back to the place instead of adding one: history as before, Back leads to the library.
 8. **Skip to content** on the first page after signing in: no reload, the message stands.
 
-## Job 3: posts, links, Back and Forward in place. BUILT; timing and the last checks under way
+## Job 3: posts, links, Back and Forward in place. DONE
 - In place now: every plain link inside the student area to another student page (cards, the move's title, "See all", the two views of
   the library and of Saved, chips, Newer/Older, "Clear search"), Back and Forward.
 - Still full loads: the search and the two lists of the library (forms: the box keeps the keyboard and says what it found as a new page;
@@ -94,3 +94,42 @@ Its own scripts were run again against this build, and each finding has a run of
   |---|---|---|---|---|
   | phone, after 0 / 20 / 100 | 92 / 92 / 92 | 1324 / 1404 / 1408 | 2 / 12 / 12 | 2.09 / 2.58 / 2.67 MB |
   | laptop, after 0 / 20 / 100 | 97 / 97 / 97 | 1335 / 1412 / 1419 | 2 / 11 / 12 | 2.04 / 2.58 / 2.65 MB |
+- The fade on a computer (180 ms, links and Back) is kept as it was, now within the document: films of a card, of Back and of Back from far
+  down a post, before and after, show the same pictures, the bar gliding from under the header too. Tabs have none, as before.
+- Proven besides, at phone and laptop size (about 270 checks, all pass): the place after ten steps and ten back with a reload in the
+  middle; `#your-notes` and Back from it; title and focus; Enter on a card; a video that plays stops, gives up its file and leaves the page,
+  and plays again after Forward; speed, repeating part, Save and notes on a post arrived at in place and on one come back to; unsaved
+  notes ask on a tab, a link, Back, Forward, a reload, signing out and closing the tab, in the words there were; typing while Back is on its way;
+  404, 503 and a redirect on a card and on Back; comment mode; modifier keys, middle and right click, `target`, `download`; `?swap=0/1`; no
+  JavaScript; no storage; reduced motion; a session renewed while signing out does not come back; the site built and started anew under an
+  open page (first tab in full, the next in place).
+- As an older Safari would run it (no Navigation API, in Chromium): the same checks pass but one, see finding 1. After the browser's own
+  question about unsaved notes was answered "stay", the next page is loaded in full there.
+
+### Finger down to whole page, before and after
+Median of five, 35 ms added to the server, the finger's own 70 ms included (Back: from the press of Back, no finger). "Whole": parsed to
+its end, in its place, painted. "Before" is the preview's build: tabs in place without fetching ahead, cards and Back loaded in full.
+| ms, before > after | phone | phone, CPU 4x | laptop | laptop, CPU 4x |
+|---|---|---|---|---|
+| Home to Library | 158 > 115 | 244 > 173 | 137 > 88 | 212 > 157 |
+| Library to News | 143 > 107 | 201 > 151 | 134 > 86 | 180 > 142 |
+| News to Saved | 146 > 111 | 201 > 156 | 135 > 86 | 194 > 144 |
+| Saved to Account | 151 > 111 | 195 > 137 | 133 > 84 | 182 > 131 |
+| Account to Home | 158 > 112 | 240 > 155 | 136 > 87 | 205 > 157 |
+| Library, a card to its post | 171 > 147 | 329 > 206 | 175 > 114 | 355 > 227 |
+| Home, a card to its post | 178 > 145 | 335 > 182 | 175 > 114 | 339 > 212 |
+| Back from a post to the Library | 69 > 12 | 204 > 60 | 89 > 38 | 230 > 110 |
+| Back from a post to Home | 78 > 15 | 192 > 57 | 91 > 50 | 210 > 133 |
+
+On the laptop the fade of a card and of Back begins there and takes its 180 ms, as before. Chrome's own slow presets, first visit to each tab
+(finger to page): "3G" 4.2 and 2.2 s without all this, 0.1 s with it; "Slow 4G" 1.2 and 0.7 s, 0.1 s with it.
+
+## Not done, not proven
+- Nothing was seen on a real iPhone, in Safari or with VoiceOver; only Chromium is here. The code that runs when a browser brings a page back
+  from its own store (`pageshow`) has not run: Chromium never kept one.
+- A post is not fetched ahead: a finger that lands on a card may only be about to scroll. Its page is asked for as the finger lifts
+  (a mouse: as the button goes down). Asking as the finger lands would save about 40 ms more on a card and cost a page (10 KB) for many a scroll.
+- The very first post a phone ever opens brings its stylesheet with it, one more trip to the server (about 45 ms); from then on the browser has it.
+- After Back to a page left more than a minute ago the server is asked, and the old page stands until it answers (as before, but shorter).
+- That the lens never stops while a page is put in was not filmed with the CPU slowed 6x.
+- The page's build time is read from the built file. If a host ever sets all files to one date, a new version shows by its scripts and style files alone.
