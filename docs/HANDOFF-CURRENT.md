@@ -4,89 +4,174 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## Where it stands (2026-12-26, about 02:30 UTC): the in-place swap for the five tabs is on the preview
+## Paused here on 2026-12-26 (about 02:40 UTC): the goal, where it stands, what comes next
+
+He said: "Pause here and update the handoff to continue the next steps". Nothing is running; the one
+builder that was still at work was told to commit and stop. Start from this section.
 
 **The goal, in his words.** "the goal is to build Mark Ramos Academy's website and now we are
 building a student portal". The portal's first brief: "add a student login section where students can
 go in and see the move of the day, videos from the class, and other announcements."
 
-**This session (branch `claude/dazzling-hopper-wiufwb`, which continues `claude/vibrant-galileo-32whf9`).**
-He asked: "Build the bottom tab bar, with Opus 5.6 agents on Extra effort. Add in the library tab and
-separate two sections where you can choose from move of the day and Competition videos." Both are
-built, tested by independent testers and **on the preview**. Then, on his iPhone: "looks good, but its
-very laggy and isn't smooth. Look over all the code we just added and make it all 100x better"; asked
-what lags: "switching between tabs and just clicking into anything". A speed round followed (below);
-he tried an early build of it and said **"Feels better"**. The preview runs `598f7a4` (258 tests):
-the speed round, the tester's second-pass fixes, and the five tabs changing the page in place.
-The **live site is untouched** (`main` at `414c3b0`); publishing needs "publish it" from him, in words.
-Details: "Fifth round" and "Speed round" under "Student section" below.
+**What this session did, in his words and his answers.**
+1. "Build the bottom tab bar, with Opus 5.6 agents on Extra effort. Add in the library tab and
+   separate two sections where you can choose from move of the day and Competition videos." Built,
+   tested, on the preview. His iPhone: **"looks good"**. ("Fifth round" below.)
+2. "but its very laggy and isn't smooth. Look over all the code we just added and make it all 100x
+   better"; what lags: "switching between tabs and just clicking into anything". The servers moved
+   to US East at his word; then a speed round. His iPhone: "Still laggy" after the move, **"Feels
+   better"** after the first speed build. ("Speed round" below.)
+3. The proposal to change pages in place: **"Build the swap"**. The five tabs now change the page
+   in place. His iPhone: **"Much better"**.
+4. Asked whether to go on to posts and Back without a reload and tabs kept in memory:
+   **"Build the next steps"**, and then the pause. So that work is approved and not started.
 
-**Open right now.**
-1. **The tester's second pass on `7c6d21d` is done** (01:50 UTC): the speed round is sound, and
-   nobody can fetch a still or a video they could not before (532 requests in each of three rounds,
-   seven kinds of visitor, identical to `94e6c92`). Its four findings are fixed and on the preview
-   (`4e1e13f`, not re-tested by a tester): once a video has been started the bar stays away for as
-   long as a study control or the video's own controls stand in its place (an observer, no scroll
-   listener); unsaved notes that the browser puts back after Back ask again and say "Not saved yet";
-   a double tap on a tab asks once; without scripts there is one player and no play mark. Left as
-   they are: a tap on the bar while the page coasts opens the tab; a fast jump into the footer shows
-   the bar light for a quarter of a second.
-2. **App-like taps: he said "Build the swap"** (2026-12-26, about 01:15 UTC), and **steps 1 to 3 are
-   on the preview** since about 02:30 UTC (`598f7a4`): a tapped card or link stays pressed until the
-   next page is there (`src/lib/studentPages/pressed.ts`); every script of the student pages lives
-   in `src/lib/studentPages/` and sets up one content with an AbortSignal that clears it up
-   (`content.ts`; parts `video`, `study`, `find`, `notes`, `save`, `password`, and `aside`/`bar` for
-   the tab bar); the five tabs change the page in place (`swap.ts`, the pure rules in `rules.ts`,
-   the history in `places.ts`). The swap fetches the page as the browser would (`no-store`, the
-   session's cookie, redirects not followed) and replaces what stands in `.sa` around the bar;
-   **anything unusual is a full page load** (a redirect, not 200, not HTML, other tabs, a script the
-   page here does not have, comment mode, unsaved notes, slower than `LIMIT_MS`). Nothing is kept of
-   a page that is gone. Back and Forward reload the page in full and put the reader back where they
-   were; with unsaved notes they ask "Leave this page? Your notes are not saved yet." (new words:
-   the browser no longer asks there). Focus goes to the new page's `h1`. **`?swap=0` on any student
-   address turns it off for that browser session, `?swap=1` on again.** The lead's own run: 51 tab
-   taps at phone size with no document load, the home page after them the same as a fresh one, the
-   video, the search, Back and the switch working, 15 clicks at laptop size; and 12 taps against the
-   preview. On a computer the tabs now change without the 180 ms cross-fade (links that are not
-   tabs keep it). The builder was still proving it (fallbacks one by one, fifty swaps then every
-   behaviour script, the timing table, the limit by measurement, films, the design doc) when this
-   was written; **no independent tester has seen the swap**. Keeping tabs in memory, posts and Back
-   without a reload (steps 4 and 5) wait for his word after he has felt this on his iPhone.
-3. **His iPhone has confirmed** the look of the bottom bar ("looks good") and that the first speed
-   build "Feels better". Not yet tried on it: the list at the end of "Speed round".
+**Where it stands.**
+- Working branch `claude/dazzling-hopper-wiufwb`, pushed. It continues `claude/vibrant-galileo-32whf9`.
+- **The preview** (`web-preview`) runs `598f7a4` (258 tests pass): the student section with the
+  bottom bar, the library's two sections, the speed round, the second tester's four fixes, and the
+  five tabs changing the page in place. The **live site is untouched** (`main` at `414c3b0`). Asked
+  nothing about publishing this session; it needs "publish it" from him, in words.
+- Everything runs in US East since 12-25. One Postgres for live and preview, **no backups**.
+- **The in-place tabs have not been seen by an independent tester.** The lead's own runs passed (51
+  tab taps at phone size with no document load, the home page after them the same as a fresh one,
+  video, search, Back and the off switch working; 15 clicks at laptop size; 12 taps against the
+  preview). The builder's own proof was cut short by the pause: what it had and had not done is
+  under "The swap, as built" below.
+- The second tester's four fixes (`4e1e13f`) have not been re-tested by a tester either.
 
 **Next steps, in this order.**
-1. Act on the tester's findings; merge, `npm run check`, deploy to the preview ("put it on the
-   preview when it's done", said five times: finished, tested, reviewed work goes there unasked).
-2. Finish the swap for the five tabs (he said yes), have a tester go over it, put it on the preview,
-   ask how it feels; then steps 4 and 5 of the proposal at his word.
-3. **"Im also only seeing 3 options."** Still open from before: signed out he sees Home, Library and
+1. **An independent tester on the swap as it is on the preview**, before anything is built on it
+   (resume the tester that knows the area if the session still has it; otherwise a fresh Opus agent
+   at extra-high effort in a worktree, told not to fix anything). What to go after: every fallback
+   one by one (a redirect, an ended session in the middle of a swap, an error page, a slow answer
+   past `LIMIT_MS`, another set of tabs after signing in or out in another browser tab, a new
+   version of the site, comment mode); sign-out; a paused student; the staff strip and the "Preview:
+   open without signing in" strip after a swap; unsaved notes on every way out (a tab, Back, a
+   link, closing the tab); Back and Forward through swapped pages and the place the reader is put
+   back at; a video playing when a tab is tapped; fifty swaps round the tabs and then every
+   interaction on every page; listeners, nodes and memory staying flat; each page reached by a swap
+   against the same page loaded in full, in its HTML and to the pixel, at 390x700 and 1156x576,
+   signed in, as a visitor, as staff; `?swap=0` and `?swap=1`; JavaScript off; visits and "N new
+   since your last visit" counted as before; and the four second-pass fixes. **One fault is already
+   known and not fixed: an answer slower than `LIMIT_MS` is asked for twice** ("Found, not fixed"
+   below); fix it first.
+2. **Tabs kept in memory** (step 4 of the proposal, approved): the other tabs' pages fetched ahead
+   so a tap does not wait for the server. In the trial: 114 ms to 70 ms at full speed, 168 to 140 at
+   CPU 4x. The rules already agreed in the proposal: kept in the page's own memory only, so
+   `no-store` stays; sign-out is a full load and wipes it; older than a minute is fetched again; a
+   redirect or an error falls back to a full load; a visit is written at most once in 4 hours on
+   opening a page, so fetching ahead just after a page opens cannot clear "N new", but never fetch
+   ahead when a phone wakes after a long rest; video files keep their own check. Decide by
+   measurement when to fetch (on load after an idle moment, or as the finger lands) and what it
+   costs the server and a phone on mobile data.
+3. **Posts and Back without a reload** (step 5, approved): a tap on a card opens its post in place,
+   and Back and Forward change the page in place too, the reader put back where they were. This is
+   where he still feels a wait ("just clicking into anything"). The risks named in the proposal:
+   Back and scroll position, screen-reader focus and titles, a video still playing after a swap,
+   listeners piling up; and a post page's own parts (the study player, notes, Save, Newer/Older).
+   Unsaved notes must still ask on every way out.
+4. One builder for 2 and 3 (they are the same files), then a tester, then the preview, then ask him
+   how it feels. **"put it on the preview when it's done"** (said six times): finished, tested,
+   reviewed work goes there unasked; putting a build there before its tester had finished was fine
+   with him when he was told so plainly.
+5. **Still to try on his iPhone** (lists at the end of "Fifth round" and "Speed round"): a tall
+   video played to its end and then "Start here"; a double tap on a tab; a note typed, saved, the
+   keyboard closed; a fast flick to the end of a page; Safari's own toolbar shrinking and growing
+   under the bar; a long press on a tab.
+6. **"Im also only seeing 3 options."** Still open from before: signed out he sees Home, Library and
    News only (the bar's three tabs are as wide as five). Ask him which he wants (he signs in on each
    device / the preview shows all five to a visitor / sign-in back on).
-4. The Competition section is **empty on the preview**: nobody here can sign in as staff (Railway
+7. The Competition section is **empty on the preview**: nobody here can sign in as staff (Railway
    gives variable names only). He can post one at `/admin/student-posts/`.
-5. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
+8. **Before the portal can go live** (see "To go live" and "Not done, told to him" below): he and
    Mark read the privacy page (it still says only "videos from class"; a match also shows opponents
    from other academies); Mark decides on filming children; one real iPhone clip is tried on a
    Windows PC and an Android phone; a second video bucket for the live service, **in the East**
    (the preview's is in San Jose, so pressing play still crosses the country); **database backups**
    (none exist; Railway allows them only on its Pro plan).
-6. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
+9. **Ideas he was offered and did not pick**, in case he asks: a beginner's first-month course, an
    email when something new is posted, events with "I'm coming", check-in with a class count.
+
+**The swap, as built** (`src/lib/studentPages/`, read `swap.ts` first).
+- `index.ts` is the one script of the student pages, loaded by `src/layouts/Student.astro`. What
+  belongs to the document is set up once (`bar.ts` the tab bar, `pressed.ts`, `swap.ts`,
+  `places.ts`); what belongs to the content on screen is set up by `content.ts`, which gives every
+  part (`video`, `study`, `find`, `notes`, `save`, `password`, and `aside` for the bar's stepping
+  aside) the area and an AbortSignal; aborting it clears the content up. A new part must hang every
+  listener, observer, timer and video on that signal.
+- `pressed.ts`: a tapped card or link gets `data-held` as the finger lands and keeps it until the
+  next page is there (tinted 37 ms after the finger at CPU 4x, was 86).
+- `swap.ts`: a tab of the bar asks it to open the page. It fetches the address as the browser
+  would (`cache: 'no-store'`, the session's cookie, `redirect: 'manual'`), reads it with DOMParser
+  (what is inside `<noscript>` is made harmless first: `hushed` in `rules.ts`), brings in any
+  stylesheet the page has and this document has not, in that page's order, and waits for it, then
+  in one step replaces what stands in `.sa` before and after the bar, sets the title and address,
+  scrolls to the top, focuses the `h1` and sets the content up. **It throws, and the browser loads
+  the page in full, whenever anything is not as expected**: `isPage` (status 200, same origin, not
+  redirected, HTML), no `#main > .sa` with the bar in it, other tabs than here, a script this
+  document does not have (a new version of the site), comment mode, unsaved notes, an answer slower
+  than `LIMIT_MS` (4000 ms; it was to be set by measurement and may not have been). Nothing is kept
+  of a page that is gone. A second tap on the tab being opened does nothing; another tab aborts
+  the first.
+- `places.ts`: each place in the history gets a name in `history.state.sa`, and how far down the
+  reader was is kept in sessionStorage (`sa-places`). Back and Forward **reload the page in full**
+  and put the reader back (a few lines in `Student.astro` do it before the first paint). With
+  unsaved notes they ask "Leave this page? Your notes are not saved yet." (new words: the browser
+  does not ask there).
+- `?swap=0` on any student address turns the swap off for that browser session (sessionStorage
+  `sa-swap`), `?swap=1` on again. Use it to compare, and to rule the swap out when something looks
+  wrong.
+- On a computer the tabs now change without the 180 ms cross-fade as well (links that are not tabs
+  keep it). He was told.
+- `docs/STUDENT-DESIGN.md` says how pages change (the builder's last commit, `b067c9f`).
+
+**The builder's proof of the swap when it was paused** (its words, not re-checked by a tester):
+- Done. Fallbacks: 14 kinds of wrong answer, a slow answer, a session that ended, a paused student,
+  comment mode, unsaved notes, modifier keys, `?swap=0/1` and no JavaScript each end as a full load
+  does; a card, a search or Back during the wait wins. Visits: written once, and the same "13 new
+  since your last visit" with the swap off and on. Over 100 swaps listeners, nodes and documents
+  stay flat after the first five and memory rises 0.3 MB (a leak of one read page per round of the
+  tabs was found and fixed, `bb78f7d`, which is on the preview). After 50 swaps the behaviour
+  scripts, the forms and the tester's cases pass. Only tab pages are reached by a swap; a post is
+  always a full load.
+- Done once, before the second-pass fixes and the leak fix, **to be repeated**: the HTML in `.sa`
+  was the same on every route swapped or loaded; outside the bar the pixels were identical but for
+  7 on Home in three phone routes, off by 1 in 255; inside the bar the lens's edge can differ
+  slightly.
+- Timing, four of six moves, CPU 4x, 35 ms to the server, finger down to the whole page, full load
+  against swap: Home to Library 286 to 226 ms, Library to News 327 to 167, News to Saved 250 to
+  191, Saved to Account 221 to 193. The swap never showed a half-made page.
+- **Not done:** the rest of that table and all of it at full speed; `LIMIT_MS` by measurement (4 s
+  is an estimate); the two films, so "the lens never stops" under CPU 6x is unproven; what bringing
+  a page's styles in with the fetched page costs a first visit.
+- **Found, not fixed:** (1) an answer slower than the limit is asked for twice, once by the swap and
+  again by the full load that follows: a 5.2 s answer took 10.4 s. Fix before anything else on a
+  slow connection matters: hand the page that is already on its way to the browser, or give up
+  sooner. (2) After a swipe back on an iPhone the page just left may show for a blink (read from
+  WebKit's source, not seen). (3) With an empty (204) answer the lens still waits up to 10 s, as it
+  did before the swap. (4) Focus on the `h1` is untested with VoiceOver.
+- Its test tools and data were in the session's scratch folder and `/tmp` (`/tmp/pg-tabbar`,
+  `/tmp/videos-tabbar`) and are gone with the container: the next builder writes its own.
 
 **How he has been working.**
 - He asks for agents by model and effort: "Opus 5.6 on Extra" is `model: "opus"` with
   `effort: "xhigh"`. Effort cannot be changed on a running agent. A builder that is resumed with a
-  reviewer's findings (SendMessage to its id) works better than a new one: it knows the code.
+  reviewer's findings (SendMessage to its id) works better than a new one: it knows the code. A
+  new session has no such builder: brief a fresh one from this file and the design doc.
 - "continue to coordinate the agents and check on them while you review their work": a check on the
   worktrees every ten minutes or so (commits, `PROGRESS.md`), told to him in a few lines. A builder
-  that goes 45 minutes without a commit needs to be told to checkpoint.
+  that goes 45 minutes without a commit needs to be told to checkpoint. He asks "what are they
+  working on" and "how much do they have left": answer from the worktree, and say when a time is
+  only a guess.
+- Two builders with separate file lists and one tester between rounds worked well; each agent used
+  between 350 and 850 thousand tokens, so more than three at once will reach the usage limit.
 - He answers a look with a phone screenshot and one line, and a question with a choice from a short
   list. Take the screenshot as the truth over any reviewer. Asked for a screen recording of the lag
   he said "Not right now".
 - He wants checkpoints, check-ins on running agents, and to be able to pause at any point.
-- Putting a build on the preview before its tester has finished was fine with him, said plainly:
-  his iPhone is the one test nobody here can run.
+- What made the difference to him was always what he could feel on his iPhone within minutes: an
+  early build on the preview, said plainly to be untested, beat a finished one an hour later.
 
 ## Who you are working for
 
@@ -149,7 +234,8 @@ string from the new version appears (some strings are in the linked CSS, not the
   that, now behind `main`. Start new work from `main` and show it on `web-preview`.
 - `claude/hopeful-shannon-5wfuuf`: the belt rebuild (GSAP ring-knot untie). Not merged, not
   approved, far behind `main`. Leave it alone unless he brings it up.
-- `worktree-agent-*` local branches and `.claude/worktrees/` are finished agents' copies; all merged.
+- `worktree-agent-*` local branches and `.claude/worktrees/` are finished agents' copies; all merged
+  (they exist only in the container of the session that made them, never on GitHub).
 
 ## What the live site has (newest first)
 
