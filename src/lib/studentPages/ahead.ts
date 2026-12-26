@@ -8,6 +8,7 @@
 // in a pocket must not make a visit of it. Nor on a connection where it would
 // cost the student something.
 import { fetchAhead, forget, forgetEverywhere, isHere } from './pages';
+import { isShown } from './places';
 import { fetchesAhead, stylesIn } from './rules';
 
 /** The page on the screen, its pictures too, comes before those that may be next. */
@@ -48,7 +49,7 @@ export function setUpAhead(tabs: HTMLAnchorElement[], busy: () => boolean): Ahea
   const round = async () => {
     for (const { href } of tabs) {
       if (!may()) return;
-      if (href === location.href || isHere(href)) continue;
+      if (isShown(href) || isHere(href)) continue;
       try {
         warm((await fetchAhead(href, 'low')).html);
       } catch {
@@ -81,7 +82,7 @@ export function setUpAhead(tabs: HTMLAnchorElement[], busy: () => boolean): Ahea
       plan();
     },
     touched(url) {
-      if (may() && url !== location.href && !isHere(url)) fetchAhead(url).catch(() => {});
+      if (may() && !isShown(url) && !isHere(url)) fetchAhead(url).catch(() => {});
     },
   };
 }
