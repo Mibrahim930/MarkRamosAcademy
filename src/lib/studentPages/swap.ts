@@ -115,11 +115,12 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     const timer = setTimeout(() => limit.abort(), LIMIT_MS);
     over.addEventListener('abort', () => limit.abort(), { once: true });
     const { signal } = limit;
+    let page: Document | undefined;
     try {
       // The same request a tap makes, so visits are counted as they are (src/server/students.ts).
       const answer = await fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' }, signal });
       if (!isPage({ status: answer.status, type: answer.type, redirected: answer.redirected, contentType: answer.headers.get('content-type') })) throw new Error('not that page');
-      const page = new DOMParser().parseFromString(hushed(await answer.text()), 'text/html');
+      page = new DOMParser().parseFromString(hushed(await answer.text()), 'text/html');
       const next = page.querySelector('#main > .sa');
       const nextBar = next?.querySelector(':scope > .sn');
       if (!next || !nextBar || !nextBar.previousElementSibling || !nextBar.nextElementSibling) throw new Error('not a student page');
@@ -140,6 +141,8 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       }
     } finally {
       clearTimeout(timer);
+      // Chromium keeps a document that was only read for as long as there is a video in it.
+      page?.querySelectorAll('video').forEach((video) => video.remove());
     }
   }
 
