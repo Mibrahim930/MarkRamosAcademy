@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import { ACADEMY_TZ } from './time';
+import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
 export const STUDENT_COOKIE = 'mra_student';
 
@@ -675,6 +676,14 @@ export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, s
     maxAge: SESSION_MS / 1000,
   });
 }
+
+/**
+ * Whether a request for a page is a student opening it. Not one that the page
+ * before fetches ahead (src/lib/studentPages/ahead.ts): nobody may ever look at
+ * that one, and what came in since the last visit must stay new until they do.
+ */
+export const opensAPage = (request: Pick<Request, 'method' | 'headers'>): boolean =>
+  request.method === 'GET' && !request.headers.has(AHEAD_HEADER);
 
 /**
  * The signed-in student for this request, or null. One small query.

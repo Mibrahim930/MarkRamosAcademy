@@ -22,10 +22,15 @@ const KEEP_MS = 60_000;
 export const isFresh = (age: number): boolean => age >= 0 && age < KEEP_MS;
 
 /**
+ * The header of a request for a page that nobody has opened (yet). The server
+ * does not write a visit down for it (src/server/students.ts).
+ */
+export const AHEAD_HEADER = 'x-fetch-ahead';
+
+/**
  * Longer than this since a page was opened, and the student may have been away:
- * then only opening a page asks the server for one. Far under the 4 hours
- * between two visits (src/server/students.ts), so that what is fetched ahead
- * belongs to the visit the student is on.
+ * then only opening a page asks the server for one, and that is what writes the
+ * visit down. So it must be far under the 4 hours between two visits.
  */
 const AWAY_MS = 10 * 60_000;
 /** Whether pages the student may open next are fetched now. */

@@ -9,7 +9,7 @@
 // A slow answer is waited for: it is on its way, and asking again would only
 // start it over. Given up is only what has fallen silent, for then the
 // connection is dead and a new one may not be.
-import { isFresh, isNothing, isPage, LIMIT_MS } from './rules';
+import { AHEAD_HEADER, isFresh, isNothing, isPage, LIMIT_MS } from './rules';
 
 /** The answer was that there is nothing to open: the browser would stay where it is too. */
 export class Nothing extends Error {}
@@ -40,11 +40,11 @@ export function silence(over: AbortSignal) {
 }
 
 /** What the server sends for this address, if it is a page and the very one that was asked for. */
-async function askFor(url: string, over: AbortSignal, priority: RequestPriority): Promise<string> {
+async function askFor(url: string, over: AbortSignal, priority: RequestPriority, ahead: boolean): Promise<string> {
   const { signal, heard, end } = silence(over);
   try {
-    // The same request a tap makes, so visits are counted as they are (src/server/students.ts).
-    const answer = await fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers: { Accept: 'text/html' }, signal, priority });
+    const headers = { Accept: 'text/html', ...(ahead && { [AHEAD_HEADER]: '1' }) };
+    const answer = await fetch(url, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers, signal, priority });
     heard();
     if (isNothing(answer.status)) throw new Nothing();
     if (!isPage({ status: answer.status, type: answer.type, redirected: answer.redirected, contentType: answer.headers.get('content-type') })) {
@@ -81,7 +81,7 @@ interface Asked {
 }
 const onTheWay = new Map<string, Asked>();
 
-function ask(url: string, priority: RequestPriority = 'auto'): Asked {
+function ask(url: string, ahead = false, priority: RequestPriority = 'auto'): Asked {
   const own = new AbortController();
   const before = changes;
   let again = () => {};
@@ -90,7 +90,7 @@ function ask(url: string, priority: RequestPriority = 'auto'): Asked {
     again = () => {
       waiting++;
       const asked = Date.now();
-      askFor(url, own.signal, priority).then(
+      askFor(url, own.signal, priority, ahead && !one.wanted).then(
         (html) => resolve({ html, asked }),
         (error: unknown) => --waiting || reject(error),
       );
@@ -137,7 +137,7 @@ export function getPage(url: string, over: AbortSignal, anew = false): Promise<P
 export const askAgain = (url: string) => onTheWay.get(url)?.again();
 
 /** Fetches a page that may be opened next. Fails like any other request; nobody is waiting for it. */
-export const fetchAhead = (url: string, priority?: RequestPriority): Promise<Page> => (onTheWay.get(url) ?? ask(url, priority)).page;
+export const fetchAhead = (url: string, priority?: RequestPriority): Promise<Page> => (onTheWay.get(url) ?? ask(url, true, priority)).page;
 
 /** Nothing that was fetched until now is to be shown any more. */
 export function forget() {
