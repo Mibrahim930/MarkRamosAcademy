@@ -136,7 +136,7 @@ const here = links.findIndex(({ page }) => page === current);
 </nav>
 
 <script>
-  import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
+  import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, QUICK, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../../lib/tabLens';
 
   const bar = document.querySelector<HTMLElement>('[data-student-tabs]');
   const nav = bar?.closest('nav');
@@ -161,7 +161,7 @@ const here = links.findIndex(({ page }) => page === current);
     let playing: Animation | undefined;
     /** The trip it is on, or was on last: what the next page needs to carry on with it. */
     let last: { frames: Frames; ms: number; at: number } | undefined;
-    const now = (): Lens => lensAt(from, to, (performance.now() - since) / 1000);
+    const now = (): Lens => lensAt(from, to, (performance.now() - since) / 1000, false, touch ? QUICK : 1);
 
     /** The tab whose word is bright, and whether there is a lens to see at all. */
     let lit: number | undefined;

@@ -88,11 +88,14 @@ export const strayed = (x: number, y: number, bar: Pick<DOMRect, 'left' | 'right
 
 const at = (pace: number, { speed, damping }: Spring): Spring => ({ speed: speed * pace, damping });
 
+/** On a touch screen the whole trip is this much quicker: it should be over before the next page is there. */
+export const QUICK = 1.3;
+
 /** The lens `t` seconds after it set off from `from` for `to`. */
-export function lensAt(from: Lens, to: Spot, t: number, held = false): Lens {
+export function lensAt(from: Lens, to: Spot, t: number, held = false, quick = 1): Lens {
   const way = (to[0] + to[1] - from.left.x - from.right.x) / 2;
   const rightwards = way >= 0;
-  const pace = held ? 1 : Math.max(Math.abs(way), 1) ** -CALMER;
+  const pace = held ? 1 : quick * Math.max(Math.abs(way), 1) ** -CALMER;
   const front = at(pace, held ? HELD_FRONT : FRONT);
   const back = at(pace, held ? HELD_BACK : BACK);
   return {
@@ -155,9 +158,10 @@ const arrived = (edge: Edge, to: number) => Math.abs(edge.x - to) < NEAR && Math
 /** A whole trip as the frames of an animation, drawn as a box (pose) or only moved (glide). */
 export type Frames = { width?: string[]; height?: string[]; transform: string[] };
 export function trip(from: Lens, to: Spot, tabs: number, draw = pose): { frames: Frames; ms: number } {
+  const quick = draw === glide ? QUICK : 1;
   const poses = [draw(from, tabs)];
   for (let t = FRAME; t < LONGEST; t += FRAME) {
-    const lens = lensAt(from, to, t);
+    const lens = lensAt(from, to, t, false, quick);
     if (arrived(lens.left, to[0]) && arrived(lens.right, to[1])) break;
     poses.push(draw(lens, tabs));
   }

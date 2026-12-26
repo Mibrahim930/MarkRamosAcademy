@@ -170,7 +170,7 @@ that large browser text does not blow the bar up.
   pressed, rises out of the bar under a finger that slides along it, and travels to the tab that was chosen on two springs,
   one for each edge (`src/lib/tabLens.ts`): one tab in 0.15 s, four in 0.2 s. With a mouse it really changes width and height,
   so its ends stay round however long it grows (`pose`). On a touch screen the same trip is one capsule moved and stretched by
-  a seventh at most (`glide`): more, and its ends would show it. Under a finger it is where the finger is, in the same frame.
+  a seventh at most (`glide`; more, and its ends would show it), and a third quicker: over before the next page is there. Under a finger it is where the finger is, in the same frame.
   Letting go on a tab opens it; moving it and putting it back opens nothing. A tap opens the page as the finger lifts, by
   script: an iPhone gives the click itself only 32 ms later at the least.
 - Between student pages a computer cross-fades (180 ms). A phone does not: there the fade cost 65 ms before the next page was

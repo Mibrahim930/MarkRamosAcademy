@@ -98,7 +98,7 @@ describe('on a touch screen', () => {
       assert.deepEqual(Object.keys(frames), ['transform']);
       assert.equal(frames.transform[0], `translateX(${from * 100}%) scale(1, 1)`);
       assert.equal(frames.transform.at(-1), `translateX(${to * 100}%) scale(1, 1)`);
-      assert.equal(ms, trip(still(onTab(from)), onTab(to), 5).ms, 'it takes as long as on a computer');
+      assert.ok(ms < trip(still(onTab(from)), onTab(to), 5).ms * 0.85, 'it is over sooner than on a computer');
     }
   });
   test('it stretches a little on the way, never enough to spoil its round ends, and stays inside the bar', () => {
