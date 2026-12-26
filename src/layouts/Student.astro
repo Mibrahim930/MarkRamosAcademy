@@ -17,6 +17,13 @@ const { title } = Astro.props;
   <div class="sa">
     <slot />
   </div>
+  {/* Back to a page that was left for another in place (src/lib/studentPages/places.ts): it opens where it was. */}
+  <script is:inline>
+    try {
+      const top = JSON.parse(sessionStorage.getItem('sa-places'))?.[history.state?.sa];
+      if (top) scrollTo({ top, behavior: 'instant' });
+    } catch {}
+  </script>
 </Base>
 
 <script>

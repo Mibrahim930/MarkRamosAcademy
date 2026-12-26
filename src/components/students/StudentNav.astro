@@ -115,6 +115,14 @@ const here = links.findIndex(({ page }) => page === current);
       };
       follow();
       still.addEventListener('change', follow);
+      const reach = (from) => nav.animate({ '--sn-tone': [Number(from), tone] }, 180);
+      // Another page has come in place under the bar (swap.ts).
+      addEventListener('sa-content', () => {
+        if (still.matches) return;
+        const was = tone;
+        turn();
+        if (was > 0.5 !== tone > 0.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches) reach(was);
+      });
 
       // The page before: carry on with its tone, put the lens where it left it
       // and let it finish the trip. bar.ts takes it from there.
@@ -123,7 +131,7 @@ const here = links.findIndex(({ page }) => page === current);
       const from = visit?.from?.url || document.referrer;
       if (!last || !from || new URL(from).pathname !== last.path || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       if ((visit?.navigationType ?? performance.getEntriesByType('navigation')[0]?.type) === 'reload') return;
-      if (tone >= 0 && cameLight !== tone > 0.5) nav.animate({ '--sn-tone': [Number(cameLight), tone] }, 180);
+      if (tone >= 0 && cameLight !== tone > 0.5) reach(cameLight);
       const tabs = [...nav.querySelectorAll('.sn-tab')];
       const here = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
       if (tabs.length !== last.tabs || here < 0) return;

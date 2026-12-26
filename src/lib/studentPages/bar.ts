@@ -3,22 +3,33 @@
 // ../tabLens.ts; when the bar steps aside, in aside.ts.
 import { carriedAt, gapAfter, glide, heldAt, leaning, lensAt, onTab, pose, QUICK, still, strayed, tabUnder, trip, type Frames, type Lens, type Spot } from '../tabLens';
 
+export interface Bar {
+  /** Asked when a tab is opened; true if the page comes in place, false if the browser is to open it. */
+  opens(ask: (link: HTMLAnchorElement, tab: number) => boolean): void;
+  /** Its page is there, in place: the bar is now that page's. */
+  arrived(tab: number): void;
+  /** Not leaving after all: the lens goes back to the open page. */
+  stay(): void;
+  /** On the way to this address by another way than a tab: Back or Forward. */
+  going(path: string): void;
+}
+
 /** Once for as long as the document lives: the bar stays when the content under it changes. */
-export function setUpBar(nav: HTMLElement) {
+export function setUpBar(nav: HTMLElement): Bar | undefined {
   const bar = nav.querySelector<HTMLElement>('[data-student-tabs]');
   const lens = bar?.querySelector<HTMLElement>('[data-tab-lens]');
   if (!bar || !lens) return;
   const tabs = [...bar.querySelectorAll<HTMLAnchorElement>('.sn-tab')];
   /** The open page's tab; -1 on a page that is not in the row. */
-  const home = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
+  let home = tabs.findIndex((tab) => tab.hasAttribute('aria-current'));
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** A finger's screen: the lens is only moved and scaled, never given another size. */
   const touch = matchMedia('(hover: none)').matches;
   const draw = touch ? glide : pose;
-  /** Its style where it comes to rest. */
-  const rest = ([left, right]: Spot) => Object.assign(lens.style, touch ? { transform: `translateX(${left * 100}%)` } : pose(still([left, right]), tabs.length));
   /** The bar floats at the foot of a phone's screen (the same query as in the style). */
   const low = matchMedia('screen and (width >= 244px) and (width < 48rem) and (height >= 26rem)');
+  /** Its style where it comes to rest. */
+  const rest = ([left, right]: Spot) => Object.assign(lens.style, touch ? { transform: `translateX(${left * 100}%)` } : pose(still([left, right]), tabs.length));
 
   /* ---- Where the lens is and where it is going -------------------------- */
   let from: Lens = still(onTab(Math.max(home, 0)));
@@ -61,17 +72,22 @@ export function setUpBar(nav: HTMLElement) {
       // No storage: the next page simply starts with the lens in its place.
     }
   };
+  /** What the page before said about the lens. */
+  const wordLeft = () => {
+    try {
+      const word = JSON.parse(sessionStorage.getItem('sa-lens-trip') ?? 'null') as { tabs: number; tab: number; at: number; from: Lens; to: Spot; frames: Frames; ms: number } | null;
+      return word?.tabs === tabs.length ? word : null;
+    } catch {
+      return null; // Nothing to carry on with.
+    }
+  };
   /** Carries on from where the page before had the lens. */
   const arrive = () => {
-    try {
-      const word = JSON.parse(sessionStorage.getItem('sa-lens-trip') ?? 'null') as { tabs: number; at: number; from: Lens; to: Spot; frames: Frames; ms: number } | null;
-      if (word?.tabs !== tabs.length) return;
-      [from, to] = [word.from, word.to];
-      since = performance.now() - (Date.now() - word.at);
-      last = { frames: word.frames, ms: word.ms, at: word.at };
-    } catch {
-      // Nothing to carry on with.
-    }
+    const word = wordLeft();
+    if (!word) return;
+    [from, to] = [word.from, word.to];
+    since = performance.now() - (Date.now() - word.at);
+    last = { frames: word.frames, ms: word.ms, at: word.at };
   };
 
   // The few lines in StudentNav.astro have started it already, if there is a trip to finish.
@@ -92,6 +108,7 @@ export function setUpBar(nav: HTMLElement) {
   /* ---- On the way to another page --------------------------------------- */
   let leaving = false;
   let giveUp = 0;
+  let inPlace: Parameters<Bar['opens']>[0] | undefined;
   const stay = () => {
     clearTimeout(giveUp);
     leaving = false;
@@ -109,6 +126,7 @@ export function setUpBar(nav: HTMLElement) {
     // Still here long after (no connection, or stopped): show the truth again.
     clearTimeout(giveUp);
     giveUp = window.setTimeout(stay, 10_000);
+    if (inPlace?.(tabs[tab]!, tab)) event.preventDefault();
   });
   // Not leaving after all: the loading was stopped, or there are notes not
   // saved yet, the browser asked and the student stays. Another tab chosen on
@@ -232,6 +250,8 @@ export function setUpBar(nav: HTMLElement) {
   const solid = bar.querySelector<HTMLElement>('.is-solid');
   let dark = false;
   let turning: Animation[] = [];
+  /** Another page over the same footer: as it is there, without turning. */
+  let lookAgain = () => {};
   /** Part of the turn: the closed glass, and the lens's own, from one strength to another. */
   const fade = (glass: [number, number], skins: string, skin: [number, number]) => {
     turning = [
@@ -264,16 +284,33 @@ export function setUpBar(nav: HTMLElement) {
     if (smooth) fade(to ? [0.2, 0] : [0.5, 1], to ? '.is-clear' : '.is-light', to ? [0.4, 1] : [0.6, 1]).then(stop, () => {});
   };
   if (footer) {
-    const watch = (margin: number, tell: (there: boolean) => void) =>
-      new IntersectionObserver((entries) => tell(entries.at(-1)!.isIntersecting), { rootMargin: `0px 0px -${margin}px` }).observe(footer);
-    watch(1, (there) => nav.toggleAttribute('data-edge', there));
     // Its place at the foot of the screen, its height, and what the blur brings in from above.
+    const BEHIND = 12 + 48 + 24;
     let first = true;
-    watch(12 + 48 + 24, (there) => {
-      if (first) nav.toggleAttribute('data-dark', (dark = there));
-      else void turn(there);
-      first = false;
-    });
+    const simply = (there: boolean) => nav.toggleAttribute('data-dark', (dark = there));
+    const watch = (margin: number, tell: (there: boolean) => void) =>
+      new IntersectionObserver((entries) => tell(entries.at(-1)!.isIntersecting), { rootMargin: `0px 0px -${margin}px` });
+    const watching = [
+      watch(1, (there) => nav.toggleAttribute('data-edge', there)),
+      watch(BEHIND, (there) => {
+        if (first) simply(there);
+        else void turn(there);
+        first = false;
+      }),
+    ];
+    for (const one of watching) one.observe(footer);
+    lookAgain = () => {
+      for (const part of turning) part.cancel();
+      const top = footer.getBoundingClientRect().top;
+      nav.toggleAttribute('data-edge', top < innerHeight - 1);
+      simply(top < innerHeight - BEHIND);
+      // And the browser says it once more, should it see it otherwise.
+      first = true;
+      for (const one of watching) {
+        one.unobserve(footer);
+        one.observe(footer);
+      }
+    };
   }
 
   /* ---- Finger (or mouse button): press, slide along, let go on a tab ----- */
@@ -432,4 +469,25 @@ export function setUpBar(nav: HTMLElement) {
       settle();
     }
   });
+
+  return {
+    opens: (ask) => (inPlace = ask),
+    stay,
+    going(path) {
+      const tab = tabs.findIndex((el) => el.pathname === path);
+      if (tab < 0) return;
+      leaving = true;
+      send(tab);
+    },
+    arrived(tab) {
+      clearTimeout(giveUp);
+      leaving = false;
+      home = tab;
+      nav.style.setProperty('--sn-here', String(tab));
+      tabs.forEach((el, i) => (i === tab ? el.setAttribute('aria-current', 'page') : el.removeAttribute('aria-current')));
+      settle();
+      leaveWord(home);
+      lookAgain();
+    },
+  };
 }

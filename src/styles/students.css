@@ -108,6 +108,8 @@
 .sa .sa-main { padding-block: var(--sa-page-top) var(--sa-8); }
 .sa .sa-section { margin-top: var(--sa-section); }
 
+/* Told to a keyboard and a screen reader as where the page begins; nothing to press, so no ring. */
+.sa .sa-page-title:focus { outline: none; }
 .sa .sa-page-title {
   font-size: var(--sa-t-page);
   line-height: 1.05;

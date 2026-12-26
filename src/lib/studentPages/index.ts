@@ -3,16 +3,21 @@
 import { aside } from './aside';
 import { setUpBar } from './bar';
 import { setUpContent } from './content';
+import { setUpPlaces } from './places';
 import { setUpPressed } from './pressed';
+import { setUpSwap } from './swap';
 
 const area = document.querySelector<HTMLElement>('.sa');
 const nav = area?.querySelector<HTMLElement>(':scope > .sn');
 if (area) {
   // These belong to the document, and stay.
-  if (nav) setUpBar(nav);
+  const bar = nav && setUpBar(nav);
   setUpPressed(area);
   // And this to what it shows now.
-  setUpContent(area, nav ? [aside(nav)] : []);
+  const more = nav ? [aside(nav)] : [];
+  setUpContent(area, more);
+  if (nav && bar) setUpSwap(area, nav, bar, more);
+  setUpPlaces(() => bar?.going(location.pathname));
 }
 
 // "Your password is saved" on the home page belongs to the visit that saved it:
