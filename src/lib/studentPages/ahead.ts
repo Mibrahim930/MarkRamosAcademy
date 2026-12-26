@@ -3,9 +3,11 @@
 // more as a finger lands on a tab, for one that is not kept (any more).
 //
 // Opening a page may write a visit down on the server, and what is new is
-// counted from the visit before it (src/server/students.ts). So nothing is
-// fetched ahead unless the student has just opened a page: a phone that wakes
-// in a pocket must not make a visit of it. Nor on a connection where it would
+// counted from the visit before it (src/server/students.ts). Fetching one ahead
+// does not: the request says so. Nothing at all is fetched ahead unless the
+// student has just opened a page: a phone that wakes in a pocket asks for
+// nothing, and the first page opened after a rest is asked for as it is opened,
+// which writes the visit down. Nor is anything on a connection where it would
 // cost the student something.
 import { fetchAhead, forget, forgetEverywhere, isHere } from './pages';
 import { isShown } from './places';

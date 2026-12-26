@@ -12,8 +12,8 @@
 import { setUpAhead } from './ahead';
 import type { Bar } from './bar';
 import { clearContent, setUpContent } from './content';
-import { notesUnsaved } from './notes';
-import { isShown, mayGoBack, moveBack, moveOn } from './places';
+import { giveUpNotes, notesUnsaved } from './notes';
+import { comeBack, isShown, mayGoBack, moveBack, moveOn } from './places';
 import { askAgain, forgetEverywhere, getPage, Nothing, silence } from './pages';
 import { isPlain, letGo } from './pressed';
 import { AGAIN_MS, hasOtherStyles, hushed, missingStyles, opensInPlace, swapsAfter } from './rules';
@@ -126,6 +126,12 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     coming = undefined;
     bar.stay();
   };
+  /** The page that is shown is the one the student stays on. */
+  const stay = () => {
+    drop();
+    giveUpNotes(false);
+    bar.stay();
+  };
   /**
    * The browser is loading a page in full. What is chosen now is left to it too:
    * only that ends the load before, which would else take this page's place when
@@ -143,10 +149,15 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
 
   /** Leaves it to the browser. */
   const inFull = (url: string, { back }: Way) => {
+    if (back && !mayGoBack()) return stay(); // typed since the page was asked for
     loading = true;
-    if (!back) return location.assign(url);
-    clearContent();
-    location.reload(); // it is at that address already
+    if (back) location.reload(); // it is at that address already
+    else location.assign(url);
+  };
+  /** The same, after a Back that was still on its way: from the page that is shown, so that this one stays in the history. */
+  const inFullFromHere = (url: string) => {
+    loading = true;
+    void comeBack().then(() => inFull(url, {}));
   };
 
   /** Opens a page in place; false if the browser is to do it. */
@@ -159,11 +170,15 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       }
       return true;
     }
+    const elsewhere = coming?.way.back && !way.back;
     if (way.tab === undefined) drop();
     coming?.over.abort();
     coming = undefined;
     // Notes that are not saved: only the browser may ask. (Back has asked by now.)
-    if (loading || !inPlace() || notesUnsaved()) return false;
+    if (loading || !inPlace() || notesUnsaved()) {
+      if (elsewhere) inFullFromHere(url);
+      return Boolean(elsewhere);
+    }
     const mine = (coming = { url, way, pressed: Date.now(), over: new AbortController() });
     open(mine).then(
       () => {
@@ -173,9 +188,11 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
         if (coming !== mine) return; // another page was chosen on the way
         coming = undefined;
         mine.over.abort();
-        if (!(error instanceof Nothing) || way.back) return inFull(url, way);
+        if (!(error instanceof Nothing)) return inFull(url, way);
+        // Nothing to open: as in a browser, everything stays as it is, the address too.
         letGo();
-        bar.stay();
+        void comeBack();
+        stay();
       },
     );
     return true;
@@ -183,6 +200,8 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
 
   async function open(mine: NonNullable<typeof coming>) {
     const { url, way, over } = mine;
+    // A Back that was still on its way is called off.
+    const here = way.back ? undefined : comeBack();
     // The page that is open, once more: the student wants to see what is new on it.
     const { html, asked } = await getPage(url, over.signal, !way.back && isShown(url));
     const { signal, end } = silence(over.signal);
@@ -203,11 +222,12 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       const scripts = new Set(scriptsIn(document));
       if (next.dataset.build !== area.dataset.build || !scriptsIn(page).every((script) => scripts.has(script)) || hasOtherStyles(stylesOf(document), stylesOf(page))) throw new Error('another version');
       await bringStyles(page, signal);
+      await here;
       await inOneStep(url, way, () => {
         // Typed while the page was on its way.
         if (signal.aborted || (notesUnsaved() && !way.back)) throw new Error('not now');
         coming = undefined; // from here on it is not to be stopped
-        if (way.back && !mayGoBack()) return bar.stay();
+        if (way.back && !mayGoBack()) return stay();
         try {
           put(url, way, tab, page!, next, nextBar);
           ahead.opened(asked);
@@ -303,8 +323,13 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
     if (!link || event.defaultPrevented || !isPlain(event)) return;
     if (area.contains(link) && !nav.contains(link) && isOurs(link) && go(link.href, {})) return event.preventDefault();
+    const elsewhere = coming?.way.back;
     drop();
-    if (!link.target && !link.hasAttribute('download') && isWeb(link.href) && !isSame(link.href, location.href)) loading = true;
+    if (link.target || link.hasAttribute('download') || !isWeb(link.href) || isSame(link.href, location.href)) return;
+    if (elsewhere) {
+      event.preventDefault();
+      inFullFromHere(link.href);
+    } else loading = true;
   });
   addEventListener('submit', (event) => {
     if (event.defaultPrevented) return;
@@ -312,9 +337,11 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     loading = true;
   });
   // The browser itself knows best, where it says so: Back to a page of another document too, and when nothing came of it.
+  // (Within this document places.ts and the clicks above tell.)
   window.navigation?.addEventListener('navigate', (event) => {
+    if (event.destination.sameDocument) return;
     drop();
-    if (!event.destination.sameDocument && event.downloadRequest === null && isWeb(event.destination.url)) loading = true;
+    if (event.downloadRequest === null && isWeb(event.destination.url)) loading = true;
   });
   window.navigation?.addEventListener('navigateerror', () => (loading = false));
   addEventListener('pageshow', (event) => event.persisted && (loading = false));
@@ -328,6 +355,6 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
       bar.going(location.pathname);
       if (!go(location.href, { back: true })) inFull(location.href, { back: true });
     },
-    stay: drop,
+    stay,
   };
 }

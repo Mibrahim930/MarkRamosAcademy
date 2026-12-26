@@ -19,7 +19,7 @@ import { fail, json } from './server/http';
 import { cachedImage, refusal } from './server/images';
 import { contentSecurityPolicy, MAX_REQUEST_BODY_BYTES, securityHeaders } from './server/policy.mjs';
 import { startScheduler } from './server/scheduler';
-import { currentStudent, studentReturnPath, type Student } from './server/students';
+import { currentStudent, opensAPage, studentReturnPath, type Student } from './server/students';
 
 const isPrivatePath = (path: string) =>
   path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/booking/') || path.startsWith('/students');
@@ -76,12 +76,12 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
     path.startsWith('/api/students');
   if (needsStudent) {
     const isApi = path.startsWith('/api/');
-    const opensPage = !isApi && request.method === 'GET';
+    const asksForPage = !isApi && request.method === 'GET';
     let student: Student | null = null;
     let unreachable = false;
     try {
       // The visit is written down and the session kept going only when a page is opened.
-      const visit = opensPage ? { secure: isHttps(request, url) } : undefined;
+      const visit = asksForPage && opensAPage(request) ? { secure: isHttps(request, url) } : undefined;
       student = await withTimeout(currentStudent(context.cookies, visit), 5000, 'the student session check');
     } catch (err) {
       console.error('[students] could not check the session:', err instanceof Error ? err.message : err);
@@ -104,7 +104,7 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
       }
       // Come back to the page asked for after signing in. A form that was posted
       // is gone by then, so its page is opened without the query.
-      const wanted = studentReturnPath(opensPage ? path + url.search : path);
+      const wanted = studentReturnPath(asksForPage ? path + url.search : path);
       return context.redirect(`/students/login/${wanted === '/students/' ? '' : `?next=${encodeURIComponent(wanted)}`}`);
     }
     context.locals.student = student;

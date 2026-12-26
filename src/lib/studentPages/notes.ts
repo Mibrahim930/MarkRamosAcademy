@@ -3,11 +3,22 @@
 import type { SetUp } from './content';
 import { changing } from './pages';
 
-/** Each box on this page: whether it holds something other than what is kept. */
-const boxes = new Set<() => boolean>();
+/** The boxes on this page. */
+const boxes = new Set<{ words(): string; kept(): string; given: string | undefined }>();
 /** Leaving now would lose what the student has typed: only the browser may ask whether to. */
-export const notesUnsaved = () => [...boxes].some((unsaved) => unsaved());
+export const notesUnsaved = () => [...boxes].some((box) => box.words() !== box.kept() && box.words() !== box.given);
 const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+// Only while there is anything to ask: otherwise the browser leaves without stopping here.
+const askBeforeLeaving = () => (notesUnsaved() ? addEventListener : removeEventListener)('beforeunload', ask);
+/**
+ * The student has said that what is typed by now may be lost, and is not asked
+ * about it again on the way out; or (false) is staying after all. The page works
+ * on until the next one is there, and what is typed meanwhile counts as ever.
+ */
+export function giveUpNotes(given: boolean) {
+  for (const box of boxes) box.given = given ? box.words() : undefined;
+  askBeforeLeaving();
+}
 
 export const setUpNotes: SetUp = (content, signal) => {
   for (const form of content.querySelectorAll<HTMLFormElement>('[data-note-form]')) {
@@ -35,14 +46,13 @@ export const setUpNotes: SetUp = (content, signal) => {
       },
       { signal },
     );
-    // Leaving with notes that were typed and not saved asks first. Only then is
-    // there anything to ask: otherwise the browser leaves without stopping here.
-    const askBeforeLeaving = () => (notesUnsaved() ? addEventListener : removeEventListener)('beforeunload', ask);
-    boxes.add(unsaved);
+    // Leaving with notes that were typed and not saved asks first.
+    const mine = { words: () => box.value, kept: () => kept, given: undefined };
+    boxes.add(mine);
     signal.addEventListener(
       'abort',
       () => {
-        boxes.delete(unsaved);
+        boxes.delete(mine);
         askBeforeLeaving();
       },
       { once: true },
