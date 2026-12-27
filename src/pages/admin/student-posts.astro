@@ -23,10 +23,12 @@ import { hasDb } from '../../server/db';
 import { json } from '../../server/http';
 import { maxVideoBytes, mediaEnabled } from '../../server/media.mjs';
 import { differences, type Difference, type FormVideo } from '../../server/postConflict';
-import { pinnedAnnouncement, readerFor } from '../../server/studentFeed';
+import { cleanSearch, pinnedAnnouncement, readerFor, SEARCH_MAX } from '../../server/studentFeed';
+import { findForStaff, type Answer } from '../../server/studentSearch';
 import {
   asksAboutDay,
   classTitles,
+  cleanKind,
   createPost,
   deletePost,
   deletePostForGood,
@@ -329,6 +331,15 @@ const browser = knownBrowser(Astro.cookies, isHttps(Astro.request, Astro.url));
 const PER_PAGE = 30;
 const pageParam = Number(query.get('page') ?? '1');
 const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+/* ---- What the list shows: ?q=<words>&kind=<kind> ---- */
+const search = cleanSearch(query.get('q'));
+const onlyKind = cleanKind(query.get('kind'));
+const listHref = (n: number) => {
+  const params = new URLSearchParams({ ...(search && { q: search }), ...(onlyKind && { kind: onlyKind }), ...(n > 1 && { page: String(n) }) });
+  return `${HERE}${params.size ? `?${params}` : ''}#list-heading`;
+};
+/** What the search found; null without one. */
+let answer: Answer | null = null;
 let posts: StudentPost[] = [];
 let more = false;
 let loadFailed = false;
@@ -352,8 +363,10 @@ if (db) {
     moves = await movesFrom(addDays(today, -7), editing?.id ?? values.formId);
     if (editing?.kind === 'move') delete moves[editing.date];
     if (!editing) {
+      const among = onlyKind ? [onlyKind] : POST_KINDS;
+      if (search) answer = await findForStaff(among, search);
       [{ posts, more }, deleted, onTop] = await Promise.all([
-        listPosts(POST_KINDS, PER_PAGE, (page - 1) * PER_PAGE),
+        listPosts(among, PER_PAGE, (page - 1) * PER_PAGE, answer ?? undefined),
         listDeleted(),
         pinnedAnnouncement(readerFor(null, today)),
       ]);
@@ -739,6 +752,29 @@ const kindHelp: Record<PostKind, string> = {
     !editing && (
       <section class="mt-10" aria-labelledby="list-heading">
         <h2 id="list-heading">Posted</h2>
+        <form method="get" action={`${HERE}#list-heading`} role="search" class="find">
+          <div class="field min-w-0 find-words">
+            <label for="q">Find a post</label>
+            <input id="q" name="q" type="search" maxlength={SEARCH_MAX} value={search} placeholder="Title or notes" autocomplete="off" />
+          </div>
+          <div class="field min-w-0">
+            <label for="kind-filter">Kind</label>
+            <select id="kind-filter" name="kind">
+              <option value="">All</option>
+              {POST_KINDS.map((kind) => (
+                <option value={kind} selected={onlyKind === kind}>{KIND_LABELS[kind]}</option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-outline">Find</button>
+        </form>
+        {(search || onlyKind) && posts.length > 0 && (
+          <p class="mt-3">
+            {answer?.meant && <>Nothing found for "{search}". Showing "{answer.meant}": </>}
+            {answer ? (answer.ids.length === 1 ? '1 post found.' : `${answer.ids.length} posts found.`) : `Showing only: ${KIND_LABELS[onlyKind!]}.`}
+            <a class="-my-2.5 inline-block py-2.5 underline" href={`${HERE}#list-heading`}>Show everything</a>
+          </p>
+        )}
         {deleted.length > 0 && (
           <details class="card recently mt-3" id="deleted" open={doneKey === 'deleted'}>
             <summary class="disclose flex items-center font-semibold">Recently deleted ({deleted.length})</summary>
@@ -787,7 +823,12 @@ const kindHelp: Record<PostKind, string> = {
           </details>
         )}
         {posts.length === 0 ? (
-          !loadFailed && <p class="card empty mt-3">{page > 1 ? 'There are no older posts.' : 'Nothing has been posted yet.'}</p>
+          !loadFailed && (
+            <p class="card empty mt-3">
+              {page > 1 ? 'There are no older posts.' : search || onlyKind ? `No posts found${search && ` for "${search}"`}${onlyKind ? ` under ${KIND_LABELS[onlyKind]}` : ''}.` : 'Nothing has been posted yet.'}
+              {(search || onlyKind) && <a class="underline" href={`${HERE}#list-heading`}>Show everything</a>}
+            </p>
+          )
         ) : (
           <ul class="rows mt-3">
             {posts.map((post) => (
@@ -837,13 +878,13 @@ const kindHelp: Record<PostKind, string> = {
         {(page > 1 || more) && (
           <nav class="form-end mt-4" aria-label="Pages">
             {page > 1 && (
-              <a class="btn btn-outline" href={page === 2 ? HERE : `${HERE}?page=${page - 1}`}>
-                Newer
+              <a class="btn btn-outline" href={listHref(page - 1)}>
+                {search ? 'Previous' : 'Newer'}
               </a>
             )}
             {more && (
-              <a class="btn btn-outline" href={`${HERE}?page=${page + 1}`}>
-                Older
+              <a class="btn btn-outline" href={listHref(page + 1)}>
+                {search ? 'Next' : 'Older'}
               </a>
             )}
           </nav>
@@ -1050,6 +1091,15 @@ const kindHelp: Record<PostKind, string> = {
 
   /* ---- The list: one box, a hairline between two posts ---- */
   .rows > li + li { margin-top: -1px; }
+  /* Finding: the words over the kind and the button on a phone, all on one line where there is room. */
+  .find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 0.5rem; align-items: end; margin-top: 0.75rem; }
+  .find-words { grid-column: 1 / -1; }
+  .find .btn { min-height: var(--btn-h); }
+  .find ::placeholder { color: var(--muted); opacity: 1; }
+  @media (width >= 40rem) {
+    .find { grid-template-columns: minmax(0, 1fr) 14rem auto; }
+    .find-words { grid-column: auto; }
+  }
   /* What was deleted: folded, above the list. */
   .recently { padding: 0 1rem; }
   .recently > summary { min-height: 3.25rem; }
@@ -1082,6 +1132,8 @@ const kindHelp: Record<PostKind, string> = {
 </style>
 
 <style is:global>
+  /* A search opens the page at the list: go straight there, not gliding past the form. */
+  html { scroll-behavior: auto; }
   /* The site's rule for reduced motion does not reach this part of a <details>. */
   @media (prefers-reduced-motion: reduce) {
     details::details-content { transition: none !important; }

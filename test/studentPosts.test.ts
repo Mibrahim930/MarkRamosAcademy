@@ -9,6 +9,7 @@ import { sameDaySaid } from '../src/lib/studentText';
 import {
   asksAboutDay,
   classTitles,
+  cleanKind,
   COMPETITION_DATE_MIN,
   cleanNotes,
   cleanTitle,
@@ -37,6 +38,11 @@ describe('the kinds of post', () => {
     assert.deepEqual(lists.at(-1)?.[1].split(',').map((kind) => kind.replaceAll("'", '')), [...POST_KINDS]);
     assert.ok(lists.at(-1)?.[2], '"not valid": rows that are there already must never stop the schema');
     assert.match(schema, /drop constraint if exists student_posts_kind_check;\s*alter table student_posts add constraint student_posts_kind_check\b/);
+  });
+
+  test('the staff list is narrowed to a kind that there is, or to none', () => {
+    for (const kind of POST_KINDS) assert.equal(cleanKind(kind), kind);
+    for (const asked of [null, '', 'match', 'MOVE', "move' or 1=1"]) assert.equal(cleanKind(asked), null);
   });
 
   test('the form takes a competition video, and like a class video it needs a video', () => {

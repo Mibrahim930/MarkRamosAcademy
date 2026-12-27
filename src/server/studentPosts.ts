@@ -22,6 +22,9 @@ export const sectionOf = (kind: PostKind): LibrarySection | null =>
 /** The kinds that are nothing without a video. A move of the day may be words only. */
 export const needsVideo = (kind: PostKind): boolean => kind === 'class' || kind === 'competition';
 
+/** The kind an address asks for (?kind=class); null for all of them, and for anything else. */
+export const cleanKind = (asked: string | null): PostKind | null => POST_KINDS.find((kind) => kind === asked) ?? null;
+
 /** How each kind is named to staff and students. */
 export const KIND_LABELS: Record<PostKind, string> = {
   move: 'Move of the day',
@@ -277,16 +280,32 @@ export const toPost = (row: PostRow): StudentPost => ({
     : null,
 });
 
+/** The posts that a search found (src/server/studentSearch.ts). */
+export interface Found {
+  ids: string[];
+  /** Those that have all of it in their title. */
+  titled: string[];
+}
+export const matchSql = (found: Found | undefined) => (found ? sql()`p.id = any(${found.ids}::uuid[])` : sql()`true`);
+/** What has the search in its title comes before what has it only in the notes. */
+export const titledFirst = (found: Found | undefined) => (found?.titled.length ? sql()`p.id = any(${found.titled}::uuid[]) desc,` : sql()``);
+
 /**
- * Posts of the given kinds, newest first. Asks for one more than `limit` so
- * the caller can tell whether there are older ones.
+ * Posts of the given kinds for staff, those dated ahead too, newest first
+ * (after a search those with it in the title before the rest). Asks for one
+ * more than `limit` so the caller can tell whether there are older ones.
  */
-export async function listPosts(kinds: readonly PostKind[], limit: number, offset = 0): Promise<{ posts: StudentPost[]; more: boolean }> {
+export async function listPosts(
+  kinds: readonly PostKind[],
+  limit: number,
+  offset = 0,
+  found?: Found,
+): Promise<{ posts: StudentPost[]; more: boolean }> {
   await ensureSchema();
   const rows = await sql()<Row[]>`
     select ${postColumns()} from ${postsWithVideo()}
-    where ${standsSql()} and p.kind in ${sql()(kinds as PostKind[])}
-    order by p.post_date desc, p.created_at desc, p.id
+    where ${standsSql()} and p.kind in ${sql()(kinds as PostKind[])} and ${matchSql(found)}
+    order by ${titledFirst(found)} p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map(toPost), more: rows.length > limit };
 }

@@ -8,8 +8,8 @@ import { positionLabel, programLabel } from '../lib/library';
 import { finds, knownWords, meantBy, readSearch, searchText, type SearchText } from '../lib/search';
 import { visibleToStudents } from '../lib/studentText';
 import { ensureSchema, sql } from './db';
-import { kindsIn, type Feed, type Found, type Reader } from './studentFeed';
-import { standsSql, type PostKind } from './studentPosts';
+import { kindsIn, type Feed, type Reader } from './studentFeed';
+import { standsSql, type Found, type PostKind } from './studentPosts';
 
 interface Searched extends SearchText {
   id: string;
@@ -61,16 +61,27 @@ export interface Answer extends Found {
 }
 
 /**
- * The posts of a feed that the reader may see and that have every word of the
- * search in the title, the notes or the name of the position or program they
- * are filed under, by the word itself or another name for it. A word that is
- * in none of them and is close to a known one is taken for that, unless the
- * search is to be taken `asTyped`.
+ * The posts of a feed that the reader may see and that the search finds.
+ * `asTyped`: with no typing mistake put right.
  */
 export async function findPosts(feed: Feed, reader: Pick<Reader, 'today'>, search: string, { asTyped = false } = {}): Promise<Answer> {
   const kinds = kindsIn(feed);
   // The same rule as visibleSql, so that no title is given away before its day. (A deleted post is not among them.)
-  const posts = (await allPosts()).filter(({ kind, date }) => kinds.includes(kind) && visibleToStudents(kind, date, reader.today));
+  return findAmong((await allPosts()).filter(({ kind, date }) => kinds.includes(kind) && visibleToStudents(kind, date, reader.today)), search, asTyped);
+}
+
+/** The same for staff: posts of these kinds, and those whose day has not come too. */
+export async function findForStaff(kinds: readonly PostKind[], search: string): Promise<Answer> {
+  return findAmong((await allPosts()).filter(({ kind }) => kinds.includes(kind)), search, false);
+}
+
+/**
+ * Those of these posts that have every word of the search in the title, the
+ * notes or the name of the position or program they are filed under, by the
+ * word itself or another name for it. A word that is in none of them and is
+ * close to a known one is taken for that, unless the search is taken `asTyped`.
+ */
+function findAmong(posts: Searched[], search: string, asTyped: boolean): Answer {
   const look = (words: string, meant: string | null): Answer => {
     const answer: Answer = { ids: [], titled: [], meant };
     const wanted = readSearch(words);
