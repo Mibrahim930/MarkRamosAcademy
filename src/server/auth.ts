@@ -1,7 +1,7 @@
 // Staff admin sessions: one shared password, and a session cookie that
 // carries its own expiry signed with HMAC-SHA256. No server-side session
 // store is needed, so sessions survive restarts and redeploys.
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { config } from './config';
 
@@ -98,6 +98,46 @@ export function endSession(cookies: AstroCookies, secure: boolean): void {
   cookies.delete(ADMIN_COOKIE, { path: '/', httpOnly: true, sameSite: 'strict', secure });
 }
 
+/* ---------------------------------------------------------------
+   Browsers that have signed in as staff before. The cookie opens nothing: it
+   only takes a browser out of the limit that all others share (staffLoginLimits
+   below), so that a stranger's wrong guesses cannot keep the coaches out.
+   <random name of the browser>.<expiry ms>.<signature>
+---------------------------------------------------------------- */
+export const STAFF_BROWSER_COOKIE = 'mra_staff_browser';
+/** From the last time staff signed in on it. */
+const STAFF_BROWSER_MS = 365 * 24 * 60 * 60 * 1000;
+
+// Tied to the staff password like the session: whoever knew an old password has
+// no known browser left to guess the new one with.
+function staffBrowserSignature(id: string, expires: number): Buffer {
+  const message = `mra-staff-browser.v1.${id}.${expires}.${sha256(config.adminPassword ?? '').toString('hex')}`;
+  return createHmac('sha256', config.sessionSecret ?? '').update(message, 'utf8').digest();
+}
+
+/** The name of this browser if staff have signed in on it before, or null. Says nothing about being signed in. */
+export function knownStaffBrowser(cookies: AstroCookies, now = Date.now()): string | null {
+  if (!adminEnabled()) return null;
+  const match = /^([A-Za-z0-9_-]{22})\.(\d{10,16})\.([A-Za-z0-9_-]{43})$/.exec(cookies.get(STAFF_BROWSER_COOKIE)?.value ?? '');
+  if (!match) return null;
+  const expires = Number(match[2]);
+  if (!Number.isSafeInteger(expires) || expires <= now) return null;
+  return safeEqual(Buffer.from(match[3], 'base64url'), staffBrowserSignature(match[1], expires)) ? match[1] : null;
+}
+
+/** After the right staff password: this browser is known from now on, under the name it has already if it has one. */
+export function rememberStaffBrowser(cookies: AstroCookies, secure: boolean, now = Date.now()): void {
+  const id = knownStaffBrowser(cookies, now) ?? randomBytes(16).toString('base64url');
+  const expires = now + STAFF_BROWSER_MS;
+  cookies.set(STAFF_BROWSER_COOKIE, `${id}.${expires}.${staffBrowserSignature(id, expires).toString('base64url')}`, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure,
+    path: '/admin/login/',
+    maxAge: STAFF_BROWSER_MS / 1000,
+  });
+}
+
 /**
  * CSRF guard for state-changing requests: the Origin header (or, failing
  * that, the Referer) must name this host. Used alongside the SameSite=Strict
@@ -136,15 +176,18 @@ export interface LoginLimit {
   max: number;
 }
 
-/** The limits on a staff sign-in, over the same 15 minutes. */
-export function staffLoginLimits(ip: string): { ip: LoginLimit; all: LoginLimit } {
-  return {
-    ip: { key: ip, max: MAX_ATTEMPTS },
-    // Guesses at the one staff password from many connections. While it is reached
-    // no coach can sign in either (who is signed in stays so), so it takes five
-    // connections at the least to get there.
-    all: { key: 'staff-all', max: 40 },
-  };
+/**
+ * The limits on a staff sign-in, over the same 15 minutes. `own` are this
+ * visitor's; `shared` may hold other people's wrong guesses. `browser` is the
+ * name of a browser that staff have signed in on before (knownStaffBrowser).
+ */
+export function staffLoginLimits(ip: string, browser: string | null): { own: LoginLimit[]; shared: LoginLimit[] } {
+  const connection = { key: ip, max: MAX_ATTEMPTS };
+  // A known browser is stopped by its own wrong guesses alone, from however many connections it makes them.
+  if (browser) return { own: [connection, { key: `staff-browser:${browser}`, max: MAX_ATTEMPTS }], shared: [] };
+  // Guesses at the one staff password from many connections. While it is reached
+  // nobody signs in on a browser that is new to the staff pages.
+  return { own: [connection], shared: [{ key: 'staff-all', max: 40 }] };
 }
 
 /** The limits on a student sign-in, all over the same 15 minutes. */
