@@ -10,6 +10,8 @@ import Icon from './ui/Icon.astro';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(href);
+// The way in for students: in the menu here, and at the bottom of every page (Footer.astro).
+const studentLogin = { href: '/students/', label: 'Student Login' };
 ---
 
 <header class="site-header sticky top-0 z-(--z-header) border-b-2 border-ink bg-bg" data-site-header>
@@ -32,6 +34,13 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
             </li>
           ))
         }
+        {/* From lg up only: between md and lg the row has no room for a sixth word
+            beside the Free Week button. There the link at the bottom of the page is the way in. */}
+        <li class="hidden lg:block">
+          <a href={studentLogin.href} aria-current={isCurrent(studentLogin.href) ? 'page' : undefined} class="nav-link">
+            {studentLogin.label}
+          </a>
+        </li>
       </ul>
       <a href={cta.freeWeekHref} class="btn btn-primary nav-cta ml-3 lg:ml-7">{cta.freeWeekShort}</a>
     </nav>
@@ -76,6 +85,16 @@ const isCurrent = (href: string) => path === href || path.startsWith(href);
             </li>
           ))
         }
+        <li class="border-b border-line">
+          <a
+            href={studentLogin.href}
+            aria-current={isCurrent(studentLogin.href) ? 'page' : undefined}
+            class="tap menu-row -mx-5 flex min-h-16 items-center justify-between gap-4 px-5 font-display text-[1.75rem] uppercase leading-none no-underline sm:-mx-8 sm:px-8"
+          >
+            {studentLogin.label}
+            <Icon name="arrow-right" class="menu-arrow h-5 w-5" />
+          </a>
+        </li>
       </ul>
       <p class="mt-5">
         <a href={`${cta.freeWeekHref}#visiting`} class="link inline-flex min-h-11 items-center font-semibold">
