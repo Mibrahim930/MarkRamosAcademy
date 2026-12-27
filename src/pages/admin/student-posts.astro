@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
+import EnterButton from '../../components/admin/EnterButton.astro';
 import Notice from '../../components/admin/Notice.astro';
 import PostedWhat from '../../components/admin/PostedWhat.astro';
 import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS } from '../../lib/library';
@@ -457,6 +458,7 @@ const kindHelp: Record<PostKind, string> = {
         data-max-bytes={maxVideoBytes()}
         data-max-label={maxLabel}
       >
+        <EnterButton />
         <input type="hidden" name="intent" value={editing ? 'save' : 'add'} />
         <input type="hidden" name="form_id" value={values.formId} />
         <input type="hidden" name="version" value={values.version} />

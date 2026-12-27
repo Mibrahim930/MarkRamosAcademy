@@ -35,7 +35,7 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
   both changed the same thing the coach is shown it and chooses. A corrected promotion gets a new id, so an older Undo misses it.
 - [x] 6. Rank and history that disagree: `ranksInStep.ts` (every start, and before a rank changes); the edit form says so and Save settles it
 - [x] 7. Ranks that go back or repeat are asked about once (`correctionFor`); dates stay in order past one that has none
-- [ ] 2. Enter on the promote form
+- [x] 2. Enter on the promote form, the edit form and the post form (`EnterButton.astro` stands first in each)
 - [ ] 4. An older tab with the same text
 - [ ] 8. A video that is being played when its post is deleted
 - [ ] 9. Sentences that were wrong

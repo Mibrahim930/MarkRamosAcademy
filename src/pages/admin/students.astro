@@ -268,11 +268,11 @@ if (Astro.request.method === 'POST') {
         const step = cleanStep(text('to') === 'other' ? text('belt') : text('to'));
         const date = text('promoted_on').trim();
         const from = parseRank(text('from'));
-        promoting = { id, date, belt: text('to') === 'other' ? text('belt') : '' };
+        promoting = { id, date, belt: text('belt') };
         const next = step && from !== undefined ? promotionTo(from, step) : null;
         const wrong = promotionDateProblem(date, today, null);
         if (!next) {
-          errors = ['Choose the belt they get.'];
+          errors = ['Choose what they get: press the button for a stripe or the next belt, or choose a belt from the list.'];
           wrongField = 'belt';
         } else if ('problem' in next) {
           errors = [`This student ${next.problem}`];
@@ -837,10 +837,12 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                   )}
                   {promoting?.id === s.id && stripe ? (
                     <form method="post" action={address({}, `#student-${s.id}`)} class="edit promote">
+                      {/* Enter gives the belt that is chosen in the list, and nothing while none is. */}
+                      <EnterButton name="to" value="other" />
                       <input type="hidden" name="intent" value="promote" />
                       <input type="hidden" name="id" value={s.id} />
                       <input type="hidden" name="from" value={rankKey(s.belt ? { belt: s.belt, stripes: s.stripes } : null)} />
-                      <div>
+                      <div class="promote-who">
                         <p class="font-semibold">Promote {s.name}</p>
                         <div class="student-belt text-muted">
                           {belt && <BeltBar rank={belt.id} stripes={s.stripes} size="sm" class="student-belt-bar" />}
@@ -1357,7 +1359,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   .promote-other > label { grid-column: 1 / -1; margin-bottom: 0; }
   .promote-other .btn { min-height: var(--btn-h); }
   @media (width >= 40rem) {
-    .promote > :first-child,
+    .promote-who,
     .promote-steps { align-self: center; }
     .promote .form-end { justify-content: end; }
   }
