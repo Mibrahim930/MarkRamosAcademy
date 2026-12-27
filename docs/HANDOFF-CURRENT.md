@@ -4,7 +4,7 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## Start here: where everything stands (2026-12-27, about 06:40 UTC)
+## Start here: where everything stands (2026-12-27, about 07:00 UTC)
 
 He asked: "update the handoff when you are done". This section is the whole picture; the sections
 under it are the same days told in order, kept for their detail and his exact words.
@@ -57,24 +57,40 @@ Nothing at all in Safari, on a real iPhone or Android phone, with VoiceOver, or 
 video bucket. His own iPhone answers are the only real-device evidence, and they cover items 1 to 6
 as they stood before the last two rounds of fixes. On the finished build `8e9d9c1` he said **"Feels good"** (2026-12-27).
 
-**Open with him (ask; do not decide).**
-- He said "I dont see tit" of the additions and has not said which. Likely he looks around through
-  the staff sign-in: staff have no place, ticks, notes or "Add time". He needs a student account
-  (`/admin/students/`, "Send set-up link").
-- One real class clip from the filming phone, posted on the preview, to judge playback on mobile
-  data. Videos play as the full uploaded file; smaller copies are NOT built ("Go with yours":
-  measure first).
-- Whether `web` and `web-preview` share one `DATABASE_URL` (see "Before going live").
-- The privacy page's student section changed in every round today: he and Mark read it whole.
-- `docs/SEARCH-NAMES.md` for Mark (crude slang marked; children's half belts and black belt past 4
-  degrees are not in the belt list: what adding them takes is in `PROGRESS-FIX-STAFF.md`).
-- A video address already handed out plays for up to 6 hours after its post is deleted (the pages
-  now say so; "Delete now" stops it). Shortening the 6 hours is his decision, not asked yet.
-- "Sign out" on phones has no question and sits near Menu; a builder suggests moving it to the
-  Account page. Not built, not asked.
+**Open with him (ask; do not decide).** The first four were put to him as a numbered list on
+2026-12-27 after his "Feels good" on `8e9d9c1`, and he said: **"Add these to the handoff and update
+it"**. He has answered none of them yet; bring them up again when he next asks what is left.
+1. **One real class clip** from the phone that will be used for filming, posted on the preview at
+   `/admin/student-posts/`, and how it plays for him on mobile data. Videos play as the full uploaded
+   file (a 91 MB test clip stuttered on a slow line); smaller copies are NOT built. His choice was
+   "Go with yours": measure a real clip first, build the smaller copies only if it stutters. The
+   lead cannot sign in on the preview, so only he or Mark can do this.
+2. **Whether `web` and `web-preview` share one `DATABASE_URL`** in Railway. Must be answered before
+   anything goes live: the site's clean-up removes deleted posts and abandoned uploads from whatever
+   database it is given, and the preview's TEST posts would show on the live site if they share one.
+   Railway gives this session variable names only, so he has to look (Railway, each service,
+   Variables).
+3. **To read, with Mark:** the student section of the privacy page (`/privacy/`, "The student
+   area"), which changed in every round on 12-27 (what is recorded of watching, "which posts a
+   student has seen", 90 days signed in, promotions kept with their dates, deleted posts and the 6
+   hours); and `docs/SEARCH-NAMES.md`, the 150 groups of move names the search treats as the same,
+   33 marked unsure, "Meia nove" and "De quatro" marked as crude slang for him to keep or drop.
+4. **Two decisions not yet put as a choice:** shorten the 6 hours for which a video address already
+   handed out keeps playing after its post is deleted (the pages say so now; "Delete now" stops it
+   at once; it matters if a parent asks for a video to come down); and move "Sign out" to the
+   Account page on phones (it sits just under Menu with no question, and a slip means asking a
+   coach for a new link). Neither is built.
+
+Also open, not on that list:
+- He said "I dont see tit" of the additions once and never said which; later answers were "Feels
+  good". If it comes up: staff looking around have no place, ticks, notes or "Add time"; he needs a
+  student account (`/admin/students/`, "Send set-up link").
+- Children's half belts and black belt past 4 degrees are not in the belt list; Mark's call (what
+  adding them takes is in `PROGRESS-FIX-STAFF.md`).
+- Leftovers at 200% text on a narrow phone: the pinned announcement's title on Home breaks a word,
+  one button on a post runs past the edge.
 - Kept from before: he chose "Keep the gap" (a kept page can open for up to a minute after a
-  session ends elsewhere); signed out he saw three tabs (moot now the sign-in is on); the
-  Competition section is empty on the preview until staff post one.
+  session ends elsewhere); the Competition section is empty on the preview until staff post one.
 
 **Before going live** (also in `docs/LAUNCH.md`, "The student area"):
 - Database backups, with one restore tried. None exist.
