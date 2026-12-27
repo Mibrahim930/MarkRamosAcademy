@@ -8,7 +8,7 @@
 // are not thrown away each time a place is told, or nothing could be fetched
 // ahead while a video plays; but once when it is told for the first time, and
 // once when the student goes on from the page: `settle` below.
-import { addPlayed, isDue, isInVideo, isNews, isPlace, isPlayed, NO_PARTS, watchesOn, type Run, type Told } from '../watching';
+import { addPlayed, isDue, isFinished, isInVideo, isNews, isPlace, isPlayed, NO_PARTS, watchesOn, type Run, type Told } from '../watching';
 import type { SetUp } from './content';
 import { bringAlong, changing, forgetEverywhere } from './pages';
 
@@ -105,7 +105,7 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: (how?: Se
   let furthest = 0;
   /** Where the student left off, as far as this page knows. */
   let left = video.dataset.left ? Number(video.dataset.left) : null;
-  /** They are looking something up, and have not left off there: nothing is told of it. */
+  /** They are looking something up, and have not left off there: nothing is told of it, but that they saw it to its end. */
   let looking = video.dataset.look !== undefined;
   let told: Told | undefined;
   /** Told at least once here. (`told` goes when an answer was not a good one.) */
@@ -121,8 +121,9 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: (how?: Se
   const tell = (how = send) => {
     clearTimeout(timer);
     const { currentTime: at, duration: length } = video;
-    if (!played || over || looking || !(length > 0 && length < Infinity)) return;
-    const place = isPlace(run, length);
+    if (!played || over || !(length > 0 && length < Infinity)) return;
+    if (looking && !isFinished(run, length)) return;
+    const place = !looking && isPlace(run, length);
     const now: Told = { at: place ? at : null, speed: place && hasSpeeds ? video.playbackRate : null, parts, furthest };
     // The request for the next page may overtake what is on its way: then it brings the same along.
     if (!isNews(told, now, length) && !(waiting && how === sendAlong)) return;
@@ -156,7 +157,7 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: (how?: Se
     if (video.seeking || at < run.to) return;
     parts = addPlayed(parts, run.to, at, video.duration);
     run = { from: run.from, to: at };
-    if (isPlayed(run)) furthest = Math.max(furthest, at);
+    if (isPlayed(run) && (isPlace(run, video.duration) || isFinished(run, video.duration))) furthest = Math.max(furthest, at);
     if (looking && watchesOn(run, video.duration, left)) looking = false;
   };
   const look = () => {

@@ -10,6 +10,7 @@ import {
   countPlayed,
   isAtEnd,
   isDue,
+  isFinished,
   isInVideo,
   isNews,
   isPlace,
@@ -90,6 +91,11 @@ describe('watched', () => {
     assert.equal(watched(323.6, 340, 4), false, 'a second near the end');
     assert.equal(watched(212, 340, 62), false, 'not at the end yet');
   });
+  test('in whatever order: the end first, the beginning another day', () => {
+    const end = addPlayed(NO_PARTS, 27, 60, 60);
+    assert.equal(watched(60, 60, countPlayed(end)), false, 'the first 27 seconds were skipped');
+    assert.equal(watched(60, 60, countPlayed(addPlayed(end, 0, 29, 60))), true, 'and seen later');
+  });
   test('for a clip of twenty seconds and for a class of half an hour', () => {
     const played = (seconds: number, length: number) => countPlayed(addPlayed(NO_PARTS, 0, seconds, length));
     assert.equal(watched(18, 20, played(18, 20)), true);
@@ -134,6 +140,13 @@ describe('looking something up', () => {
     assert.equal(on(200, 230, null), true);
     assert.equal(on(4, 14, null, 20), true, 'half of a short clip');
     assert.equal(on(4, 13, null, 20), false);
+  });
+  test('seen to its very end from there, it is finished, though the place stays', () => {
+    assert.equal(isFinished({ from: 46, to: 60 }, 60), true);
+    assert.equal(isFinished({ from: 325, to: 339.7 }, 340), true, 'some browsers stop a hair before the end');
+    assert.equal(isFinished({ from: 325, to: 338 }, 340), false);
+    assert.equal(isFinished({ from: 59.5, to: 60 }, 60), false, 'only jumped to');
+    assert.equal(on(325, 340, 121), false);
   });
   test('and so does playing past the place itself, but not a jump beyond it', () => {
     assert.equal(on(115, 121, 121), true);

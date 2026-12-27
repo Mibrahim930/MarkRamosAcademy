@@ -21,7 +21,7 @@ export interface Played {
   at: number | null;
   /** Null where the player has no speeds to choose from: what was set before stays. */
   speed: number | null;
-  /** The furthest moment that was played since it last told. */
+  /** The furthest moment that was played since it last told. (Not one the student only looked at.) */
   furthest: number;
   /** Which hundredths of it were played, '1' for each. */
   parts: string;
@@ -75,7 +75,7 @@ export async function markOpened(studentId: string, postId: string, today: strin
 export async function savePlace(studentId: string, postId: string, played: Played, today: string): Promise<boolean> {
   await ensureSchema();
   const { videoId, length, at, furthest, speed, parts } = played;
-  const [row] = await sql()<{ watched: boolean; played: string }[]>`
+  const [row] = await sql()<{ watched: boolean; played: string; furthest_s: number; length_s: number }[]>`
     insert into student_progress as w (student_id, post_id, video_id, length_s, stopped_s, furthest_s, speed, played, played_at)
     select ${studentId}, p.id, p.video_id, ${length}::real, ${at}::real, ${furthest}::real, ${speed}::real, ${parts}::bit(100), now()
     from student_posts p
@@ -90,10 +90,12 @@ export async function savePlace(studentId: string, postId: string, played: Playe
       furthest_s = case when w.video_id = excluded.video_id then greatest(w.furthest_s, excluded.furthest_s) else excluded.furthest_s end,
       played = case when w.video_id = excluded.video_id then coalesce(w.played | excluded.played, excluded.played) else excluded.played end,
       watched_at = case when w.video_id = excluded.video_id then w.watched_at end
-    returning watched_at is not null as watched, played::text as played`;
-  if (row && !row.watched && isWatched({ furthest, length, played: countPlayed(row.played) })) {
+    returning watched_at is not null as watched, played::text as played, furthest_s, length_s`;
+  // By what is kept, not by what was just told: the end may have been seen first and the beginning later.
+  if (row && !row.watched && isWatched({ furthest: row.furthest_s, length: row.length_s, played: countPlayed(row.played) })) {
+    // Finished from a moment they had looked up: they did not leave off anywhere, and it opens from its start again.
     await sql()`
-      update student_progress set watched_at = now()
+      update student_progress set watched_at = now() ${at === null ? sql()`, stopped_s = length_s` : sql()``}
       where student_id = ${studentId} and post_id = ${postId} and video_id = ${videoId} and watched_at is null`;
   }
   return Boolean(row);
