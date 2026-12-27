@@ -8,9 +8,10 @@ import { setUpPlaces } from './places';
 import { setUpPressed } from './pressed';
 import { setUpSwap } from './swap';
 
-// "Your password is saved" on the home page belongs to the visit that saved it:
-// a reload, or the page kept on a Home Screen, must not say it again.
-if (location.pathname === '/students/' && new URLSearchParams(location.search).has('welcome')) {
+// "Your password is saved" on the home page belongs to the visit that saved it,
+// and so does what it says of a set-up link that no longer works: a reload, or the
+// page kept on a Home Screen, must not say it again.
+if (location.pathname === '/students/' && /[?&](welcome|link)\b/.test(location.search)) {
   history.replaceState(history.state, '', location.pathname);
 }
 

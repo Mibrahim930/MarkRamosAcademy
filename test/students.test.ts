@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 import type { AstroCookies } from 'astro';
 import {
   BusyError,
+  deadLinkLeadsTo,
   hashPassword,
   isSetupToken,
   limitConcurrency,
@@ -540,15 +541,31 @@ describe('set-up links', () => {
   });
 
   test('what a link is good for when it is tapped', () => {
-    const until = new Date(Date.now() + DAY);
-    const owner = { active: true, hasPassword: false, setupExpiresAt: until };
-    assert.equal(setupLinkState(owner), 'open');
-    assert.equal(setupLinkState({ ...owner, hasPassword: true }), 'open', 'a new link for a forgotten password');
-    assert.equal(setupLinkState({ ...owner, hasPassword: true, setupExpiresAt: null }), 'spent', 'used, or run out with a password there');
-    assert.equal(setupLinkState({ ...owner, setupExpiresAt: null }), 'unknown', 'run out before a password was chosen: a coach must make another');
-    assert.equal(setupLinkState(null), 'unknown', 'never existed, or replaced');
-    assert.equal(setupLinkState({ ...owner, active: false }), 'unknown', 'paused: never open, whatever its end');
-    assert.equal(setupLinkState({ active: false, hasPassword: true, setupExpiresAt: null }), 'spent', 'signing in then says that the account is paused');
+    const now = Date.UTC(2026, 11, 27);
+    const ahead = new Date(now + DAY);
+    const gone = new Date(now - 1);
+    const state = (active: boolean, hasPassword: boolean, ends: Date | null) => setupLinkState({ active, hasPassword, ends }, now);
+    assert.equal(state(true, false, ahead), 'open');
+    assert.equal(state(true, true, ahead), 'open', 'a new link for a forgotten password');
+    assert.equal(state(true, true, null), 'used', 'or cancelled by a change of the password');
+    assert.equal(state(true, true, gone), 'expired', 'for a forgotten password, and never used');
+    assert.equal(state(true, true, new Date(now)), 'expired', 'to the millisecond');
+    assert.equal(state(true, false, gone), 'unknown', 'run out before a first password was chosen');
+    assert.equal(state(true, false, null), 'unknown', 'cancelled by a pause before that');
+    assert.equal(setupLinkState(null, now), 'unknown', 'never existed, or replaced');
+    assert.equal(state(false, false, ahead), 'unknown', 'paused: never open, whatever its end');
+    assert.equal(state(false, true, null), 'used', 'signing in then says that the account is paused');
+  });
+
+  test('where a link that no longer works leads on a device where somebody is signed in', () => {
+    const OTHER = ID.replace('3f', '4f');
+    assert.equal(deadLinkLeadsTo('used', ID, ID), '/students/', 'their own: straight home');
+    assert.equal(deadLinkLeadsTo('expired', ID, ID), '/students/');
+    assert.equal(deadLinkLeadsTo('used', ID, OTHER), '/students/?link=used', "a sibling's: home with a word about it");
+    assert.equal(deadLinkLeadsTo('expired', ID, OTHER), '/students/?link=expired');
+    assert.equal(deadLinkLeadsTo('used', ID, null), null, 'nobody signed in: the page of the link says it');
+    assert.equal(deadLinkLeadsTo('unknown', null, ID), null);
+    assert.equal(deadLinkLeadsTo('open', ID, ID), null, 'a link that works is used, whoever is signed in');
   });
 
   test('anything that is not a token is refused before the database is asked', () => {

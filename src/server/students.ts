@@ -647,31 +647,48 @@ export async function newSetupLink(id: string, replace: boolean): Promise<SetupL
   return { ok: false, reason: now.active ? 'ask' : 'paused', student: toStudent(now) };
 }
 
+export type SetupLinkState = 'open' | 'used' | 'expired' | 'unknown';
+
 /**
- * What a set-up link is good for. 'open': it still works. 'spent': it does not,
+ * What a set-up link is good for. 'open': it still works. 'used': it does not,
  * but its student has a password, so signing in is the way on (most often it is
- * the text they chose the password with, tapped again). 'unknown': it never
+ * the text they chose the password with, tapped again). 'expired': it was for
+ * replacing a password and ran out before it was used. 'unknown': it never
  * existed, was replaced by a newer one, was sent to the wrong address, or ran out
- * before a password was chosen; then only a coach can help.
+ * before a first password was chosen. For the last two only a coach can help.
+ * `ends` is null once a link was used, or cancelled by a change of the password or a pause.
  */
-export function setupLinkState(owner: Pick<Student, 'active' | 'hasPassword' | 'setupExpiresAt'> | null): 'open' | 'spent' | 'unknown' {
-  if (owner?.active && owner.setupExpiresAt) return 'open';
-  return owner?.hasPassword ? 'spent' : 'unknown';
+export function setupLinkState(owner: { active: boolean; hasPassword: boolean; ends: Date | null } | null, now = Date.now()): SetupLinkState {
+  if (!owner) return 'unknown';
+  if (owner.active && owner.ends && owner.ends.getTime() > now) return 'open';
+  if (!owner.hasPassword) return 'unknown';
+  return owner.ends ? 'expired' : 'used';
 }
 
 /**
  * Looks a set-up link up. A link stops working when its end is taken away or has
  * passed (setup_expires_at); its hash stays until another link takes the place, so
- * that 'spent' can be told from 'unknown'. Only correcting the email takes the hash
- * away too: that link may have gone to the wrong person.
+ * that a used one can be told from an unknown one. Only correcting the email takes
+ * the hash away too: that link may have gone to the wrong person. The student comes
+ * with an open link only; for the others `owner` says whose it was, which nobody
+ * who opens it may be told.
  */
-export async function openSetupLink(token: string): Promise<{ state: 'open'; student: Student } | { state: 'spent' | 'unknown'; student: null }> {
-  if (!isSetupToken(token)) return { state: 'unknown', student: null };
+export async function openSetupLink(token: string): Promise<{ state: SetupLinkState; student: Student | null; owner: string | null }> {
+  if (!isSetupToken(token)) return { state: 'unknown', student: null, owner: null };
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where setup_token_hash = ${tokenHash(token)}`;
-  const student = row ? toStudent(row) : null;
-  const state = setupLinkState(student);
-  return state === 'open' ? { state, student: student! } : { state, student: null };
+  const state = setupLinkState(row ? { active: row.active, hasPassword: Boolean(row.password_hash), ends: row.setup_expires_at } : null);
+  return { state, student: state === 'open' ? toStudent(row) : null, owner: row?.id ?? null };
+}
+
+/**
+ * Where a used or expired link leads when somebody is signed in on the device:
+ * its own student straight home, anybody else (a family's tablet) home with a word
+ * about it (src/pages/students/index.astro). Null when the link's own page has to say it.
+ */
+export function deadLinkLeadsTo(state: SetupLinkState, owner: string | null, signedIn: string | null): string | null {
+  if (!signedIn || (state !== 'used' && state !== 'expired')) return null;
+  return signedIn === owner ? '/students/' : `/students/?link=${state}`;
 }
 
 /** Sets the password from a set-up link. The link works once; every older session ends. */
