@@ -185,6 +185,8 @@ that large browser text does not blow the bar up.
 - A notice's content must be ONE element or plain text (it is a flex row): wrap mixed text and links in a `<span>`.
 - What is wrong with a new password stands under its field, in the place of the help line: 14px 600 in `--brand-text`
   (`<PasswordField problem=...>`). On the account page, where that field can be below a phone's first screen, the notice says it too.
+- A set-up link that no longer works says why and leads to "Student login". Opened where another student is signed in, it leads to
+  Home with one notice: what became of the link, who is signed in here, and "Sign out" (under the words on a phone). Never whose link it was.
 - Where only a coach can help, the academy's number stands in the sentence, once a page: a `link` with a finger's room round it.
 - Empty: `<div class="sa-empty"><p class="sa-empty-title">No posts found for "zebra".</p><p>...</p><a class="btn
   btn-outline">Show everything</a></div>`. One plain sentence as today; a button only if a way on exists today.
@@ -193,7 +195,8 @@ that large browser text does not blow the bar up.
   through a position instead:" and the positions as chips, "Clear search" under them.
 - A typing mistake that was put right: "Showing results for **"kimura"**. 2 posts found.", then the links `Search for "kimora"
   instead` and "Clear search". The box keeps what was typed. Where it is not that clear, nothing is shown in its place: "No posts found
-  for "count"." and "Did you mean **mount**?", the word a link. After a search it is "Previous" and "Next", not "Newer" and "Older",
+  for "count"." and "Did you mean **mount**?", the word a link; ", in all positions and programs?" when the lists that are chosen have to go
+  for it. Whatever is offered leads to posts. After a search it is "Previous" and "Next", not "Newer" and "Older",
   for the pages and under a post: posts with the words in their title come first.
 - A small empty place in a column: `<p class="sa-surface sa-row text-muted">No announcements yet.</p>`.
 - Result of a small action (saved, notes kept): a line of 14px 600 beside the button in space that is already there;

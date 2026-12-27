@@ -61,16 +61,17 @@ describe('counting attempts', () => {
 });
 
 describe('the staff sign-in', () => {
+  const attempt = (ip: string, right = false, browser: string | null = null) => {
+    const limits = staffLoginLimits(ip, browser);
+    const wait = takeLoginAttempt([...limits.own, ...limits.shared], start);
+    if (!wait && right) {
+      limits.own.forEach(clearLoginAttempts);
+      limits.shared.forEach(giveBackLoginAttempt);
+    }
+    return wait;
+  };
+
   test('8 wrong attempts from one connection, 40 over all of them; a right one uses up none', () => {
-    const attempt = (ip: string, right = false) => {
-      const limits = staffLoginLimits(ip);
-      const wait = takeLoginAttempt([limits.ip, limits.all], start);
-      if (!wait && right) {
-        clearLoginAttempts(limits.ip);
-        giveBackLoginAttempt(limits.all);
-      }
-      return wait;
-    };
     for (let i = 0; i < 100; i++) assert.equal(attempt('5.5.5.5', true), 0);
     for (let connection = 0; connection < 5; connection++) {
       for (let i = 0; i < 8; i++) assert.equal(attempt(`6.6.6.${connection}`), 0, `${connection}.${i}`);
@@ -78,6 +79,25 @@ describe('the staff sign-in', () => {
     }
     assert.ok(attempt('7.7.7.7') > 0, 'the 41st guess, from a connection that has made none');
     assert.equal(takeLoginAttempt([studentLoginLimits('ana@example.com', '7.7.7.7').ip], start), 0, 'students sign in all the same');
+  });
+
+  // The 40 are used up by the test above.
+  test('a browser that staff have signed in on before gets in all the same, and has 8 guesses of its own', () => {
+    assert.ok(attempt('8.8.8.1') > 0, 'a new browser waits');
+    assert.equal(attempt('8.8.8.1', true, 'kat'), 0, 'a known one does not');
+    for (let i = 0; i < 8; i++) assert.equal(attempt(`8.8.9.${i}`, false, 'kat'), 0, 'each guess from another connection');
+    assert.ok(attempt('8.8.9.9', true, 'kat') > 0, 'its own 8 are used up');
+    assert.equal(attempt('8.8.9.9', true, 'mark'), 0, "which stops nobody else's");
+    assert.ok(attempt('6.6.6.0', true, 'mark') > 0, 'the 8 of a connection hold for a known browser too');
+  });
+
+  test("a known browser's wrong guesses use up nothing that others share", () => {
+    const later = start + 60 * MINUTE;
+    for (let browser = 0; browser < 10; browser++) {
+      for (let i = 0; i < 8; i++) assert.equal(takeLoginAttempt(staffLoginLimits(`9.9.${browser}.1`, `browser-${browser}`).own, later), 0);
+    }
+    const fresh = staffLoginLimits('9.9.99.1', null);
+    assert.equal(takeLoginAttempt([...fresh.own, ...fresh.shared], later), 0);
   });
 });
 

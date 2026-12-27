@@ -4,7 +4,7 @@ For the head coach to read through once. A student who searches for any name in 
 posts that use another name in that row: "rnc" finds "Rear naked choke". Capitals, accents, hyphens, spaces and a
 plural "s" make no difference, so those spellings are not listed.
 
-There are 150 rows. The 33 with something in the last column are the ones we are not sure of: please look at those first.
+There are 150 rows. The 34 with something in the last column are the ones we are not sure of: please look at those first.
 For the rest, tell us about any name that is wrong, missing, or in the wrong row.
 
 "Also found by" is a wider thing: a search for "leg lock" also finds a heel hook, but a search for "heel hook" does not
@@ -23,7 +23,7 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Choke** | Strangle, Estrangulamento, Shime waza |  |  |
 | **Rear naked choke** | RNC, Naked choke, Mata leão, Mataleón, Lion killer, Hadaka jime, Sleeper hold, Sleeper choke | Choke |  |
 | **Triangle** | Triangle choke, Triângulo, Sankaku, Sankaku jime | Choke |  |
-| **Arm triangle** | Arm triangle choke, Head and arm choke, Head and arm triangle, Kata gatame, Triângulo de braço | Choke |  |
+| **Arm triangle** | Arm triangle choke, Head and arm choke, Head and arm triangle, Head and arm, Kata gatame, Triângulo de braço | Choke | "Head and arm" by itself is taken to mean this choke, not the pin or the throw. |
 | **D'Arce** | D'Arce choke, Brabo, Brabo choke, Brabão | Choke | Some keep "Brabo" for the gi choke that uses the lapel, and "D'Arce" for no-gi. |
 | **Anaconda** | Anaconda choke | Choke |  |
 | **Guillotine** | Guillotine choke, Guilhotina, Front naked choke, Mae hadaka jime | Choke | Is "mae hadaka jime" a name anyone here would use? |
