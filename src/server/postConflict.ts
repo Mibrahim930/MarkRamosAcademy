@@ -14,13 +14,15 @@ export interface Difference {
 export interface FormVideo {
   /** '' when the post had none. */
   seen: string;
+  /** The upload the form has for the post, '' for none. In another tab it may be on the post by now. */
+  mine: string;
   /** True when saving the form puts another video in its place, or takes it off. */
   goes: boolean;
 }
 
-/** What is said of a video that is not the one the coach saw; null when it is the same. */
-function videoNow(video: StudentPost['video'], { seen, goes }: FormVideo): string | null {
-  if ((video?.id ?? '') === seen) return null;
+/** What is said of a video that is neither the one the coach saw nor their own; null when it is. */
+function videoNow(video: StudentPost['video'], { seen, mine, goes }: FormVideo): string | null {
+  if ((video?.id ?? '') === seen || (video && video.id === mine)) return null;
   if (!video) return 'The video was taken off. Saving yours does not bring it back.';
   return `${seen ? 'Another video' : 'A video'} was put on it. ${goes ? 'Saving yours deletes that one.' : 'It stays if you save yours.'}`;
 }

@@ -2,7 +2,7 @@
 // who may save over what, and what the other one is told. Nothing here touches the database.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { differences } from '../src/server/postConflict';
+import { differences, type FormVideo } from '../src/server/postConflict';
 import { mayOverwrite, PostInput, type PostFields, type StudentPost } from '../src/server/studentPosts';
 
 const TODAY = '2026-12-26';
@@ -47,7 +47,7 @@ describe('what the post says now, where the form says something else', () => {
   };
   const typed = (changes: Partial<Record<keyof PostFields, string>> = {}) =>
     PostInput.parse({ kind: 'move', date: post.date, title: post.title, body: post.body, position: 'passing', program: '', ...changes });
-  const same = { seen: 'video-1', goes: false };
+  const same = { seen: 'video-1', mine: '', goes: false };
 
   test('nothing where both say the same', () => {
     assert.deepEqual(differences(post, typed(), same, TODAY), []);
@@ -67,7 +67,7 @@ describe('what the post says now, where the form says something else', () => {
   test('a day at the top, unless it has passed', () => {
     const news: StudentPost = { ...post, kind: 'announcement', position: null, video: null, pinUntil: '2027-01-02' };
     const form = typed({ kind: 'announcement', position: '', pinUntil: '' });
-    const none = { seen: '', goes: false };
+    const none = { seen: '', mine: '', goes: false };
     assert.deepEqual(differences(news, form, none, TODAY), [{ label: 'At the top until', now: 'Saturday, January 2, 2027' }]);
     assert.deepEqual(differences({ ...news, pinUntil: '2026-12-25' }, form, none, TODAY), []);
     assert.deepEqual(differences({ ...news, pinUntil: null }, typed({ kind: 'announcement', position: '', pinUntil: '2027-01-02' }), none, TODAY), [
@@ -76,11 +76,12 @@ describe('what the post says now, where the form says something else', () => {
   });
 
   test('a video that somebody else put there is named, with what saving does to it', () => {
-    const said = (video: StudentPost['video'], form: { seen: string; goes: boolean }) => differences({ ...post, video }, typed(), form, TODAY).map((d) => d.now);
+    const said = (video: StudentPost['video'], form: FormVideo) => differences({ ...post, video }, typed(), form, TODAY).map((d) => d.now);
     const other = { ...post.video!, id: 'video-2' };
-    assert.deepEqual(said(other, { seen: 'video-1', goes: false }), ['Another video was put on it. It stays if you save yours.']);
-    assert.deepEqual(said(other, { seen: 'video-1', goes: true }), ['Another video was put on it. Saving yours deletes that one.']);
-    assert.deepEqual(said(other, { seen: '', goes: true }), ['A video was put on it. Saving yours deletes that one.']);
-    assert.deepEqual(said(null, { seen: 'video-1', goes: false }), ['The video was taken off. Saving yours does not bring it back.']);
+    assert.deepEqual(said(other, { seen: 'video-1', mine: '', goes: false }), ['Another video was put on it. It stays if you save yours.']);
+    assert.deepEqual(said(other, { seen: 'video-1', mine: 'upload', goes: true }), ['Another video was put on it. Saving yours deletes that one.']);
+    assert.deepEqual(said(other, { seen: '', mine: 'upload', goes: true }), ['A video was put on it. Saving yours deletes that one.']);
+    assert.deepEqual(said(other, { seen: '', mine: 'video-2', goes: true }), [], 'their own upload, posted from another tab');
+    assert.deepEqual(said(null, { seen: 'video-1', mine: '', goes: false }), ['The video was taken off. Saving yours does not bring it back.']);
   });
 });

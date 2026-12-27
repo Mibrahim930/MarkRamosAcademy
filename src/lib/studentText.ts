@@ -36,6 +36,18 @@ export function linkParts(text: string): TextPart[] {
   return parts;
 }
 
+/** The moves that a day has already: their titles, and the one students see before the coach's own, null when that is theirs. */
+export interface SameDay {
+  titles: string[];
+  first: string | null;
+}
+
+/** Which move of the day students will see first, by its title. `own` is the title of the coach's, as far as it is typed. */
+export function sameDayFirst({ titles, first }: SameDay, own: string): string {
+  if (first !== null) return `Students will see "${first}" first on that day, because it was posted later than this one. This one will be in the library.`;
+  return `Students will see yours${own.trim() ? `, "${own.trim()}",` : ''} first on that day, and the other${titles.length === 1 ? '' : 's'} in the library.`;
+}
+
 /** What a coach is told before a move goes on a day that has one already. */
 export const sameDaySaid = (titles: readonly string[]): string =>
   titles.length === 1

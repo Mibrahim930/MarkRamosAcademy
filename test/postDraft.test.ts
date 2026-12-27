@@ -73,15 +73,16 @@ describe('what the browser kept', () => {
 });
 
 test('the offer says what it was, when, and what has become of it', () => {
-  const how = { isNew: true, when: '7:42pm', changed: false, arrived: false };
+  const how = { isNew: true, when: '7:42pm', changed: false, video: '' as const };
   assert.equal(draftSaid(draft('a'), how), 'You were writing a post and did not post it: "Knee cut" (7:42pm).');
-  assert.equal(draftSaid(draft('a', { title: '' }, { video: 'v' }), { ...how, arrived: true }), 'You were writing a post and did not post it (7:42pm). Its video has arrived.');
-  assert.equal(
-    draftSaid(draft('a', {}, { video: 'v' }), how),
-    'You were writing a post and did not post it: "Knee cut" (7:42pm). Its video had not finished sending: you will need to choose it again.',
-  );
   assert.equal(
     draftSaid(draft('a'), { ...how, isNew: false, changed: true, when: 'Friday, 7:42pm' }),
     'You were changing this post and did not save it (Friday, 7:42pm). Someone else has changed the post since.',
   );
+  const untitled = draft('a', { title: '' }, { video: 'v' });
+  const said = (video: 'arrived' | 'waiting' | 'gone') => draftSaid(untitled, { ...how, video }).replace('You were writing a post and did not post it (7:42pm). ', '');
+  assert.equal(said('arrived'), 'Its video has arrived.');
+  assert.equal(said('waiting'), 'Its video had not finished sending: you will need to choose it again.');
+  assert.equal(said('gone'), 'Its video is not here any more, because one that is not posted is kept for a day: you will need to choose it again.', 'it had arrived, and was cleaned up after a day');
+  assert.equal(draftSaid(untitled, how), 'You were writing a post and did not post it (7:42pm).', 'while it is not known, nothing is claimed');
 });

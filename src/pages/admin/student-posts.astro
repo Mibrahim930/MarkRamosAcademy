@@ -17,7 +17,7 @@ import EnterButton from '../../components/admin/EnterButton.astro';
 import Notice from '../../components/admin/Notice.astro';
 import PostedWhat from '../../components/admin/PostedWhat.astro';
 import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS } from '../../lib/library';
-import { sameDaySaid, visibleToStudents } from '../../lib/studentText';
+import { sameDayFirst, sameDaySaid, visibleToStudents, type SameDay } from '../../lib/studentText';
 import { isHttps, isSameOrigin } from '../../server/auth';
 import { getSchedule } from '../../server/content';
 import { hasDb } from '../../server/db';
@@ -127,7 +127,7 @@ let errorTitle = 'Not saved';
 let errors: Record<string, string> = {};
 let conflict: Conflict | null = null;
 /** The moves there are already on the day of this one, when the coach has not said yet that it may go there too. */
-let sameDay: string[] = [];
+let sameDay: SameDay | null = null;
 /** The day they said it of. */
 let sameDayAgreed = '';
 /** The post being edited, or null for a new one. */
@@ -240,7 +240,7 @@ if (Astro.request.method === 'POST') {
           const change = !editing ? '' : known && values.videoChange === '' && values.videoId ? 'replace' : values.videoChange;
           const plan = videoPlan(change, values.videoId, current);
           const video = 'video' in plan ? plan.video : null;
-          const formVideo = { seen: values.videoSeen, goes: change === 'remove' || (change !== 'keep' && values.videoId !== '') };
+          const formVideo = { seen: values.videoSeen, mine: values.videoId, goes: change === 'remove' || (change !== 'keep' && values.videoId !== '') };
           if (text('video_file') && !values.videoId && (change === '' || change === 'replace')) {
             // Only the script sends videos. Without this the post would go up as if none had been chosen.
             errors.video =
@@ -260,10 +260,10 @@ if (Astro.request.method === 'POST') {
 
           if (agreedTo('same_day', input.date)) sameDayAgreed = input.date;
           else if (Object.keys(errors).length === 0 && !conflict && asksAboutDay(input, editing)) {
-            sameDay = (await movesFrom(input.date, editing?.id ?? values.formId))[input.date] ?? [];
+            sameDay = (await movesFrom(input.date, editing?.id ?? values.formId, editing?.createdAt ?? null))[input.date] ?? null;
           }
 
-          if (Object.keys(errors).length === 0 && !conflict && sameDay.length === 0) {
+          if (Object.keys(errors).length === 0 && !conflict && !sameDay) {
             let result: Awaited<ReturnType<typeof updatePost>>;
             if (video && video !== current && !isUuid(video)) {
               result = 'video-missing';
@@ -338,7 +338,7 @@ if (Astro.request.method === 'POST') {
     // The page offers the choice now that the post has a video: theirs still takes its place.
     if (values.videoChange === '' && values.videoId) values.videoChange = 'replace';
   }
-  if (sameDay.length > 0) status = 409;
+  if (sameDay) status = 409;
   if (wantsJson) return json(status, { ok: false, fields: errors, videoGone, conflict, sameDay });
   Astro.response.status = status;
 }
@@ -364,7 +364,7 @@ let deleted: DeletedPost[] = [];
 /** The announcement students see at the top now: one, the newest of those that are kept there. */
 let onTop: StudentPost | null = null;
 /** The days ahead (and the last week) that have a move already: the script asks before it sends anything. */
-let moves: Record<string, string[]> = {};
+let moves: Record<string, SameDay> = {};
 if (db) {
   // Not waited for: a video store that is slow to answer must not hold up the page.
   void pruneUnusedVideos().catch((err) => console.error('[admin] could not clean up unused videos:', err));
@@ -376,7 +376,7 @@ if (db) {
     if (Astro.request.method === 'GET' && waiting.some((video) => video.id === useId)) {
       values = { ...values, videoId: useId, videoChange: 'replace' };
     }
-    moves = await movesFrom(addDays(today, -7), editing?.id ?? values.formId);
+    moves = await movesFrom(addDays(today, -7), editing?.id ?? values.formId, editing?.createdAt ?? null);
     if (editing?.kind === 'move') delete moves[editing.date];
     if (!editing) {
       const among = onlyKind ? [onlyKind] : POST_KINDS;
@@ -395,7 +395,7 @@ if (db) {
 const { classes } = await getSchedule();
 const classNames = [...new Set(classes.map((c) => c.name))];
 const todaysTitles = classTitles(classes, now.weekday, now.time);
-const errorList = [...new Set([...Object.values(errors), ...(conflict ? [conflict.said] : []), ...(sameDay.length ? [sameDaySaid(sameDay)] : [])])];
+const errorList = [...new Set([...Object.values(errors), ...(conflict ? [conflict.said] : []), ...(sameDay ? [sameDaySaid(sameDay.titles)] : [])])];
 const doneKey = query.get('done') ?? '';
 const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
 const doneTitle = ({ deleted: 'Deleted', 'deleted-video': 'Deleted', restored: 'Restored', 'deleted-for-good': 'Deleted for good', 'delete-later': 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
@@ -432,7 +432,7 @@ const kindHelp: Record<PostKind, string> = {
           ))}
         </ul>
         {conflict && <p><a href="#conflict">See what the post says now</a></p>}
-        {sameDay.length > 0 && <p><a href="#same-day">{editing ? 'Save' : 'Post'} it anyway, or change the date</a></p>}
+        {sameDay && <p><a href="#same-day">{editing ? 'Save' : 'Post'} it anyway, or change the date</a></p>}
       </Notice>
     )
   }
@@ -735,9 +735,9 @@ const kindHelp: Record<PostKind, string> = {
           </button>
         </div>
         {/* A second move on one day: asked before anything is sent, by the script or with the page. */}
-        <div class="problem" id="same-day" role="alert" tabindex="-1" hidden={sameDay.length === 0} data-same-day>
-          <p class="font-semibold wrap-anywhere" data-same-day-said>{sameDay.length > 0 && sameDaySaid(sameDay)}</p>
-          <p class="mt-1">Students see one move at the top of their home page: of two on one day, the one posted last. Both are in the library.</p>
+        <div class="problem" id="same-day" role="alert" tabindex="-1" hidden={!sameDay} data-same-day>
+          <p class="font-semibold wrap-anywhere" data-same-day-said>{sameDay && sameDaySaid(sameDay.titles)}</p>
+          <p class="mt-1 wrap-anywhere" data-same-day-first>{sameDay && sameDayFirst(sameDay, values.title)}</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button type="submit" class="btn btn-outline" name="same_day" value={values.date} data-agree>
               {editing ? 'Save' : 'Post'} it anyway
@@ -808,7 +808,7 @@ const kindHelp: Record<PostKind, string> = {
                       <span>
                         {restorable(post.deletedAt)
                           ? `Deleted ${formatPostDay(academyParts(post.deletedAt).date, today)}. Gone for good on ${formatPostDay(goneOn(post.deletedAt), today)}.`
-                          : 'Its video could not be deleted from the video store yet. The site keeps trying.'}
+                          : 'Being deleted for good. If it stays here, the video store is not answering: the site keeps trying.'}
                       </span>
                     </p>
                   </PostedWhat>
@@ -1186,8 +1186,9 @@ const kindHelp: Record<PostKind, string> = {
     worthKeeping,
     type Draft,
     type DraftFields,
+    type DraftVideo,
   } from '../../lib/postDraft';
-  import { sameDaySaid } from '../../lib/studentText';
+  import { sameDayFirst, sameDaySaid, type SameDay } from '../../lib/studentText';
   import { sentLabel } from '../../server/time';
 
   const form = document.getElementById('post-form') as HTMLFormElement | null;
@@ -1220,8 +1221,8 @@ const kindHelp: Record<PostKind, string> = {
     const conflictBox = find('[data-conflict]')!;
     const sameDayBox = find('[data-same-day]')!;
     const sameDayInput = find<HTMLInputElement>('input[name="same_day"]')!;
-    /** The titles of the moves there are, by day. */
-    const moves: Record<string, string[]> = JSON.parse(form.dataset.moves ?? '{}');
+    /** The moves there are, by day. */
+    const moves: Record<string, SameDay> = JSON.parse(form.dataset.moves ?? '{}');
     const titleInput = find<HTMLInputElement>('#title')!;
     const press = button.textContent!.trim(); // "Post" or "Save changes"
     const posting = press === 'Post';
@@ -1338,8 +1339,9 @@ const kindHelp: Record<PostKind, string> = {
       conflictBox.hidden = false;
       conflictBox.focus();
     }
-    function showSameDay(date: string, titles: string[]) {
-      find('[data-same-day-said]')!.textContent = sameDaySaid(titles);
+    function showSameDay(date: string, there: SameDay) {
+      find('[data-same-day-said]')!.textContent = sameDaySaid(there.titles);
+      find('[data-same-day-first]')!.textContent = sameDayFirst(there, titleInput.value);
       sameDayBox.querySelector<HTMLButtonElement>('[data-agree]')!.value = date;
       sameDayBox.hidden = false;
       sameDayBox.focus();
@@ -1733,43 +1735,46 @@ const kindHelp: Record<PostKind, string> = {
 
     /** Offers an upload that staff took off the form after it had arrived. */
     function offer(u: Upload) {
+      const card = addCard(u.id, u.sent);
+      void u.picture.then(({ poster }) => card && poster && setPicture(card, poster));
+    }
+    /** A card for an upload that the page did not come with one for; undefined when it has one. */
+    function addCard(id: string, sent: string): HTMLElement | undefined {
       const blank = find('[data-waiting=""]');
-      if (!blank || cardFor(u.id)) return;
+      if (!blank || cardFor(id)) return;
       const card = blank.cloneNode(true) as HTMLElement;
-      card.dataset.waiting = u.id;
-      card.querySelector('[data-waiting-sent]')!.textContent = u.sent;
-      void u.picture.then(({ poster }) => {
-        if (!poster) return;
-        const img = new Image();
-        img.alt = '';
-        img.src = poster;
-        card.querySelector('[data-waiting-still]')!.replaceChildren(img);
-      });
+      card.dataset.waiting = id;
+      card.querySelector('[data-waiting-sent]')!.textContent = sent;
       card.hidden = false;
       blank.before(card);
       wireCard(card);
+      return card;
+    }
+    function setPicture(card: HTMLElement, src: string) {
+      const img = new Image();
+      img.alt = '';
+      img.src = src;
+      card.querySelector('[data-waiting-still]')!.replaceChildren(img);
     }
 
-    /** Puts a video that is there on the form. */
-    function takeVideo(id: string, said: string, picture = '') {
+    /** Puts the video of a card on the form. */
+    function takeCard(card: HTMLElement) {
       clearVideo();
       const replace = find<HTMLInputElement>('input[name="video_change"][value="replace"]');
       if (replace) replace.checked = true;
       showKind();
-      idInput.value = id;
+      idInput.value = card.dataset.waiting!;
+      card.hidden = true;
       if (fileInfo) fileInfo.hidden = true;
       if (bar) bar.hidden = true;
       if (box) box.hidden = false;
       if (takeOff) takeOff.hidden = false;
+      const picture = card.querySelector<HTMLImageElement>('[data-waiting-still] img')?.src;
       if (picture) showStill(picture);
+      const said = `Your video from ${card.querySelector('[data-waiting-sent]')?.textContent?.trim()} is chosen.`;
       showUpload(`${said} Press ${press} when the rest is ready.`);
       say(said);
       keepDraft();
-    }
-    function takeCard(card: HTMLElement) {
-      const sent = card.querySelector('[data-waiting-sent]')?.textContent?.trim();
-      takeVideo(card.dataset.waiting!, `Your video from ${sent} is chosen.`, card.querySelector<HTMLImageElement>('[data-waiting-still] img')?.src);
-      card.hidden = true;
     }
 
     function wireCard(card: HTMLElement) {
@@ -1860,12 +1865,21 @@ const kindHelp: Record<PostKind, string> = {
       offerBox.hidden = !offered;
       showCards();
       if (!offered) return;
-      find('[data-draft-said]')!.textContent = draftSaid(offered, {
-        isNew,
-        when: sentLabel(new Date(offered.at)),
-        changed: openedVersion !== offered.version && !offered.tried.includes(openedVersion),
-        arrived: cardFor(offered.video) !== undefined,
-      });
+      const draft = offered;
+      const sayIt = (video: DraftVideo) => {
+        const changed = openedVersion !== draft.version && !draft.tried.includes(openedVersion);
+        find('[data-draft-said]')!.textContent = draftSaid(draft, { isNew, when: sentLabel(new Date(draft.at)), changed, video });
+      };
+      sayIt(cardFor(draft.video) ? 'arrived' : '');
+      // No card is no proof that it is not there: this browser's cookies may have been cleared. Said once it is known.
+      if (draft.video && !cardFor(draft.video)) {
+        void ask('GET', `/api/admin/videos/${draft.video}`)
+          .then(({ data }) => {
+            if (offered !== draft || !data.ok) return;
+            sayIt(data.state === 'ready' ? 'arrived' : data.state);
+          })
+          .catch(() => {});
+      }
       offerBox.querySelector('details')!.open = false;
     }
 
@@ -1900,15 +1914,25 @@ const kindHelp: Record<PostKind, string> = {
     async function bringVideo(id: string) {
       const card = cardFor(id);
       if (card) return takeCard(card);
+      let gone = false;
       try {
         const { data } = await ask('GET', `/api/admin/videos/${id}`);
-        const there = data.state === 'ready' || (data.state === 'arrived' && (await askJson(`/api/admin/videos/${id}/complete`, {})).data.ok);
-        if (there) return takeVideo(id, 'Your video is here.');
+        gone = data.state === 'gone';
+        // It is there, and this browser is not known for the one that sent it: from now on it is, and has it at the top of the form too.
+        if ((data.state === 'ready' || data.state === 'arrived') && (await askJson(`/api/admin/videos/${id}/complete`, {})).data.ok) {
+          const added = addCard(id, data.sent);
+          if (added && data.hasPoster) setPicture(added, `/api/students/poster/${id}`);
+          if (added) return takeCard(added);
+        }
       } catch {
         // The same as not there: choosing it again is safe.
       }
       // As with any video that cannot be used, the post does not go out without it unseen.
-      refuse('The video had not finished sending when the page was closed. Choose it again.');
+      refuse(
+        gone
+          ? 'The video is not here any more: one that is not posted is kept for a day. Choose it again.'
+          : 'The video had not finished sending when the page was closed. Choose it again.',
+      );
       showUpload('The video is not sent yet.');
       keepDraft();
     }
@@ -2050,7 +2074,7 @@ const kindHelp: Record<PostKind, string> = {
         }
         first?.focus();
         if (data.conflict) showConflict(data.conflict);
-        if (data.sameDay?.length) showSameDay(String(fields.get('date')), data.sameDay);
+        if (data.sameDay) showSameDay(String(fields.get('date')), data.sameDay);
       } catch (err) {
         setSaving(false);
         if (err instanceof Trouble && err.kind === 'signed-out') return explainSignedOut(withVideo);

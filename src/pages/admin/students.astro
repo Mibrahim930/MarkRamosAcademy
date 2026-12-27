@@ -162,7 +162,6 @@ if (Astro.request.method === 'POST') {
       return null;
     };
     const missing = 'That student was not found. Reload the page.';
-    const rankOf = (s: Student): Rank | null => (s.belt ? { belt: s.belt, stripes: s.stripes } : null);
     try {
       if (intent === 'add') {
         addValues = { name: text('name'), email: text('email') };
@@ -224,7 +223,7 @@ if (Astro.request.method === 'POST') {
           const dates = await lastDates([...ticked]);
           promotions = { step, date, ready: [], left: [], byDate: false, changed: false };
           for (const student of students) {
-            const from = shown.has(student.id) ? shown.get(student.id)! : rankOf(student);
+            const from = shown.has(student.id) ? shown.get(student.id)! : rankHeld(student);
             const next = promotionTo(from, step);
             const early = leftOutByDate(date, dates.get(student.id) ?? null);
             if ('problem' in next) promotions.left.push({ name: student.name, why: next.problem });
@@ -368,18 +367,23 @@ const clashLines = clash
   ? clash.clashes.map((part) => {
       const { student } = clash!;
       if (part !== 'belt') return { label: part === 'name' ? 'Name' : 'Email', now: student[part] };
-      const phrase = rankPhrase(student.belt ? { belt: student.belt, stripes: student.stripes } : null);
+      const phrase = rankPhrase(rankHeld(student));
       const mine = editing?.belt ? `puts ${rankPhrase({ belt: editing.belt, stripes: editing.stripes ?? 0 })} in its place` : 'takes it off';
       return { label: 'Belt', now: `${phrase[0].toUpperCase()}${phrase.slice(1)}${student.promotedOn ? `, ${formatPostDay(student.promotedOn, today)}` : ''}. Saving yours ${mine}.` };
     })
   : [];
 /** "a purple belt, June 6", "a purple belt, no date". */
 const sayRank = (one: { belt: string | null; stripes: number; promotedOn: string | null }) =>
-  `${rankPhrase(one.belt ? { belt: one.belt, stripes: one.stripes } : null)}, ${one.promotedOn ? formatPostDay(one.promotedOn, today) : 'no date'}`;
+  `${rankPhrase(rankHeld(one))}, ${one.promotedOn ? formatPostDay(one.promotedOn, today) : 'no date'}`;
 /** What the edit form of a row showed when it was opened: it goes on saying so after a refused save. */
 const shownIn = (s: Student): Shown => editing?.was ?? { name: s.name, email: s.email, belt: beltKey(s) };
 
 const people = (n: number) => (n === 1 ? '1 student' : `${n} students`);
+
+/** The rank a student has; null without a belt. */
+function rankHeld(s: Pick<Student, 'belt' | 'stripes'>): Rank | null {
+  return s.belt ? { belt: s.belt, stripes: s.stripes } : null;
+}
 
 /** A message that belongs to one row, shown inside it: the page returns to the row, not to the top. */
 const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | null => {
@@ -387,15 +391,15 @@ const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | n
   if (!done || done.id !== s.id) return null;
   const messages: Record<string, string> = {
     added: `${s.name} was added. Send them a set-up link so they can choose a password.`,
-    edited: `Saved. ${s.name} signs in with ${s.email}.${beltWords(s.belt, s.stripes) ? ` ${beltWords(s.belt, s.stripes)}.` : ''}${
+    edited: `Saved. ${s.name} signs in with ${s.email}${rankHeld(s) ? ` and has ${rankPhrase(rankHeld(s))}` : ''}.${
       done.linkCancelled ? ` The link made before no longer works. Send ${s.name} a new link.` : ''
     }${done.others?.length ? ` Somebody else changed the ${done.others.join(' and ')} in the meantime, and that stays.` : ''}`,
     paused: `${s.name} was paused and signed out. They cannot sign in until you resume them.`,
     resumed: s.hasPassword
       ? `${s.name} was resumed and can sign in again with the password they had.`
       : `${s.name} was resumed. Send them a set-up link so they can choose a password.`,
-    promoted: `${s.name} was promoted: ${beltWords(s.belt, s.stripes)}, ${s.promotedOn ? formatPostDay(s.promotedOn, today) : ''}.`,
-    'taken-back': `The promotion was taken back. ${s.belt ? `${s.name} is ${beltWords(s.belt, s.stripes)} again` : `${s.name} has no belt set now`}.`,
+    promoted: `${s.name} was promoted and has ${rankPhrase(rankHeld(s))} now${s.promotedOn ? `, dated ${formatPostDay(s.promotedOn, today)}` : ''}.`,
+    'taken-back': `The promotion was taken back. ${s.name} has ${s.belt ? `${rankPhrase(rankHeld(s))} again` : 'no belt set now'}.`,
   };
   return messages[done.what] ? { kind: 'success', text: messages[done.what] } : null;
 };
@@ -428,7 +432,7 @@ const rows = students.map((s, i) => {
     search,
     belt: beltOf(s.belt),
     /** What can be done in one tap on the promotion form: a stripe, and the next belt where there is one. */
-    stripe: s.id === promoting?.id ? promotionTo(s.belt ? { belt: s.belt, stripes: s.stripes } : null, 'stripe') : null,
+    stripe: s.id === promoting?.id ? promotionTo(rankHeld(s), 'stripe') : null,
     next: s.id === promoting?.id ? beltOf(nextBelt(s.belt)) : null,
     message: rowMessage(s),
     // The row somebody has just worked on stays in view even when the filter no longer covers it.
@@ -579,7 +583,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
           <p class="mt-2 font-semibold">
             {promotions.ready.length === 0
               ? 'Nobody you ticked can be promoted this way.'
-              : `${people(promotions.ready.length)} ${promotions.ready.length === 1 ? 'gets' : 'get'} ${promotions.step === 'stripe' ? 'one more stripe' : `a ${beltOf(promotions.step)!.label.toLowerCase()} belt`}.`}
+              : `${people(promotions.ready.length)} ${promotions.ready.length === 1 ? 'gets' : 'get'} ${promotions.step === 'stripe' ? 'one more stripe' : rankPhrase({ belt: promotions.step, stripes: 0 })}.`}
           </p>
           <form method="post" action={`${HERE}?belts`} class="mt-3">
             {[...ticked].map((id) => <input type="hidden" name="who" value={id} />)}
@@ -858,7 +862,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       <EnterButton name="to" value="other" />
                       <input type="hidden" name="intent" value="promote" />
                       <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="from" value={rankKey(s.belt ? { belt: s.belt, stripes: s.stripes } : null)} />
+                      <input type="hidden" name="from" value={rankKey(rankHeld(s))} />
                       <div class="promote-who">
                         <p class="font-semibold">Promote {s.name}</p>
                         <div class="student-belt text-muted">
@@ -1053,7 +1057,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                                     <input type="hidden" name="id" value={s.id} />
                                     <input type="hidden" name="promotion" value={one.id} />
                                     <button type="submit" class="btn btn-outline btn-danger">
-                                      Yes, back to {history[1] ? beltWords(history[1].belt, history[1].stripes) : 'no belt'}
+                                      Yes, back to {rankPhrase(history[1] ?? null)}
                                     </button>
                                   </form>
                                 </details>

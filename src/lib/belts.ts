@@ -99,8 +99,8 @@ export function promotionTo(from: Rank | null, step: Step): { to: Rank } | { pro
     return { problem: now.id === 'black' ? `already has ${STRIPES_MAX} degrees, the most that can be kept here.` : `already has ${STRIPES_MAX} stripes. Choose the next belt.` };
   }
   if (!now || placeOf(step) > placeOf(now.id)) return { to: { belt: step, stripes: 0 } };
-  const label = now.label.toLowerCase();
-  return { problem: now.id === step ? `already has a ${label} belt.` : `already has a ${label} belt, which comes after ${step}.` };
+  const has = `already has ${rankPhrase({ belt: now.id, stripes: 0 })}`;
+  return { problem: now.id === step ? `${has}.` : `${has}, which comes after ${step}.` };
 }
 
 /** 'December 20, 2026'. */

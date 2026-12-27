@@ -6,7 +6,7 @@ import type postgres from 'postgres';
 import { z } from 'zod';
 import type { ClassSlot, Day } from '../data/schedule';
 import { cleanPosition, cleanProgram, labelsIn, type LibrarySection } from '../lib/library';
-import { POST_FUTURE_DAYS_MAX } from '../lib/studentText';
+import { POST_FUTURE_DAYS_MAX, type SameDay } from '../lib/studentText';
 import { ensureSchema, sql, withTimeout } from './db';
 import { deleteStored, maxVideoBytes, mediaEnabled, PLAYBACK_TTL_SECONDS, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
 import { academyParts, addDays, formatDateLong, isIsoDate } from './time';
@@ -323,17 +323,23 @@ export async function getPost(id: string): Promise<StudentPost | null> {
 }
 
 /**
- * The moves of the day that there are from a day on, other than one post: their
- * titles by date. A coach is told before a second one goes on the same day.
+ * The moves of the day that there are from a day on, other than one post, by
+ * date. A coach is told before a second one goes on the same day, and which of
+ * them students will see first: the one that was posted last, as everywhere. `made`
+ * is when this one was posted; null for a new one, which will be the last.
  */
-export async function movesFrom(date: string, except: string): Promise<Record<string, string[]>> {
+export async function movesFrom(date: string, except: string, made: Date | null): Promise<Record<string, SameDay>> {
   await ensureSchema();
-  const rows = await sql()<{ date: string; title: string }[]>`
-    select to_char(p.post_date, 'YYYY-MM-DD') as date, p.title from student_posts p
+  const rows = await sql()<{ date: string; title: string; created_at: Date }[]>`
+    select to_char(p.post_date, 'YYYY-MM-DD') as date, p.title, p.created_at from student_posts p
     where ${standsSql()} and p.kind = 'move' and p.post_date >= ${date}::date and p.id <> ${except}
     order by p.created_at desc`;
-  const moves: Record<string, string[]> = {};
-  for (const row of rows) (moves[row.date] ??= []).push(row.title);
+  const moves: Record<string, SameDay> = {};
+  for (const { date, title, created_at } of rows) {
+    // The newest of a day comes first.
+    moves[date] ??= { titles: [], first: made && created_at > made ? title : null };
+    moves[date].titles.push(title);
+  }
   return moves;
 }
 
@@ -477,11 +483,16 @@ export interface DeletedPost extends StudentPost {
   deletedAt: Date;
 }
 
-/** The posts staff have deleted and that are not gone for good yet, the last one first. */
+/**
+ * The posts staff have deleted and that are not gone for good yet, the last one
+ * first. Past its days one is only still here while its video is being deleted:
+ * without a video there is nothing left to say of it.
+ */
 export async function listDeleted(): Promise<DeletedPost[]> {
   await ensureSchema();
   const rows = await sql()<(Row & { deleted_at: Date })[]>`
-    select ${postColumns()}, p.deleted_at from ${postsWithVideo()} where p.deleted_at is not null order by p.deleted_at desc, p.id`;
+    select ${postColumns()}, p.deleted_at from ${postsWithVideo()}
+    where p.deleted_at is not null and (p.video_id is not null or ${restorableSql()}) order by p.deleted_at desc, p.id`;
   return rows.map((row) => ({ ...toPost(row), deletedAt: row.deleted_at }));
 }
 
@@ -564,29 +575,37 @@ export async function prepareVideo(input: { type: string; size: number }, browse
   return { id, uploadUrl: uploadUrl(key, input.size) };
 }
 
-/**
- * How far an upload got, so a browser that lost the connection sends the file
- * again only when it has to: 'ready' (checked), 'arrived' (the whole file is
- * in the store, not checked yet), 'waiting' (not there), 'gone' (forgotten).
- */
-export async function uploadState(id: string): Promise<'ready' | 'arrived' | 'waiting' | 'gone'> {
+/** How far an upload got, and when it was begun. */
+export interface UploadState {
+  /** 'ready': checked. 'arrived': the whole file is in the store, not checked yet. 'waiting': not there. 'gone': forgotten. */
+  state: 'ready' | 'arrived' | 'waiting' | 'gone';
+  sentAt: Date | null;
+  hasPoster: boolean;
+}
+
+/** Asked by a browser that lost the connection, so that it sends the file again only when it has to, or that has the upload's id from what was typed with it. */
+export async function uploadState(id: string): Promise<UploadState> {
   await ensureSchema();
-  const [row] = await sql()<{ storage_key: string; size_bytes: string; status: string }[]>`
-    select storage_key, size_bytes, status from student_videos where id = ${id} and discarded_at is null`;
-  if (!row) return 'gone';
-  if (row.status === 'ready') return 'ready';
-  return (await storedSize(row.storage_key)) === Number(row.size_bytes) ? 'arrived' : 'waiting';
+  const [row] = await sql()<{ storage_key: string; size_bytes: string; status: string; created_at: Date; has_poster: boolean }[]>`
+    select storage_key, size_bytes, status, created_at, poster is not null as has_poster
+    from student_videos where id = ${id} and discarded_at is null`;
+  if (!row) return { state: 'gone', sentAt: null, hasPoster: false };
+  const there = row.status === 'ready' || (await storedSize(row.storage_key)) === Number(row.size_bytes);
+  return { state: row.status === 'ready' ? 'ready' : there ? 'arrived' : 'waiting', sentAt: row.created_at, hasPoster: row.has_poster };
 }
 
 /**
  * Marks an uploaded video ready once the store holds exactly the announced
  * number of bytes. Returns false (and forgets the video) otherwise. A video
  * that is ready already is a yes: the browser asks again when our first
- * answer was lost on the way.
+ * answer was lost on the way, or has the upload's id from what was typed with
+ * it. From then on it is the upload of the `browser` that asks: nobody but its
+ * sender has the id, and their cookies may have been cleared since.
  */
 export async function completeVideo(
   id: string,
   details: { poster: Buffer | null; width: number | null; height: number | null },
+  browser: string,
 ): Promise<boolean> {
   await ensureSchema();
   const [row] = await sql()<{ storage_key: string; size_bytes: string; status: string }[]>`
@@ -602,7 +621,7 @@ export async function completeVideo(
   // What is already known stays: a repeated or late call only fills gaps.
   const done = await sql()`
     update student_videos
-    set status = 'ready', poster = coalesce(poster, ${details.poster}),
+    set status = 'ready', browser_id = ${browser}, poster = coalesce(poster, ${details.poster}),
         width = coalesce(width, ${details.width}), height = coalesce(height, ${details.height})
     where id = ${id} and discarded_at is null
     returning id`;
@@ -630,7 +649,7 @@ export async function waitingVideos(browser: string): Promise<WaitingVideo[]> {
   const none = { poster: null, width: null, height: null };
   // Best effort, and only for a moment: a slow store must not hold up the page.
   await withTimeout(
-    Promise.all(pending.map(async ({ id }) => ((await uploadState(id)) === 'arrived' ? completeVideo(id, none) : false))),
+    Promise.all(pending.map(async ({ id }) => ((await uploadState(id)).state === 'arrived' ? completeVideo(id, none, browser) : false))),
     3000,
     'looking for arrived videos',
   ).catch((err) => console.warn('[students] could not look for arrived videos:', err instanceof Error ? err.message : err));
