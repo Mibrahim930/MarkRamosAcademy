@@ -28,6 +28,17 @@ the owner in `resume-shots/`.
 8. No line begins with a dot; facts wrap in very narrow places; the picture takes at most 40% of a row.
 9. "Class" on the cards of class videos.
 
+## The second tester's findings (on `bf7d298`) and what was done
+1. The pictures on "Your notes" had shrunk to 40x23 on every phone: the 40% of finding 8 above was of its own column there. Every list
+   with the card, at seven widths, is the same picture as before that change (`lists` in the lab).
+2. A finished video could stay without a tick: an end that is reached from a looked-up moment counts now (the place still does not
+   move, unless that ticks the video), and the tick goes by what is kept, in any order. So that a look at the end is not kept as
+   an end, it takes five seconds of it or its very last moment.
+3. An old video that is put up today is not new: its date must be within the fourteen days too.
+4. Announcements are seen in their list: marked on that visit, not new after it.
+5. Very large text: "Announcements" and the switch on Saved fit; a second browser tab that shows a list keeps its marks until it
+   asks the server again (left so).
+
 What was said here before and was not true: that a jump is not watching (one second of play after it was enough), and that the
 number on Home was honest (it led to a list with many more marks).
 

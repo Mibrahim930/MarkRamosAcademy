@@ -70,6 +70,10 @@ that large browser text does not blow the bar up.
   called "Move of the day" and holds both; a move needs no word), then facts, joined with ` · `: "Yesterday · Class · Submissions ·
   Gi". Title first, meta under it. The dot ends a line and never begins one: it goes with what stands before it, after a
   no-break space. Each fact is an `inline-block`: in one piece, and still whole in a very narrow place.
+- Very large text (200% on a phone): no word is broken for want of room beside it. The page's and a section's title are at most 11.5%
+  of the window's width high, a section's link goes under a title that needs the line, the picture of a row takes 40% of it at the most (on
+  "Your notes" that is the grid's first column: a percentage on the picture itself would be of that column). After a change to a card
+  look at every list that has it, "Your notes" too: it is the one with a layout of its own.
 - Coach's notes are `<div class="sa-lead sa-paras">` with one `<p>` per paragraph:
   `text.trim().split(/\n\s*\n/).map((t) => <p><LinkedText text={t} /></p>)`. Never a whole empty line.
 - An `h2` that should not be Anton needs `sa-card-title`: the site's base style makes every h1 to h3 Anton.
@@ -158,14 +162,16 @@ that large browser text does not blow the bar up.
 - **Watched** (`Watched.astro`, `.sa-seen`): a tick in a circle, 18px, in the meta line's own grey, where `New` stands
   before the post is opened. No word beside it (the one icon without: there is a tick on many cards at once); a screen reader
   hears "Watched". On every card with a video, on Home's move of the day, nowhere else. It says that most of the video was really
-  played, sixty of its hundred parts, and its end (`src/lib/watching.ts`): never for a look at the last seconds, and it cannot be undone.
+  played, sixty of its hundred parts, and its end, in any order (`src/lib/watching.ts`): never for a look at the last seconds. It
+  cannot be undone, and a video that has it is not under "Continue watching" again, whatever is played of it later.
 - **How far** (`PlaceBar.astro`, `.sa-far`): the thin line under the loop of the study player, filled in black from the start,
   8px under the meta line that says it in words, "Thu, Dec 24 · 2:10 of 5:40". Only for a video that was begun and not
   finished, and only where the student goes on with it: "Continue watching" on Home and the move of the day. Not red, not on
   the picture. `<PostCard place={...}>` makes that card: the date and the place, no labels and no words of the coach.
-- **New** has one rule (`isNewTo` in `studentFeed.ts`): it came in the last fourteen days and the student has not opened it,
-  whatever it is and however often they come. The numbers in Home's band are of the same rule, and each leads to the list that
-  marks exactly those.
+- **New** has one rule (`isNewTo` in `studentFeed.ts`): it came in the last fourteen days, its own date is no older than that, and
+  the student has not opened it, whatever it is and however often they come. An announcement is read in its list: the marks show
+  there once, and the next time they are gone. The numbers in Home's band are of the same rule, and each leads to the list that marks
+  exactly those.
 - **Home's order:** the pinned announcement, the move of the day, "Continue watching" (up to three, the one played last
   first; no section when there is nothing), "Latest in the library", classes, announcements. A post stands on the page once.
 - Pictures always have their box (16:9) before they load. Tall videos sit on a blurred copy of themselves (PostThumb).
@@ -268,8 +274,8 @@ that large browser text does not blow the bar up.
   on a link asks for the next page, and that request brings the place along (`settle`, the header `x-place`); the server keeps it and
   then makes the page, which so shows it. After a video was played a tab therefore takes one answer of the server; everywhere else
   it is there at once, as before.
-- **"New" goes when the post is opened**, and a page that is only fetched ahead is not opened: it says so in
-  `data-first-time`, and its script tells the server when it is on the screen. Of the kept pages only Home is dropped for it (its
+- **"New" goes when the post is opened** (an announcement: when its list is), and a page that is only fetched ahead is not opened: it
+  says so in `data-first-time`, and its script tells the server when it is on the screen. Of the kept pages only Home is dropped for it (its
   numbers); the mark on a kept list is taken away in the browser, so that opening a new post costs one more page request, not six.
 - **What a browser tab remembers of a student is that student's**: a loop is kept with whose it is, and a page for signing in, where
   signing out leads too, clears all of it (`index.ts`). Keep nothing new in sessionStorage without adding it there.

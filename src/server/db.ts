@@ -251,8 +251,8 @@ create table if not exists student_notes (
 -- [watching] src/server/studentProgress.ts
 -- What a student has opened and how far they got in its video: for their own
 -- place, the "watched" tick and the "New" mark. Shown to that student alone.
--- A row is there from the first time the student opens the post's page or plays
--- its video. The rest is about the video named in it, and empty until that
+-- A row is there from the first time the student opens the post's page, plays its
+-- video or sees it in the list (an announcement). The rest is about the video named in it, and empty until that
 -- was played: once staff put another video on the post, it says nothing.
 create table if not exists student_progress (
   student_id uuid not null references students(id) on delete cascade,
