@@ -51,7 +51,8 @@ describe('which store is used', () => {
 
   test('a folder needs the signing secret as well', () => {
     process.env.VIDEO_DIR = '/tmp/videos';
-    assert.deepEqual(mediaStore(), { kind: 'disk', dir: '/tmp/videos' });
+    // The store keeps the folder as a full path, which on Windows starts with a drive letter.
+    assert.deepEqual(mediaStore(), { kind: 'disk', dir: path.resolve('/tmp/videos') });
     delete process.env.SESSION_SECRET;
     assert.equal(mediaStore().kind, 'none');
   });

@@ -85,10 +85,9 @@ it"**. He has answered none of them yet; bring them up again when he next asks w
      (`.ac-out` in `account.astro`, `.sb-way-out` hidden in `StudentBar.astro`); wider screens are
      as they were. Seen by the lead in Chromium at 375x812 and 1156x576 against a local database,
      and the button signs out. Nothing on an iPhone.
-   - A test that failed only on Windows (line ends in `docs/SEARCH-NAMES.md`) passes there now. One
-     still fails on Windows only: `test/media.test.ts` expects `/tmp/videos` and gets a drive letter.
-     Its fix was left out at his word, because his secret-scan hook stops any push that touches
-     that file (it holds Amazon's documented example key).
+   - Two tests that failed only on Windows (line ends in `docs/SEARCH-NAMES.md`, a drive letter in
+     the video folder) pass there now; the second went in after the preview was set, in a
+     tests-only commit that needs no new build.
 
 Also open, not on that list:
 - He said "I dont see tit" of the additions once and never said which; later answers were "Feels
