@@ -56,6 +56,13 @@ in the phone menu, and beside Contact from 1024 px up. Between 768 and 1023 px t
 for it (the Free Week button was pushed off the side), so there the footer link is the way in; he
 was told. The footer link stays. On the preview at `e2fec68`.
 
+**"add the login for the student section"** (2026-12-27): the sign-in is back ON on the preview.
+`STUDENT_AREA_OPEN` on `web-preview` is now `false` (Railway's tool cannot remove a variable; only
+`true` opens the area). `/students/` sends a visitor to the sign-in page. The section further down
+that says the sign-in is switched off is out of date. He has the staff password and makes accounts at
+`/admin/students/`; this session cannot sign in, so its own checks of the student pages on the
+preview stop at the sign-in page from here on (test locally).
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
