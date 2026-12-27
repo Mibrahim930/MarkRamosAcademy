@@ -117,6 +117,24 @@ sentences from all three rounds: he and Mark must read the whole student section
 warning: the scheduler's clean-up of deleted posts acts on whatever database it is given), and note
 that code older than this does not know `deleted_at` and would show deleted posts again.
 
+**State at 05:25 UTC on 12-27: everything of this day is merged and on the preview at `8608dca`**
+(404 tests). No agent is running. On top of what is listed above: the tester's findings on the three
+additions are fixed by their builders (search: whole names, slips corrected together, "gi" apart
+from No-Gi, 150 name groups with 33 marked for Mark; watching: a look-up by `?t=` or "Go to" stores
+nothing, "watched" needs 60 of 100 parts played and the end reached by playing (column `played
+bit(100)`; old ticks were cleared), one rule for "New" (unopened, posted in the last 14 days, not
+before the account; `NEW_DAYS` in `studentFeed.ts`), Home's band says "4 new in the library" and
+"3 new announcements" as links, the place travels in the `x-place` header of the next page's
+request, loops and unsaved notes no longer pass to the next student in one browser tab), and class
+videos say "Class" on their cards. **None of these fixes, nor the sign-in and staff-side fixes, has
+been seen by an independent tester**; nothing in Safari. His answers so far: the three additions on
+`1bac7ea` "Feels good"; nothing yet on the fixes. He said "I dont see tit" of the additions once and
+has not said which: the likely cause is that he looks around as staff (staff have no place, ticks or
+notes); ask. Open with him: one real class clip posted on the preview to judge slow-line playback;
+whether `web` and `web-preview` share a `DATABASE_URL`; the privacy page's student section to read
+with Mark; `docs/SEARCH-NAMES.md` for Mark; "Sign out" moved to Account on phones (a builder's
+suggestion, not built).
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
