@@ -19,6 +19,16 @@ const nav = area?.querySelector<HTMLElement>(':scope > .sn');
 if (area) {
   // Signed in or out, or as someone else: what other tabs and windows keep may be another student's.
   forgetEverywhere();
+  // No tab bar: a page for signing in, where signing out leads too. What this
+  // browser tab remembers of the student before goes: the parts they looped, how
+  // far down they were on their pages.
+  if (!nav) {
+    try {
+      for (const key of ['sa-loops', 'sa-places', 'sa-lens-trip']) sessionStorage.removeItem(key);
+    } catch {
+      // No storage, nothing in it.
+    }
+  }
   // These belong to the document, and stay.
   const bar = nav && setUpBar(nav);
   let swap: ReturnType<typeof setUpSwap> | undefined;

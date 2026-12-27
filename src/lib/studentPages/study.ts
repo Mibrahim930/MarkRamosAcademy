@@ -18,21 +18,24 @@ import { placeOf, putAt } from './video';
 
 // A loop belongs to one sitting: it is kept in this browser tab, by the video's
 // address, and nowhere else. (The place and the speed are kept on the server, watching.ts.)
+// It is one student's: signed in as somebody else, there is none (and index.ts
+// clears it where nobody is signed in).
 const LOOPS = 'sa-loops';
 /** More videos than anyone loops in one sitting. */
 const MOST_LOOPS = 20;
-const loops = (): Record<string, Loop> => {
+const loopsOf = (whose: string): Record<string, Loop> => {
   try {
-    return JSON.parse(sessionStorage.getItem(LOOPS) ?? '{}');
+    const kept = JSON.parse(sessionStorage.getItem(LOOPS) ?? '{}');
+    return (kept.whose === whose && kept.loops) || {};
   } catch {
     return {};
   }
 };
-function keepLoop(name: string, loop: Loop | null) {
+function keepLoop(whose: string, name: string, loop: Loop | null) {
   try {
-    const { [name]: _, ...others } = loops();
-    const kept = [...Object.entries(others), ...(loop ? [[name, loop] as const] : [])].slice(-MOST_LOOPS);
-    sessionStorage.setItem(LOOPS, JSON.stringify(Object.fromEntries(kept)));
+    const { [name]: _, ...others } = loopsOf(whose);
+    const loops = Object.fromEntries([...Object.entries(others), ...(loop ? [[name, loop] as const] : [])].slice(-MOST_LOOPS));
+    sessionStorage.setItem(LOOPS, JSON.stringify({ whose, loops }));
   } catch {
     // No storage: the loop lasts as long as the page.
   }
@@ -54,6 +57,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   const state: StudyState = { speed: null, start: null, loop: null, waiting: false };
   let shownSpeed = video.playbackRate;
   const name = video.getAttribute('src')!;
+  const whose = root.dataset.whose ?? '';
   let keptLoop: Loop | null = null;
 
   // One line says how things stand, and is announced each time it changes.
@@ -72,7 +76,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
     mark(endButton!, '[data-study-to]', to);
     root.toggleAttribute('data-looping', Boolean(state.loop) && !state.waiting);
     showRun();
-    if (state.loop !== keptLoop) keepLoop(name, (keptLoop = state.loop));
+    if (state.loop !== keptLoop) keepLoop(whose, name, (keptLoop = state.loop));
   }
   function mark(button: HTMLElement, place: string, time: string) {
     button.querySelector(place)!.textContent = time;
@@ -215,7 +219,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   // As the student left it: the speed with the place, and the loop of this sitting,
   // which begins at its start when there is no place to go on from.
   if (root.dataset.speed) setSpeed(Number(root.dataset.speed));
-  const loop = loops()[name];
+  const loop = loopsOf(whose)[name];
   if (loop?.end > loop?.start) {
     keptLoop = state.loop = loop;
     if (video.dataset.from === undefined) putAt(video, loop.start);

@@ -165,7 +165,7 @@ const besides = [
             data-first-time={firstTime}
           >
             {video && (
-              <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" watch={watching ? { postId: post.id, ...watching, look: isInVideo(wanted, watching.place?.length) ? wanted : undefined } : undefined} />
+              <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" watch={watching ? { postId: post.id, whose: student!.id, ...watching, look: isInVideo(wanted, watching.place?.length) ? wanted : undefined } : undefined} />
             )}
             <div class="sa-surface pp-about">
               <div class="pp-head">
