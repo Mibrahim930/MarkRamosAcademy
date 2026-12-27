@@ -75,6 +75,12 @@ at both sizes: the slide runs on across the in-place change of the library's and
 speeds slide, 60 changes leave listeners and nodes flat, without scripts the chosen one still shows
 lens and line. No tester has seen it; nothing in Safari. On the preview at `d7a0257`. His iPhone: **"Feels good"**.
 
+**The review of 2026-12-27** ("Check on the full student section and see what is missing, have Opus
+agents look into similar products for inspiration first then examine our current product"): done,
+nothing built. `docs/audit/student-review-2026-12-27/0-summary.md` is the merged list (faults in
+what exists, what must be in place before real students, 19 things worth adding in order, what not
+to build); the four agents' reports are beside it. He was given the summary and asked what to build.
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
