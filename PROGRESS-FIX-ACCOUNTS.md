@@ -29,6 +29,20 @@ Builder's log for the lead. Branch: this worktree's. Lab: database `mra_fix_acco
   shared cache, this word must come from somewhere else.
 - **Staff**: `?next=` on `/admin/login/`, read by `adminReturnPath`; the check is the students' own, now `safeReturnPath` in `auth.ts`.
 
+## After the independent test of `bf7d298`
+- [x] **Coaches could be locked out by a stranger.** A browser that has signed in as staff keeps a second cookie, `mra_staff_browser`, for a
+  year from the last sign-in: a random name, its end and a signature made with `SESSION_SECRET` and the staff password (so whoever knew an
+  old password has no known browser left). It opens nothing and is sent to `/admin/login/` only. With it a sign-in is neither counted in nor
+  stopped by the 40 over all connections; it has 8 of its own, and the 8 of its connection hold too (`staffLoginLimits`). Coaches who are
+  signed in now get the cookie at their next sign-in.
+- [x] **Short words with digits.** `src/data/commonPasswords.ts` now holds the plain words from 3 letters on, and the year, teams, the sport and
+  the place; `readingsOf` in `students.ts` reads a password as the words it may stand for (digits and signs around it off, look-alikes as
+  letters). Of the tester's 120 tries 100 are refused; of 200,000 random strings none. Still accepted, on purpose or for want of a small
+  rule: common first names that are not on the lists ("maria1990"), an initial with the surname ("mrossi88"), dates ("01011990"), two
+  common words together ("monkeydragon77"), a word whose last letter is a sign and has more behind it ("r0ss!2024").
+- [x] **A link that ran out** (`expired`) is told from a used one (`used`), and either opened where another student is signed in leads to Home
+  with a word about it (`deadLinkLeadsTo`, `?link=`; the script takes it off the address, as `?welcome`).
+
 ## Not done, not proven
 - Counters of wrong guesses stay in memory (item 9): not worth a table for one academy, see the report.
 - Chromium only: nothing in Safari or on a real phone. An iPhone does not put the cursor in a field as a page opens; the pages were looked at

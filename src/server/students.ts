@@ -17,7 +17,8 @@ import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import { correctLast } from './promotions';
 import { ACADEMY_TZ } from './time';
-import { COMMON_PASSWORDS } from '../data/commonPasswords';
+import { coaches } from '../data/coaches';
+import { COMMON_PASSWORDS, COMMON_WORDS, OUR_SPORT } from '../data/commonPasswords';
 import { site } from '../data/site';
 import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
@@ -163,7 +164,6 @@ export function parseStudentLines(text: string): { lines: number; ready: Student
 
 // Small letters without accents: "Zoë O'Neil" is "zoe oneil".
 const plainLetters = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[\p{M}'\u2019]/gu, '');
-const lettersOnly = (text: string) => plainLetters(text).replace(/\P{L}/gu, '');
 /** The words of a name or an email address, without single letters. */
 const wordsOf = (text: string) => plainLetters(text).split(/\P{L}+/u).filter((word) => word.length > 1);
 
@@ -176,21 +176,51 @@ function isMadeOf(text: string, words: string[]): boolean {
   return text !== '' && reached[text.length];
 }
 
+/** A common word, or one said twice or more. */
+const isCommon = (word: string) => COMMON_WORDS.has(word) || COMMON_WORDS.has(/^(.+?)\1*$/u.exec(word)?.[1] ?? '');
+
+// The letter that a digit or a sign in a word is typed for. A 1 is an i or an l.
+const LOOK_ALIKES: Record<string, string> = { '@': 'a', '4': 'a', '3': 'e', '!': 'i', '0': 'o', $: 's', '5': 's', '7': 't' };
+
+/**
+ * What a password can be read as, in letters alone. The digits and signs around it
+ * are taken off at both ends, at one of them or at neither, since one may stand for
+ * a letter ("$ummer26"); look-alikes in what is left are read as letters. A word of
+ * fewer than five letters must stand there in one piece: picked out from between
+ * the digits of "4b1j!7j9" it is chance.
+ */
+function readingsOf(password: string): string[] {
+  const text = plainLetters(password);
+  if (!/\p{L}/u.test(text)) return [];
+  const readings = [text];
+  for (const around of [/^\P{L}+|\P{L}+$/gu, /\P{L}+$/u, /^\P{L}+/u, /^$/]) {
+    for (const one of ['i', 'l']) {
+      readings.push(text.replace(around, '').replace(/[@43!0$571]/g, (sign) => LOOK_ALIKES[sign] ?? one));
+    }
+  }
+  const words = readings.map((reading) => [reading, reading.replace(/\P{L}/gu, '')]);
+  return [...new Set(words.filter(([reading, word]) => word.length > 4 || reading.includes(word)).map(([, word]) => word))];
+}
+
 /**
  * A new password, as the student types it twice. The first thing that is wrong
  * with it, or null. Digits and signs do not make a common word or a name hard to
- * guess: "Football 2027!" and "ana.silva1" are refused as "football" and "Ana Silva" are.
+ * guess: "Summer 2026!" and "ana.silva1" are refused as "summer" and "Ana Silva" are.
  */
 export function passwordProblem(password: string, again: string, student: Pick<Student, 'name' | 'email'>): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
   if (password.length > PASSWORD_MAX) return `Keep the password to ${PASSWORD_MAX} characters or fewer.`;
-  const letters = lettersOnly(password);
-  if (isMadeOf(letters, [student.name, student.email, site.name].flatMap(wordsOf))) {
-    return "That is easy to guess: it is made of your name, your email or the academy's name. Choose another one.";
-  }
-  if (COMMON_PASSWORDS.has(password.normalize('NFKC').toLowerCase().trim()) || COMMON_PASSWORDS.has(letters)) {
+  const readings = readingsOf(password);
+  const names = [student.name, student.email, site.name, ...coaches.map((coach) => coach.name)].flatMap(wordsOf);
+  const ofNames = 'That is easy to guess: it is made of your name, your email, or the name of the academy or a coach. Choose another one.';
+  if (readings.some((word) => isMadeOf(word, names))) return ofNames;
+  if (
+    COMMON_PASSWORDS.has(password.normalize('NFKC').toLowerCase().replace(/\s/g, '')) ||
+    readings.some((word) => isCommon(word) || isMadeOf(word, OUR_SPORT))
+  ) {
     return 'That is easy to guess: many people use it. Choose another one.';
   }
+  if (readings.some((word) => isMadeOf(word, [...names, ...OUR_SPORT]))) return ofNames;
   if (password !== again) return 'The two passwords are not the same. Type them again.';
   return null;
 }
@@ -617,31 +647,48 @@ export async function newSetupLink(id: string, replace: boolean): Promise<SetupL
   return { ok: false, reason: now.active ? 'ask' : 'paused', student: toStudent(now) };
 }
 
+export type SetupLinkState = 'open' | 'used' | 'expired' | 'unknown';
+
 /**
- * What a set-up link is good for. 'open': it still works. 'spent': it does not,
+ * What a set-up link is good for. 'open': it still works. 'used': it does not,
  * but its student has a password, so signing in is the way on (most often it is
- * the text they chose the password with, tapped again). 'unknown': it never
+ * the text they chose the password with, tapped again). 'expired': it was for
+ * replacing a password and ran out before it was used. 'unknown': it never
  * existed, was replaced by a newer one, was sent to the wrong address, or ran out
- * before a password was chosen; then only a coach can help.
+ * before a first password was chosen. For the last two only a coach can help.
+ * `ends` is null once a link was used, or cancelled by a change of the password or a pause.
  */
-export function setupLinkState(owner: Pick<Student, 'active' | 'hasPassword' | 'setupExpiresAt'> | null): 'open' | 'spent' | 'unknown' {
-  if (owner?.active && owner.setupExpiresAt) return 'open';
-  return owner?.hasPassword ? 'spent' : 'unknown';
+export function setupLinkState(owner: { active: boolean; hasPassword: boolean; ends: Date | null } | null, now = Date.now()): SetupLinkState {
+  if (!owner) return 'unknown';
+  if (owner.active && owner.ends && owner.ends.getTime() > now) return 'open';
+  if (!owner.hasPassword) return 'unknown';
+  return owner.ends ? 'expired' : 'used';
 }
 
 /**
  * Looks a set-up link up. A link stops working when its end is taken away or has
  * passed (setup_expires_at); its hash stays until another link takes the place, so
- * that 'spent' can be told from 'unknown'. Only correcting the email takes the hash
- * away too: that link may have gone to the wrong person.
+ * that a used one can be told from an unknown one. Only correcting the email takes
+ * the hash away too: that link may have gone to the wrong person. The student comes
+ * with an open link only; for the others `owner` says whose it was, which nobody
+ * who opens it may be told.
  */
-export async function openSetupLink(token: string): Promise<{ state: 'open'; student: Student } | { state: 'spent' | 'unknown'; student: null }> {
-  if (!isSetupToken(token)) return { state: 'unknown', student: null };
+export async function openSetupLink(token: string): Promise<{ state: SetupLinkState; student: Student | null; owner: string | null }> {
+  if (!isSetupToken(token)) return { state: 'unknown', student: null, owner: null };
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where setup_token_hash = ${tokenHash(token)}`;
-  const student = row ? toStudent(row) : null;
-  const state = setupLinkState(student);
-  return state === 'open' ? { state, student: student! } : { state, student: null };
+  const state = setupLinkState(row ? { active: row.active, hasPassword: Boolean(row.password_hash), ends: row.setup_expires_at } : null);
+  return { state, student: state === 'open' ? toStudent(row) : null, owner: row?.id ?? null };
+}
+
+/**
+ * Where a used or expired link leads when somebody is signed in on the device:
+ * its own student straight home, anybody else (a family's tablet) home with a word
+ * about it (src/pages/students/index.astro). Null when the link's own page has to say it.
+ */
+export function deadLinkLeadsTo(state: SetupLinkState, owner: string | null, signedIn: string | null): string | null {
+  if (!signedIn || (state !== 'used' && state !== 'expired')) return null;
+  return signedIn === owner ? '/students/' : `/students/?link=${state}`;
 }
 
 /** Sets the password from a set-up link. The link works once; every older session ends. */

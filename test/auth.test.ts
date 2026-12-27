@@ -3,7 +3,18 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 import type { AstroCookies } from 'astro';
-import { ADMIN_COOKIE, adminLoginPath, adminReturnPath, isAdminSession, isSameOrigin, passwordMatches, startSession } from '../src/server/auth';
+import {
+  ADMIN_COOKIE,
+  adminLoginPath,
+  adminReturnPath,
+  isAdminSession,
+  isSameOrigin,
+  knownStaffBrowser,
+  passwordMatches,
+  rememberStaffBrowser,
+  STAFF_BROWSER_COOKIE,
+  startSession,
+} from '../src/server/auth';
 
 function jar() {
   const values = new Map<string, string>();
@@ -73,6 +84,66 @@ describe('admin sessions', () => {
   });
 });
 
+describe('a browser that staff have signed in on before', () => {
+  const now = Date.UTC(2026, 11, 27);
+
+  test('is known for a year from the last sign-in, under one name', () => {
+    const { cookies } = jar();
+    assert.equal(knownStaffBrowser(cookies, now), null);
+    rememberStaffBrowser(cookies, true, now);
+    const name = knownStaffBrowser(cookies, now);
+    assert.match(name ?? '', /^[A-Za-z0-9_-]{22}$/);
+    assert.equal(knownStaffBrowser(cookies, now + 364 * DAY), name);
+    assert.equal(knownStaffBrowser(cookies, now + 365 * DAY), null);
+    rememberStaffBrowser(cookies, true, now + 300 * DAY);
+    assert.equal(knownStaffBrowser(cookies, now + 600 * DAY), name, 'the same name, so its count goes on');
+
+    const other = jar();
+    rememberStaffBrowser(other.cookies, true, now);
+    assert.notEqual(knownStaffBrowser(other.cookies, now), name);
+  });
+
+  test('the cookie is no session, and a session is no such cookie', () => {
+    const { cookies, values } = jar();
+    rememberStaffBrowser(cookies, true, now);
+    assert.equal(isAdminSession(cookies), false);
+    values.set(ADMIN_COOKIE, values.get(STAFF_BROWSER_COOKIE)!);
+    assert.equal(isAdminSession(cookies), false, 'nor under the other name');
+    values.set(ADMIN_COOKIE, values.get(STAFF_BROWSER_COOKIE)!.split('.').slice(1).join('.'));
+    assert.equal(isAdminSession(cookies), false, 'nor cut to its shape');
+    startSession(cookies, true);
+    values.set(STAFF_BROWSER_COOKIE, values.get(ADMIN_COOKIE)!);
+    assert.equal(knownStaffBrowser(cookies, now), null);
+  });
+
+  test('a forged or altered cookie, another secret and another staff password: not known', () => {
+    const { cookies, values } = jar();
+    rememberStaffBrowser(cookies, true, now);
+    const value = values.get(STAFF_BROWSER_COOKIE)!;
+    const [name, expires, signature] = value.split('.');
+    const altered = [
+      `${'A'.repeat(22)}.${expires}.${signature}`,
+      `${name}.${Number(expires) + DAY}.${signature}`,
+      `${name}.${expires}.${'A'.repeat(43)}`,
+      `${name}.${expires}`,
+      `${name}.${expires}.${signature}.`,
+      'garbage',
+      '',
+    ];
+    for (const bad of altered) {
+      values.set(STAFF_BROWSER_COOKIE, bad);
+      assert.equal(knownStaffBrowser(cookies, now), null, bad);
+    }
+    values.set(STAFF_BROWSER_COOKIE, value);
+    assert.equal(knownStaffBrowser(cookies, now), name);
+    process.env.SESSION_SECRET = 'another secret';
+    assert.equal(knownStaffBrowser(cookies, now), null);
+    process.env.SESSION_SECRET = 'test-secret-for-signing';
+    process.env.ADMIN_PASSWORD = 'new password';
+    assert.equal(knownStaffBrowser(cookies, now), null, 'whoever knew the old password starts anew');
+  });
+});
+
 describe('the staff page to return to after signing in', () => {
   test('a staff page is kept, with its query', () => {
     for (const path of ['/admin/', '/admin/student-posts/', '/admin/students/?show=paused&q=ana%20silva', '/admin/closed/#add']) {
@@ -128,4 +199,9 @@ test('isSameOrigin', () => {
   assert.equal(isSameOrigin(req({ origin: 'https://evil.example' }), url), false);
   assert.equal(isSameOrigin(req({ origin: 'null' }), url), false);
   assert.equal(isSameOrigin(req({}), url), false);
+});
+
+test('the two staff cookies about a browser do not share a name', async () => {
+  const { BROWSER_COOKIE } = await import('../src/server/staffBrowser');
+  assert.notEqual(STAFF_BROWSER_COOKIE, BROWSER_COOKIE);
 });

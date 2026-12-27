@@ -179,6 +179,8 @@ that large browser text does not blow the bar up.
 - A notice's content must be ONE element or plain text (it is a flex row): wrap mixed text and links in a `<span>`.
 - What is wrong with a new password stands under its field, in the place of the help line: 14px 600 in `--brand-text`
   (`<PasswordField problem=...>`). On the account page, where that field can be below a phone's first screen, the notice says it too.
+- A set-up link that no longer works says why and leads to "Student login". Opened where another student is signed in, it leads to
+  Home with one notice: what became of the link, who is signed in here, and "Sign out" (under the words on a phone). Never whose link it was.
 - Where only a coach can help, the academy's number stands in the sentence, once a page: a `link` with a finger's room round it.
 - Empty: `<div class="sa-empty"><p class="sa-empty-title">No posts found for "zebra".</p><p>...</p><a class="btn
   btn-outline">Show everything</a></div>`. One plain sentence as today; a button only if a way on exists today.

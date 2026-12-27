@@ -30,6 +30,9 @@ const reader = readerFor(student, today);
 /** The videos to go on with: one row of cards on a computer. */
 const UNFINISHED = 3;
 const justSetUp = Astro.url.searchParams.has('welcome');
+/** Somebody else's set-up link that no longer works was opened here (deadLinkLeadsTo in students.ts). */
+const link = student && Astro.url.searchParams.get('link');
+const deadLink = link === 'used' ? 'That link was already used.' : link === 'expired' ? 'That link has run out: ask a coach for a new one.' : null;
 
 let move: FeedPost | undefined;
 let unfinished: FeedPost[] = [];
@@ -84,6 +87,18 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
           Your password is saved and you are signed in. To come back, use "Students" in the menu, or "Student login" at the
           bottom of any page.
         </p>
+      )
+    }
+    {
+      deadLink && (
+        <div class="sa-notice hm-notice mb-4">
+          <div class="hm-link">
+            <p role="status">{deadLink} You are signed in here as {student?.name}.</p>
+            <form method="post" action="/api/students/logout">
+              <button type="submit" class="btn btn-outline btn-sm">Sign out</button>
+            </form>
+          </div>
+        </div>
       )
     }
     {
@@ -222,6 +237,13 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
 </StudentLayout>
 
 <style>
+  /* A set-up link of somebody else: who is signed in, and the way out beside it; under it on a phone. */
+  .hm-link { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sa-3) var(--sa-4); min-width: 0; }
+  .hm-link > p { flex: 1 1 14rem; overflow-wrap: anywhere; }
+  @media (width >= 40rem) {
+    .hm-notice { align-items: center; }
+  }
+
   /* The pinned announcement: one line that opens it. */
   .hm-pin {
     position: relative;
