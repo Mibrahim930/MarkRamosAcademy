@@ -9,7 +9,9 @@ import {
   isAdminSession,
   isHttps,
   isSameOrigin,
+  knownStaffBrowser,
   passwordMatches,
+  rememberStaffBrowser,
   staffLoginLimits,
   startSession,
   takeLoginAttempt,
@@ -38,8 +40,8 @@ if (Astro.request.method === 'POST') {
   } else {
     // Counted before the form is read and checked, so guesses sent at the same
     // moment cannot all slip in ahead of the count.
-    const limits = staffLoginLimits(clientIp(Astro.request, () => Astro.clientAddress));
-    const locked = takeLoginAttempt([limits.ip, limits.all]);
+    const limits = staffLoginLimits(clientIp(Astro.request, () => Astro.clientAddress), knownStaffBrowser(Astro.cookies));
+    const locked = takeLoginAttempt([...limits.own, ...limits.shared]);
     if (locked) {
       Astro.response.status = 429;
       Astro.response.headers.set('Retry-After', String(locked * 60));
@@ -48,9 +50,11 @@ if (Astro.request.method === 'POST') {
       const form = await Astro.request.formData().catch(() => null);
       const password = form?.get('password');
       if (typeof password === 'string' && password.length <= 500 && passwordMatches(password)) {
-        clearLoginAttempts(limits.ip);
-        giveBackLoginAttempt(limits.all);
-        startSession(Astro.cookies, isHttps(Astro.request, Astro.url));
+        limits.own.forEach(clearLoginAttempts);
+        limits.shared.forEach(giveBackLoginAttempt);
+        const secure = isHttps(Astro.request, Astro.url);
+        startSession(Astro.cookies, secure);
+        rememberStaffBrowser(Astro.cookies, secure);
         return Astro.redirect(returnTo, 303);
       }
       Astro.response.status = 401;
