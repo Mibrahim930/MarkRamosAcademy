@@ -21,9 +21,11 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
   was filled in from, an id for this try, and the ids of its tries that had no answer. "Save mine anyway" (`over`) and "Post it
   anyway" (`same_day`) carry exactly what the coach was shown.
 - **Uploads**: `student_videos.browser_id`, from the cookie `mra_staff_browser` (`staffBrowser.ts`).
-- **What was typed**: `src/lib/postDraft.ts`, in `localStorage` under `mra-draft:new` and `mra-draft:<post>`, by form id, for 7 days.
-- **Promotions**: `student_promotions`; the newest row is the rank on the student's row (`promotions.ts` changes both at once). Edit
-  puts the newest right, Promote adds one, taking back removes the newest.
+- **What was typed**: `src/lib/postDraft.ts`, in `localStorage` under `mra-draft:new` and `mra-draft:<post>`, by tab, for 7 days or
+  until the staff sign-in page is opened (which signing out leads to).
+- **Promotions**: `student_promotions`; the newest row is the rank on the student's row (`promotions.ts` changes both at once, with
+  the student locked first). Edit puts the newest right and gives it a new id, Promote adds one, taking back removes the newest.
+  Where the two disagree the student's row counts (`ranksInStep.ts`).
 
 ## Not proven
 - Safari and any real phone: the drafts when iOS throws the page away, the date fields, the bar at the foot of belt day.

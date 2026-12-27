@@ -265,7 +265,6 @@ if (Astro.request.method === 'POST') {
         } else if (outcome?.is === 'question') {
           question = outcome;
           errors = [outcome.question];
-          wrongField = 'promoted';
         } else if (outcome?.is === 'problem') {
           errors = [outcome.problem];
           wrongField = 'promoted';
