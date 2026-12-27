@@ -30,10 +30,10 @@ describe('words made alike', () => {
   });
 
   test('one word in its simple forms', () => {
-    for (const [a, b] of [['pass', 'passing'], ['passes', 'passing'], ['choke', 'choking'], ['escape', 'escaping'], ['grip', 'gripping'], ['roll', 'rolling'], ['wrestle', 'wrestling']]) {
+    for (const [a, b] of [['pass', 'passing'], ['passes', 'passing'], ['choke', 'choking'], ['escape', 'escaping'], ['grip', 'gripping'], ['roll', 'rolling'], ['wrestle', 'wrestling'], ['mount', 'mounted'], ['close', 'closed'], ['control', 'controlling'], ['trap', 'trapped'], ['pass', 'passed']]) {
       assert.equal(stem(a), stem(b), `${a}: ${b}`);
     }
-    for (const word of ['spring', 'string', 'king', 'ring', 'gi', 'x']) assert.equal(stem(word), word);
+    for (const word of ['spring', 'string', 'king', 'ring', 'speed', 'bed', 'gi', 'x', '100']) assert.equal(stem(word), word);
     for (const [a, b] of [['mount', 'count'], ['osoto', 'kosoto'], ['ouchi', 'kouchi'], ['arm', 'armbar']]) assert.notEqual(stem(a), stem(b));
   });
 });
@@ -127,6 +127,27 @@ describe('a search', () => {
     assert.equal(find('meia guarda', 'Deep half entry'), 'title');
     assert.equal(find('guarda', 'Deep half entry'), 'title', 'two steps up');
     assert.equal(find('heel hook', 'Leg lock class'), null);
+  });
+
+  test('a name nobody wrote is looked for word by word', () => {
+    const loosely = (search: string, title: string, ...others: string[]) => finds(readSearch(search, true), searchText(title, ...others));
+    for (const written of ['Butterfly guard sweep', 'Sweep from butterfly guard']) {
+      assert.equal(find('butterfly sweep', written), null);
+      assert.equal(loosely('butterfly sweep', written), 'title', written);
+    }
+    assert.equal(loosely('back control', 'Controlling the back'), 'title');
+    // But not in the longer name of something else.
+    assert.equal(loosely('triangle', 'Body triangle from the back'), null);
+    assert.equal(loosely('single leg', 'Single leg X entry'), null);
+    assert.equal(loosely('x guard', 'Single leg X guard'), null);
+  });
+
+  test('one word or two, in any form', () => {
+    assert.equal(find('take down', 'Takedown defense'), 'title');
+    assert.equal(find('takedown', 'Take down defense'), 'title');
+    assert.equal(find('mount', 'Mounted triangle'), 'title');
+    assert.equal(find('mounted', 'Armbar from mount'), 'title');
+    assert.equal(find('head and arm', 'Arm triangle from side control'), 'title');
   });
 
   test('does not run from the title into the notes', () => {
@@ -275,6 +296,23 @@ describe('typing mistakes', () => {
     assert.equal(offered('omop', ['Omoplata from guard']), 'omoplata', 'only its beginning');
     for (const word of ['count', 'black', 'heal', 'sack', 'weep']) assert.ok(REAL_WORDS.has(word), word);
     for (const word of ['kimora', 'triangel', 'gaurd', 'mount', 'heel']) assert.ok(!REAL_WORDS.has(word), word);
+  });
+
+  test('what is only begun leads to a name that begins so', () => {
+    assert.equal(offered('armb'), 'armbar', 'not "arm"');
+    assert.equal(offered('kimu'), 'kimura');
+    assert.equal(offered('knee sl'), 'knee slice');
+    assert.equal(meant('kimur'), 'kimura', 'one letter short is a slip');
+  });
+
+  test('only what is worth opening is offered', () => {
+    const more = ['Knee ride', 'Side control', 'Leg drag to side control', 'Head up, elbow in', 'Hand fighting', 'Sweeping hip throw', 'Butterfly hooks and a sweep'];
+    for (const word of ['leg ride', 'hands', 'heed', 'sides', 'thta']) assert.equal(guess(word, more), null, word);
+    assert.equal(guess('butterfly sweeep', ['Butterfly guard', 'Sweeping hip throw'])?.words ?? null, null);
+    for (const [typed, among] of [['chrismas', 'Closed at Christmas'], ['holliday', 'Holiday hours']]) {
+      assert.equal(offered(typed, [among]), typed === 'chrismas' ? 'christmas' : 'holiday', 'any word of a title, for what is no word');
+    }
+    assert.equal(guess('christmasses', ['Closed at Christmas: a chrism']), null, 'never much shorter than what was typed');
   });
 
   test('nothing is guessed when nothing close is there', () => {

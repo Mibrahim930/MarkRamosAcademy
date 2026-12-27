@@ -8,7 +8,7 @@ import { positionLabel, programLabel } from '../lib/library';
 import { finds, knownWords, meantBy, readSearch, searchText, type SearchText } from '../lib/search';
 import { visibleToStudents } from '../lib/studentText';
 import { ensureSchema, sql } from './db';
-import { kindsIn, type Feed, type Reader } from './studentFeed';
+import { kindsIn, SEARCH_MAX, type Feed, type Reader } from './studentFeed';
 import { standsSql, type Found, type PostKind } from './studentPosts';
 
 interface Searched extends SearchText {
@@ -17,9 +17,14 @@ interface Searched extends SearchText {
   date: string;
   /** The title as it was written. */
   written: string;
+  position: string | null;
+  program: string | null;
   /** When it was posted or last edited. */
   version: string;
 }
+
+/** What a post filed under a position is about, where the list of names has more to say than the label. */
+const alsoAbout = (position: string | null) => (position === 'back' ? 'Back control' : null);
 
 let kept: { stamp: string; posts: Searched[] } = { stamp: '', posts: [] };
 
@@ -48,7 +53,9 @@ async function allPosts(): Promise<Searched[]> {
     kind,
     date,
     written: title,
-    ...searchText(title, positionLabel(position), programLabel(program), body),
+    position,
+    program,
+    ...searchText(title, positionLabel(position), alsoAbout(position), programLabel(program), body),
   }));
   const posts = [...now.flatMap(({ id, version }) => same.get(id + version) ?? []), ...read];
   kept = { stamp, posts };
@@ -60,43 +67,56 @@ export interface Answer extends Found {
   meant: string | null;
   /** Nothing was found, but this may have been meant: to be offered, not shown. */
   maybe: string | null;
+  /** That is found, but not under the position and the program that were chosen. */
+  maybeElsewhere: boolean;
 }
 
-/**
- * The posts of a feed that the reader may see and that the search finds.
- * `asTyped`: with no typing mistake put right.
- */
-export async function findPosts(feed: Feed, reader: Pick<Reader, 'today'>, search: string, { asTyped = false } = {}): Promise<Answer> {
+interface Chosen {
+  /** With no typing mistake put right. */
+  asTyped?: boolean;
+  /** The list is narrowed to these: they decide what is offered, not what is found. */
+  position?: string;
+  program?: string;
+}
+
+/** The posts of a feed that the reader may see and that the search finds. */
+export async function findPosts(feed: Feed, reader: Pick<Reader, 'today'>, search: string, chosen: Chosen = {}): Promise<Answer> {
   const kinds = kindsIn(feed);
   // The same rule as visibleSql, so that no title is given away before its day. (A deleted post is not among them.)
-  return findAmong((await allPosts()).filter(({ kind, date }) => kinds.includes(kind) && visibleToStudents(kind, date, reader.today)), search, asTyped);
+  return findAmong((await allPosts()).filter(({ kind, date }) => kinds.includes(kind) && visibleToStudents(kind, date, reader.today)), search, chosen);
 }
 
 /** The same for staff: posts of these kinds, and those whose day has not come too. */
 export async function findForStaff(kinds: readonly PostKind[], search: string): Promise<Answer> {
-  return findAmong((await allPosts()).filter(({ kind }) => kinds.includes(kind)), search, false);
+  return findAmong((await allPosts()).filter(({ kind }) => kinds.includes(kind)), search, {});
 }
 
 /**
  * Those of these posts that have every word of the search in the title, the
  * notes or the name of the position or program they are filed under, by the
- * word itself or another name for it. When there are none, a slip of the
- * keyboard is put right if it is clear what was meant (meantBy), unless the
- * search is taken `asTyped`.
+ * word itself or another name for it. When there are none, a name of several
+ * words is taken word by word. When that finds nothing either, a slip of the
+ * keyboard is put right if it is clear what was meant (meantBy), and else
+ * offered if it leads to something.
  */
-function findAmong(posts: Searched[], search: string, asTyped: boolean): Answer {
-  const look = (words: string, meant: string | null): Answer => {
-    const answer: Answer = { ids: [], titled: [], meant, maybe: null };
-    const wanted = readSearch(words);
+function findAmong(posts: Searched[], search: string, { asTyped, position, program }: Chosen): Answer {
+  const look = (words: string, meant: string | null, loosely = false): Answer => {
+    const answer: Answer = { ids: [], titled: [], meant, maybe: null, maybeElsewhere: false };
+    const wanted = readSearch(words, loosely);
     for (const post of posts) {
       const where = finds(wanted, post);
       if (where) answer.ids.push(post.id);
       if (where === 'title') answer.titled.push(post.id);
     }
-    return answer;
+    return answer.ids.length > 0 || loosely ? answer : look(words, meant, true);
   };
   const answer = look(search, null);
   if (asTyped || answer.ids.length > 0) return answer;
-  const guess = meantBy(search, posts, knownWords(posts.map(({ written }) => written)));
-  return guess?.sure ? look(guess.words, guess.words) : { ...answer, maybe: guess?.words ?? null };
+  const guessAmong = (some: Searched[]) => meantBy(search, some, knownWords(some.map(({ written }) => written)));
+  const guess = guessAmong(posts);
+  if (guess?.sure) return look(guess.words, guess.words);
+  const here = position || program ? guessAmong(posts.filter((post) => (!position || post.position === position) && (!program || post.program === program))) : guess;
+  const maybe = (here ?? guess)?.words ?? null;
+  // The box and the address hold no more.
+  return maybe && maybe.length <= SEARCH_MAX ? { ...answer, maybe, maybeElsewhere: !here } : answer;
 }
