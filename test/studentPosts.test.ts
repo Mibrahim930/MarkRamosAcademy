@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { defaultClasses, type ClassSlot } from '../src/data/schedule';
+import { sameDaySaid } from '../src/lib/studentText';
 import {
+  asksAboutDay,
   classTitles,
+  cleanKind,
   COMPETITION_DATE_MIN,
   cleanNotes,
   cleanTitle,
@@ -19,11 +22,11 @@ import {
   POST_KINDS,
   postDateProblem,
   PostInput,
-  sentLabel,
   sizeLabel,
   tooLargeMessage,
   videoPlan,
 } from '../src/server/studentPosts';
+import { sentLabel } from '../src/server/time';
 
 const TODAY = '2026-12-25';
 
@@ -35,6 +38,11 @@ describe('the kinds of post', () => {
     assert.deepEqual(lists.at(-1)?.[1].split(',').map((kind) => kind.replaceAll("'", '')), [...POST_KINDS]);
     assert.ok(lists.at(-1)?.[2], '"not valid": rows that are there already must never stop the schema');
     assert.match(schema, /drop constraint if exists student_posts_kind_check;\s*alter table student_posts add constraint student_posts_kind_check\b/);
+  });
+
+  test('the staff list is narrowed to a kind that there is, or to none', () => {
+    for (const kind of POST_KINDS) assert.equal(cleanKind(kind), kind);
+    for (const asked of [null, '', 'match', 'MOVE', "move' or 1=1"]) assert.equal(cleanKind(asked), null);
   });
 
   test('the form takes a competition video, and like a class video it needs a video', () => {
@@ -114,6 +122,23 @@ describe('the date of a post', () => {
     assert.equal(formatPostDate('2019-03-02', TODAY), 'Saturday, March 2, 2019');
     assert.equal(formatPostDay('2027-01-09', TODAY), 'January 9, 2027');
     assert.equal(formatPostDay('2027-01-09', '2027-01-02'), 'January 9');
+  });
+});
+
+describe('a second move on one day', () => {
+  test('is asked about for a new move, and for one that is moved to another day or made of another kind', () => {
+    const move = { kind: 'move', date: TODAY } as const;
+    assert.equal(asksAboutDay(move), true);
+    assert.equal(asksAboutDay(move, { kind: 'move', date: '2026-12-24' }), true);
+    assert.equal(asksAboutDay(move, { kind: 'class', date: TODAY }), true);
+  });
+  test('not for a typing mistake put right in a move of that day, nor for anything but a move', () => {
+    assert.equal(asksAboutDay({ kind: 'move', date: TODAY }, { kind: 'move', date: TODAY }), false);
+    for (const kind of ['class', 'competition', 'announcement'] as const) assert.equal(asksAboutDay({ kind, date: TODAY }), false, kind);
+  });
+  test('names what is there', () => {
+    assert.equal(sameDaySaid(['Knee cut']), 'There is already a move for this day: "Knee cut".');
+    assert.equal(sameDaySaid(['Knee cut', 'Armbar']), 'There are already 2 moves for this day: "Knee cut", "Armbar".');
   });
 });
 

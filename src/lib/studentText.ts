@@ -36,6 +36,12 @@ export function linkParts(text: string): TextPart[] {
   return parts;
 }
 
+/** What a coach is told before a move goes on a day that has one already. */
+export const sameDaySaid = (titles: readonly string[]): string =>
+  titles.length === 1
+    ? `There is already a move for this day: "${titles[0]}".`
+    : `There are already ${titles.length} moves for this day: ${titles.map((title) => `"${title}"`).join(', ')}.`;
+
 /** How many days ahead staff may date a move, a class video or a competition video. */
 export const POST_FUTURE_DAYS_MAX = 30;
 

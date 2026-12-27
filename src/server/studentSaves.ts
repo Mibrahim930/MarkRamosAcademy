@@ -2,20 +2,19 @@
 // they saved and the notes they wrote under posts.
 //
 // Two rules hold everywhere here. A student is only ever given what
-// visibleToStudents() allows: a move or a video dated ahead stays hidden until
-// its day, its page and its files alike. And a student only ever reads
+// visibleSql() allows: a move or a video dated ahead stays hidden until its day,
+// and a post that staff deleted from then on, its page and its files alike. And a student only ever reads
 // or changes their own saves and notes: the student's id is always the
 // signed-in one (Astro.locals.student), never anything the request says.
 import type { AstroCookies } from 'astro';
 import { fullDate } from '../lib/studentCards';
-import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
 import { feedSql, filterSql, orderSql, visibleSql, type FeedFilter } from './studentFeed';
-import { postColumns, postsWithVideo, sectionOf, toPost, type PostRow, type StudentPost } from './studentPosts';
+import { postColumns, postsWithVideo, sectionOf, standsSql, toPost, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
-/** Who is looking. Staff see every post; students only those whose day has come. */
+/** Who is looking. Staff see every post that stands; students only those whose day has come. */
 export type Viewer = 'student' | 'staff';
 
 /**
@@ -25,18 +24,16 @@ export type Viewer = 'student' | 'staff';
  */
 export const viewerFor = (cookies: AstroCookies): Viewer => (isAdminSession(cookies) ? 'staff' : 'student');
 
-// visibleToStudents() as a condition on a post `p`, for queries that count or
-// page through posts and so cannot check them afterwards. Staff see every post.
-const visible = (viewer: Viewer, today: string) => (viewer === 'staff' ? sql()`true` : visibleSql({ today }));
+// What this viewer may see, as a condition on a post `p`.
+const visible = (viewer: Viewer, today: string) => (viewer === 'staff' ? standsSql() : visibleSql({ today }));
 
-/** One post, or null when there is none or this viewer may not see it yet. */
+/** One post, or null when there is none or this viewer may not see it (yet, or any more). */
 export async function postFor(viewer: Viewer, id: string, today: string): Promise<StudentPost | null> {
   if (!isUuid(id)) return null;
   await ensureSchema();
-  const [row] = await sql()<PostRow[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id}`;
-  if (!row) return null;
-  if (viewer === 'student' && !visibleToStudents(row.kind, row.post_date, today)) return null;
-  return toPost(row);
+  const [row] = await sql()<PostRow[]>`
+    select ${postColumns()} from ${postsWithVideo()} where p.id = ${id} and ${visible(viewer, today)}`;
+  return row ? toPost(row) : null;
 }
 
 export interface Neighbour {

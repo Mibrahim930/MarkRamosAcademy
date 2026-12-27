@@ -141,6 +141,7 @@ const besides = [
     student={student}
     current={list ? list.page : 'archive'}
     asStudentsSee={!waiting}
+    editHref={post ? `/admin/student-posts/?edit=${post.id}` : undefined}
   />
   <div class="wrap sa-main pp-page">
     {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}

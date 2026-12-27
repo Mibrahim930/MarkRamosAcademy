@@ -150,6 +150,8 @@ that large browser text does not blow the bar up.
   full page keep it to about 46rem wide.
 - **Facts (account, timetable):** `<ul class="sa-list" role="list"><li class="sa-row">`; label or time in a first column
   of 7rem, value in the second. See `NextClasses.astro`. For a `<dl>` use the same look with `<div>`s as rows.
+- **Promotions** (`account.astro`, `.ac-history`): a row "History" under the belt, once there is more than one: the rank in 600, its
+  date as a meta line under it, newest first, 12px apart. No belt is drawn there: the one above it is the student's belt.
 - The whole card is the link: `stretched-link` on the title's `<a>`; the ring goes round the card.
 - **Watched** (`Watched.astro`, `.sa-seen`): a tick in a circle, 18px, in the meta line's own grey, where `New` stands
   before the post is opened. No word beside it (the one icon without: there is a tick on many cards at once); a screen reader
