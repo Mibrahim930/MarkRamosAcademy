@@ -2,6 +2,7 @@
 // set-up links. Nothing here touches the database.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import type { AstroCookies } from 'astro';
 import {
   BusyError,
   hashPassword,
@@ -16,7 +17,9 @@ import {
   sessionNeedsRenewal,
   sessionValue,
   setupMessage,
+  startStudentSession,
   type Student,
+  STUDENT_COOKIE,
   StudentInput,
   studentReturnPath,
   studentState,
@@ -97,20 +100,95 @@ describe('student sessions', () => {
 });
 
 describe('how long a session lasts', () => {
-  test('a session is renewed in the second half of its 30 days', () => {
-    const now = Date.now();
-    const signedIn = new Date(now - 20 * DAY);
-    assert.equal(sessionNeedsRenewal(now + 30 * DAY, signedIn, now), false, 'a fresh one');
-    assert.equal(sessionNeedsRenewal(now + 15 * DAY, signedIn, now), false, 'exactly half left');
-    assert.equal(sessionNeedsRenewal(now + 15 * DAY - 1, signedIn, now), true);
-    assert.equal(sessionNeedsRenewal(now + 1000, signedIn, now), true);
+  const start = Date.UTC(2026, 11, 27, 15);
+  const student = { id: ID } as Student;
+  /** A browser with one student's cookie in it. It drops a cookie that has run out, as every browser does. */
+  function browser(sessionKey = 'key-one') {
+    let kept: { value: string; until: number; options: Record<string, unknown> } | undefined;
+    let made = 0;
+    let now = start;
+    const cookies = {
+      get: () => (kept && kept.until > now ? { value: kept.value } : undefined),
+      set: (name: string, value: string, options: { maxAge: number }) => {
+        assert.equal(name, STUDENT_COOKIE);
+        kept = { value, until: now + options.maxAge * 1000, options };
+        made += 1;
+      },
+    } as unknown as AstroCookies;
+    return {
+      signIn: (day = 0) => {
+        now = start + day * DAY;
+        startStudentSession(cookies, { student, sessionKey }, true, now);
+      },
+      /** What currentStudent does with the cookie when a page is opened that many days after the start. */
+      visit(day: number, keyNow = sessionKey) {
+        now = start + day * DAY;
+        const session = parseSession(cookies.get(STUDENT_COOKIE)?.value, now);
+        if (!session || !sessionMatches(session, keyNow)) return false;
+        if (sessionNeedsRenewal(session.expires, now)) startStudentSession(cookies, { student, sessionKey }, true, now);
+        return true;
+      },
+      put: (value: string, until: number) => void (kept = { value, until, options: {} }),
+      made: () => made,
+      options: () => kept?.options,
+    };
+  }
+
+  test('back after 20 days and 60 more: still signed in; after 90 and more, not', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.ok(phone.visit(20));
+    assert.ok(phone.visit(80), '60 days later');
+    assert.ok(phone.visit(80 + 90 - 0.01), 'just inside 90 days');
+    assert.equal(phone.visit(80 + 90 - 0.01 + 100), false, '100 days later');
+
+    const other = browser();
+    other.signIn();
+    assert.equal(other.visit(90), false, 'to the millisecond');
   });
 
-  test('and no longer once the last sign-in is over 180 days ago, so every session ends', () => {
-    const now = Date.now();
-    assert.equal(sessionNeedsRenewal(now + DAY, new Date(now - 180 * DAY), now), true);
-    assert.equal(sessionNeedsRenewal(now + DAY, new Date(now - 180 * DAY - 1), now), false);
-    assert.equal(sessionNeedsRenewal(now + DAY, null, now), false);
+  test('there is no end counted from the day the password was typed', () => {
+    const phone = browser();
+    phone.signIn();
+    for (let day = 80; day <= 5 * 365; day += 80) assert.ok(phone.visit(day), `day ${day}`);
+  });
+
+  test('a new cookie once a day at the most, however many pages are opened', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.equal(phone.made(), 1);
+    for (let hour = 0; hour <= 24; hour += 0.5) phone.visit(hour / 24);
+    assert.equal(phone.made(), 1, 'none within a day of signing in');
+    phone.visit(1.001);
+    assert.equal(phone.made(), 2);
+    for (let hour = 25; hour <= 48; hour += 0.5) phone.visit(hour / 24);
+    assert.equal(phone.made(), 2);
+    phone.visit(2.1);
+    assert.equal(phone.made(), 3);
+  });
+
+  test('a cookie from before the change (30 days) is renewed at the next visit, also long after the last sign-in', () => {
+    const phone = browser();
+    phone.put(sessionValue(ID, 'key-one', start + 2 * DAY), start + 2 * DAY);
+    assert.ok(phone.visit(1));
+    assert.equal(phone.made(), 1);
+    assert.ok(phone.visit(89));
+  });
+
+  test('a replaced key ends it at once, and nothing is renewed any more', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.ok(phone.visit(5));
+    const made = phone.made();
+    assert.equal(phone.visit(5.001, 'key-two'), false);
+    assert.equal(phone.visit(40, 'key-two'), false);
+    assert.equal(phone.made(), made);
+  });
+
+  test('the cookie: out of reach of scripts, https only, not sent along by other sites, for the whole site', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.deepEqual(phone.options(), { httpOnly: true, sameSite: 'lax', secure: true, path: '/', maxAge: 90 * 24 * 60 * 60 });
   });
 });
 

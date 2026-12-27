@@ -19,8 +19,12 @@ import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
 export const STUDENT_COOKIE = 'mra_student';
 
-const SESSION_DAYS = 30;
-const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a student stays signed in after opening the student area: the cookie is made anew as they visit. */
+const SESSION_DAYS = 90;
+const SESSION_MS = SESSION_DAYS * DAY_MS;
+/** A cookie younger than this is left as it is: at most one new one a day. */
+const RENEW_AFTER_MS = DAY_MS;
 /** A visit to the student area this long after the last one counts as a new visit. */
 const VISIT_GAP_HOURS = 4;
 /** How long a set-up link works. */
@@ -321,17 +325,16 @@ export function sessionMatches(session: { id: string; expires: number; signature
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** A session is kept going for this long after the student last typed their password, and then runs out. */
-const RENEW_FOR_MS = 180 * 24 * 60 * 60 * 1000;
-
 /**
- * True when it is time to issue a fresh cookie: less than half of the session's
- * life is left, and the student signed in with their password within the last
- * 180 days. Without that end, a copied cookie would work for ever, because
- * signing out only deletes the one in the student's own browser.
+ * True when it is time to issue a fresh cookie: the one the student has was
+ * made more than a day ago (its age is what is gone of its life). So a student
+ * who comes back within 90 days stays signed in, however long ago they last
+ * typed their password: only a coach can replace a lost one. The other side of
+ * that: signing out deletes the cookie in that one browser, and a copy of it
+ * lives on until the student's session key is replaced (a new password, a pause).
  */
-export const sessionNeedsRenewal = (expires: number, lastSignIn: Date | null, now = Date.now()): boolean =>
-  expires - now < SESSION_MS / 2 && lastSignIn !== null && now - lastSignIn.getTime() <= RENEW_FOR_MS;
+export const sessionNeedsRenewal = (expires: number, now = Date.now()): boolean =>
+  SESSION_MS - (expires - now) > RENEW_AFTER_MS;
 
 /**
  * Where to go after signing in: the page the student asked for, if it is a page
@@ -448,7 +451,7 @@ const dayOf = (date: Date, now: Date) => (yearOf.format(date) === yearOf.format(
 
 /** The day the set-up link that still works was made. */
 const linkMadeOn = (expires: Date, now: Date) =>
-  dayOf(new Date(expires.getTime() - SETUP_LINK_DAYS * 24 * 60 * 60 * 1000), now);
+  dayOf(new Date(expires.getTime() - SETUP_LINK_DAYS * DAY_MS), now);
 
 /** The line under a student's name on /admin/students/. */
 export function studentStatus(s: Student, now = new Date()): string {
@@ -669,8 +672,8 @@ export async function removeStudent(id: string): Promise<Student | null> {
   return row ? toStudent(row) : null;
 }
 
-export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, secure: boolean): void {
-  const expires = Date.now() + SESSION_MS;
+export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, secure: boolean, now = Date.now()): void {
+  const expires = now + SESSION_MS;
   cookies.set(STUDENT_COOKIE, sessionValue(signedIn.student.id, signedIn.sessionKey, expires), {
     ...cookieOptions(secure),
     maxAge: SESSION_MS / 1000,
@@ -689,22 +692,22 @@ export const opensAPage = (request: Pick<Request, 'method' | 'headers'>): boolea
  * The signed-in student for this request, or null. One small query.
  *
  * Pass `visit` when the student is opening a page (src/middleware.ts). That
- * keeps the session going while it is in use, and writes the visit down, at
- * most once every few hours. Not for videos, pictures and form posts: their
+ * keeps the session going while it is in use (a new cookie, at most once a day),
+ * and writes the visit down, at most once every few hours. Not for videos, pictures and form posts: their
  * answer can arrive after the student has signed out or changed the password
  * in the meantime, and a renewed cookie would undo that.
  */
-export async function currentStudent(cookies: AstroCookies, visit?: { secure: boolean }): Promise<Student | null> {
+export async function currentStudent(cookies: AstroCookies, visit?: { secure: boolean }, now = Date.now()): Promise<Student | null> {
   if (!studentsEnabled()) return null;
-  const session = parseSession(cookies.get(STUDENT_COOKIE)?.value);
+  const session = parseSession(cookies.get(STUDENT_COOKIE)?.value, now);
   if (!session) return null;
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${session.id} and active`;
   if (!row || !sessionMatches(session, row.session_key)) return null;
   if (!visit) return toStudent(row);
   const student = toStudent(await recordVisit(row));
-  if (sessionNeedsRenewal(session.expires, row.last_login_at)) {
-    startStudentSession(cookies, { student, sessionKey: row.session_key }, visit.secure);
+  if (sessionNeedsRenewal(session.expires, now)) {
+    startStudentSession(cookies, { student, sessionKey: row.session_key }, visit.secure, now);
   }
   return student;
 }
