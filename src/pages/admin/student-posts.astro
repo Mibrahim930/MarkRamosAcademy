@@ -1708,7 +1708,9 @@ const kindHelp: Record<PostKind, string> = {
       const kept = drafts();
       const open = kept.filter((draft) => draft.form === formId.value || worthKeeping(draft, opened, isNew));
       if (open.length < kept.length) writeDrafts(open);
-      offered = open.find((draft) => draft.form !== formId.value) ?? null;
+      // A video that was sent and nothing typed with it: its own card says that, with a picture.
+      const onlyVideo = ({ fields, video }: Draft) => isNew && !fields.title.trim() && !fields.body.trim() && cardFor(video) !== undefined;
+      offered = open.find((draft) => draft.form !== formId.value && !onlyVideo(draft)) ?? null;
       offerBox.hidden = !offered;
       showCards();
       if (!offered) return;
