@@ -292,6 +292,66 @@ create index if not exists student_promotions_student_idx on student_promotions 
 -- Whatever an older version of the site set meanwhile (ranksInStep.ts).
 ${addMissingRanks()};
 ${putDatesRight()};
+
+
+
+-- [shop] src/server/shop.ts
+-- The two checks below (the quantity, the states of an order) are only put on
+-- when a table is first made. Changing QUANTITY_MAX or ORDER_STATUSES in
+-- src/lib/shop.ts takes an "alter table ... drop constraint / add constraint
+-- ... not valid" here as well, as the kinds of post have above: the test that
+-- compares the two reads this text, not a database.
+-- What the academy sells to its students (/admin/shop-items/). The sizes an
+-- item comes in and the ones there are none of right now are lists of names;
+-- the photo is a small JPEG made in the staff's browser (shopPhoto.ts), and
+-- photo_version goes up with every new one, so that a browser asks again.
+create table if not exists shop_items (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  name text not null,
+  description text not null default '',
+  price_cents int not null check (price_cents > 0),
+  sizes jsonb not null,
+  sold_out jsonb not null default '[]',
+  active boolean not null default true,
+  photo bytea,
+  photo_version int not null default 0
+);
+-- What a student has gathered and not sent yet. It goes with the student and with the item.
+create table if not exists shop_cart_lines (
+  student_id uuid not null references students(id) on delete cascade,
+  item_id uuid not null references shop_items(id) on delete cascade,
+  size text not null,
+  quantity smallint not null check (quantity between 1 and 5),
+  added_at timestamptz not null default now(),
+  primary key (student_id, item_id, size)
+);
+-- An order a student sent. Nothing is paid on the site: it is paid for at the
+-- academy when it is picked up. Its number is what the student says at the desk.
+-- It goes with the student's account, like everything else of theirs.
+create table if not exists shop_orders (
+  id bigint generated always as identity primary key,
+  student_id uuid not null references students(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  status text not null default 'new' check (status in ('new','ready','picked_up','cancelled')),
+  note text not null default ''
+);
+create index if not exists shop_orders_student_idx on shop_orders (student_id, id desc);
+create index if not exists shop_orders_status_idx on shop_orders (status, id desc);
+-- What was ordered, as it was called and priced on that day: an item that is
+-- changed or deleted later leaves the order as it was.
+create table if not exists shop_order_lines (
+  id bigint generated always as identity primary key,
+  order_id bigint not null references shop_orders(id) on delete cascade,
+  item_id uuid references shop_items(id) on delete set null,
+  name text not null,
+  size text not null,
+  quantity smallint not null,
+  price_cents int not null
+);
+create index if not exists shop_order_lines_order_idx on shop_order_lines (order_id);
 `;
 
 /** Create tables if they do not exist. Safe to call on every request; runs once. */

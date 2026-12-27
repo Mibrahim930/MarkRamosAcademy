@@ -1,0 +1,216 @@
+---
+// The orders students sent from the shop of the student area. A new order is
+// got ready and marked so; the student sees "Ready to pick up" on their own
+// page (the site sends them nothing, so tell them in class too); when they
+// have picked it up and paid at the academy it is marked picked up. Nothing is
+// paid on the site. An order shows what each thing was called and cost on the
+// day it was sent. The items themselves are on /admin/shop-items/.
+import Admin from '../../layouts/Admin.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import { isSameOrigin } from '../../server/auth';
+import { hasDb } from '../../server/db';
+import { formatPrice, isOrderStatus, lineName, orderTotal, piecesWords, type OrderStatus } from '../../lib/shop';
+import { DONE_ORDER_DAYS, moveOrder, orderIdFrom, ordersForStaff, type StaffOrder } from '../../server/shop';
+import { academyParts, formatDateLong } from '../../server/time';
+
+const doneMessages: Record<OrderStatus, string> = {
+  ready: 'Marked ready. The student sees "Ready to pick up" on their order: tell them in class too, the website sends nothing.',
+  picked_up: 'Marked picked up and paid.',
+  new: 'Back under "To get ready".',
+  cancelled: 'The order is cancelled. The student sees that on their order.',
+};
+
+const db = hasDb();
+let errors: string[] = [];
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!db) {
+    Astro.response.status = 503;
+    errors = ['The database is not connected, so nothing was saved.'];
+  } else {
+    const form = await Astro.request.formData().catch(() => null);
+    const text = (name: string) => {
+      const value = form?.get(name);
+      return typeof value === 'string' ? value : '';
+    };
+    const orderId = orderIdFrom(text('order'));
+    const to = text('to');
+    try {
+      if (text('intent') !== 'move' || orderId === null || !isOrderStatus(to)) {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      } else if (await moveOrder(orderId, to)) {
+        return Astro.redirect(`/admin/shop/?done=${to}`, 303);
+      } else {
+        errors = [`Order ${orderId} was changed meanwhile, by the student or by another coach. Nothing was changed: look at it below.`];
+      }
+    } catch (err) {
+      console.error('[admin] shop order change failed:', err);
+      errors = ['The change could not be saved. Try again in a moment.'];
+    }
+    if (errors.length) Astro.response.status = 400;
+  }
+}
+
+let open: StaffOrder[] = [];
+let done: StaffOrder[] = [];
+let loadFailed = false;
+if (db) {
+  try {
+    ({ open, done } = await ordersForStaff());
+  } catch (err) {
+    console.error('[admin] could not load shop orders:', err);
+    loadFailed = true;
+  }
+}
+const fresh = open.filter((order) => order.status === 'new');
+const ready = open.filter((order) => order.status === 'ready');
+const doneKey = Astro.url.searchParams.get('done') ?? '';
+const doneMessage = isOrderStatus(doneKey) ? doneMessages[doneKey] : undefined;
+/** "Sunday, December 27, 2:10pm". */
+const when = (at: Date) => {
+  const { date, time } = academyParts(at);
+  const [hours, minutes] = time.split(':');
+  return `${formatDateLong(date)}, ${Number(hours) % 12 || 12}:${minutes}${Number(hours) >= 12 ? 'pm' : 'am'}`;
+};
+const groups: { id: string; title: string; none: string; orders: StaffOrder[]; moves: { to: OrderStatus; label: string; main?: boolean }[] }[] = [
+  {
+    id: 'new',
+    title: 'To get ready',
+    none: 'No new orders.',
+    orders: fresh,
+    moves: [
+      { to: 'ready', label: 'Ready for pickup', main: true },
+      { to: 'cancelled', label: 'Cancel order' },
+    ],
+  },
+  {
+    id: 'ready',
+    title: 'Ready, waiting to be picked up',
+    none: 'Nothing is waiting to be picked up.',
+    orders: ready,
+    moves: [
+      { to: 'picked_up', label: 'Picked up and paid', main: true },
+      { to: 'new', label: 'Not ready after all' },
+      { to: 'cancelled', label: 'Cancel order' },
+    ],
+  },
+];
+---
+
+<Admin title="Shop orders" section="shop">
+  <h1>Shop orders</h1>
+  <p class="mt-1 text-muted">
+    What students ordered in the shop of the student area. Nothing is paid on the website: they pay at the academy when
+    they pick it up. What is for sale is under <a class="underline" href="/admin/shop-items/">Shop items</a>.
+  </p>
+
+  {doneMessage && errors.length === 0 && <Notice kind="success" title="Saved">{doneMessage}</Notice>}
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+  {!db && <DbMissing what="Orders cannot be shown right now." />}
+  {
+    loadFailed && (
+      <Notice kind="error" title="The orders could not be loaded">
+        <p>Something went wrong reading the list. Reload the page in a minute.</p>
+      </Notice>
+    )
+  }
+
+  {
+    groups.map((group) => (
+      <section class="mt-8" aria-labelledby={`${group.id}-heading`}>
+        <h2 id={`${group.id}-heading`}>
+          {group.title} ({group.orders.length})
+        </h2>
+        {group.orders.length === 0 ? (
+          <p class="mt-2 text-muted">{group.none}</p>
+        ) : (
+          <ul class="mt-3 space-y-3">
+            {group.orders.map((order) => (
+              <li class="card p-4" id={`order-${order.id}`}>
+                <p class="font-semibold [overflow-wrap:anywhere]">
+                  Order {order.id} · {order.studentName}
+                </p>
+                <p class="text-sm text-muted [overflow-wrap:anywhere]">
+                  {order.studentEmail} · sent {when(order.createdAt)}
+                </p>
+                <ul class="order-lines mt-3">
+                  {order.lines.map((line) => (
+                    <li>
+                      <span>
+                        {line.quantity} × {lineName(line)}
+                      </span>
+                      <span>{formatPrice(line.priceCents * line.quantity)}</span>
+                    </li>
+                  ))}
+                  <li class="font-semibold">
+                    <span>To pay at pickup ({piecesWords(order.lines)})</span>
+                    <span>{formatPrice(orderTotal(order.lines))}</span>
+                  </li>
+                </ul>
+                {order.note && <p class="mt-3 [overflow-wrap:anywhere]">Their note: {order.note}</p>}
+                <div class="mt-4 flex flex-wrap gap-2">
+                  {group.moves.map((move) => (
+                    <form method="post">
+                      <input type="hidden" name="intent" value="move" />
+                      <input type="hidden" name="order" value={order.id} />
+                      <input type="hidden" name="to" value={move.to} />
+                      <button type="submit" class:list={['btn', move.main ? 'btn-primary' : 'btn-outline']}>
+                        {move.label}
+                        <span class="sr-only">: order {order.id}</span>
+                      </button>
+                    </form>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    ))
+  }
+
+  {
+    done.length > 0 && (
+      <details class="card mt-8 p-4">
+        <summary class="disclose flex items-center font-semibold">
+          Done in the last {DONE_ORDER_DAYS} days ({done.length})
+        </summary>
+        <ul class="mt-3 space-y-3">
+          {done.map((order) => (
+            <li class="border-t border-line pt-3">
+              <p class="[overflow-wrap:anywhere]">
+                <span class="font-semibold">
+                  Order {order.id} · {order.studentName}
+                </span>
+                <span class="text-muted"> · {order.status === 'picked_up' ? 'Picked up and paid' : 'Cancelled'}, {when(order.updatedAt)}</span>
+              </p>
+              <p class="text-sm text-muted [overflow-wrap:anywhere]">
+                {order.lines.map((line) => `${line.quantity} × ${lineName(line)}`).join(', ')} · {formatPrice(orderTotal(order.lines))}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  }
+</Admin>
+
+<style>
+  .order-lines { display: grid; gap: 0.25rem; max-width: 32rem; font-variant-numeric: tabular-nums; }
+  .order-lines > li { display: flex; justify-content: space-between; gap: 1rem; overflow-wrap: anywhere; }
+  .order-lines > li > :last-child { flex: none; }
+</style>

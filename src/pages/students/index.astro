@@ -20,6 +20,7 @@ import StudentBar from '../../components/students/StudentBar.astro';
 import Watched from '../../components/students/Watched.astro';
 import { firstLines, fullDate, shortDate } from '../../lib/studentCards';
 import { placeWords, resumeFrom } from '../../lib/watching';
+import { shopIsOpen } from '../../server/shop';
 import { countNew, HOME_FEEDS, listFeed, listUnfinished, pinnedAnnouncement, readerFor, type FeedPost } from '../../server/studentFeed';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
@@ -57,6 +58,14 @@ try {
   failed = true;
   Astro.response.status = 503;
 }
+// The way into the shop, once there is something in it, and for a student with
+// an order of their own for as long as it waits. The page is whole without it.
+const shopOpen = failed
+  ? false
+  : await shopIsOpen(student?.id).catch((err) => {
+      console.error('[students] could not ask whether the shop is open:', err instanceof Error ? err.message : err);
+      return false;
+    });
 // The pinned announcement stands at the top of the page already.
 announcements = announcements.filter((post) => post.id !== pinned?.id).slice(0, 3);
 unfinished = unfinished.filter((post) => post.id !== move?.id).slice(0, UNFINISHED);
@@ -230,6 +239,16 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
               )}
             </section>
           </div>
+
+          {shopOpen && (
+            <section class="sa-section" aria-labelledby="shop-heading">
+              <div class="sa-head">
+                <h2 class="sa-title" id="shop-heading">Shop</h2>
+                <a class="sa-more" href="/students/shop/">Open the shop</a>
+              </div>
+              <p class="sa-surface sa-row text-muted">Academy merch and clothing. Order here and pay at the academy when you pick it up.</p>
+            </section>
+          )}
         </>
       )
     }

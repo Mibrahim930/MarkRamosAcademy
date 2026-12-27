@@ -1,0 +1,114 @@
+---
+// The academy shop: what students can order. Each item opens its own page,
+// where a size is chosen and it is added to the student's order; the order is
+// sent from "Your order" and paid for at the academy when it is picked up.
+// Nothing is paid on the site. Signed-in students only (src/middleware.ts);
+// staff may look, and see what students see. Staff put the items up on
+// /admin/shop-items/. No script: every page of the shop is links and forms.
+import StudentLayout from '../../../layouts/Student.astro';
+import ShopPhoto from '../../../components/students/ShopPhoto.astro';
+import StudentBar from '../../../components/students/StudentBar.astro';
+import { availableSizes, formatPrice, orderTotal, piecesWords } from '../../../lib/shop';
+import { cartOf, listItems, ordersOf, type CartLine, type ShopItem } from '../../../server/shop';
+import { site } from '../../../data/site';
+
+const student = Astro.locals.student ?? null;
+let items: ShopItem[] = [];
+let cart: CartLine[] = [];
+let hasOrders = false;
+let failed = false;
+try {
+  items = await listItems('student');
+  if (student) {
+    cart = await cartOf(student.id);
+    hasOrders = (await ordersOf(student.id, 1)).length > 0;
+  }
+} catch (err) {
+  console.error('[shop] could not load the shop:', err instanceof Error ? err.message : err);
+  failed = true;
+  Astro.response.status = 503;
+}
+---
+
+<StudentLayout title={`Shop | Students | ${site.name}`}>
+  <StudentBar title="Shop" student={student} current="archive" />
+  <div class="wrap sa-main">
+    {failed && <p class="sa-notice is-error" role="alert">The shop could not be loaded. Reload the page in a minute.</p>}
+    {
+      !failed && (
+        <div class="sh-top">
+          <p class="sa-help">Order here. You pay at the academy when you pick it up.</p>
+          {cart.length > 0 ? (
+            <a class="sa-more" href="/students/shop/order/">Your order: {piecesWords(cart)}, {formatPrice(orderTotal(cart))}</a>
+          ) : (
+            hasOrders && <a class="sa-more" href="/students/shop/order/">Your orders</a>
+          )}
+        </div>
+      )
+    }
+    {
+      !failed && items.length === 0 && (
+        <div class="sa-empty">
+          <p class="sa-empty-title">Nothing is in the shop yet.</p>
+          <p>Ask a coach what the academy has for sale.</p>
+        </div>
+      )
+    }
+    {
+      items.length > 0 && (
+        <ul class="sh-grid" role="list">
+          {items.map((item, i) => (
+            <li class="sh-item">
+              <ShopPhoto item={item} first={i < 4} />
+              <div class="sh-words">
+                <h2 class="sa-card-title">
+                  <a class="stretched-link" href={`/students/shop/${item.id}/`}>{item.name}</a>
+                </h2>
+                <p class="sa-meta">
+                  <span class="inline-block">{formatPrice(item.priceCents)}{availableSizes(item).length === 0 && '\u00a0·'}</span>
+                  {availableSizes(item).length === 0 && <span class="inline-block">Sold out</span>}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</StudentLayout>
+
+<style>
+  /* How it works, and the way to what the student has gathered, side by side where there is room. */
+  .sh-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sa-2) var(--sa-5); margin-bottom: var(--sa-4); }
+
+  /* Two across on a phone, three from 40rem, four from 64rem. */
+  .sh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sa-3); }
+  .sh-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sa-3);
+    padding: var(--sa-2) var(--sa-2) var(--sa-3);
+    border-radius: var(--sa-r-card);
+    background: var(--sa-card);
+    box-shadow: var(--sa-rest);
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sh-words { padding-inline: var(--sa-1); }
+  .sh-words > .sa-meta { margin-top: 0.125rem; }
+  .sh-item:has(.stretched-link:focus-visible) { outline: 3px solid var(--focus, var(--ink)); outline-offset: 2px; }
+  .sh-item .stretched-link:focus-visible { outline: none; }
+  .sh-item:is(:has(.stretched-link:active), [data-held]) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+  @media (width >= 40rem) {
+    .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sa-5); }
+    .sh-item { padding: var(--sa-3) var(--sa-3) var(--sa-4); }
+  }
+  @media (width >= 64rem) {
+    .sh-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  /* A phone set to very large text: one to a row. */
+  @media (width < 17.5rem) {
+    .sh-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

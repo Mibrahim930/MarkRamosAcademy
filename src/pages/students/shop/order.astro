@@ -1,0 +1,258 @@
+---
+// "Your order": what a student has gathered in the shop and not sent yet, the
+// button that sends it, and under it the orders they sent before, with where
+// each stands. Sending an order pays for nothing: it is paid for at the
+// academy when it is picked up. An order can be cancelled here until a coach
+// has got it ready. Each student sees their own, and nobody else's. Staff
+// looking around have no order: they are sent back to the shop. No script.
+import StudentLayout from '../../../layouts/Student.astro';
+import StudentBar from '../../../components/students/StudentBar.astro';
+import { isSameOrigin } from '../../../server/auth';
+import { shortDate } from '../../../lib/studentCards';
+import {
+  cleanNote,
+  formatPrice,
+  lineName,
+  OPEN_ORDERS_MAX,
+  ORDER_NOTE_MAX,
+  ORDERS_A_DAY_MAX,
+  orderTotal,
+  parseCartLine,
+  STATUS_WORDS,
+} from '../../../lib/shop';
+import { cancelOwnOrder, cartOf, justSent, orderIdFrom, ordersOf, placeOrder, removeFromCart, type CartLine, type Order } from '../../../server/shop';
+import { academyParts } from '../../../server/time';
+import { site } from '../../../data/site';
+
+const student = Astro.locals.student ?? null;
+if (!student) return Astro.redirect('/students/shop/');
+
+const here = '/students/shop/order/';
+let error: string | null = null;
+let note = '';
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  const form = await Astro.request.formData().catch(() => null);
+  const text = (name: string) => {
+    const value = form?.get(name);
+    return typeof value === 'string' ? value : '';
+  };
+  const intent = text('intent');
+  try {
+    if (intent === 'remove') {
+      const line = form && parseCartLine(form);
+      if (line) await removeFromCart(student.id, line.itemId, line.size);
+      return Astro.redirect(`${here}?removed`, 303);
+    } else if (intent === 'place') {
+      note = cleanNote(text('note'));
+      const placed = await placeOrder(student.id, note);
+      if (placed.ok) return Astro.redirect(`${here}?placed=${placed.id}`, 303);
+      // Sent twice, or from a page that was left open: the order is there already.
+      // The browser shows this second answer, so it says which order was sent.
+      if (placed.reason === 'empty') {
+        const sent = await justSent(student.id);
+        return Astro.redirect(sent === null ? here : `${here}?placed=${sent}`, 303);
+      }
+      Astro.response.status = placed.reason === 'too-many-today' ? 429 : 409;
+      error =
+        placed.reason === 'unavailable'
+          ? 'Something in your order cannot be had any more. Take it out, then send the order again.'
+          : placed.reason === 'too-many'
+            ? `You have ${OPEN_ORDERS_MAX} orders waiting already. Pick one up, or cancel one, before sending another.`
+            : `You have sent ${ORDERS_A_DAY_MAX} orders since yesterday, which is the most for a day. Try again tomorrow, or ask a coach.`;
+    } else if (intent === 'cancel') {
+      const orderId = orderIdFrom(text('order'));
+      const cancelled = orderId !== null && (await cancelOwnOrder(student.id, orderId));
+      return Astro.redirect(`${here}?${cancelled ? 'cancelled' : 'not-cancelled'}`, 303);
+    } else {
+      Astro.response.status = 400;
+      error = 'That was not understood. Reload the page and try again.';
+    }
+  } catch (err) {
+    console.error('[shop] could not change an order:', err instanceof Error ? err.message : err);
+    Astro.response.status = 503;
+    error = 'That did not go through. Try again in a minute.';
+  }
+}
+
+let cart: CartLine[] = [];
+let orders: Order[] = [];
+let failed = false;
+try {
+  cart = await cartOf(student.id);
+  orders = await ordersOf(student.id);
+} catch (err) {
+  console.error('[shop] could not load an order:', err instanceof Error ? err.message : err);
+  failed = true;
+  Astro.response.status = 503;
+}
+
+const query = Astro.url.searchParams;
+const placed = orderIdFrom(query.get('placed'));
+// Only of an order that is really theirs: the number in the address is not taken on trust.
+const justPlaced = placed !== null && orders.some((order) => order.id === placed) ? placed : null;
+const done = error
+  ? null
+  : justPlaced !== null
+    ? `Order ${justPlaced} was sent. A coach will get it ready; you pay at the academy when you pick it up.`
+    : query.has('added')
+      ? 'Added to your order. It is not sent yet: press "Send order" when you have everything.'
+      : query.has('removed')
+        ? 'Taken out of your order.'
+        : query.has('cancelled')
+          ? 'The order was cancelled.'
+          : null;
+const notCancelled = !error && query.has('not-cancelled');
+const today = academyParts().date;
+const blocked = cart.some((line) => !line.available);
+const day = (at: Date) => shortDate(academyParts(at).date, today);
+---
+
+<StudentLayout title={`${error ? 'Error: ' : ''}Your order | Students | ${site.name}`}>
+  <StudentBar title="Your order" student={student} current="archive" />
+  <div class="wrap sa-main">
+    <p class="so-back"><a class="link" href="/students/shop/">Back to the shop</a></p>
+    {done && <p class="sa-notice is-done so-notice" role="status">{done}</p>}
+    {notCancelled && (
+      <p class="sa-notice so-notice" role="status">That order can no longer be cancelled here. Ask a coach.</p>
+    )}
+    {error && <p class="sa-notice is-error so-notice" role="alert">{error}</p>}
+    {failed && <p class="sa-notice is-error so-notice" role="alert">Your order could not be loaded. Reload the page in a minute.</p>}
+
+    {
+      !failed && cart.length === 0 && justPlaced === null && (
+        <div class="sa-empty so-box">
+          <p class="sa-empty-title">Nothing in your order yet.</p>
+          <p>Open something in the shop and press "Add to order".</p>
+          <a class="btn btn-outline" href="/students/shop/">Open the shop</a>
+        </div>
+      )
+    }
+    {
+      cart.length > 0 && (
+        <section class="so-box" aria-label="Not sent yet">
+          <ul class="sa-list" role="list">
+            {cart.map((line) => (
+              <li class="sa-row so-line">
+                <div class="so-what">
+                  <p class="sa-card-title">{lineName(line)}</p>
+                  <p class="sa-meta">
+                    <span class="inline-block">{line.quantity} × {formatPrice(line.priceCents)}{!line.available && '\u00a0·'}</span>
+                    {!line.available && <span class="inline-block so-gone">Not available any more</span>}
+                  </p>
+                </div>
+                <form method="post">
+                  <input type="hidden" name="intent" value="remove" />
+                  <input type="hidden" name="item" value={line.itemId} />
+                  <input type="hidden" name="size" value={line.size} />
+                  <button type="submit" class="btn btn-quiet btn-sm">
+                    Remove<span class="sr-only"> {lineName(line)}</span>
+                  </button>
+                </form>
+              </li>
+            ))}
+            <li class="sa-row so-total">
+              <span>Total</span>
+              <strong>{formatPrice(orderTotal(cart))}</strong>
+            </li>
+          </ul>
+          <form method="post" class="so-send">
+            <input type="hidden" name="intent" value="place" />
+            <div class="field">
+              <label for="note">Note for the coach (optional)</label>
+              <textarea id="note" name="note" maxlength={ORDER_NOTE_MAX} rows="2" aria-describedby="note-help">{note}</textarea>
+              <p class="sa-help" id="note-help">For example who it is for.</p>
+            </div>
+            <button type="submit" class="btn btn-primary" disabled={blocked}>Send order</button>
+            <p class="sa-help">
+              Nothing is paid here. A coach gets your order ready, and you pay at the academy when you pick it up.
+            </p>
+          </form>
+        </section>
+      )
+    }
+
+    {
+      orders.length > 0 && (
+        <section class="sa-section" aria-labelledby="orders-heading">
+          <div class="sa-head">
+            <h2 class="sa-title" id="orders-heading">Your orders</h2>
+          </div>
+          <ul class="so-orders" role="list">
+            {orders.map((order) => (
+              <li class="sa-surface so-order">
+                <div class="so-head">
+                  <h3 class="sa-card-title">Order {order.id}</h3>
+                  <p class="sa-meta">
+                    <span class="inline-block">{day(order.createdAt)}{'\u00a0·'}</span>
+                    <span class:list={['inline-block', order.status === 'ready' && 'so-ready']}>{STATUS_WORDS[order.status]}</span>
+                  </p>
+                </div>
+                <ul class="so-lines" role="list">
+                  {order.lines.map((line) => (
+                    <li>
+                      <span>{line.quantity} × {lineName(line)}</span>
+                      <span>{formatPrice(line.priceCents * line.quantity)}</span>
+                    </li>
+                  ))}
+                  <li class="so-sum">
+                    <span>Total</span>
+                    <strong>{formatPrice(orderTotal(order.lines))}</strong>
+                  </li>
+                </ul>
+                {order.note && <p class="sa-meta so-note">Your note: {order.note}</p>}
+                {order.status === 'ready' && <p class="sa-help so-note">Pick it up and pay at the academy. Say the order's number.</p>}
+                {order.status === 'new' && (
+                  <form method="post" class="so-cancel">
+                    <input type="hidden" name="intent" value="cancel" />
+                    <input type="hidden" name="order" value={order.id} />
+                    <button type="submit" class="btn btn-outline btn-sm">
+                      Cancel order<span class="sr-only"> {order.id}</span>
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </div>
+</StudentLayout>
+
+<style>
+  .so-back { margin-bottom: var(--sa-3); }
+  .so-back > a { display: inline-block; padding-block: var(--sa-2); }
+  .so-notice { margin-bottom: var(--sa-4); }
+  /* A form's width: the page is one to read down. */
+  .so-box, .so-orders { max-width: 36rem; }
+
+  .so-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sa-3); }
+  .so-what { min-width: 0; overflow-wrap: anywhere; }
+  .so-what > .sa-meta { margin-top: 0.125rem; }
+  .so-gone { font-weight: 600; color: var(--brand-text); }
+  .so-line .btn { flex: none; }
+  .so-total { display: flex; justify-content: space-between; gap: var(--sa-3); font-variant-numeric: tabular-nums; }
+
+  .so-send { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sa-4); margin-top: var(--sa-5); }
+  .so-send textarea { min-height: 4.5rem; }
+
+  .so-orders { display: grid; gap: var(--sa-3); }
+  .so-order { padding: var(--sa-4) var(--sa-pad); overflow-wrap: anywhere; }
+  .so-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sa-4); }
+  .so-ready { font-weight: 600; color: var(--ink); }
+  .so-lines { display: grid; gap: var(--sa-1); margin-top: var(--sa-3); font-variant-numeric: tabular-nums; }
+  .so-lines > li { display: flex; justify-content: space-between; gap: var(--sa-4); }
+  .so-lines > li > :last-child { flex: none; }
+  .so-sum { margin-top: var(--sa-1); padding-top: var(--sa-2); border-top: 1px solid var(--sa-hair); }
+  .so-note { margin-top: var(--sa-3); }
+  .so-cancel { margin-top: var(--sa-4); }
+
+  @media (width >= 40rem) {
+    .so-send .btn { justify-self: start; }
+    .so-orders { gap: var(--sa-4); }
+  }
+</style>

@@ -1,0 +1,110 @@
+---
+// The form for one shop item on /admin/shop-items/: a new one, or one that is
+// there. The photo is chosen as a file and never sent as one: the page's
+// script makes a small JPEG of it and puts that in the hidden field "photo"
+// (the site takes no request over 128 KB). Without the script an item is saved
+// without a new photo, and the form says so.
+import ShopPhoto from '../students/ShopPhoto.astro';
+import { ITEM_NAME_MAX, ITEM_TEXT_MAX, ONE_SIZE, SIZE_LENGTH_MAX, SIZES_MAX } from '../../lib/shop';
+import type { ShopItem } from '../../server/shop';
+
+interface Props {
+  /** The item to change; none for a new one. */
+  item?: ShopItem;
+  /** What was typed, after a save that was refused: shown again in place of the item's own. */
+  typed?: { name: string; price: string; description: string; sizes: string; soldOut: string[]; hidden: boolean };
+}
+const { item, typed } = Astro.props;
+const key = item?.id ?? 'new';
+const dollars = (cents: number) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
+const sizes = item && !(item.sizes.length === 1 && item.sizes[0] === ONE_SIZE) ? item.sizes.join(', ') : '';
+const value = {
+  name: typed?.name ?? item?.name ?? '',
+  price: typed?.price ?? (item ? dollars(item.priceCents) : ''),
+  description: typed?.description ?? item?.description ?? '',
+  sizes: typed?.sizes ?? sizes,
+  soldOut: typed?.soldOut ?? item?.soldOut ?? [],
+  hidden: typed?.hidden ?? (item ? !item.active : false),
+};
+---
+
+<form method="post" enctype="multipart/form-data" class="item-form" data-item-form>
+  <input type="hidden" name="intent" value="save" />
+  {item && <input type="hidden" name="id" value={item.id} />}
+  <input type="hidden" name="photo" value="" data-photo-data />
+  <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
+    <div class="field">
+      <label for={`name-${key}`}>Name</label>
+      <input id={`name-${key}`} name="name" type="text" maxlength={ITEM_NAME_MAX} value={value.name} required autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for={`price-${key}`}>Price in dollars</label>
+      <input id={`price-${key}`} name="price" type="text" inputmode="decimal" value={value.price} required autocomplete="off" placeholder="25" />
+    </div>
+  </div>
+  <div class="field mt-4">
+    <label for={`sizes-${key}`}>Sizes (optional)</label>
+    <input
+      id={`sizes-${key}`}
+      name="sizes"
+      type="text"
+      value={value.sizes}
+      autocomplete="off"
+      placeholder="S, M, L, XL"
+      aria-describedby={`sizes-help-${key}`}
+    />
+    <p id={`sizes-help-${key}`} class="mt-1 text-sm text-muted">
+      With commas between them, in the order students should see them. Up to {SIZES_MAX}, each up to {SIZE_LENGTH_MAX} characters.
+      Leave it empty for something that comes in one size.
+    </p>
+  </div>
+  {
+    item && (
+      <fieldset class="field mt-4">
+        <legend>Sold out right now</legend>
+        <div class="mt-1 flex flex-wrap gap-x-6 gap-y-1">
+          {item.sizes.map((size) => (
+            <label class="admin-check">
+              <input type="checkbox" name="sold" value={size} checked={value.soldOut.includes(size)} />
+              <span>{size}</span>
+            </label>
+          ))}
+        </div>
+        <p class="mt-1 text-sm text-muted">Students see a ticked size and cannot order it. Untick it when more come in.</p>
+      </fieldset>
+    )
+  }
+  <div class="field mt-4">
+    <label for={`description-${key}`}>Description (optional)</label>
+    <textarea id={`description-${key}`} name="description" maxlength={ITEM_TEXT_MAX} rows="3">{value.description}</textarea>
+  </div>
+  <div class="field mt-4">
+    <label for={`file-${key}`}>{item?.hasPhoto ? 'Replace the photo (optional)' : 'Photo (optional)'}</label>
+    <div class="flex flex-wrap items-start gap-4">
+      {item?.hasPhoto && <ShopPhoto item={item} class="item-photo" />}
+      <div class="min-w-0 flex-1">
+        {/* No name: the file itself is never sent, only the small copy made of it. */}
+        <input id={`file-${key}`} type="file" accept="image/*" data-photo-file aria-describedby={`file-help-${key}`} />
+        <p id={`file-help-${key}`} class="mt-1 text-sm text-muted" data-photo-status role="status">
+          A picture from your phone or computer. A small copy of it is kept.
+        </p>
+        <noscript><p class="mt-1 text-sm text-muted">A photo can only be added with JavaScript switched on.</p></noscript>
+        {item?.hasPhoto && (
+          <label class="admin-check mt-1">
+            <input type="checkbox" name="photo-remove" value="1" />
+            <span>Take the photo off</span>
+          </label>
+        )}
+      </div>
+    </div>
+  </div>
+  <label class="admin-check mt-4">
+    <input type="checkbox" name="hidden" value="1" checked={value.hidden} />
+    <span>Hide it from students for now</span>
+  </label>
+  <button type="submit" class="btn btn-primary mt-4">{item ? 'Save changes' : 'Add to the shop'}</button>
+</form>
+
+<style>
+  .item-form :global(.item-photo) { flex: none; width: 6rem; border-radius: 6px; }
+</style>

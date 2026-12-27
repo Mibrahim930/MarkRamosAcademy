@@ -1,0 +1,152 @@
+---
+// One item of the shop: its photo, what it costs, and the form that adds it to
+// the student's order in a size. Sizes there are none of right now are shown
+// and cannot be chosen. Adding leads to "Your order", where the order is sent.
+// Staff looking around and a visitor on an open preview see the item, and no
+// form: an order belongs to a student. No script here.
+import StudentLayout from '../../../layouts/Student.astro';
+import ShopPhoto from '../../../components/students/ShopPhoto.astro';
+import StudentBar from '../../../components/students/StudentBar.astro';
+import { isSameOrigin } from '../../../server/auth';
+import { availableSizes, CART_LINES_MAX, formatPrice, ONE_SIZE, parseCartLine, QUANTITY_MAX } from '../../../lib/shop';
+import { addToCart, getItem, type ShopItem } from '../../../server/shop';
+import { site } from '../../../data/site';
+
+const student = Astro.locals.student ?? null;
+const id = Astro.params.id ?? '';
+let error: string | null = null;
+let failed = false;
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!student) {
+    Astro.response.status = 403;
+    error = 'Ordering is for students.';
+  } else {
+    const form = await Astro.request.formData().catch(() => null);
+    // The item is the one this page is about, whatever the form says.
+    form?.set('item', id);
+    const line = form && parseCartLine(form);
+    if (!line) {
+      Astro.response.status = 400;
+      error = 'That was not understood. Choose a size and try again.';
+    } else {
+      try {
+        const outcome = await addToCart(student.id, line);
+        if (outcome === 'added') return Astro.redirect('/students/shop/order/?added', 303);
+        Astro.response.status = 409;
+        error =
+          outcome === 'full'
+            ? `Your order already has ${CART_LINES_MAX} different things in it. Send it, or take something out first.`
+            : outcome === 'sold-out'
+              ? 'That size has just sold out. Choose another one.'
+              : 'This item is not in the shop any more.';
+      } catch (err) {
+        console.error('[shop] could not add to an order:', err instanceof Error ? err.message : err);
+        Astro.response.status = 503;
+        error = 'This was not added. Try again in a minute.';
+      }
+    }
+  }
+}
+
+let item: ShopItem | null = null;
+try {
+  item = await getItem(id, 'student');
+  if (!item && Astro.response.status === 200) Astro.response.status = 404;
+} catch (err) {
+  console.error('[shop] could not load an item:', err instanceof Error ? err.message : err);
+  failed = true;
+  Astro.response.status = 503;
+}
+const open = item ? availableSizes(item) : [];
+const oneSize = item?.sizes.length === 1 && item.sizes[0] === ONE_SIZE;
+/** The description as paragraphs: an empty line between two is a gap, not a whole line. */
+const paragraphs = (text: string) => text.trim().split(/\n\s*\n/);
+---
+
+<StudentLayout title={`${error ? 'Error: ' : ''}${item ? item.name : 'Shop'} | Students | ${site.name}`}>
+  <StudentBar title="Shop" student={student} current="archive" />
+  <div class="wrap sa-main">
+    <p class="si-back"><a class="link" href="/students/shop/">Back to the shop</a></p>
+    {failed && <p class="sa-notice is-error" role="alert">This item could not be loaded. Reload the page in a minute.</p>}
+    {
+      !failed && !item && (
+        <div class="sa-empty">
+          <p class="sa-empty-title">This item is not in the shop any more.</p>
+          <a class="btn btn-outline" href="/students/shop/">See what is in the shop</a>
+        </div>
+      )
+    }
+    {
+      item && (
+        <div class="si-pair">
+          <ShopPhoto item={item} first class="si-photo" />
+          <div class="si-words">
+            <h2 class="sa-title">{item.name}</h2>
+            <p class="si-price">{formatPrice(item.priceCents)}</p>
+            {item.description && (
+              <div class="si-text sa-paras">
+                {paragraphs(item.description).map((text) => <p>{text}</p>)}
+              </div>
+            )}
+            {error && <p class="sa-notice is-error si-notice" role="alert">{error}</p>}
+            {open.length === 0 ? (
+              <p class="sa-notice si-notice">Sold out right now. Ask a coach when more are coming.</p>
+            ) : student ? (
+              <form method="post" class="si-form">
+                {oneSize ? (
+                  <input type="hidden" name="size" value={ONE_SIZE} />
+                ) : (
+                  <div class="field">
+                    <label for="size">Size</label>
+                    <select id="size" name="size" required>
+                      {item.sizes.map((size) => (
+                        <option value={size} disabled={!open.includes(size)} selected={size === open[0]}>
+                          {size}{!open.includes(size) && ' (sold out)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div class="field">
+                  <label for="quantity">How many</label>
+                  <select id="quantity" name="quantity">
+                    {Array.from({ length: QUANTITY_MAX }, (_, i) => <option value={i + 1}>{i + 1}</option>)}
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Add to order</button>
+                <p class="sa-help">You pay at the academy when you pick it up.</p>
+              </form>
+            ) : (
+              <p class="sa-notice si-notice">Ordering is for students: each one orders from their own account.</p>
+            )}
+          </div>
+        </div>
+      )
+    }
+  </div>
+</StudentLayout>
+
+<style>
+  .si-back { margin-bottom: var(--sa-4); }
+  .si-back > a { display: inline-block; padding-block: var(--sa-2); }
+
+  /* The photo, then what it is and the form; side by side where there is room. */
+  .si-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sa-5); max-width: 28rem; }
+  .si-pair > * { min-width: 0; }
+  .si-words { overflow-wrap: anywhere; }
+  .si-price { margin-top: var(--sa-1); font-size: var(--sa-t-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .si-text { margin-top: var(--sa-4); max-width: 38rem; }
+  .si-notice { margin-top: var(--sa-5); }
+  .si-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sa-4); margin-top: var(--sa-5); }
+  .si-form .btn { margin-top: var(--sa-1); }
+
+  @media (width >= 48rem) {
+    .si-pair { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: var(--sa-6); align-items: start; max-width: 56rem; }
+    .si-form { max-width: 22rem; }
+    .si-form .btn { justify-self: start; }
+  }
+</style>

@@ -1,0 +1,305 @@
+---
+// What the shop in the student area sells. Staff add an item with a name, a
+// price, the sizes it comes in and a photo; tick a size that has sold out;
+// hide an item for a while, and delete one that is hidden. Students see the
+// shown items at /students/shop/ and order there; the orders are on
+// /admin/shop/. Nothing is paid on the site: prices are what a student pays at
+// the academy. An order that was sent keeps the name and price it had that day.
+import Admin from '../../layouts/Admin.astro';
+import DbMissing from '../../components/admin/DbMissing.astro';
+import Notice from '../../components/admin/Notice.astro';
+import ShopItemForm from '../../components/admin/ShopItemForm.astro';
+import ShopPhoto from '../../components/students/ShopPhoto.astro';
+import { isSameOrigin } from '../../server/auth';
+import { hasDb } from '../../server/db';
+import { formatPrice, ONE_SIZE, parseItem, type ItemTyped } from '../../lib/shop';
+import { createItem, deleteItem, listItems, setItemActive, updateItem, type PhotoChange, type ShopItem } from '../../server/shop';
+import { photoFromDataUrl } from '../../server/shopPhoto';
+
+const doneMessages: Record<string, string> = {
+  added: 'The item is in the shop.',
+  saved: 'The changes are saved.',
+  hidden: 'Students no longer see the item. Orders that hold it are as they were.',
+  shown: 'Students see the item again.',
+  deleted: 'The item is deleted. Orders that hold it keep its name and price.',
+};
+const gone = 'That item is not there any more, or was changed meanwhile. Nothing was changed: look at the list below.';
+
+const db = hasDb();
+let errors: string[] = [];
+/** What was typed in a save that was refused, and for which item ('' for a new one). */
+let typed: (ItemTyped & { id: string }) | null = null;
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response('Cross-site request refused', { status: 403 });
+  }
+  if (!db) {
+    Astro.response.status = 503;
+    errors = ['The database is not connected, so nothing was saved.'];
+  } else {
+    const form = await Astro.request.formData().catch(() => null);
+    const text = (name: string) => {
+      const value = form?.get(name);
+      return typeof value === 'string' ? value : '';
+    };
+    const intent = text('intent');
+    const id = text('id');
+    try {
+      if (intent === 'save') {
+        typed = {
+          id,
+          name: text('name'),
+          price: text('price'),
+          description: text('description'),
+          sizes: text('sizes'),
+          soldOut: (form?.getAll('sold') ?? []).filter((one): one is string => typeof one === 'string'),
+          hidden: form?.has('hidden') ?? false,
+        };
+        const parsed = parseItem(typed);
+        errors = parsed.ok ? [] : parsed.errors;
+        const sent = text('photo');
+        const photo = sent ? photoFromDataUrl(sent) : null;
+        if (sent && !photo) errors.push('The photo could not be used. Choose the picture again, or save without one.');
+        // The form comes back without the picture: say so, or the next save goes through without it.
+        else if (sent && errors.length > 0) errors.push('The photo was not kept either: choose the picture again before you save.');
+        if (parsed.ok && errors.length === 0) {
+          if (id) {
+            const change: PhotoChange = photo ? { replace: photo } : form?.has('photo-remove') ? { remove: true } : { keep: true };
+            const saved = await updateItem(id, parsed.item, change);
+            if (saved) return Astro.redirect('/admin/shop-items/?done=saved', 303);
+            errors = [gone];
+            typed = null;
+          } else {
+            await createItem(parsed.item, photo);
+            return Astro.redirect('/admin/shop-items/?done=added', 303);
+          }
+        }
+      } else if (intent === 'hide' || intent === 'show') {
+        if (await setItemActive(id, intent === 'show')) return Astro.redirect(`/admin/shop-items/?done=${intent === 'show' ? 'shown' : 'hidden'}`, 303);
+        errors = [gone];
+      } else if (intent === 'delete') {
+        if (await deleteItem(id)) return Astro.redirect('/admin/shop-items/?done=deleted', 303);
+        errors = [gone];
+      } else {
+        errors = ['That request was not understood. Reload the page and try again.'];
+      }
+    } catch (err) {
+      console.error('[admin] shop item save failed:', err);
+      errors = ['The change could not be saved. Try again in a moment.'];
+    }
+    if (errors.length) Astro.response.status = 400;
+  }
+}
+
+let items: ShopItem[] = [];
+let loadFailed = false;
+if (db) {
+  try {
+    items = await listItems('staff');
+  } catch (err) {
+    console.error('[admin] could not load shop items:', err);
+    loadFailed = true;
+  }
+}
+const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
+const sizesOf = (item: ShopItem) => (item.sizes.length === 1 && item.sizes[0] === ONE_SIZE ? [] : item.sizes);
+---
+
+<Admin title="Shop items" section="shop-items">
+  <h1>Shop items</h1>
+  <p class="mt-1 text-muted">
+    What students can order in the shop of the student area. They order on the website and pay at the academy when they
+    pick it up; the orders are under <a class="underline" href="/admin/shop/">Shop orders</a>.
+  </p>
+
+  {done && errors.length === 0 && <Notice kind="success" title="Saved">{done}</Notice>}
+  {
+    errors.length > 0 && (
+      <Notice kind="error" title="Not saved">
+        <ul class="list-disc pl-5">
+          {errors.map((e) => (
+            <li>{e}</li>
+          ))}
+        </ul>
+      </Notice>
+    )
+  }
+  {!db && <DbMissing what="Shop items cannot be added right now." />}
+  {
+    loadFailed && (
+      <Notice kind="error" title="The items could not be loaded">
+        <p>Something went wrong reading the list. Reload the page in a minute.</p>
+      </Notice>
+    )
+  }
+
+  {
+    db && (
+      <section class="card mt-6 p-4" aria-labelledby="add-heading">
+        <h2 id="add-heading">Add an item</h2>
+        <div class="mt-4">
+          <ShopItemForm typed={typed && !typed.id ? typed : undefined} />
+        </div>
+      </section>
+    )
+  }
+
+  <section class="mt-10" aria-labelledby="list-heading">
+    <h2 id="list-heading">In the shop ({items.filter((item) => item.active).length} shown, {items.filter((item) => !item.active).length} hidden)</h2>
+    {
+      items.length === 0 ? (
+        <p class="mt-2 text-muted">Nothing yet. Students see the shop once it has an item that is shown.</p>
+      ) : (
+        <ul class="mt-3 space-y-3">
+          {items.map((item) => {
+            const refused = typed?.id === item.id ? typed : undefined;
+            return (
+              <li class="card p-4" id={`item-${item.id}`}>
+                <div class="flex flex-wrap items-start gap-4">
+                  <ShopPhoto item={item} class="row-photo" />
+                  <div class="min-w-0 flex-1">
+                    <p class="font-semibold [overflow-wrap:anywhere]">
+                      {item.name}
+                      {!item.active && <span class="text-muted"> · Hidden from students</span>}
+                    </p>
+                    <p class="text-muted">{formatPrice(item.priceCents)}</p>
+                    {sizesOf(item).length > 0 && (
+                      <p class="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
+                        {sizesOf(item).map((size, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            {item.soldOut.includes(size) ? <s>{size}</s> : size}
+                            {item.soldOut.includes(size) && <span> (sold out)</span>}
+                          </>
+                        ))}
+                      </p>
+                    )}
+                    {sizesOf(item).length === 0 && item.soldOut.length > 0 && <p class="mt-1 text-sm text-muted">Sold out</p>}
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <form method="post">
+                      <input type="hidden" name="intent" value={item.active ? 'hide' : 'show'} />
+                      <input type="hidden" name="id" value={item.id} />
+                      <button type="submit" class="btn btn-outline">
+                        {item.active ? 'Hide' : 'Show'}<span class="sr-only"> {item.name}</span>
+                      </button>
+                    </form>
+                    {!item.active && (
+                      <form method="post">
+                        <input type="hidden" name="intent" value="delete" />
+                        <input type="hidden" name="id" value={item.id} />
+                        <button type="submit" class="btn btn-outline">
+                          Delete for good<span class="sr-only"> {item.name}</span>
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+                <details class="mt-3" open={Boolean(refused)}>
+                  <summary class="disclose flex items-center font-semibold">
+                    Change<span class="sr-only"> {item.name}</span>
+                  </summary>
+                  <div class="mt-3">
+                    <ShopItemForm item={item} typed={refused} />
+                  </div>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+</Admin>
+
+<style>
+  ul :global(.row-photo) { flex: none; width: 4.5rem; border-radius: 6px; }
+</style>
+
+<script>
+  // A chosen picture becomes a small JPEG in the form's hidden field: the site
+  // takes no request over 128 KB, and the server keeps a photo of at most 80 KB
+  // (about 106,000 characters as text). The file itself is never sent.
+  const LIMIT = 104_000;
+  const STEPS: [number, number][] = [
+    [900, 0.8],
+    [900, 0.62],
+    [720, 0.6],
+    [720, 0.45],
+    [560, 0.45],
+    [420, 0.4],
+  ];
+
+  function load(file: File): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('not a picture this browser can read'));
+      };
+      image.src = url;
+    });
+  }
+
+  async function small(file: File): Promise<string | null> {
+    const image = await load(file);
+    if (!image.naturalWidth || !image.naturalHeight) return null;
+    for (const [longest, quality] of STEPS) {
+      const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+      // A picture with see-through parts would turn black as a JPEG.
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/jpeg', quality);
+      if (data.startsWith('data:image/jpeg') && data.length < LIMIT) return data;
+    }
+    return null;
+  }
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-item-form]')) {
+    const file = form.querySelector<HTMLInputElement>('[data-photo-file]');
+    const data = form.querySelector<HTMLInputElement>('[data-photo-data]');
+    const status = form.querySelector<HTMLElement>('[data-photo-status]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!file || !data || !status || !button) continue;
+    let turn = 0;
+    file.addEventListener('change', async () => {
+      const mine = ++turn;
+      data.value = '';
+      const chosen = file.files?.[0];
+      if (!chosen) {
+        status.textContent = 'No new photo chosen.';
+        return;
+      }
+      button.disabled = true;
+      status.textContent = 'Getting the photo ready…';
+      let made: string | null = null;
+      try {
+        made = await small(chosen);
+      } catch {
+        made = null;
+      }
+      // Another picture was chosen meanwhile: that one's turn decides.
+      if (mine !== turn) return;
+      button.disabled = false;
+      if (made) {
+        data.value = made;
+        status.textContent = 'The photo is ready. It is saved with the item.';
+      } else {
+        file.value = '';
+        status.textContent = 'That file could not be used as a photo. Choose a JPEG or PNG picture.';
+      }
+    });
+  }
+</script>

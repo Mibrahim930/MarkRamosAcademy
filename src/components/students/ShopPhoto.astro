@@ -1,0 +1,42 @@
+---
+// The photo of a shop item in its box, four wide and five high, which is there
+// before the picture loads. An item without a photo gets the same box, quiet
+// and with words, so a row of items stays even. Also used on the staff page.
+interface Props {
+  item: { id: string; hasPhoto: boolean; photoVersion: number };
+  /** On the first screen of the page: painted with the page. */
+  first?: boolean;
+  class?: string;
+}
+const { item, first = false, class: className } = Astro.props;
+---
+
+<div class:list={['shp', className]}>
+  {
+    item.hasPhoto ? (
+      <img
+        src={`/api/students/shop-photo/${item.id}?v=${item.photoVersion}`}
+        alt=""
+        width="800"
+        height="1000"
+        loading={first ? 'eager' : 'lazy'}
+        decoding="async"
+      />
+    ) : (
+      <span class="shp-none">No photo yet</span>
+    )
+  }
+</div>
+
+<style>
+  .shp {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--sa-r-inner, 12px);
+    background: color-mix(in oklab, var(--ink) 6%, var(--bg));
+  }
+  .shp > img { width: 100%; height: 100%; object-fit: cover; }
+  .shp-none { padding: 0.5rem; font-size: 0.875rem; text-align: center; color: var(--muted); }
+</style>

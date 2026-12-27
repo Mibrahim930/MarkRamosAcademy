@@ -4,6 +4,55 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
+## 2026-12-27, later, from his Windows PC: the shop in the student section
+
+His words: "My goal is to add a shop section to the website in the student section, where students can
+order any merch and clothing mra sells." Asked three things, he chose the recommended one each time:
+**"Order now, pay at the gym"** (nothing is paid on the site), **"Staff add items in the admin"**,
+**"Staff orders page"** (no email). An earlier handoff had left a shop and payments out on purpose; this
+is his later word and wins.
+
+**What is built** (the lead built it in this session, no agents; reviewers and a gate after):
+- **Students:** `/students/shop/` (the items, two across on a phone), `/students/shop/<id>/` (photo,
+  price, size and "How many", "Add to order"), `/students/shop/order/` ("Your order": what is gathered,
+  a note for the coach, "Send order", and under it "Your orders" with where each stands and "Cancel
+  order" while it is new). No script on any of them: links and forms, so the in-place page change
+  needs nothing new. The band says "Shop" / "Your order" and marks no tab.
+- **The way in is one section at the foot of Home** ("Shop", "Open the shop"), shown only once the
+  shop has an item that is shown. **Not a sixth tab:** the glass bar is built for five (and three). He
+  was told; a tab is his call.
+- **Staff:** two new tabs. "Shop items" (`/admin/shop-items/`): name, price in dollars, sizes with
+  commas, description, photo, "Sold out right now" per size, Hide/Show, "Delete for good" (only once
+  hidden). "Shop orders" (`/admin/shop/`): To get ready, Ready, and done in the last 30 days;
+  "Ready for pickup", "Picked up and paid", "Not ready after all", "Cancel order". **The site tells
+  the student nothing**: they see "Ready to pick up" on their order page, and the staff page says to
+  tell them in class.
+- **Rules** (`src/lib/shop.ts`, all tested in `test/shop.test.ts`): up to 5 of one thing in one size,
+  20 different things in an order, 5 orders waiting per student and 10 sent in a day (cancelled ones
+  counted), a note of 300 characters, prices up to $1,000 kept in cents. An order keeps each thing's name and price as they were that day. Removing a
+  student removes their orders (the privacy page says so).
+- **Database** (`[shop]` at the end of `db.ts`): `shop_items`, `shop_cart_lines`, `shop_orders`,
+  `shop_order_lines`. Only `create ... if not exists`; nothing that is there is changed. Older code
+  runs against a database that has them.
+- **Photos** are small JPEGs (80 KB at most) made in the staff's browser and kept in the item's row,
+  the way a video's still is; served at `/api/students/shop-photo/<id>?v=<n>` to signed-in students
+  and staff only. No bucket is needed, so the shop works on `web` too once published.
+- **The privacy page** has a new line in the student section (what is kept of an order; no payment
+  details) and "its shop orders" in the sentence on removing an account. For him and Mark to read.
+
+**How far it is tested.** 468 tests (22 new) and the type check pass on Windows. Every database
+function was run against a local Postgres (sold out while gathered, a form sent twice makes one order,
+limits, each status move, cancel, a removed student). The lead clicked through all of it in Chromium
+at 375x812 and 1156x576: add an item with a photo as staff, order as a student, mark it ready, see it
+on the student's page. **Nothing in Safari or on a phone; no VoiceOver; no independent tester.**
+
+**Open with him.** Whether the shop should be a tab; whether Mark wants an email for each new order
+(the site can email the owner); sales tax (New Jersey does not tax clothing, but patches, bags and
+gear are taxed: the site shows the price staff type and says nothing of tax); who keeps the shop
+current. The local way to run it on his PC: Docker has a Postgres image
+(`public.ecr.aws/supabase/postgres`), a container on port 55446 with a database `mra` worked; the
+settings and a seed script were in the session's scratch folder and are gone.
+
 ## Start here: where everything stands (2026-12-27, about 07:00 UTC)
 
 He asked: "update the handoff when you are done". This section is the whole picture; the sections
