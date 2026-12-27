@@ -42,24 +42,26 @@ export function settle() {
   forgetBehind();
 }
 
-/** The posts that were opened in this document. */
-const opened = new Set<string>();
-/** Home says how many posts are new: that is all a post that is opened changes on another page but its own mark. */
+/** The posts that were seen in this document: opened, or read in the list of announcements. */
+const seen = new Set<string>();
+/** Home says how many posts are new: that is all a post that is seen changes on another page but its own mark. */
 const saysHowMany = (url: string) => new URL(url).pathname === '/students/';
 
 export const setUpWatching: SetUp = (content, signal) => {
-  // Opened for the first time: it is not new any more. One that was fetched
-  // ahead was not opened then, so the server is told now.
-  const page = content.querySelector<HTMLElement>('[data-post-page]');
-  const { postPage: id = '', firstTime } = page?.dataset ?? {};
-  if (id) opened.add(id);
-  if (firstTime === 'kept') forgetEverywhere(saysHowMany);
-  else if (firstTime) void changing(send(new URLSearchParams({ post_id: id })), saysHowMany);
-  // And on a list that was fetched before that, its mark goes here.
+  // A list that was fetched before a post on it was seen: its mark goes here.
   for (const card of content.querySelectorAll('.sa-card')) {
     const link = card.querySelector<HTMLAnchorElement>('.stretched-link');
-    if (link && opened.has(link.pathname.split('/')[3])) card.querySelector('.sa-new')?.remove();
+    if (link && seen.has(link.pathname.split('/')[3])) card.querySelector('.sa-new')?.remove();
   }
+  // What this page shows for the first time is not new any more: the post it is,
+  // or the announcements that are new on it (their marks stay for as long as it is
+  // looked at). A page that was fetched ahead was not seen then: the server is told now.
+  const page = content.querySelector<HTMLElement>('[data-seen]');
+  const { firstTime } = page?.dataset ?? {};
+  const ids = page?.dataset.seen!.split(' ').filter((id) => firstTime !== 'tell' || !seen.has(id)) ?? [];
+  for (const id of ids) seen.add(id);
+  if (firstTime === 'kept') forgetEverywhere(saysHowMany);
+  else if (firstTime && ids.length > 0) void changing(send(new URLSearchParams(ids.map((id) => ['post_id', id]))), saysHowMany);
 
   const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video][data-post]')];
   const followed = videos.map((video) => follow(video, signal));

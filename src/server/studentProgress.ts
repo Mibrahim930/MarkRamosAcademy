@@ -32,16 +32,21 @@ const LENGTH_MAX = 24 * 60 * 60;
 /** Seconds as the player writes them: plain digits, never '', ' 1', '1e9' or 'NaN'. */
 const seconds = (text: string | null): number | null => (text !== null && /^\d{1,6}(\.\d{1,9})?$/.test(text) ? Number(text) : null);
 
+/** As many as a list shows on a page, and room for more. */
+const POSTS_MAX = 20;
+
 /**
- * What the player sends: a post whose page was opened, and with it, once its
- * video was played, how far. Null when it is not that. A moment past the end
- * (a player may report one by a hair) is the end.
+ * What a page sends: the posts the student has seen on it, one that was opened or
+ * the new ones of a list of announcements; and with a single one, once its video
+ * was played, how far. Null when it is not that. A moment past the end (a player
+ * may report one by a hair) is the end.
  */
-export function parseProgress(form: URLSearchParams): { postId: string; played: Played | null } | null {
-  const postId = form.get('post_id') ?? '';
-  if (!isUuid(postId)) return null;
+export function parseProgress(form: URLSearchParams): { postIds: string[]; played: Played | null } | null {
+  const postIds = form.getAll('post_id');
+  if (postIds.length === 0 || postIds.length > POSTS_MAX || !postIds.every(isUuid)) return null;
   const videoId = form.get('video_id');
-  if (videoId === null) return { postId, played: null };
+  if (videoId === null) return { postIds, played: null };
+  if (postIds.length > 1) return null;
   const [length, at, furthest, speed] = ['length', 'at', 'furthest', 'speed'].map((name) => seconds(form.get(name)));
   if (!isUuid(videoId) || length === null || furthest === null || length === 0 || length > LENGTH_MAX) return null;
   if ((form.has('at') && at === null) || (form.has('speed') && speed === null)) return null;
@@ -50,14 +55,14 @@ export function parseProgress(form: URLSearchParams): { postId: string; played: 
   // (A page that was open before the site knew of parts tells none.)
   const parts = form.get('parts') ?? NO_PARTS;
   if (!/^[01]{100}$/.test(parts)) return null;
-  return { postId, played: { videoId, length, at: at && Math.min(at, length), speed, furthest: Math.min(furthest, length), parts } };
+  return { postIds, played: { videoId, length, at: at && Math.min(at, length), speed, furthest: Math.min(furthest, length), parts } };
 }
 
-/** The student has opened this post: from now on it is not new to them. False when there is no such post for them to see. */
-export async function markOpened(studentId: string, postId: string, today: string): Promise<boolean> {
+/** The student has seen these posts: from now on they are not new to them. False when none of them is there for them to see. */
+export async function markSeen(studentId: string, postIds: string[], today: string): Promise<boolean> {
   await ensureSchema();
   const rows = await sql()`
-    with post as (select p.id from student_posts p where p.id = ${postId} and ${visibleSql({ today })}),
+    with post as (select p.id from student_posts p where p.id = any(${postIds}::uuid[]) and ${visibleSql({ today })}),
     mark as (
       insert into student_progress (student_id, post_id) select ${studentId}, id from post
       on conflict (student_id, post_id) do nothing
@@ -116,12 +121,12 @@ export async function keepTold(studentId: string, text: string): Promise<'kept' 
   const told = parseProgress(new URLSearchParams(text));
   if (!told) return 'unclear';
   const today = academyParts().date;
-  const kept = await (told.played ? savePlace(studentId, told.postId, told.played, today) : markOpened(studentId, told.postId, today));
+  const kept = await (told.played ? savePlace(studentId, told.postIds[0], told.played, today) : markSeen(studentId, told.postIds, today));
   return kept ? 'kept' : 'gone';
 }
 
 export interface Watching {
-  /** The student has opened this post before. */
+  /** The student has opened this post before (or seen it in the list, an announcement). */
   opened: boolean;
   /** Where they stopped in the video it has now; null when they have not played it. */
   place: Place | null;
