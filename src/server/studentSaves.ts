@@ -2,20 +2,19 @@
 // they saved and the notes they wrote under posts.
 //
 // Two rules hold everywhere here. A student is only ever given what
-// visibleToStudents() allows: a move or a video dated ahead stays hidden until
-// its day, its page and its files alike. And a student only ever reads
+// visibleSql() allows: a move or a video dated ahead stays hidden until its day,
+// and a post that staff deleted from then on, its page and its files alike. And a student only ever reads
 // or changes their own saves and notes: the student's id is always the
 // signed-in one (Astro.locals.student), never anything the request says.
 import type { AstroCookies } from 'astro';
 import { fullDate } from '../lib/studentCards';
-import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
-import { feedSql, filterSql, visibleSql, type FeedFilter } from './studentFeed';
-import { postColumns, postsWithVideo, sectionOf, toPost, type PostRow, type StudentPost } from './studentPosts';
+import { feedSql, filterSql, orderSql, visibleSql, type FeedFilter } from './studentFeed';
+import { postColumns, postsWithVideo, sectionOf, standsSql, toPost, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
-/** Who is looking. Staff see every post; students only those whose day has come. */
+/** Who is looking. Staff see every post that stands; students only those whose day has come. */
 export type Viewer = 'student' | 'staff';
 
 /**
@@ -25,18 +24,16 @@ export type Viewer = 'student' | 'staff';
  */
 export const viewerFor = (cookies: AstroCookies): Viewer => (isAdminSession(cookies) ? 'staff' : 'student');
 
-// visibleToStudents() as a condition on a post `p`, for queries that count or
-// page through posts and so cannot check them afterwards. Staff see every post.
-const visible = (viewer: Viewer, today: string) => (viewer === 'staff' ? sql()`true` : visibleSql({ today }));
+// What this viewer may see, as a condition on a post `p`.
+const visible = (viewer: Viewer, today: string) => (viewer === 'staff' ? standsSql() : visibleSql({ today }));
 
-/** One post, or null when there is none or this viewer may not see it yet. */
+/** One post, or null when there is none or this viewer may not see it (yet, or any more). */
 export async function postFor(viewer: Viewer, id: string, today: string): Promise<StudentPost | null> {
   if (!isUuid(id)) return null;
   await ensureSchema();
-  const [row] = await sql()<PostRow[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id}`;
-  if (!row) return null;
-  if (viewer === 'student' && !visibleToStudents(row.kind, row.post_date, today)) return null;
-  return toPost(row);
+  const [row] = await sql()<PostRow[]>`
+    select ${postColumns()} from ${postsWithVideo()} where p.id = ${id} and ${visible(viewer, today)}`;
+  return row ? toPost(row) : null;
 }
 
 export interface Neighbour {
@@ -47,31 +44,31 @@ export interface Neighbour {
 }
 
 /**
- * The posts either side of this one that the viewer may see, in the order the
- * lists use and from the same list: the announcements, or the post's own
- * section of the library. Of a list that was searched or filtered, only what
- * that one shows.
+ * The posts either side of this one that the viewer may see, from the same list
+ * and in its order: the announcements, or the post's own section of the library.
+ * Of a list that was searched or filtered, only what that one shows; none when
+ * this post is not in it.
  */
 export async function neighboursOf(
   viewer: Viewer,
   { id, kind }: Pick<StudentPost, 'id' | 'kind'>,
   today: string,
   filter: FeedFilter = {},
-): Promise<{ newer: Neighbour | null; older: Neighbour | null }> {
+): Promise<{ before: Neighbour | null; after: Neighbour | null }> {
   await ensureSchema();
-  const sameList = () => sql()`${feedSql(sectionOf(kind) ?? 'announcement')} and ${filterSql(filter)}`;
-  // Compared in the database: its times are finer than a JavaScript Date.
-  const [[newer], [older]] = await Promise.all([
-    sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id}
-      where ${sameList()} and (p.post_date, p.created_at, p.id) > (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
-      order by p.post_date, p.created_at, p.id limit 1`,
-    sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id}
-      where ${sameList()} and (p.post_date, p.created_at, p.id) < (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
-      order by p.post_date desc, p.created_at desc, p.id desc limit 1`,
-  ]);
-  return { newer: newer ?? null, older: older ?? null };
+  const rows = await sql()<(Neighbour & { is_before: boolean })[]>`
+    with list as (
+      select p.id, p.title, p.post_date, row_number() over (order by ${orderSql(filter.found)}) as place
+      from student_posts p
+      where ${feedSql(sectionOf(kind) ?? 'announcement')} and ${filterSql(filter)} and ${visible(viewer, today)}
+    )
+    select list.id, list.title, to_char(list.post_date, 'YYYY-MM-DD') as date, list.place < here.place as is_before
+    from list join list here on here.id = ${id} and abs(list.place - here.place) = 1`;
+  const at = (before: boolean): Neighbour | null => {
+    const row = rows.find(({ is_before }) => is_before === before);
+    return row ? { id: row.id, title: row.title, date: row.date } : null;
+  };
+  return { before: at(true), after: at(false) };
 }
 
 /**
@@ -198,6 +195,8 @@ export async function saveNote(studentId: string, postId: string, body: string, 
 export interface NotedPost extends StudentPost {
   /** What the student wrote under it. */
   note: string;
+  /** How long its video is, in seconds, as the student's own player said (studentProgress.ts); null until they have played it. */
+  videoLength: number | null;
 }
 
 /** The posts the student has written notes under, the note changed last first. */
@@ -208,15 +207,16 @@ export async function listNoted(
   offset = 0,
 ): Promise<{ posts: NotedPost[]; more: boolean }> {
   await ensureSchema();
-  const rows = await sql()<(PostRow & { note: string })[]>`
-    select ${postColumns()}, n.body as note
+  const rows = await sql()<(PostRow & { note: string; length_s: number | null })[]>`
+    select ${postColumns()}, n.body as note, w.length_s
     from student_notes n
     join student_posts p on p.id = n.post_id
     left join student_videos v on v.id = p.video_id and v.status = 'ready' and v.discarded_at is null
+    left join student_progress w on w.student_id = n.student_id and w.post_id = p.id and w.video_id = v.id
     where n.student_id = ${studentId} and ${visible('student', today)}
     order by n.updated_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
-  return { posts: rows.slice(0, limit).map((row) => ({ ...toPost(row), note: row.note })), more: rows.length > limit };
+  return { posts: rows.slice(0, limit).map((row) => ({ ...toPost(row), note: row.note, videoLength: row.length_s })), more: rows.length > limit };
 }
 
 /** A post's date in full, as its own page and the home page show it (fullDate in src/lib/studentCards.ts). */

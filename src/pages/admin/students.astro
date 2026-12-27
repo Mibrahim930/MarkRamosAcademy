@@ -5,11 +5,34 @@
 // replaces a forgotten password. Pausing or removing a student signs them out
 // at once.
 //
+// A promotion is a stripe or a belt with its date, for one student in their row
+// (?promote=<id>) or for many at once on belt day: ticked in the list (?belts),
+// checked, then done (src/server/promotions.ts keeps every one).
+//
 // Every change is a form post that redirects back here, so reloading the page
 // repeats nothing. The one thing that needs JavaScript is the set-up link: it
 // is made by a button (src/pages/api/admin/students/link.ts) and shown once.
 import Admin from '../../layouts/Admin.astro';
-import { BELTS, beltOf, beltWords, cleanBelt, cleanStripes, promotedProblem, STRIPES_MAX } from '../../lib/belts';
+import {
+  BELTS,
+  beltOf,
+  beltsAfter,
+  beltWords,
+  cleanBelt,
+  cleanStep,
+  cleanStripes,
+  nextBelt,
+  parseRank,
+  promotedProblem,
+  promotionDateProblem,
+  promotionTo,
+  rankKey,
+  STRIPES_MAX,
+  type Rank,
+  type Step,
+} from '../../lib/belts';
+import { formatPostDay } from '../../server/studentPosts';
+import { promote, promotionsOf, takeBack, type Promotion } from '../../server/promotions';
 import { academyParts } from '../../server/time';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
@@ -26,6 +49,7 @@ import {
   MAX_STUDENT_LINES,
   parseStudentLines,
   removeStudent,
+  SAME_EMAIL,
   setStudentActive,
   StudentInput,
   studentState,
@@ -39,6 +63,11 @@ import {
 const HERE = '/admin/students/';
 /** A line never ends inside a date ("January 1, 2027"). The script below does the same. */
 const wholeDates = (text: string) => text.replace(/[A-Z][a-z]+ \d{1,2}(?:, \d{4})?/g, (date) => date.replaceAll(' ', '\u00a0'));
+/** One email is one account. The site sends no email, so for a second child it need not be an address of its own. */
+const SIBLINGS = 'Brothers and sisters each need a sign-in of their own: an address like parent+sam@gmail.com works for that.';
+/** A belt as the edit form shows it, in one word: how the form tells whether a coach changed it. */
+const beltAsSent = ({ belt, stripes, promotedOn }: { belt: string; stripes: number; promotedOn: string }) => `${belt}.${stripes}.${promotedOn}`;
+const NO_BELT = '.0.';
 const db = hasDb();
 const ready = db && Boolean(config.sessionSecret);
 
@@ -51,9 +80,11 @@ const filters = [
 ] as const;
 const query = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
 const show = filters.find((f) => f.id === Astro.url.searchParams.get('show'))?.id ?? 'all';
+/** Belt day: the list is one to tick students in. */
+const ticking = Astro.url.searchParams.has('belts');
 const address = (changes: Record<string, string> = {}, anchor = '') => {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ q: query, show, ...changes })) {
+  for (const [key, value] of Object.entries({ belts: ticking ? '1' : '', q: query, show, ...changes })) {
     if (value && !(key === 'show' && value === 'all')) params.set(key, value);
   }
   const search = params.toString();
@@ -63,7 +94,7 @@ const address = (changes: Record<string, string> = {}, anchor = '') => {
 /* ---- What just happened, carried over the redirect ----
    In a cookie the next page view uses up, not in the address: the message names
    the student, and names stay out of the address bar and the server's log. */
-type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number; linkCancelled?: boolean };
+type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number; linkCancelled?: boolean; date?: string };
 const DONE_COOKIE = 'mra_students_done';
 const doneCookie = {
   path: '/admin/students',
@@ -78,16 +109,25 @@ const redirectDone = (done: Done, to: string) => {
 
 let errors: string[] = [];
 /** The field an error belongs to, in the "Add a student" form or a row's edit form. */
-let wrongField = null as 'name' | 'email' | 'promoted' | null;
+let wrongField = null as 'name' | 'email' | 'promoted' | 'date' | 'belt' | null;
 let addValues = { name: '', email: '' };
 /** The row whose name, email and belt are being edited; the rest is what was typed, after a refused save. */
 let editing: { id: string; name?: string; email?: string; belt?: string; stripes?: number; promotedOn?: string } | null = null;
 const editId = Astro.url.searchParams.get('edit') ?? '';
 if (isUuid(editId)) editing = { id: editId };
+const today = academyParts().date;
+/** The row whose student is being promoted, and what was chosen, after a refused try. */
+let promoting: { id: string; date?: string; belt?: string } | null = null;
+const promoteId = Astro.url.searchParams.get('promote') ?? '';
+if (isUuid(promoteId)) promoting = { id: promoteId };
 /** The row a failed change was about, when it was not an edit. */
 let failedId = '';
 let severalText = '';
 let severalError: string | null = null;
+/** Belt day: who is ticked and what they get, and the check screen before it is done. */
+let ticked = new Set<string>();
+let give: { how: 'stripe' | 'belt'; belt: string } = { how: 'stripe', belt: '' };
+let promotions: { step: Step; date: string; ready: { student: Student; to: Rank }[]; left: { name: string; why: string }[] } | null = null;
 let check: { ready: StudentLine[]; known: (StudentLine & { owner: string })[]; problems: LineProblem[] } | null = null;
 
 if (Astro.request.method === 'POST') {
@@ -116,6 +156,7 @@ if (Astro.request.method === 'POST') {
       return null;
     };
     const missing = 'That student was not found. Reload the page.';
+    const rankOf = (s: Student): Rank | null => (s.belt ? { belt: s.belt, stripes: s.stripes } : null);
     try {
       if (intent === 'add') {
         addValues = { name: text('name'), email: text('email') };
@@ -152,31 +193,110 @@ if (Astro.request.method === 'POST') {
             `${HERE}?show=needs-link#list-heading`,
           );
         }
+      } else if (intent === 'check-promotions' || intent === 'tick-promotions' || intent === 'promote-several') {
+        ticked = new Set(form.getAll('who').filter((who): who is string => typeof who === 'string' && isUuid(who)));
+        give = { how: text('how') === 'belt' ? 'belt' : 'stripe', belt: cleanBelt(text('belt')) };
+        const step = give.how === 'stripe' ? 'stripe' : cleanStep(give.belt);
+        const students = (await listStudents()).filter((s) => ticked.has(s.id));
+        if (intent === 'tick-promotions') {
+          // Back to the list, with the ticks as they were.
+        } else if (!students.length) {
+          errors = ['Tick at least one student.'];
+        } else if (!step) {
+          errors = ['Choose the belt they get.'];
+          wrongField = 'belt';
+        } else {
+          promotions = { step, date: text('promoted_on') || today, ready: [], left: [] };
+          for (const student of students) {
+            const next = promotionTo(rankOf(student), step);
+            if ('to' in next) promotions.ready.push({ student, to: next.to });
+            else promotions.left.push({ name: student.name, why: next.problem });
+          }
+        }
+        if (promotions && intent === 'promote-several') {
+          const { date, ready } = promotions;
+          const early = ready.find(({ student }) => student.promotedOn && date < student.promotedOn);
+          const wrong = promotionDateProblem(date, today, null) ?? (early && `${early.student.name}: ${promotionDateProblem(date, today, early.student.promotedOn)}`);
+          if (wrong) {
+            errors = [wrong];
+            wrongField = 'date';
+          } else {
+            // Each as the check screen showed them: whoever was changed since is left out, not promoted twice.
+            const seen = new Map(form.getAll('from').map((line) => String(line).split(' ') as [string, string]));
+            const candidates = [...seen].flatMap(([who, key]) => {
+              const from = parseRank(key ?? '');
+              return isUuid(who) && ticked.has(who) && from !== undefined ? [{ id: who, from }] : [];
+            });
+            const { promoted, changed } = await promote(candidates, promotions.step, date);
+            return redirectDone(
+              { what: 'promoted-several', count: promoted, date, left: changed.length, name: changed.join(', ').slice(0, 1000) },
+              `${HERE}#list-heading`,
+            );
+          }
+        }
       } else if (!isUuid(id)) {
         errors = ['That request was not understood. Reload the page and try again.'];
       } else if (intent === 'edit') {
         const belt = { belt: cleanBelt(text('belt')), stripes: cleanStripes(text('stripes')), promotedOn: text('promoted_on').trim() };
         editing = { id, name: text('name'), email: text('email'), ...belt };
         const input = read({ name: text('name'), email: text('email') });
+        // A form that leaves the belt as it came says nothing about it: somebody may have promoted the student since.
+        const beltChanged = beltAsSent(belt) !== text('belt_was');
         // "Not set" takes a belt off. On a student who had none it means the belt was forgotten:
         // stripes or a date without a belt would be dropped without a word.
-        const forgotBelt = !belt.belt && text('had_belt') !== '1' && (belt.stripes > 0 || belt.promotedOn !== '');
-        const promotedWrong = forgotBelt
-          ? 'Choose a belt first. Stripes and a promotion date are kept with a belt.'
-          : belt.belt
-            ? promotedProblem(belt.promotedOn, academyParts().date)
-            : null;
+        const hadBelt = !text('belt_was').startsWith('.');
+        const [last, before] = beltChanged ? await promotionsOf(id) : [];
+        const lastSent = last ? beltAsSent({ ...last, promotedOn: last.promotedOn ?? '' }) : NO_BELT;
+        const promotedWrong = !beltChanged
+          ? null
+          : lastSent !== text('belt_was')
+            ? `Somebody else changed this belt in the meantime: it is ${last ? beltWords(last.belt, last.stripes) : 'not set'} now. Nothing was saved. Check it below, then save again.`
+            : !belt.belt && !hadBelt && (belt.stripes > 0 || belt.promotedOn !== '')
+              ? 'Choose a belt first. Stripes and a promotion date are kept with a belt.'
+              : !belt.belt && before
+                ? 'This student has more than one promotion. Take them back one by one below, the last one first.'
+                : belt.belt
+                  ? promotedProblem(belt.promotedOn, today, before?.promotedOn)
+                  : null;
         if (input && promotedWrong) {
           errors = [promotedWrong];
           wrongField = 'promoted';
         } else if (input) {
-          const saved = await updateStudent(id, input, { ...belt, promotedOn: belt.promotedOn || null });
+          const saved = await updateStudent(id, input, beltChanged ? { ...belt, promotedOn: belt.promotedOn || null } : undefined);
           if (saved) {
             return redirectDone({ what: 'edited', id, linkCancelled: saved.linkCancelled }, address({}, `#student-${id}`));
           }
           errors = [missing];
           editing = null;
         }
+      } else if (intent === 'promote') {
+        const step = cleanStep(text('to') === 'other' ? text('belt') : text('to'));
+        const date = text('promoted_on').trim();
+        const from = parseRank(text('from'));
+        promoting = { id, date, belt: text('to') === 'other' ? text('belt') : '' };
+        const [last] = await promotionsOf(id);
+        const next = step && from !== undefined ? promotionTo(from, step) : null;
+        const wrong = promotionDateProblem(date, today, last?.promotedOn ?? null);
+        if (!next) {
+          errors = ['Choose the belt they get.'];
+          wrongField = 'belt';
+        } else if ('problem' in next) {
+          errors = [`This student ${next.problem}`];
+          wrongField = 'belt';
+        } else if (wrong) {
+          errors = [wrong];
+          wrongField = 'date';
+        } else {
+          const { promoted, changed } = await promote([{ id, from: from! }], step as Step, date);
+          if (promoted) return redirectDone({ what: 'promoted', id }, address({}, `#student-${id}`));
+          errors = changed.length
+            ? [`Somebody else changed this belt in the meantime: it is ${last ? beltWords(last.belt, last.stripes) : 'not set'} now. Nobody was promoted.`]
+            : [missing];
+        }
+      } else if (intent === 'take-back') {
+        failedId = id;
+        if (await takeBack(id, text('promotion'))) return redirectDone({ what: 'taken-back', id }, address({}, `#student-${id}`));
+        errors = ['That is not their last promotion any more, so nothing was taken back. Look at their belt below.'];
       } else if (intent === 'pause' || intent === 'resume') {
         failedId = id;
         const student = await setStudentActive(id, intent === 'resume');
@@ -197,7 +317,7 @@ if (Astro.request.method === 'POST') {
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
         Astro.response.status = 400;
-        errors = [err.owner ? `This email already belongs to ${err.owner}'s account. Use a different email.` : 'That email address already has an account.'];
+        errors = [`${err.owner ? `This email already belongs to ${err.owner}'s account.` : 'That email address already has an account.'} Use a different email. ${SIBLINGS}`];
         wrongField = 'email';
       } else {
         console.error('[admin] students save failed:', err);
@@ -220,9 +340,13 @@ if (Astro.request.method === 'GET' && Astro.cookies.has(DONE_COOKIE)) {
 
 let students: Student[] = [];
 let loadFailed = false;
-if (ready && !check) {
+/** The promotions of the row that shows them: the one being edited, or just promoted. */
+let history: Promotion[] = [];
+if (ready && !check && !promotions) {
   try {
     students = await listStudents();
+    const whose = editing?.id ?? (done?.what === 'promoted' ? done.id : undefined);
+    if (whose) history = await promotionsOf(whose);
   } catch (err) {
     console.error('[admin] could not load students:', err);
     loadFailed = true;
@@ -233,7 +357,7 @@ const people = (n: number) => (n === 1 ? '1 student' : `${n} students`);
 
 /** A message that belongs to one row, shown inside it: the page returns to the row, not to the top. */
 const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | null => {
-  if (errors.length && (s.id === editing?.id || s.id === failedId)) return { kind: 'error', text: errors.join(' ') };
+  if (errors.length && [editing?.id, promoting?.id, failedId].includes(s.id)) return { kind: 'error', text: errors.join(' ') };
   if (!done || done.id !== s.id) return null;
   const messages: Record<string, string> = {
     added: `${s.name} was added. Send them a set-up link so they can choose a password.`,
@@ -244,6 +368,8 @@ const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | n
     resumed: s.hasPassword
       ? `${s.name} was resumed and can sign in again with the password they had.`
       : `${s.name} was resumed. Send them a set-up link so they can choose a password.`,
+    promoted: `${s.name} was promoted: ${beltWords(s.belt, s.stripes)}, ${s.promotedOn ? formatPostDay(s.promotedOn, today) : ''}.`,
+    'taken-back': `The promotion was taken back. ${s.belt ? `${s.name} is ${beltWords(s.belt, s.stripes)} again` : `${s.name} has no belt set now`}.`,
   };
   return messages[done.what] ? { kind: 'success', text: messages[done.what] } : null;
 };
@@ -253,9 +379,15 @@ const addedSeveral =
   `${people(done.count ?? 0)} added. ${
     done.left ? `${people(done.left)} got an account in the meantime and ${done.left === 1 ? 'was' : 'were'} left out. ` : ''
   }Send each one a set-up link: they are under "Needs a link".`;
+const promotedSeveral =
+  done?.what === 'promoted-several' &&
+  `${people(done.count ?? 0)} ${done.count === 1 ? 'was' : 'were'} promoted, dated ${formatPostDay(done.date ?? today, today)}.${
+    done.left ? ` Left out, because somebody else changed their belt in the meantime: ${done.name}.` : ''
+  } To take one back, press "More" and "Edit" beside the student.`;
 const editError = errors.length > 0 && editing !== null && students.some((s) => s.id === editing?.id);
-const topErrors = errors.length > 0 && !editError && !students.some((s) => s.id === failedId);
-const addError = topErrors && wrongField !== null;
+const promoteError = errors.length > 0 && promoting !== null && students.some((s) => s.id === promoting?.id);
+const topErrors = errors.length > 0 && !editError && !promoteError && !promotions && !students.some((s) => s.id === failedId);
+const addError = topErrors && (wrongField === 'name' || wrongField === 'email');
 
 // Search ignores case and accents: "joao" finds "João". The script below does the same.
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -269,11 +401,14 @@ const rows = students.map((s, i) => {
     state,
     search,
     belt: beltOf(s.belt),
+    /** What can be done in one tap on the promotion form: a stripe, and the next belt where there is one. */
+    stripe: s.id === promoting?.id ? promotionTo(s.belt ? { belt: s.belt, stripes: s.stripes } : null, 'stripe') : null,
+    next: s.id === promoting?.id ? beltOf(nextBelt(s.belt)) : null,
     message: rowMessage(s),
     // The row somebody has just worked on stays in view even when the filter no longer covers it.
-    visible: matches || s.id === done?.id || s.id === editing?.id || s.id === failedId,
+    visible: matches || s.id === done?.id || s.id === editing?.id || s.id === promoting?.id || s.id === failedId,
     // Where the page returns to when this row is removed.
-    next: students[i + 1]?.id ?? '',
+    following: students[i + 1]?.id ?? '',
   };
 });
 const shown = rows.filter((r) => r.visible).length;
@@ -360,7 +495,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
             <h3>
               {check.known.length === 1 ? '1 student already has an account' : `${check.known.length} students already have an account`}
             </h3>
-            <p class="help">These are left out. Nothing changes for them.</p>
+            <p class="help">These are left out. Nothing changes for them. {SIBLINGS}</p>
             <ul class="lines mt-3">
               {check.known.map((k) => (
                 <li class="line">
@@ -379,7 +514,10 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
             <h3>
               {check.problems.length === 1 ? '1 line has a problem' : `${check.problems.length} lines have a problem`}
             </h3>
-            <p class="help">These are left out. Correct them below and check again, or add the rest now.</p>
+            <p class="help">
+              These are left out. Correct them below and check again, or add the rest now.
+              {check.problems.some((p) => p.problem.endsWith(SAME_EMAIL)) && SIBLINGS}
+            </p>
             <ul class="lines mt-3">
               {check.problems.map((p) => (
                 <li class="line">
@@ -408,7 +546,77 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   }
 
   {
-    ready && !check && (
+    promotions && (
+      <section class="card check mt-6 scroll-mt-4" aria-labelledby="promotions-heading">
+        <div class="check-part">
+          <h2 id="promotions-heading">Check the promotions. Nobody has been promoted yet</h2>
+          <p class="mt-2 font-semibold">
+            {promotions.ready.length === 0
+              ? 'Nobody you ticked can be promoted this way.'
+              : `${people(promotions.ready.length)} ${promotions.ready.length === 1 ? 'gets' : 'get'} ${promotions.step === 'stripe' ? 'one more stripe' : `a ${beltOf(promotions.step)!.label.toLowerCase()} belt`}.`}
+          </p>
+          <form method="post" action={`${HERE}?belts`} class="mt-3">
+            {[...ticked].map((id) => <input type="hidden" name="who" value={id} />)}
+            {promotions.ready.map(({ student }) => (
+              <input type="hidden" name="from" value={`${student.id} ${rankKey(student.belt ? { belt: student.belt, stripes: student.stripes } : null)}`} />
+            ))}
+            <input type="hidden" name="how" value={give.how} />
+            <input type="hidden" name="belt" value={give.belt} />
+            {promotions.ready.length > 0 && (
+              <>
+                <ul class="lines">
+                  {promotions.ready.map(({ student, to }) => (
+                    <li class="line-who">
+                      <span class="font-semibold">{student.name}</span>
+                      <span>
+                        {student.belt && <span class="text-muted">{beltWords(student.belt, student.stripes)} <span aria-hidden="true">→</span><span class="sr-only">to</span> </span>}{beltWords(to.belt, to.stripes)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div class="field mt-4">
+                  <label for="promotions-date">Date of the promotions</label>
+                  <input
+                    id="promotions-date"
+                    name="promoted_on"
+                    type="date"
+                    class="sm:max-w-48"
+                    max={today}
+                    value={promotions.date}
+                    required
+                    aria-invalid={wrongField === 'date' ? 'true' : undefined}
+                    aria-describedby={wrongField === 'date' ? 'promotions-error' : undefined}
+                    autofocus={wrongField === 'date'}
+                  />
+                  {errors.length > 0 && <p id="promotions-error" class="field-problem" role="alert">{errors.join(' ')}</p>}
+                </div>
+              </>
+            )}
+            <div class="form-end">
+              {promotions.ready.length > 0 && (
+                <button type="submit" name="intent" value="promote-several" class="btn btn-primary btn-main">Promote {people(promotions.ready.length)}</button>
+              )}
+              <button type="submit" name="intent" value="tick-promotions" class="btn btn-outline btn-quiet" formnovalidate>Back</button>
+            </div>
+          </form>
+        </div>
+        {promotions.left.length > 0 && (
+          <div class="check-part">
+            <h3>{people(promotions.left.length)} left out</h3>
+            <p class="help">Nothing changes for them. Promote them on their own, or in another round.</p>
+            <ul class="lines mt-3">
+              {promotions.left.map(({ name, why }) => (
+                <li><span class="font-semibold">{name}</span> {why}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  {
+    ready && !check && !promotions && (
       <>
         {/* Folded away once there are more than a few students: finding one in the list is
             the daily job, and it should start on the first screen. */}
@@ -450,7 +658,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 autofocus={addError && wrongField === 'email'}
               />
               <p id="email-help" class="help">
-                What they will sign in with. For a child, use a parent's email. One account can serve the whole family.
+                What they will sign in with. For a child, use a parent's email. {SIBLINGS}
               </p>
             </div>
           <button type="submit" class="btn btn-primary btn-main">Add student</button>
@@ -480,7 +688,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               <p id="several-help" class="help max-w-2xl">
                 Name, then email, like: Ana Silva, ana@example.com. You can paste two columns from a spreadsheet, or
                 names like Ana Silva &lt;ana@example.com&gt;. At most {MAX_STUDENT_LINES} lines at a time. You see what
-                will be added before anything is.
+                will be added before anything is. {SIBLINGS}
               </p>
             </div>
             <div class="form-end">
@@ -493,12 +701,14 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
         <section class="mt-10" aria-labelledby="list-heading">
           <h2 id="list-heading" class="scroll-mt-4" data-count data-total={students.length}>{countText(shown)}</h2>
           {addedSeveral && <Notice kind="success" title="Saved">{addedSeveral}</Notice>}
+          {promotedSeveral && <Notice kind="success" title="Promoted">{promotedSeveral}</Notice>}
           {students.length === 0 && !loadFailed && !removedMessage && <p class="card empty mt-3">Nobody has been added yet.</p>}
 
           {students.length > 0 && (
             <div class="toolbar">
               <form method="get" action={HERE} role="search" class="search" data-search>
                 {show !== 'all' && <input type="hidden" name="show" value={show} />}
+                {ticking && <input type="hidden" name="belts" value="1" />}
                 <div class="field min-w-0 flex-1">
                   <label for="q">Find a student</label>
                   <input id="q" name="q" type="search" maxlength="100" value={query} placeholder="Name or email" autocomplete="off" autocapitalize="none" spellcheck="false" />
@@ -521,6 +731,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               </ul>
             </div>
           )}
+          {students.length > 0 && !ticking && (
+            <p class="mt-3">
+              <a class="btn btn-outline btn-quiet w-full sm:w-auto" href={address({ belts: '1' }, '#list-heading')} data-belts>Promote several</a>
+            </p>
+          )}
           <noscript>
             <p class="mt-3 font-semibold">Set-up links need JavaScript, which is off in this browser. Turn it on to send one.</p>
           </noscript>
@@ -529,15 +744,63 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
           </p>
           <p class="sr-only" role="status" data-count-status></p>
 
-          <ul class="rows mt-3">
-            {rows.map(({ s, state, search, belt, message, visible, next }) => (
+          {ticking && students.length > 0 && (
+            <form method="post" action={`${HERE}?belts`} class="mt-3" data-ticking>
+              <fieldset class="field card give">
+                <legend class="sr-only">Promote several students</legend>
+                <p class="font-semibold">Tick the students, and choose what each of them gets</p>
+                <div class="give-choices">
+                  <label class="choice">
+                    <input type="radio" name="how" value="stripe" checked={give.how === 'stripe'} /> One more stripe
+                  </label>
+                  <label class="choice">
+                    <input type="radio" name="how" value="belt" checked={give.how === 'belt'} /> A new belt
+                  </label>
+                  <select
+                    name="belt"
+                    aria-label="Which belt"
+                    aria-invalid={topErrors && wrongField === 'belt' ? 'true' : undefined}
+                    aria-describedby={topErrors && wrongField === 'belt' ? 'top-error' : undefined}
+                  >
+                    <option value="">Which belt?</option>
+                    {BELTS.map(({ id, label }) => (
+                      <option value={id} selected={give.belt === id}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              </fieldset>
+              <ul class="rows mt-3">
+                {rows.map(({ s, state, search, belt, visible }) => (
+                  <li class="card student is-tick" data-student={s.id} data-state={state} data-search={search} hidden={!visible}>
+                    <label class="tick">
+                      <input type="checkbox" name="who" value={s.id} checked={ticked.has(s.id)} />
+                      <span class="min-w-0">
+                        <span class="block font-semibold">{s.name}{!s.active && <span class="font-normal text-muted"> (paused)</span>}</span>
+                        <span class="student-belt text-muted">
+                          {belt && <BeltBar rank={belt.id} stripes={s.stripes} size="sm" class="student-belt-bar" />}
+                          <span>{beltWords(s.belt, s.stripes) ?? 'No belt set'}</span>
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div class="tick-bar">
+                <p class="font-semibold" role="status" data-ticked>Tick who is promoted</p>
+                <a class="btn btn-outline btn-quiet" href={HERE}>Cancel</a>
+                <button type="submit" name="intent" value="check-promotions" class="btn btn-primary btn-main">Check</button>
+              </div>
+            </form>
+          )}
+          {!ticking && <ul class="rows mt-3">
+            {rows.map(({ s, state, search, belt, stripe, next, message, visible, following }) => (
               <>
                 {removedMessage && removedBefore === s.id && (
                   <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
                 )}
                 <li
                   id={`student-${s.id}`}
-                  class:list={['card student', message?.kind === 'success' && 'is-changed', editing?.id === s.id && 'is-editing']}
+                  class:list={['card student', message?.kind === 'success' && 'is-changed', (editing?.id === s.id || promoting?.id === s.id) && 'is-editing']}
                   data-student={s.id}
                   data-state={state}
                   data-search={search}
@@ -548,7 +811,76 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       {message.text}
                     </p>
                   )}
-                  {editing?.id === s.id ? (
+                  {done?.what === 'promoted' && done.id === s.id && history[0] && (
+                    <form method="post" class="undo">
+                      <input type="hidden" name="intent" value="take-back" />
+                      <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="promotion" value={history[0].id} />
+                      <button type="submit" class="btn btn-outline btn-quiet">Undo<span class="sr-only"> the promotion of {s.name}</span></button>
+                    </form>
+                  )}
+                  {promoting?.id === s.id && stripe ? (
+                    <form method="post" action={address({}, `#student-${s.id}`)} class="edit promote">
+                      <input type="hidden" name="intent" value="promote" />
+                      <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="from" value={rankKey(s.belt ? { belt: s.belt, stripes: s.stripes } : null)} />
+                      <div>
+                        <p class="font-semibold">Promote {s.name}</p>
+                        <div class="student-belt text-muted">
+                          {belt && <BeltBar rank={belt.id} stripes={s.stripes} size="sm" class="student-belt-bar" />}
+                          <span>
+                            {beltWords(s.belt, s.stripes) ?? 'No belt set'}{s.promotedOn && `, since ${formatPostDay(s.promotedOn, today)}`}
+                          </span>
+                        </div>
+                      </div>
+                      {('to' in stripe || next) && (
+                        <div class="promote-steps">
+                          {'to' in stripe && (
+                            <button type="submit" name="to" value="stripe" class="btn btn-primary btn-main">
+                              {s.belt === 'black' ? 'Add a degree' : 'Add a stripe'}
+                            </button>
+                          )}
+                          {next && (
+                            <button type="submit" name="to" value={next.id} class="btn btn-outline btn-main">{next.label} belt</button>
+                          )}
+                        </div>
+                      )}
+                      {beltsAfter(s.belt).length > (next ? 1 : 0) && (
+                        <div class="field promote-other">
+                          <label for="promote-belt">{next ? 'Another belt' : 'A new belt'}</label>
+                          <select
+                            id="promote-belt"
+                            name="belt"
+                            aria-invalid={promoteError && wrongField === 'belt' ? 'true' : undefined}
+                            aria-describedby={promoteError && wrongField === 'belt' ? `message-${s.id}` : undefined}
+                          >
+                            <option value="">Which belt?</option>
+                            {beltsAfter(s.belt).filter(({ id }) => id !== next?.id).map(({ id, label }) => (
+                              <option value={id} selected={promoting!.belt === id}>{label}</option>
+                            ))}
+                          </select>
+                          <button type="submit" name="to" value="other" class="btn btn-outline">Promote</button>
+                        </div>
+                      )}
+                      <div class="field">
+                        <label for="promote-date">Date of the promotion</label>
+                        <input
+                          id="promote-date"
+                          name="promoted_on"
+                          type="date"
+                          max={today}
+                          value={promoting.date ?? today}
+                          required
+                          aria-invalid={promoteError && wrongField === 'date' ? 'true' : undefined}
+                          aria-describedby={promoteError && wrongField === 'date' ? `message-${s.id}` : undefined}
+                        />
+                      </div>
+                      <div class="form-end">
+                        <a class="btn btn-outline btn-quiet" href={address({}, `#student-${s.id}`)}>Cancel</a>
+                      </div>
+                    </form>
+                  ) : editing?.id === s.id ? (
+                    <>
                     <form method="post" action={address({}, `#student-${s.id}`)} class="edit">
                       <input type="hidden" name="intent" value="edit" />
                       <input type="hidden" name="id" value={s.id} />
@@ -589,7 +921,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       </div>
                       <fieldset class="edit-belt">
                         <legend class="sr-only">Belt</legend>
-                        <input type="hidden" name="had_belt" value={s.belt ? '1' : '0'} />
+                        <input
+                          type="hidden"
+                          name="belt_was"
+                          value={beltAsSent({ belt: s.belt ?? '', stripes: s.stripes, promotedOn: s.promotedOn ?? '' })}
+                        />
                         <div class="field min-w-0">
                           <label for="edit-belt">Belt</label>
                           <select id="edit-belt" name="belt">
@@ -619,8 +955,8 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                           />
                         </div>
                         <p id="edit-belt-help" class="help edit-belt-help">
-                          The student sees their belt, stripes and the date of their last promotion on their own pages.
-                          Change it here after each promotion.
+                          The student sees their belt, stripes and promotions on their own pages. This puts the last
+                          promotion right. For a new one press "Promote" in the list: it keeps the ones before.
                         </p>
                       </fieldset>
                       <div class="form-end">
@@ -628,11 +964,38 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                         <a class="btn btn-outline btn-quiet" href={address({}, `#student-${s.id}`)}>Cancel</a>
                       </div>
                     </form>
+                    {history.length > 0 && (
+                      <section class="history" aria-labelledby="history-heading">
+                        <h3 id="history-heading">Promotions</h3>
+                        <ul class="lines mt-2">
+                          {history.map((one, i) => (
+                            <li class="history-line">
+                              <span class="font-semibold">{beltWords(one.belt, one.stripes)}</span>
+                              <span class="text-muted">{one.promotedOn ? formatPostDay(one.promotedOn, today) : 'No date given'}</span>
+                              {i === 0 && (
+                                <details>
+                                  <summary class="btn btn-outline btn-quiet">Take back</summary>
+                                  <form method="post" action={address({}, `#student-${s.id}`)}>
+                                    <input type="hidden" name="intent" value="take-back" />
+                                    <input type="hidden" name="id" value={s.id} />
+                                    <input type="hidden" name="promotion" value={one.id} />
+                                    <button type="submit" class="btn btn-outline btn-danger">
+                                      Yes, back to {history[1] ? beltWords(history[1].belt, history[1].stripes) : 'no belt'}
+                                    </button>
+                                  </form>
+                                </details>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                    </>
                   ) : (
                     <>
                       <div class="student-body">
                         <div class="student-text">
-                          <div class="min-w-0">
+                          <div class="student-who">
                             <p class="font-semibold">{s.name}</p>
                             <p class="text-muted">{s.email}</p>
                           </div>
@@ -646,6 +1009,13 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                             )}
                           </div>
                         </div>
+                        <a
+                          class="btn btn-outline btn-quiet student-promote"
+                          href={address({ promote: s.id }, `#student-${s.id}`)}
+                          data-promote
+                        >
+                          Promote<span class="sr-only"> {s.name}</span>
+                        </a>
                         <div class="student-actions">
                           {/* Shown by the script: without it there is no way to hand the link over. */}
                           {s.active && (
@@ -676,7 +1046,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                                 <form method="post">
                                   <input type="hidden" name="intent" value="remove" />
                                   <input type="hidden" name="id" value={s.id} />
-                                  <input type="hidden" name="next" value={next} />
+                                  <input type="hidden" name="next" value={following} />
                                   <button type="submit" class="btn btn-outline btn-danger">Yes, remove</button>
                                 </form>
                               </details>
@@ -693,10 +1063,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
             {removedMessage && removedBefore === 'end' && (
               <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
             )}
-          </ul>
+          </ul>}
           <p class="help mt-4 max-w-2xl">
             A forgotten password: press "Send set-up link" and send them the new link. "Pause" keeps the account but
-            locks it, for example while a membership is on hold. "Remove" deletes the account.
+            locks it, for example while a membership is on hold. "Remove" deletes the account. A belt or a promotion that
+            was entered wrong: "More", then "Edit".
           </p>
         </section>
       </>
@@ -865,7 +1236,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
      pushes the next one down, so the opener takes the full width and "Send
      set-up link" stands on its line. On a wide screen both move up beside the
      name, which keeps a list of 200 short. */
+  .student-body { position: relative; }
   .student-actions { position: relative; margin-top: 0.75rem; }
+  /* On a phone "Promote" stands beside the name, where there is room, so that the row grows by nothing. */
+  .student-promote { position: absolute; right: 0; top: 0; width: 6.25rem; }
+  .student-who { min-width: 0; min-height: 44px; }
   .student-send { position: absolute; left: 0; top: 0; width: calc(100% - 5.5rem); }
   .student-more { display: flex; width: 5rem; margin-left: auto; }
 
@@ -879,9 +1254,12 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   .trio > details > summary { display: flex; width: calc((100% - 1rem) / 3); margin-left: auto; }
   .trio > details > form { padding-top: 0.5rem; }
 
+  @media (width < 40rem) {
+    .student-who { padding-right: 7rem; }
+  }
   @media (width >= 40rem) {
-    .student-body { position: relative; }
-    .student-text { min-height: 44px; padding-right: 17rem; }
+    .student-promote { right: 16.5rem; }
+    .student-text { min-height: 44px; padding-right: 23.75rem; }
     .student-actions { position: static; margin-top: 0; }
     .student-more { position: absolute; right: 0; top: 0; }
     .student-send { left: auto; right: 5.5rem; width: 10.5rem; }
@@ -910,6 +1288,61 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
     .edit-belt > :nth-of-type(3) { grid-column: auto; }
   }
   .student .edit .btn { padding-inline: 1rem; }
+
+  .undo { margin-bottom: 0.875rem; }
+  .undo .btn { padding-inline: 1.25rem; }
+
+  /* ---- Promoting a student, in the row: a stripe or the next belt is one more tap ---- */
+  .promote-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; }
+  .promote-other { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem 0.5rem; align-items: end; }
+  .promote-other > label { grid-column: 1 / -1; margin-bottom: 0; }
+  .promote-other .btn { min-height: var(--btn-h); }
+  @media (width >= 40rem) {
+    .promote > :first-child,
+    .promote-steps { align-self: center; }
+    .promote .form-end { justify-content: end; }
+  }
+
+  /* ---- Every promotion of the student being edited ---- */
+  .history { margin-top: 1.5rem; }
+  .history-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: baseline; }
+  .history-line > details { grid-column: 1 / -1; margin-top: 0.5rem; }
+  .history-line .btn { padding-inline: 1.25rem; }
+  .history-line .btn-danger { margin-top: 0.5rem; }
+
+  /* ---- Belt day: ticking students ---- */
+  .give { padding: 1rem; }
+  .give-choices { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+  /* Which belt is only asked once a belt is what they get; a browser that cannot do this always asks. */
+  @supports selector(:has(*)) {
+    .give:not(:has([value='belt']:checked)) select { display: none; }
+  }
+  .tick { display: flex; align-items: center; gap: 0.875rem; min-height: 2.75rem; cursor: pointer; }
+  /* The margin: a box that gets the focus stops clear of the bar at the foot. */
+  .tick input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--brand); scroll-margin-block: 1rem 9rem; }
+  .student.is-tick { padding-block: 0.625rem; }
+  .student.is-tick:has(input:checked) { background-color: var(--bg); box-shadow: inset 4px 0 0 var(--ink); }
+  /* It stays at the foot of the window, however long the list is. */
+  .tick-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-raise);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: center;
+    margin-inline: -1rem;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .tick-bar > p { grid-column: 1 / -1; }
+  @media (width >= 40rem) {
+    .give-choices { grid-template-columns: auto auto minmax(0, 14rem); justify-content: start; }
+    .tick-bar { grid-template-columns: minmax(0, 1fr) auto auto; margin-inline: 0; padding-inline: 0; }
+    .tick-bar > p { grid-column: auto; }
+    .tick-bar .btn-main { min-width: 10rem; }
+  }
 
   /* ---- What "Send set-up link" opens ---- */
   .panel { margin-top: 0.875rem; border-top: 1px solid var(--line); padding-top: 0.875rem; }
@@ -1063,12 +1496,14 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
     }
   }
 
-  function listAddress(edit = '') {
-    const params = new URLSearchParams();
+  const ticking = document.querySelector<HTMLFormElement>('[data-ticking]');
+  /** The list as it stands, and what a link in it opens. */
+  function listAddress(opens: Record<string, string> = {}) {
+    const params = new URLSearchParams(ticking ? { belts: '1' } : {});
     const typed = box?.value.trim() ?? '';
     if (typed) params.set('q', typed);
     if (show !== 'all') params.set('show', show);
-    if (edit) params.set('edit', edit);
+    for (const [name, value] of Object.entries(opens)) params.set(name, value);
     const query = params.toString();
     return location.pathname + (query ? `?${query}` : '');
   }
@@ -1110,12 +1545,24 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
         filterRows();
       });
     }
-    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-edit]')) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-edit], [data-promote]')) {
       link.addEventListener('click', () => {
         const row = link.closest<HTMLElement>('[data-student]');
-        if (row) link.href = `${listAddress(row.dataset.student)}#${row.id}`;
+        if (row) link.href = `${listAddress({ ['edit' in link.dataset ? 'edit' : 'promote']: row.dataset.student! })}#${row.id}`;
       });
     }
+  }
+
+  /* ---- Belt day: how many are ticked, whatever the search shows ---- */
+  const countTicked = () => {
+    const n = ticking!.querySelectorAll('[name="who"]:checked').length;
+    ticking!.querySelector('[data-ticked]')!.textContent = n === 0 ? 'Tick who is promoted' : n === 1 ? '1 student ticked' : `${n} students ticked`;
+  };
+  if (ticking) {
+    ticking.addEventListener('change', countTicked);
+    // Back from the check screen the browser puts the ticks back by itself.
+    window.addEventListener('pageshow', countTicked);
+    countTicked();
   }
 
   // The page came back to one row: read its message out and start the keyboard

@@ -38,21 +38,30 @@ describe('which posts a list holds', () => {
   });
 });
 
-describe('posts dated ahead', () => {
-  test('the SQL and visibleToStudents give the same answer', () => {
+describe('what students may see', () => {
+  type Query = { strings: string[]; args: (string | Query)[] };
+  /** A condition with the ones it is made of written into it. */
+  const whole = ({ strings, args }: Query): string =>
+    strings.map((part, i) => part + (i < args.length ? (typeof args[i] === 'string' ? 'today' : whole(args[i])) : '')).join('');
+
+  test('the SQL and visibleToStudents give the same answer, and a deleted post is never seen', () => {
     // Writing a query needs an address but never connects to it.
     process.env.DATABASE_URL = 'postgres://nobody@127.0.0.1:1/none';
     const today = '2026-12-25';
-    const query = visibleSql({ today }) as unknown as { strings: string[]; args: string[] };
+    const js = whole(visibleSql({ today }) as unknown as Query)
+      .replace('::date', '')
+      .replace(' = ', ' === ')
+      .replace(' or ', ' || ')
+      .replace(' and ', ' && ')
+      .replace(' is null', ' === null');
     delete process.env.DATABASE_URL;
-    assert.deepEqual(query.args, [today]);
     // The condition is simple enough to read as JavaScript.
-    const js = query.strings.join('today').replace('::date', '').replace(' = ', ' === ').replace(' or ', ' || ');
-    assert.match(js, /^\(p\.kind === '\w+' \|\| p\.post_date [<>=]+ today\)$/, 'the SQL changed: check it against visibleToStudents');
-    const inSql = new Function('p', 'today', `return ${js}`) as (p: { kind: string; post_date: string }, today: string) => boolean;
+    assert.match(js, /^\(p\.deleted_at === null && \(p\.kind === '\w+' \|\| p\.post_date [<>=]+ today\)\)$/, 'the SQL changed: check it against visibleToStudents');
+    const inSql = new Function('p', 'today', `return ${js}`) as (p: { kind: string; post_date: string; deleted_at: Date | null }, today: string) => boolean;
     for (const kind of POST_KINDS) {
       for (const date of ['2026-12-24', today, '2026-12-26', '2027-01-01']) {
-        assert.equal(inSql({ kind, post_date: date }, today), visibleToStudents(kind, date, today), `${kind} ${date}`);
+        assert.equal(inSql({ kind, post_date: date, deleted_at: null }, today), visibleToStudents(kind, date, today), `${kind} ${date}`);
+        assert.equal(inSql({ kind, post_date: date, deleted_at: new Date() }, today), false, `${kind} ${date}, deleted`);
       }
     }
   });

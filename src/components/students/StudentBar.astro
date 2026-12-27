@@ -26,8 +26,10 @@ interface Props {
    * to false.
    */
   asStudentsSee?: boolean;
+  /** Where staff change what is on the page: a post's own page has one. */
+  editHref?: string;
 }
-const { title, student, current = 'home', note, news = [], asStudentsSee = true } = Astro.props;
+const { title, student, current = 'home', note, news = [], asStudentsSee = true, editHref } = Astro.props;
 // Also in a browser that is signed in as a student too: a coach trying both
 // sides comes here from "View" on the staff pages and needs the way back.
 const staff = isAdminSession(Astro.cookies);
@@ -67,6 +69,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
     <div class="sa-strip">
       <p class="wrap">
         <span>{student ? 'You are also signed in as staff.' : `You are signed in as staff.${asStudentsSee ? ' This is what students see.' : ''}`}</span>
+        {editHref && <a class="sa-more" href={editHref}>Edit this post</a>}
         <a class="sa-more" href="/admin/student-posts/">Back to staff pages</a>
       </p>
     </div>

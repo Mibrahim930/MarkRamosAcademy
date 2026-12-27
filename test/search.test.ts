@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { SEARCH_NAMES } from '../src/data/searchNames';
 import { LIBRARY_PROGRAMS, POSITIONS } from '../src/lib/library';
-import { closeTo, distance, finds, knownWords, meantBy, plain, readSearch, searchText, single, slips } from '../src/lib/search';
+import { REAL_WORDS } from '../src/data/realWords';
+import { closeTo, distance, finds, knownWords, meantBy, plain, readSearch, searchText, single, slips, stem } from '../src/lib/search';
 import { TABLE, table } from './searchNames.table';
 
 /** Where a search finds a post: its title, its text, or null. */
@@ -26,6 +27,14 @@ describe('words made alike', () => {
     const plurals = { armbars: 'armbar', chokes: 'choke', passes: 'pass', entries: 'entry', triangles: 'triangle', knees: 'knee', crashes: 'crash' };
     for (const [many, one] of Object.entries(plurals)) assert.equal(single(many), one);
     for (const word of ['pass', 'cross', 'focus', 'this', 'abs', 'gi', 'x', '']) assert.equal(single(word), word);
+  });
+
+  test('one word in its simple forms', () => {
+    for (const [a, b] of [['pass', 'passing'], ['passes', 'passing'], ['choke', 'choking'], ['escape', 'escaping'], ['grip', 'gripping'], ['roll', 'rolling'], ['wrestle', 'wrestling']]) {
+      assert.equal(stem(a), stem(b), `${a}: ${b}`);
+    }
+    for (const word of ['spring', 'string', 'king', 'ring', 'gi', 'x']) assert.equal(stem(word), word);
+    for (const [a, b] of [['mount', 'count'], ['osoto', 'kosoto'], ['ouchi', 'kouchi'], ['arm', 'armbar']]) assert.notEqual(stem(a), stem(b));
   });
 });
 
@@ -59,14 +68,36 @@ describe('a search', () => {
     assert.equal(find('rnc mount', 'Rear naked choke', 'Take the back first.'), null);
     assert.equal(find('takedown', 'Three grips to know', 'Takedowns'), 'text');
     assert.equal(find('takedown', 'Osoto gari with cross grip'), 'title', 'a throw is one');
-    assert.equal(find('sweep', 'Sweeping from the knees'), 'title', 'also inside a longer word');
+    assert.equal(find('sweep', 'Sweeping from the knees'), 'title');
+    assert.equal(find('pass', 'Toreando', 'Guard passing'), 'text');
   });
 
-  test('one or two letters are a word of their own, not a piece of one', () => {
+  test('a word is found as a word, never inside another', () => {
+    assert.equal(find('osoto gari', 'Kosoto gari'), null);
+    assert.equal(find('ouchi gari', 'Kouchi gari'), null);
+    assert.equal(find('ouchi gari', 'Kouchi gari to ouchi gari'), 'title');
+    assert.equal(find('arm', 'Armbar from mount'), null);
     assert.equal(find('x guard', 'X-guard from butterfly'), 'title');
     assert.equal(find('x guard', 'Guard retention: the next step'), null);
     assert.equal(find('gi', 'Beginning again'), null);
-    assert.equal(find('gi', 'Gi class'), 'title');
+  });
+
+  test('"gi" is the gi, and "no gi" in any spelling is no-gi', () => {
+    for (const written of ['Gi class', 'Bring a clean kimono']) {
+      assert.equal(find('gi', written), 'title', written);
+      for (const typed of ['no gi', 'nogi', 'no-gi']) assert.equal(find(typed, written), null, `${typed}: ${written}`);
+    }
+    for (const written of ['No-Gi class', 'Nogi round', 'No gi: leg drags']) {
+      assert.equal(find('gi', written), null, written);
+      for (const typed of ['no gi', 'nogi', 'no-gi']) assert.equal(find(typed, written), 'title', `${typed}: ${written}`);
+    }
+    assert.equal(find('gi', 'Gi and no-gi'), 'title', 'both are in it');
+  });
+
+  test('each lettered guard is its own', () => {
+    const guards = ['K guard', 'X guard', 'Z guard', '50/50 guard', '93 guard', 'De la Riva guard'];
+    for (const typed of guards) for (const written of guards) assert.equal(find(typed, `${written} entry`), typed === written ? 'title' : null, `${typed}: ${written}`);
+    for (const written of guards) assert.equal(find('guard', written), 'title', written);
   });
 
   test('does not take a name for a shorter one inside it', () => {
@@ -76,6 +107,19 @@ describe('a search', () => {
     assert.equal(find('double wristlock', 'Kimura'), 'title');
     assert.equal(find('hadaka jime', 'Mata leão no pé'), null, 'that is the toe hold');
     assert.equal(find('arm triangle', 'Kata gatame'), 'title');
+    for (const [typed, written] of [['triangle', 'Arm triangle from mount'], ['triangle', 'Body triangle'], ['single leg', 'Single leg X entry'], ['x guard', 'Single leg X guard']]) {
+      assert.equal(find(typed, written), null, `${typed}: ${written}`);
+    }
+    assert.equal(find('triangle', 'Arm triangle, then the triangle'), 'title', 'it has both');
+    assert.equal(find('kosoto gari', 'Kosoto gake'), null, 'two throws');
+  });
+
+  test('a plain word of the mat is found wherever it stands', () => {
+    for (const written of ['Side mount escape', 'Knee mount', 'Technical mount', 'Escape from mount: bridge and roll', 'Choke from the mount']) assert.equal(find('mount', written), 'title', written);
+    assert.equal(find('guard', 'Toreando', 'Guard passing'), 'text');
+    assert.equal(find('takedown', 'Takedown defense'), 'title');
+    // And a word that is no name at all.
+    assert.equal(find('leg', 'Single leg X entry'), 'title');
   });
 
   test('for a wider thing finds the narrower one, and not the other way round', () => {
@@ -100,7 +144,6 @@ describe('a search', () => {
 
   test('every position and program is found by its own name', () => {
     for (const { label } of [...POSITIONS, ...LIBRARY_PROGRAMS]) assert.equal(find(label, 'Round one', label), 'text', label);
-    assert.equal(find('gi', 'Round one', 'No-Gi'), 'text', 'as before: "gi" is in both');
     for (const word of ['video', 'videos', 'move', 'match', 'tournament']) {
       for (const { label } of [...POSITIONS, ...LIBRARY_PROGRAMS]) assert.equal(find(word, 'Round one', label), null, `${word}: ${label}`);
     }
@@ -131,13 +174,24 @@ describe('the names for the same thing', () => {
   test('a group has two names, or a wider group; and a wider group is on the list, not in a circle', () => {
     const first = new Map(groups.map((group) => [group.names[0], group]));
     assert.equal(first.size, groups.length);
+    const climb = (name: string, below: string[]) => {
+      assert.ok(first.has(name), `"${name}" is not the first name of a group`);
+      assert.ok(!below.includes(name), `"${name}" is a kind of itself`);
+      for (const wider of [first.get(name)!.kindOf ?? []].flat()) climb(wider, [...below, name]);
+    };
     for (const group of groups) {
       assert.ok(group.names.length > 1 || group.kindOf, group.names[0]);
-      const seen = new Set<string>();
-      for (let one = group; one.kindOf; one = first.get(one.kindOf)!) {
-        assert.ok(first.has(one.kindOf), `"${one.kindOf}" is not the first name of a group`);
-        assert.ok(!seen.has(one.names[0]), `"${one.names[0]}" is a kind of itself`);
-        seen.add(one.names[0]);
+      climb(group.names[0], []);
+    }
+  });
+
+  test('a name finds only its own group and the narrower ones, unless it is a plain word of the mat', () => {
+    const up = (name: string): string[] => [name, ...[groups.find(({ names }) => names[0] === name)!.kindOf ?? []].flat().flatMap(up)];
+    for (const { names, anywhere } of groups) {
+      if (anywhere) continue;
+      for (const other of groups) {
+        const expected = up(other.names[0]).includes(names[0]) ? 'title' : null;
+        for (const typed of names) for (const written of other.names) assert.equal(find(typed, `${written} details`), expected, `${typed}: ${written}`);
       }
     }
   });
@@ -167,29 +221,79 @@ describe('typing mistakes', () => {
   });
 
   const titles = ['Kimura from closed guard', 'Triangle from closed guard', 'Mata leão details', 'Armbar from mount', 'Knee slice pass', 'D’Arce from front headlock', 'Guillotine: high elbow finish'];
-  const meant = (search: string, among = titles) => meantBy(search, among.map((title) => searchText(title)), knownWords(among));
+  const guess = (search: string, among = titles) => meantBy(search, among.map((title) => searchText(title)), knownWords(among));
+  /** What is shown in place of the search; null when nothing is. */
+  const meant = (search: string, among?: string[]) => {
+    const one = guess(search, among);
+    return one?.sure ? one.words : null;
+  };
+  /** What is only offered. */
+  const offered = (search: string, among?: string[]) => {
+    const one = guess(search, among);
+    return one && !one.sure ? one.words : null;
+  };
 
-  test('a word that is nowhere gives way to the close one that is', () => {
+  test('what is no word gives way to the close name that is there', () => {
     assert.equal(meant('kimora'), 'kimura');
     assert.equal(meant('triangel'), 'triangle');
-    assert.equal(meant('kimora closed'), 'kimura closed', 'the other words stay');
+    assert.equal(meant('kimora closed guard'), 'kimura closed guard', 'the other words stay');
     assert.equal(meant('gilotine'), 'guillotine');
     assert.equal(meant('omaplata', ['Omoplata from guard']), 'omoplata');
     assert.equal(meant('jiju gatame'), 'juji gatame', 'found by another name');
     assert.equal(meant('kneeslise'), 'knee slice');
+    assert.equal(meant('monut armber'), 'mount armbar', 'both');
   });
 
-  test('a short word is told with the one beside it, and shown as it is written', () => {
-    assert.equal(meant('mata leo'), 'mata leão');
+  test('words are put right together, so that posts have all of them, and a name comes first', () => {
+    const more = ['Heel hook defense', 'Inside heel hook from the saddle', 'Overhook control: head up', 'Hook your foot, head up', 'Head position', 'Stack pass', 'Back take', 'Pass the back foot', 'Back step pass'];
+    assert.equal(meant('heal hook', more), 'heel hook', 'not "head hook", which stands in more posts');
+    assert.equal(meant('sack pass', more), 'stack pass', 'not "back pass"');
+    assert.equal(meant('heal hook', ['Heel hook defense']), 'heel hook');
+    assert.equal(meant('heel huk', more), 'heel hook', 'too short to tell alone');
+    assert.equal(meant('mata leo'), 'mata leão', 'shown as it is written');
     assert.equal(meant('arn bar'), 'armbar');
+    assert.equal(meant('juji gatami'), 'juji gatame', 'the name in it stays');
+    assert.equal(meant('rear nakid choke', ['Rear naked choke']), 'rear naked choke');
+    // Also when each word stands somewhere, only not together.
+    assert.equal(meant('heal hook', [...more, 'Let it heal']), 'heel hook');
   });
 
-  test('nothing is guessed when every word is somewhere, or nothing close is', () => {
-    assert.equal(meant('kimura'), null);
-    assert.equal(meant('kimura mount'), null, 'both are there, in different posts');
-    assert.equal(meant('zebra'), null);
-    assert.equal(meant('zebra kimora'), null);
-    assert.equal(meant('omaplata'), null, 'a guess that finds nothing helps nobody');
-    assert.equal(meant('kimora', []), null);
+  test('between two as close: the same first letter, then the one with a letter more', () => {
+    const throws = ['Osoto gari', 'Kosoto gari', 'Ouchi gari', 'Kouchi gari', 'Tani otoshi', 'Tai otoshi'];
+    assert.equal(meant('ksoto gari', throws), 'kosoto gari');
+    assert.equal(meant('kuchi gari', throws), 'kouchi gari');
+    assert.equal(meant('tan otoshi', throws), 'tani otoshi');
+  });
+
+  test('a real word is not taken for a slip: the other is only offered', () => {
+    const more = [...titles, 'Back take', 'Bridge and roll', 'Osoto gari'];
+    assert.equal(offered('count', more), 'mount');
+    assert.equal(offered('black', more), 'back');
+    assert.equal(offered('ridge', more), 'bridge');
+    assert.equal(offered('kosoto gari', more), 'osoto gari', 'nor is one throw a slip of another');
+    assert.equal(offered('newrak', ['Newark Open final']), 'newark', 'no name on the list');
+    assert.equal(offered('omop', ['Omoplata from guard']), 'omoplata', 'only its beginning');
+    for (const word of ['count', 'black', 'heal', 'sack', 'weep']) assert.ok(REAL_WORDS.has(word), word);
+    for (const word of ['kimora', 'triangel', 'gaurd', 'mount', 'heel']) assert.ok(!REAL_WORDS.has(word), word);
+  });
+
+  test('nothing is guessed when nothing close is there', () => {
+    assert.equal(guess('kimura mount'), null, 'both are there, in different posts');
+    assert.equal(guess('zebra'), null);
+    assert.equal(guess('zebra kimora'), null);
+    assert.equal(guess('omaplata'), null, 'a guess that finds nothing helps nobody');
+    assert.equal(guess('k guard'), null, 'a guard of its own');
+    assert.equal(guess('t guard'), null);
+    assert.equal(guess('kimora', []), null);
+    assert.equal(guess('', titles), null);
+  });
+
+  test('a long row of mistakes is given up, not worked through', () => {
+    const many = Array.from({ length: 300 }, (_, i) => `${titles[i % titles.length]} ${i}`);
+    const texts = many.map((title) => searchText(title));
+    const known = knownWords(many);
+    const start = performance.now();
+    assert.equal(meantBy('sada bact mout reat lest gard pasr hoop leot knae gari nags kask mats garu goso', texts, known), null);
+    assert.ok(performance.now() - start < 500);
   });
 });

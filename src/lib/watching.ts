@@ -92,9 +92,9 @@ export const isPlace = (run: Run, length: number): boolean => !isAtEnd({ at: run
 export const LOOK_SECONDS = 30;
 export const watchesOn = (run: Run, length: number, left: number | null): boolean =>
   runs(run) >= Math.min(LOOK_SECONDS, length / 2) || (left !== null && run.from < left && run.to >= left);
-/** Whether an address that asks for a moment (?t=72) is to be followed. One past the end was no moment of this video: "class at 6:30". */
+/** Whether an address that asks for a moment (?t=72) is to be followed. The end or past it was no moment of this video: "class at 6:30". */
 export const isInVideo = (asked: number | null, length: number | undefined): asked is number =>
-  asked !== null && !(length !== undefined && asked > length);
+  asked !== null && !(length !== undefined && asked >= length);
 
 /* ---------------------------------------------------------------
    When the player tells the server. Seldom, and never without a reason.

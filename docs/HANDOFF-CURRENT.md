@@ -104,6 +104,19 @@ cannot sign in there); (2) siblings on one email: no family accounts; a hint on 
 section keeps its name "Move of the day" and class videos get a mark on their cards (not built yet:
 do it after the tester on the three additions reports, since it is the same card).
 
+**The fixes round, state at 04:50 UTC on 12-27.** Merged and on the preview at `14a85d0` (380 tests):
+the sign-in and account fixes (`PROGRESS-FIX-ACCOUNTS.md`) and the staff-side fixes
+(`PROGRESS-FIX-STAFF.md`: `deleted_at`, `version`, `browser_id` columns, table `student_promotions`;
+belt day for 20 is 23 taps). Neither has been seen by an independent tester. Still running when this
+was written: the two builders of the three additions, each on the tester's findings on `1bac7ea`
+(a look at a time in a note wiping the place; one second near the end counting as watched; "New"
+and the count disagreeing; search slips of two words, "gi" finding No-Gi, matches inside longer
+words; a loop surviving sign-out), plus the class-video mark on cards. The privacy page has new
+sentences from all three rounds: he and Mark must read the whole student section again.
+**Before publishing:** confirm live and preview do not share a database (the staff builder's
+warning: the scheduler's clean-up of deleted posts acts on whatever database it is given), and note
+that code older than this does not know `deleted_at` and would show deleted posts again.
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 

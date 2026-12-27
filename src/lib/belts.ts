@@ -1,7 +1,7 @@
 // A student's belt in Brazilian jiu-jitsu, as a coach sets it on the staff
 // pages and the student sees it on their own. Pure data and words: no
 // database, no Astro.
-import { isIsoDate } from '../server/time';
+import { formatDateLong, isIsoDate } from '../server/time';
 
 /** The belts in the order they are earned: the children's colours, then the adults'. Drawn by ui/BeltBar.astro. */
 export const BELTS = [
@@ -39,15 +39,77 @@ export function beltWords(belt: string | null | undefined, stripes: number): str
   return `${found.label} belt${stripes > 0 ? `, ${stripes} ${unit}${stripes === 1 ? '' : 's'}` : ''}`;
 }
 
+/* ---------------------------------------------------------------
+   Promotions.
+---------------------------------------------------------------- */
+
+/** A belt with the stripes on it. */
+export interface Rank {
+  belt: string;
+  stripes: number;
+}
+
+/** A rank as a form carries it: 'blue.2', or '' for a student without a belt. */
+export const rankKey = (rank: Rank | null): string => (rank ? `${rank.belt}.${rank.stripes}` : '');
+/** The rank a form carries; undefined when it is none that there is. */
+export function parseRank(key: string): Rank | null | undefined {
+  if (key === '') return null;
+  const [belt, stripes, ...rest] = key.split('.');
+  return beltOf(belt) && /^\d$/.test(stripes ?? '') && Number(stripes) <= STRIPES_MAX && rest.length === 0 ? { belt, stripes: Number(stripes) } : undefined;
+}
+export const sameRank = (a: Rank | null, b: Rank | null): boolean => rankKey(a) === rankKey(b);
+
+/** What a student is given: one more stripe, or a belt without stripes. */
+export type Step = 'stripe' | BeltId;
+export const cleanStep = (typed: string): Step | '' => (typed === 'stripe' ? typed : (beltOf(typed)?.id ?? ''));
+
+const placeOf = (belt: string) => BELTS.findIndex(({ id }) => id === belt);
+
+/**
+ * The belt that comes after this one in the order of BELTS; null where that
+ * order does not say it, and a coach has to choose from the list: before the
+ * first belt, after black, and after white, from which a child goes on to grey
+ * and an adult to blue.
+ */
+export const nextBelt = (belt: string | null): BeltId | null => (belt && placeOf(belt) > 0 ? (BELTS[placeOf(belt) + 1]?.id ?? null) : null);
+
+/** The belts a student with this one can be promoted to. */
+export const beltsAfter = (belt: string | null) => BELTS.slice(belt ? placeOf(belt) + 1 : 0);
+
+/** The rank that a step leads to, or why it does not: words for staff that follow the student's name. */
+export function promotionTo(from: Rank | null, step: Step): { to: Rank } | { problem: string } {
+  const now = beltOf(from?.belt);
+  if (step === 'stripe') {
+    if (!from || !now) return { problem: 'has no belt yet. Choose a belt.' };
+    if (from.stripes < STRIPES_MAX) return { to: { belt: from.belt, stripes: from.stripes + 1 } };
+    return { problem: now.id === 'black' ? `already has ${STRIPES_MAX} degrees, the most that can be kept here.` : `already has ${STRIPES_MAX} stripes. Choose the next belt.` };
+  }
+  if (!now || placeOf(step) > placeOf(now.id)) return { to: { belt: step, stripes: 0 } };
+  const label = now.label.toLowerCase();
+  return { problem: now.id === step ? `already has a ${label} belt.` : `already has a ${label} belt, which comes after ${step}.` };
+}
+
+/** 'December 20, 2026'. */
+const dayWords = (date: string) => `${formatDateLong(date).replace(/^\w+, /, '')}, ${date.slice(0, 4)}`;
+
+/** What is wrong with the date of a new promotion, in words for staff, or null. `last` is the date of the one before it, if a coach gave one. */
+export function promotionDateProblem(date: string, today: string, last: string | null): string | null {
+  if (!isIsoDate(date)) return 'Choose the date of the promotion.';
+  if (date > today) return 'A promotion cannot be in the future.';
+  if (date < '1950-01-01') return 'Check the year of the promotion.';
+  return last && date < last ? `The last promotion was on ${dayWords(last)}. Choose that day or a later one.` : null;
+}
+
 /**
  * What is wrong with the date of the last promotion, in words for staff, or
- * null. '' means it was left empty. Dates are 'YYYY-MM-DD' and compare as text.
+ * null, when a coach puts it right. '' means it was left empty; `before` is the
+ * date of the promotion before it. Dates are 'YYYY-MM-DD' and compare as text.
  */
-export function promotedProblem(date: string, today: string): string | null {
+export function promotedProblem(date: string, today: string, before: string | null = null): string | null {
   if (date === '') return null;
   // February 30 is not a day: the database would refuse it.
   if (!isIsoDate(date)) return 'Choose a real date for the last promotion, or leave it empty.';
   if (date > today) return 'The last promotion cannot be in the future.';
   if (date < '1950-01-01') return 'Check the year of the last promotion.';
-  return null;
+  return before && date < before ? `The promotion before this one was on ${dayWords(before)}. Choose that day or a later one.` : null;
 }

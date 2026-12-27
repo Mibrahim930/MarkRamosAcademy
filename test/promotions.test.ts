@@ -1,0 +1,109 @@
+// Promotions (src/lib/belts.ts, src/server/promotions.ts): what a step leads to,
+// the date, and who in a batch is promoted. Nothing here touches the database.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import {
+  BELTS,
+  beltsAfter,
+  cleanStep,
+  nextBelt,
+  parseRank,
+  promotedProblem,
+  promotionDateProblem,
+  promotionTo,
+  rankKey,
+  sameRank,
+  STRIPES_MAX,
+} from '../src/lib/belts';
+import { outcomeFor } from '../src/server/promotions';
+
+const TODAY = '2026-12-26';
+
+describe('the belt after this one', () => {
+  test('follows the order the belts are earned in, for the children and for the adults', () => {
+    const next = Object.fromEntries(BELTS.map(({ id }) => [id, nextBelt(id)]));
+    assert.deepEqual(next, {
+      white: null,
+      grey: 'yellow',
+      yellow: 'orange',
+      orange: 'green',
+      green: 'blue',
+      blue: 'purple',
+      purple: 'brown',
+      brown: 'black',
+      black: null,
+    });
+  });
+  test('is for a coach to choose where that order does not say: no belt yet, and white, which is a child’s and an adult’s', () => {
+    assert.equal(nextBelt(null), null);
+    assert.equal(nextBelt('white'), null);
+    assert.equal(beltsAfter(null).length, BELTS.length);
+    assert.deepEqual(beltsAfter('white').map(({ id }) => id), BELTS.slice(1).map(({ id }) => id));
+    assert.deepEqual(beltsAfter('brown').map(({ id }) => id), ['black']);
+    assert.deepEqual(beltsAfter('black'), []);
+  });
+});
+
+describe('a promotion', () => {
+  test('adds a stripe, up to four', () => {
+    assert.deepEqual(promotionTo({ belt: 'blue', stripes: 2 }, 'stripe'), { to: { belt: 'blue', stripes: 3 } });
+    assert.deepEqual(promotionTo({ belt: 'blue', stripes: STRIPES_MAX }, 'stripe'), { problem: 'already has 4 stripes. Choose the next belt.' });
+    assert.deepEqual(promotionTo({ belt: 'black', stripes: 4 }, 'stripe'), { problem: 'already has 4 degrees, the most that can be kept here.' });
+    assert.deepEqual(promotionTo(null, 'stripe'), { problem: 'has no belt yet. Choose a belt.' });
+  });
+  test('gives a later belt, without stripes', () => {
+    assert.deepEqual(promotionTo({ belt: 'blue', stripes: 4 }, 'purple'), { to: { belt: 'purple', stripes: 0 } });
+    assert.deepEqual(promotionTo({ belt: 'white', stripes: 1 }, 'grey'), { to: { belt: 'grey', stripes: 0 } });
+    assert.deepEqual(promotionTo({ belt: 'yellow', stripes: 1 }, 'blue'), { to: { belt: 'blue', stripes: 0 } }, 'a child who has turned sixteen');
+    assert.deepEqual(promotionTo(null, 'white'), { to: { belt: 'white', stripes: 0 } });
+  });
+  test('is never a step back, nor the belt they have', () => {
+    assert.deepEqual(promotionTo({ belt: 'purple', stripes: 0 }, 'blue'), { problem: 'already has a purple belt, which comes after blue.' });
+    assert.deepEqual(promotionTo({ belt: 'blue', stripes: 3 }, 'blue'), { problem: 'already has a blue belt.' });
+  });
+  test('is dated today or before, and not before the last one', () => {
+    assert.equal(promotionDateProblem(TODAY, TODAY, null), null);
+    assert.equal(promotionDateProblem('2026-12-20', TODAY, '2026-12-20'), null);
+    assert.equal(promotionDateProblem('2026-12-19', TODAY, '2026-12-20'), 'The last promotion was on December 20, 2026. Choose that day or a later one.');
+    assert.match(promotionDateProblem('2026-12-27', TODAY, null) ?? '', /future/);
+    for (const date of ['', '2026-02-30', 'today']) assert.match(promotionDateProblem(date, TODAY, null) ?? '', /^Choose the date/, date);
+  });
+  test('put right later, it does not get older than the one before it', () => {
+    assert.equal(promotedProblem('', TODAY, '2026-01-10'), null);
+    assert.equal(promotedProblem('2026-01-10', TODAY, '2026-01-10'), null);
+    assert.equal(promotedProblem('2026-01-09', TODAY, '2026-01-10'), 'The promotion before this one was on January 10, 2026. Choose that day or a later one.');
+  });
+});
+
+describe('what a form carries', () => {
+  test('a rank comes back as it went', () => {
+    for (const rank of [null, { belt: 'white', stripes: 0 }, { belt: 'black', stripes: 4 }]) {
+      const back = parseRank(rankKey(rank));
+      assert.ok(back !== undefined && sameRank(back, rank));
+    }
+  });
+  test('and anything else is no rank', () => {
+    for (const key of ['blue', 'blue.', 'blue.5', 'blue.-1', 'pink.1', 'blue.1.2', '.1', 'blue.1 ']) assert.equal(parseRank(key), undefined, key);
+    assert.equal(cleanStep('stripe'), 'stripe');
+    assert.equal(cleanStep('grey'), 'grey');
+    for (const step of ['', 'other', 'pink']) assert.equal(cleanStep(step), '');
+  });
+});
+
+describe('a batch, when it is each one’s turn', () => {
+  const blue = (stripes: number) => ({ belt: 'blue', stripes });
+  test('whoever still has the rank the coach saw is promoted', () => {
+    assert.equal(outcomeFor(blue(2), '2026-03-01', blue(2), 'stripe', TODAY), 'promote');
+    assert.equal(outcomeFor(null, null, null, 'white', TODAY), 'promote');
+  });
+  test('the same form twice, or two coaches with the same list, promote once', () => {
+    assert.equal(outcomeFor(blue(3), TODAY, blue(2), 'stripe', TODAY), 'done');
+    assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(4), 'purple', TODAY), 'done');
+  });
+  test('whoever was changed to anything else is left out', () => {
+    assert.equal(outcomeFor(blue(3), '2026-12-01', blue(2), 'stripe', TODAY), 'changed', 'a stripe of another day');
+    assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(2), 'stripe', TODAY), 'changed');
+    assert.equal(outcomeFor(null, null, blue(2), 'stripe', TODAY), 'changed', 'the belt was taken off');
+    assert.equal(outcomeFor(blue(4), TODAY, blue(4), 'stripe', TODAY), 'changed', 'and nobody gets a fifth stripe');
+  });
+});

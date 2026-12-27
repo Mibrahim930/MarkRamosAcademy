@@ -152,6 +152,8 @@ that large browser text does not blow the bar up.
   full page keep it to about 46rem wide.
 - **Facts (account, timetable):** `<ul class="sa-list" role="list"><li class="sa-row">`; label or time in a first column
   of 7rem, value in the second. See `NextClasses.astro`. For a `<dl>` use the same look with `<div>`s as rows.
+- **Promotions** (`account.astro`, `.ac-history`): a row "History" under the belt, once there is more than one: the rank in 600, its
+  date as a meta line under it, newest first, 12px apart. No belt is drawn there: the one above it is the student's belt.
 - The whole card is the link: `stretched-link` on the title's `<a>`; the ring goes round the card.
 - **Watched** (`Watched.astro`, `.sa-seen`): a tick in a circle, 18px, in the meta line's own grey, where `New` stands
   before the post is opened. No word beside it (the one icon without: there is a tick on many cards at once); a screen reader
@@ -184,8 +186,9 @@ that large browser text does not blow the bar up.
   "Show them" ("1 competition video was found for it."), with "Clear search" quiet beside it. If there is no such place: "Look
   through a position instead:" and the positions as chips, "Clear search" under them.
 - A typing mistake that was put right: "Showing results for **"kimura"**. 2 posts found.", then the links `Search for "kimora"
-  instead` and "Clear search". The box keeps what was typed. After a search the pages are "Previous" and "Next", not "Newer" and
-  "Older": posts with the words in their title come first.
+  instead` and "Clear search". The box keeps what was typed. Where it is not that clear, nothing is shown in its place: "No posts found
+  for "count"." and "Did you mean **mount**?", the word a link. After a search it is "Previous" and "Next", not "Newer" and "Older",
+  for the pages and under a post: posts with the words in their title come first.
 - A small empty place in a column: `<p class="sa-surface sa-row text-muted">No announcements yet.</p>`.
 - Result of a small action (saved, notes kept): a line of 14px 600 beside the button in space that is already there;
   errors in `--brand-text`. Nothing under it may move: reserve the line (`min-height: 1.45em`).

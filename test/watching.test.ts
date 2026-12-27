@@ -142,7 +142,8 @@ describe('looking something up', () => {
   });
   test('a moment the video does not have is no moment of it', () => {
     assert.equal(isInVideo(390, 60), false, 'class at 6:30');
-    assert.equal(isInVideo(60, 60), true);
+    assert.equal(isInVideo(60, 60), false, 'as in the notes (noteTimes.ts)');
+    assert.equal(isInVideo(59, 60), true);
     assert.equal(isInVideo(390, undefined), true, 'nobody knows yet');
     assert.equal(isInVideo(null, 60), false);
   });

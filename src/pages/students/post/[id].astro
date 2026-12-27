@@ -41,12 +41,13 @@ const viewer = viewerFor(Astro.cookies);
 const today = academyParts().date;
 
 let post: StudentPost | null = null;
-let newer: Neighbour | null = null;
-let older: Neighbour | null = null;
+/** The posts either side of it in the list it was opened from. */
+let before: Neighbour | null = null;
+let after: Neighbour | null = null;
 let saved = false;
 let note = '';
 let failed = false;
-/** The search and the filters of the list the post was opened from: Newer and Older stay in them. */
+/** The search and the filters of that list. */
 let narrowed = { search: '', position: '', program: '' };
 try {
   post = await postFor(viewer, id, today);
@@ -59,7 +60,7 @@ try {
     const labels = inSection ? labelsIn(inSection, { position: asked.get('position'), program: asked.get('program') }) : { position: '', program: '' };
     narrowed = { search: cleanSearch(asked.get('q')), ...labels };
     const found = narrowed.search ? await findPosts(inSection ?? 'announcement', { today }, narrowed.search, { asTyped: true }) : undefined;
-    [{ newer, older }, saved, note] = await Promise.all([
+    [{ before, after }, saved, note] = await Promise.all([
       neighboursOf(among, post, today, { found, ...labels }),
       student ? isSaved(student.id, id) : false,
       student ? noteFor(student.id, id) : '',
@@ -128,9 +129,10 @@ const video = post?.video;
 /** The video's own shape: the page gives the player that much width, so that nothing stands beside the picture. */
 const ratio = video?.width && video.height ? `${video.width} / ${video.height}` : '16 / 9';
 const upright = Boolean(video?.width && video.height && video.width < video.height);
+// A list that was searched is not in the order of its dates (as on its own pages).
 const besides = [
-  { label: 'Newer', to: newer },
-  { label: 'Older', to: older },
+  { label: narrowed.search ? 'Previous' : 'Newer', to: before },
+  { label: narrowed.search ? 'Next' : 'Older', to: after },
 ];
 ---
 
@@ -140,6 +142,7 @@ const besides = [
     student={student}
     current={list ? list.page : 'archive'}
     asStudentsSee={!waiting}
+    editHref={post ? `/admin/student-posts/?edit=${post.id}` : undefined}
   />
   <div class="wrap sa-main pp-page">
     {failed && <p class="sa-notice is-error" role="alert">This page could not be loaded. Reload it in a minute.</p>}
@@ -211,12 +214,12 @@ const besides = [
               <h2 class="sa-title" id="more-posts">{more.title}</h2>
               <a class="sa-more" href={more.href}>{more.label}</a>
             </div>
-            {(newer || older) && (
+            {(before || after) && (
               <ul class="sa-surface pp-besides" role="list">
                 {besides.map(
                   ({ label, to }) =>
                     to && (
-                      <li class:list={[label === 'Newer' && 'is-newer']}>
+                      <li class:list={[to === before && 'is-newer']}>
                         <a href={`/students/post/${to.id}/${query}`}>
                           <span class="pp-beside">
                             <span class="sa-meta">{label} · {shortDate(to.date, today)}</span>
