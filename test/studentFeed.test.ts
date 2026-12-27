@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
 import { resumeFrom } from '../src/lib/watching';
-import { cameAfter, cameAfterSql, cleanSearch, HOME_FEEDS, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, startedSql, visibleSql } from '../src/server/studentFeed';
+import { cameAfter, cleanSearch, HOME_FEEDS, isNewSql, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, startedSql, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
 
 describe('the search box', () => {
@@ -92,6 +92,19 @@ describe('what is new to a student', () => {
     assert.equal(isNewTo(student(2), post('move', 1), false), true);
     assert.equal(isNewTo(student(2), post('announcement', 3), false), false);
   });
+  test('an old video that is put up today is not new, one from last week is', () => {
+    const putUp = (date: string) => isNewTo(student(), { kind: 'class', createdAt: ago(0.1), date }, false);
+    assert.equal(putUp('2026-12-25'), true);
+    assert.equal(putUp('2026-12-18'), true, 'filmed a week ago');
+    assert.equal(putUp('2026-12-11'), true, 'fourteen days');
+    assert.equal(putUp('2026-12-10'), false);
+    assert.equal(putUp('2026-03-14'), false, 'filmed in March');
+    assert.equal(isNewTo(student(), { kind: 'competition', createdAt: ago(0.1), date: '1998-05-02' }, false), false);
+  });
+  test('an announcement of a day to come is new as soon as it is up', () => {
+    assert.equal(isNewTo(student(), { kind: 'announcement', createdAt: ago(1), date: '2027-01-20' }, false), true);
+    assert.equal(isNewTo(student(), { kind: 'announcement', createdAt: ago(20), date: '2027-01-20' }, false), false);
+  });
   test('nothing is new to staff or to a visitor', () => {
     const reader = readerFor(null, '2026-12-25', now);
     assert.deepEqual(reader, { today: '2026-12-25', studentId: null, newFrom: null });
@@ -116,18 +129,22 @@ describe('what is new to a student', () => {
       .replaceAll('<>', '!==')
       .replaceAll(' or ', ' || ')
       .replaceAll(' and ', ' && ')
-      .replaceAll('least(', 'Math.min(');
+      .replaceAll('least(', 'Math.min(')
+      .replaceAll(/\s+/g, ' ')
+      .trim();
     return { js, run: (names: string[], values: unknown[]) => new Function('args', ...names, `return ${js}`)(args, ...values) as boolean };
   };
-  test('the SQL that counts them gives the same answer as cameAfter', () => {
-    const since = ago(2);
-    const { js, run } = asJs(() => cameAfterSql(since));
-    assert.match(js, /^\(p\.created_at > args\[0\] \|\| \(p\.kind !== 'announcement' && p\.post_date > args\[1\]\)\)$/, 'the SQL changed: check it against cameAfter');
-    for (const kind of POST_KINDS) {
-      for (const made of [1, 2, 3]) {
-        for (const date of ['2026-12-22', '2026-12-23', '2026-12-24']) {
-          const inJs = cameAfter(since, { kind, createdAt: ago(made), date });
-          assert.equal(run(['p'], [{ kind, created_at: ago(made), post_date: date }]), inJs, `${kind} ${made} ${date}`);
+  test('the SQL that counts them gives the same answer as isNewTo', () => {
+    for (const reader of [student(), student(2)]) {
+      const { js, run } = asJs(() => isNewSql(reader.newFrom!, reader.today));
+      const known = /^\(p\.created_at > args\[0\] \|\| \(p\.kind !== 'announcement' && p\.post_date > args\[1\]\)\) && p\.post_date >= args\[2\]$/;
+      assert.match(js, known, 'the SQL changed: check it against isNewTo');
+      for (const kind of POST_KINDS) {
+        for (const made of [0.1, 1, 2.5, 13.9, 14.1, 20]) {
+          for (const date of ['2025-12-25', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2027-01-05']) {
+            const inJs = isNewTo(reader, { kind, createdAt: ago(made), date }, false);
+            assert.equal(run(['p'], [{ kind, created_at: ago(made), post_date: date }]), inJs, `${kind} ${made} ${date}`);
+          }
         }
       }
     }
