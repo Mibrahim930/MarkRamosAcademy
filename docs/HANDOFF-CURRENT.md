@@ -477,8 +477,9 @@ and accessibility), then the lead's own review and fixes. Agents were started wi
 - Staff signed in to `/admin` can open the student area (a line says so, with the way back).
 
 ### How it holds together (read before changing it)
-- `src/server/students.ts`: accounts, scrypt passwords, the signed session cookie (30 days, renewed in
-  use for up to 180 days after the last real sign-in), visits. `src/server/auth.ts`: sign-in attempts
+- `src/server/students.ts`: accounts, scrypt passwords, the signed session cookie (since 2026-12-27: 90 days
+  from its last renewal, renewed when a page is opened and it is over a day old; no limit counted from the last typed
+  password), visits. `src/server/auth.ts`: sign-in attempts
   are counted BEFORE the password is checked (8 per email and connection, 60 per connection, 40 per
   email, per 15 minutes). Password checks: 2 at once site-wide with 20 waiting; one connection gets 4
   at once and 16 waiting (`passwordWorkFor`), so a class on the gym's Wi-Fi all get in and one
