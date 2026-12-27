@@ -37,7 +37,7 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - [x] 7. Ranks that go back or repeat are asked about once (`correctionFor`); dates stay in order past one that has none
 - [x] 2. Enter on the promote form, the edit form and the post form (`EnterButton.astro` stands first in each)
 - [x] 4. An older tab with the same text: every try to save has an id of its own (`save_id`), and a form may save over an own try only if its answer never came (`tried`)
-- [ ] 8. A video that is being played when its post is deleted
+- [x] 8. The words about a video that is being played when its post is deleted
 - [ ] 9. Sentences that were wrong
 - [x] 10. Belt day names everybody a date is too early for
 - [ ] 11. What was typed goes at staff sign-out and sign-in

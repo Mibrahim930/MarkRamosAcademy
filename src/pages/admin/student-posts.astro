@@ -47,6 +47,7 @@ import {
   needsVideo,
   PIN_DAYS_MAX,
   pinProblem,
+  PLAYS_ON_HOURS,
   POST_BODY_MAX,
   POST_KINDS,
   POST_TITLE_MAX,
@@ -87,7 +88,8 @@ const doneMessages: Record<string, string> = {
   saved: 'Students see the changed post now.',
   'video-left':
     'The old video is off the post, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
-  deleted: `Students no longer see it. You can bring it back for ${RESTORE_DAYS} days: see "Recently deleted" above the list.`,
+  deleted: `Students no longer find it. You can bring it back for ${RESTORE_DAYS} days: see "Recently deleted" above the list.`,
+  'deleted-video': `Students no longer find it. Someone who is already playing its video can go on for up to ${PLAYS_ON_HOURS} hours, unless you press "Delete now". You can bring it back for ${RESTORE_DAYS} days. Both are under "Recently deleted" above the list.`,
   restored: 'The post is back as it was, with the saves and notes students had under it.',
   'deleted-for-good': 'The post is gone, with its video and the saves and notes students had under it.',
   'delete-later':
@@ -306,8 +308,8 @@ if (Astro.request.method === 'POST') {
         }
       } else if (intent === 'delete' && isUuid(text('id'))) {
         errorTitle = 'Not deleted';
-        await deletePost(text('id'));
-        return goTo('done=deleted');
+        const gone = await deletePost(text('id'));
+        return goTo(gone?.hasVideo ? 'done=deleted-video' : 'done=deleted');
       } else if (intent === 'restore' && isUuid(text('id'))) {
         errorTitle = 'Not restored';
         if (await restorePost(text('id'))) return goTo('done=restored');
@@ -396,7 +398,7 @@ const todaysTitles = classTitles(classes, now.weekday, now.time);
 const errorList = [...new Set([...Object.values(errors), ...(conflict ? [conflict.said] : []), ...(sameDay.length ? [sameDaySaid(sameDay)] : [])])];
 const doneKey = query.get('done') ?? '';
 const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
-const doneTitle = ({ deleted: 'Deleted', restored: 'Restored', 'deleted-for-good': 'Deleted for good', 'delete-later': 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
+const doneTitle = ({ deleted: 'Deleted', 'deleted-video': 'Deleted', restored: 'Restored', 'deleted-for-good': 'Deleted for good', 'delete-later': 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
 // Without a video store a post that needs a video cannot be made, so it is not offered (an old one can still be edited).
 const kinds = POST_KINDS.filter((kind) => videoOn || !needsVideo(kind) || values.kind === kind);
 /** The finished video the form opens with ("Use it" without JavaScript). */
@@ -791,11 +793,12 @@ const kindHelp: Record<PostKind, string> = {
           </p>
         )}
         {deleted.length > 0 && (
-          <details class="card recently mt-3" id="deleted" open={doneKey === 'deleted'}>
+          <details class="card recently mt-3" id="deleted" open={doneKey === 'deleted' || doneKey === 'deleted-video'}>
             <summary class="disclose flex items-center font-semibold">Recently deleted ({deleted.length})</summary>
             <p class="help">
-              Students do not see these. {RESTORE_DAYS} days after a post was deleted it is gone for good, with its video and the saves and
-              notes students had under it.
+              Students do not find these any more. Someone who was playing a video when its post was deleted can go on for up
+              to {PLAYS_ON_HOURS} hours; "Delete now" removes the video itself at once. {RESTORE_DAYS} days after a post was deleted it is
+              gone for good, with its video and the saves and notes students had under it.
             </p>
             <ul>
               {deleted.map((post) => (
@@ -887,7 +890,9 @@ const kindHelp: Record<PostKind, string> = {
                       <button type="submit" class="btn btn-outline btn-danger">
                         Yes, delete it
                       </button>
-                      <p class="help">Students stop seeing it at once. You can restore it for {RESTORE_DAYS} days.</p>
+                      <p class="help">
+                        Students stop finding it at once.{post.video && ` Someone already playing its video can go on for up to ${PLAYS_ON_HOURS} hours.`} You can restore it for {RESTORE_DAYS} days.
+                      </p>
                     </form>
                   </details>
                 </div>

@@ -8,7 +8,7 @@ import type { ClassSlot, Day } from '../data/schedule';
 import { cleanPosition, cleanProgram, labelsIn, type LibrarySection } from '../lib/library';
 import { POST_FUTURE_DAYS_MAX } from '../lib/studentText';
 import { ensureSchema, sql, withTimeout } from './db';
-import { deleteStored, maxVideoBytes, mediaEnabled, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
+import { deleteStored, maxVideoBytes, mediaEnabled, PLAYBACK_TTL_SECONDS, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
 import { academyParts, addDays, formatDateLong, isIsoDate } from './time';
 
 /** The database knows this list too: a new kind also goes into the check in src/server/db.ts ("[posts]"). */
@@ -437,7 +437,7 @@ export async function updatePost(
 }
 
 /* ---------------------------------------------------------------
-   Deleting. A deleted post is put away first: students no longer see it or its
+   Deleting. A deleted post is put away first: students no longer find it or its
    video, and nothing of it is touched, so that restoring it brings back all of
    it, the saves and notes under it too. After RESTORE_DAYS it is
    deleted for good.
@@ -450,11 +450,19 @@ export const goneOn = (deletedAt: Date): string => academyParts(new Date(deleted
 /** restorable(), on a post `p` that is deleted. */
 const restorableSql = () => sql()`p.deleted_at > now() - make_interval(days => ${RESTORE_DAYS})`;
 
-/** Puts a post away. False when it was not there, or put away already. */
-export async function deletePost(id: string): Promise<boolean> {
+/**
+ * How many hours a student who has a video open can go on with it after its post
+ * was deleted: the address they play it from works for that long (media.mjs), and
+ * the file is still there. Deleting for good takes the file, and that ends it.
+ */
+export const PLAYS_ON_HOURS = PLAYBACK_TTL_SECONDS / 3600;
+
+/** Puts a post away; one that is put away already keeps its day. Says whether it has a video; null when it is not there. */
+export async function deletePost(id: string): Promise<{ hasVideo: boolean } | null> {
   await ensureSchema();
-  const rows = await sql()`update student_posts p set deleted_at = now() where p.id = ${id} and ${standsSql()} returning 1`;
-  return rows.length > 0;
+  const [row] = await sql()<{ has_video: boolean }[]>`
+    update student_posts set deleted_at = coalesce(deleted_at, now()) where id = ${id} returning video_id is not null as has_video`;
+  return row ? { hasVideo: row.has_video } : null;
 }
 
 /** Brings a deleted post back as it was. False when it is too late for that. */

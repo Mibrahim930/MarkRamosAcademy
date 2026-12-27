@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { goneOn, restorable, RESTORE_DAYS } from '../src/server/studentPosts';
+import { PLAYBACK_TTL_SECONDS } from '../src/server/media.mjs';
+import { goneOn, PLAYS_ON_HOURS, restorable, RESTORE_DAYS } from '../src/server/studentPosts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -32,6 +33,7 @@ const FOR_ALL: Record<string, string> = {
   'select 1 from student_posts where video_id = ${id}': 'nor may it be discarded',
   'insert into student_posts (id,': 'a new post',
   'update student_posts set kind =': 'inside updatePost, which has just locked a post that stands',
+  'update student_posts set deleted_at = coalesce(': 'deleting, also when the button is pressed twice',
   'update student_posts set deleted_at = least(': 'deleting for good',
   'delete from student_posts where id =': 'deleting for good',
   'update student_videos v set discarded_at = now()': 'deleting for good: no other post has the video',
@@ -62,4 +64,10 @@ test('every query on posts asks whether the post stands', () => {
   }
   assert.ok(looked >= 25, `only ${looked} statements were found: is this still reading the code?`);
   assert.deepEqual([...unused], [], 'these are not in the code any more');
+});
+
+test('what the pages say of a video that is being played is what its address does', () => {
+  assert.equal(PLAYS_ON_HOURS, PLAYBACK_TTL_SECONDS / 3600);
+  const privacy = readFileSync(new URL('../src/pages/privacy.astro', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(privacy.includes(`can go on for up to ${PLAYS_ON_HOURS} hours. Both are deleted for good ${RESTORE_DAYS} days later`), 'the privacy page says other numbers');
 });
