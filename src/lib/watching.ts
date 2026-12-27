@@ -24,8 +24,32 @@ export const LEFT_MAX_SECONDS = 60;
 export const isAtEnd = ({ at, length }: Place): boolean =>
   length > 0 && length - at <= Math.min(length * LEFT_SHARE, LEFT_MAX_SECONDS) + 1e-6;
 
-/** A video counts as watched once the furthest moment that was played is its end, or as good as its end. */
-export const isWatched = (furthest: number, length: number): boolean => isAtEnd({ at: furthest, length });
+/* ---------------------------------------------------------------
+   Watched. What was really played is kept in a hundred equal parts of the
+   video, '1' for each that was played: so a part that is played ten times
+   counts once, and what two devices tell adds up in any order.
+---------------------------------------------------------------- */
+export const PARTS = 100;
+export const NO_PARTS = '0'.repeat(PARTS);
+/** So many of them make "most of it": a student who skips the talk at the beginning has watched the move. */
+export const WATCHED_PARTS = 60;
+
+/** Adds what was played from one moment to another without a jump: the parts whose middle was passed. */
+export function addPlayed(parts: string, from: number, to: number, length: number): string {
+  if (!(length > 0 && to > from)) return parts;
+  // The first part whose middle is after this moment.
+  const next = (at: number) => Math.min(PARTS, Math.max(0, Math.floor((at / length) * PARTS - 0.5 + 1e-9) + 1));
+  const [first, end] = [next(from), next(to)];
+  return parts.slice(0, first) + '1'.repeat(end - first) + parts.slice(end);
+}
+export const countPlayed = (parts: string): number => parts.replaceAll('0', '').length;
+
+/**
+ * Whether a video counts as watched: its end has just been reached by playing,
+ * and most of it was played by then, today or before.
+ */
+export const isWatched = ({ furthest, length, played }: { furthest: number; length: number; played: number }): boolean =>
+  isAtEnd({ at: furthest, length }) && played >= WATCHED_PARTS;
 
 /** Where a video that was left at this place opens: there, or (null) from its start, when it was hardly begun or is over. */
 export const resumeFrom = (place: Place | null): number | null =>
@@ -40,8 +64,24 @@ export const placeShare = ({ at, length }: Place): number => (length > 0 ? Math.
 export const resumeLine = (at: number, speed: number | null): string =>
   `You left off at ${formatTime(at)}${speed === null || speed === 1 ? '' : `, at ${speedLabel(speed).toLowerCase()}`}.`;
 
+/* ---------------------------------------------------------------
+   Whether where the video is now is the student's place. Not every moment of it
+   is: who looks at the end for a second has not left off there.
+---------------------------------------------------------------- */
+
+/** What is played without a jump in between, up to now. */
+export interface Run {
+  from: number;
+  to: number;
+}
+const runs = ({ from, to }: Run): number => to - from;
+
 /** Whether a moment was played, and not only jumped to: at least a second has run since the last jump. */
-export const isPlayed = (landed: number, at: number): boolean => at - landed >= 1;
+export const isPlayed = (run: Run): boolean => runs(run) >= 1;
+
+/** After a jump to the end so much of it must be played before that is where the student is. */
+const END_SECONDS = 5;
+export const isPlace = (run: Run, length: number): boolean => !isAtEnd({ at: run.from, length }) || runs(run) >= END_SECONDS;
 
 /* ---------------------------------------------------------------
    When the player tells the server. Seldom, and never without a reason.
@@ -53,12 +93,21 @@ export const EVERY_MS = 10_000;
 /** Whether a playing video is to be told of now. */
 export const isDue = (sinceLast: number, toldBefore: boolean): boolean => sinceLast >= (toldBefore ? EVERY_MS : FIRST_MS);
 
-/** What the player tells: where it is, the furthest moment played, and the speed (null where there is none to choose). */
+/** What the player tells. */
 export interface Told {
-  at: number;
-  furthest: number;
+  /** Where the video is; null while that is not the student's place. */
+  at: number | null;
+  /** The speed; null where there is none to choose. */
   speed: number | null;
+  /** The parts that were played on this page. */
+  parts: string;
+  /** The furthest moment that was played since the last time it told. */
+  furthest: number;
 }
-/** Whether anything has changed since the last time: a second either way, or the speed. */
-export const isNews = (told: Told | undefined, now: Told): boolean =>
-  !told || Math.abs(now.at - told.at) >= 1 || now.furthest - told.furthest >= 1 || now.speed !== told.speed;
+/** Whether there is anything to tell: a second either way, another speed, a part that was not played before, or the end. */
+export function isNews(told: Told | undefined, now: Told, length: number): boolean {
+  const ends = ({ furthest }: Told) => isAtEnd({ at: furthest, length });
+  if (!told) return now.at !== null || now.parts !== NO_PARTS;
+  if (now.parts !== told.parts || (ends(now) && !ends(told))) return true;
+  return now.at !== null && (told.at === null || Math.abs(now.at - told.at) >= 1 || now.speed !== told.speed);
+}

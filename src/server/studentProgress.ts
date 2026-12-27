@@ -5,19 +5,24 @@
 // The same two rules as for saves and notes (studentSaves.ts): only posts the
 // student may see, and only ever the signed-in student's own rows, whatever a
 // request says. No page shows any of it to staff.
-import { isWatched, type Place } from '../lib/watching';
+import { countPlayed, isWatched, NO_PARTS, type Place } from '../lib/watching';
 import { ensureSchema, sql } from './db';
 import { visibleSql } from './studentFeed';
 import type { StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
 /** What the player says about a video that was played. */
-export interface Played extends Place {
+export interface Played {
   videoId: string;
-  /** The furthest moment that was played. */
-  furthest: number;
+  length: number;
+  /** Where the student is; null when they only looked at a moment of it: the place they had stays, and its speed. */
+  at: number | null;
   /** Null where the player has no speeds to choose from: what was set before stays. */
   speed: number | null;
+  /** The furthest moment that was played since it last told. */
+  furthest: number;
+  /** Which hundredths of it were played, '1' for each. */
+  parts: string;
 }
 
 /** No video here is longer than this; more is not a length but a mistake. */
@@ -35,12 +40,15 @@ export function parseProgress(form: URLSearchParams): { postId: string; played: 
   if (!isUuid(postId)) return null;
   const videoId = form.get('video_id');
   if (videoId === null) return { postId, played: null };
-  const [length, at, furthest] = ['length', 'at', 'furthest'].map((name) => seconds(form.get(name)));
-  if (!isUuid(videoId) || length === null || at === null || furthest === null || length === 0 || length > LENGTH_MAX) return null;
-  const speed = form.has('speed') ? seconds(form.get('speed')) : null;
+  const [length, at, furthest, speed] = ['length', 'at', 'furthest', 'speed'].map((name) => seconds(form.get(name)));
+  if (!isUuid(videoId) || length === null || furthest === null || length === 0 || length > LENGTH_MAX) return null;
+  if ((form.has('at') && at === null) || (form.has('speed') && speed === null)) return null;
   // What browsers can play at (Chrome's limits).
-  if (form.has('speed') && (speed === null || speed < 0.0625 || speed > 16)) return null;
-  return { postId, played: { videoId, length, at: Math.min(at, length), furthest: Math.min(furthest, length), speed } };
+  if (speed !== null && (speed < 0.0625 || speed > 16)) return null;
+  // (A page that was open before the site knew of parts tells none.)
+  const parts = form.get('parts') ?? NO_PARTS;
+  if (!/^[01]{100}$/.test(parts)) return null;
+  return { postId, played: { videoId, length, at: at && Math.min(at, length), speed, furthest: Math.min(furthest, length), parts } };
 }
 
 /** The student has opened this post: from now on it is not new to them. False when there is no such post for them to see. */
@@ -57,30 +65,36 @@ export async function markOpened(studentId: string, postId: string, today: strin
 }
 
 /**
- * Keeps where the student is in a post's video. One statement. False when there
- * is no such post for them to see, or it has another video by now: that
- * one's place is not this one's, and a page left open must not say it is.
+ * Keeps where the student is in a post's video. One statement, and a second one
+ * the one time it makes the video count as watched. False when there is no such
+ * post for them to see, or it has another video by now: that one's place is not
+ * this one's, and a page left open must not say it is.
  */
 export async function savePlace(studentId: string, postId: string, played: Played, today: string): Promise<boolean> {
   await ensureSchema();
-  const { videoId, length, at, furthest, speed } = played;
-  const rows = await sql()`
-    insert into student_progress as w (student_id, post_id, video_id, length_s, stopped_s, furthest_s, speed, watched_at, played_at)
-    select ${studentId}, p.id, p.video_id, ${length}::real, ${at}::real, ${furthest}::real, ${speed}::real,
-      case when ${isWatched(furthest, length)}::boolean then now() end, now()
+  const { videoId, length, at, furthest, speed, parts } = played;
+  const [row] = await sql()<{ watched: boolean; played: string }[]>`
+    insert into student_progress as w (student_id, post_id, video_id, length_s, stopped_s, furthest_s, speed, played, played_at)
+    select ${studentId}, p.id, p.video_id, ${length}::real, ${at}::real, ${furthest}::real, ${speed}::real, ${parts}::bit(100), now()
     from student_posts p
     where p.id = ${postId} and p.video_id = ${videoId} and ${visibleSql({ today })}
     on conflict (student_id, post_id) do update set
       video_id = excluded.video_id,
       length_s = excluded.length_s,
-      stopped_s = excluded.stopped_s,
       played_at = excluded.played_at,
-      -- What was reached before counts on, but only for the same video.
+      -- What was so before counts on, but only for the same video.
+      stopped_s = case when w.video_id = excluded.video_id then coalesce(excluded.stopped_s, w.stopped_s) else excluded.stopped_s end,
+      speed = case when w.video_id = excluded.video_id then coalesce(excluded.speed, w.speed) else excluded.speed end,
       furthest_s = case when w.video_id = excluded.video_id then greatest(w.furthest_s, excluded.furthest_s) else excluded.furthest_s end,
-      watched_at = case when w.video_id = excluded.video_id then coalesce(w.watched_at, excluded.watched_at) else excluded.watched_at end,
-      speed = case when w.video_id = excluded.video_id then coalesce(excluded.speed, w.speed) else excluded.speed end
-    returning 1`;
-  return rows.length > 0;
+      played = case when w.video_id = excluded.video_id then coalesce(w.played | excluded.played, excluded.played) else excluded.played end,
+      watched_at = case when w.video_id = excluded.video_id then w.watched_at end
+    returning watched_at is not null as watched, played::text as played`;
+  if (row && !row.watched && isWatched({ furthest, length, played: countPlayed(row.played) })) {
+    await sql()`
+      update student_progress set watched_at = now()
+      where student_id = ${studentId} and post_id = ${postId} and video_id = ${videoId} and watched_at is null`;
+  }
+  return Boolean(row);
 }
 
 export interface Watching {
@@ -94,12 +108,12 @@ export interface Watching {
 /** What is known of this student and one post. */
 export async function watchingOf(studentId: string, post: Pick<StudentPost, 'id' | 'video'>): Promise<Watching> {
   await ensureSchema();
-  const [row] = await sql()<{ video_id: string | null; length_s: number; stopped_s: number; speed: number | null }[]>`
+  const [row] = await sql()<{ video_id: string | null; length_s: number; stopped_s: number | null; speed: number | null }[]>`
     select video_id, length_s, stopped_s, speed from student_progress where student_id = ${studentId} and post_id = ${post.id}`;
   const played = row && row.video_id !== null && row.video_id === post.video?.id;
   return {
     opened: Boolean(row),
-    place: played ? { at: row.stopped_s, length: row.length_s } : null,
+    place: played && row.stopped_s !== null ? { at: row.stopped_s, length: row.length_s } : null,
     speed: played ? row.speed : null,
   };
 }

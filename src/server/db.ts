@@ -257,6 +257,11 @@ create table if not exists student_progress (
   played_at timestamptz,  -- when it was last played
   primary key (student_id, post_id)
 );
+-- Which hundredths of the video were played, a 1 for each: "watched" takes most
+-- of them (src/lib/watching.ts). The first version ticked a video off for a
+-- second played near its end and kept nothing that shows more, so its ticks go.
+alter table student_progress add column if not exists played bit(100);
+update student_progress set watched_at = null where watched_at is not null and played is null;
 `;
 
 /** Create tables if they do not exist. Safe to call on every request; runs once. */

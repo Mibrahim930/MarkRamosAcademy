@@ -5,36 +5,116 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { isAtEnd, isDue, isNews, isPlayed, isWatched, placeShare, placeWords, resumeFrom, resumeLine } from '../src/lib/watching';
+import {
+  addPlayed,
+  countPlayed,
+  isAtEnd,
+  isDue,
+  isNews,
+  isPlace,
+  isPlayed,
+  isWatched,
+  NO_PARTS,
+  PARTS,
+  placeShare,
+  placeWords,
+  resumeFrom,
+  resumeLine,
+  WATCHED_PARTS,
+} from '../src/lib/watching';
 import { POST } from '../src/pages/api/students/progress';
 import { parseProgress } from '../src/server/studentProgress';
 
 const ID = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
 const VIDEO = '9a2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5c';
 
-describe('watched', () => {
-  test('a video counts as watched from nine tenths of its length', () => {
-    assert.equal(isWatched(53, 60), false);
-    assert.equal(isWatched(54, 60), true);
-    assert.equal(isWatched(60, 60), true);
-    assert.equal(isWatched(305, 340), false);
-    assert.equal(isWatched(306, 340), true, '5:06 of 5:40');
+describe('the end of a video', () => {
+  test('is its last tenth', () => {
+    assert.equal(isAtEnd({ at: 53, length: 60 }), false);
+    assert.equal(isAtEnd({ at: 54, length: 60 }), true);
+    assert.equal(isAtEnd({ at: 60, length: 60 }), true);
+    assert.equal(isAtEnd({ at: 305, length: 340 }), false);
+    assert.equal(isAtEnd({ at: 306, length: 340 }), true, '5:06 of 5:40');
   });
-  test('and never with more than a minute to go', () => {
-    assert.equal(isWatched(27 * 60, 30 * 60), false, 'three minutes of a class are left');
-    assert.equal(isWatched(29 * 60 - 1, 30 * 60), false);
-    assert.equal(isWatched(29 * 60, 30 * 60), true);
+  test('and never more than its last minute', () => {
+    assert.equal(isAtEnd({ at: 27 * 60, length: 30 * 60 }), false, 'three minutes of a class are left');
+    assert.equal(isAtEnd({ at: 29 * 60 - 1, length: 30 * 60 }), false);
+    assert.equal(isAtEnd({ at: 29 * 60, length: 30 * 60 }), true);
   });
-  test('a length that is not known yet is not an end', () => {
+  test('is not known before the length is', () => {
     assert.equal(isAtEnd({ at: 0, length: 0 }), false);
     assert.equal(isAtEnd({ at: 5, length: NaN }), false);
   });
+});
+
+describe('what was played', () => {
+  /** Plays as a browser tells of it, a moment every quarter of a second. */
+  const play = (parts: string, from: number, to: number, length: number, step = 0.25) => {
+    for (let at = from; at < to; at += step) parts = addPlayed(parts, at, Math.min(to, at + step), length);
+    return parts;
+  };
+  const whole = (length: number) => play(NO_PARTS, 0, length, length);
+
+  test('a video that is played through is played in all its parts, a clip as well as a class', () => {
+    for (const length of [4, 20, 60, 340.4, 1800]) assert.equal(countPlayed(whole(length)), PARTS, `${length} s`);
+    assert.equal(countPlayed(play(NO_PARTS, 0, 1800, 1800, 16)), PARTS, 'at sixteen times the speed');
+  });
+  test('half of it is half of the parts, and the pieces it comes in make no difference', () => {
+    assert.equal(countPlayed(play(NO_PARTS, 0, 30, 60)), 50);
+    assert.equal(play(NO_PARTS, 0, 200, 340), addPlayed(NO_PARTS, 0, 200, 340));
+    assert.equal(play(play(NO_PARTS, 0, 7.3, 60), 7.3, 40, 60), play(NO_PARTS, 0, 40, 60));
+  });
+  test('what is played again counts once', () => {
+    let parts = play(NO_PARTS, 0, 10, 60);
+    for (let i = 0; i < 20; i++) parts = play(parts, 5, 10, 60);
+    assert.equal(parts, play(NO_PARTS, 0, 10, 60));
+  });
+  test('a jump is not played, a look here and there is next to nothing', () => {
+    const parts = play(play(NO_PARTS, 60, 68, 340), 322, 323.6, 340);
+    assert.ok(countPlayed(parts) <= 4, String(countPlayed(parts)));
+  });
+  test('nothing, the wrong way round or an unknown length adds nothing', () => {
+    for (const [from, to, length] of [[5, 5, 60], [9, 5, 60], [0, 5, NaN], [0, 5, 0], [0, NaN, 60]]) assert.equal(addPlayed(NO_PARTS, from, to, length), NO_PARTS);
+    assert.equal(addPlayed(NO_PARTS, 59, 75, 60).length, PARTS);
+  });
+});
+
+describe('watched', () => {
+  const watched = (furthest: number, length: number, played: number) => isWatched({ furthest, length, played });
+  test('the end was reached by playing, and most of it was played', () => {
+    assert.equal(watched(340, 340, 100), true);
+    assert.equal(watched(340, 340, WATCHED_PARTS), true, 'the talk at the beginning was skipped');
+    assert.equal(watched(340, 340, WATCHED_PARTS - 1), false);
+    assert.equal(watched(323.6, 340, 4), false, 'a second near the end');
+    assert.equal(watched(212, 340, 62), false, 'not at the end yet');
+  });
+  test('for a clip of twenty seconds and for a class of half an hour', () => {
+    const played = (seconds: number, length: number) => countPlayed(addPlayed(NO_PARTS, 0, seconds, length));
+    assert.equal(watched(18, 20, played(18, 20)), true);
+    assert.equal(watched(17, 20, played(17, 20)), false);
+    assert.equal(watched(20, 20, played(11, 20)), false, 'eleven seconds of it, then the end');
+    assert.equal(watched(29 * 60, 30 * 60, played(29 * 60, 30 * 60)), true);
+    assert.equal(watched(27 * 60, 30 * 60, played(27 * 60, 30 * 60)), false, 'three minutes to go');
+    assert.equal(watched(30 * 60, 30 * 60, played(15 * 60, 30 * 60)), false, 'half of the class');
+  });
   test('a moment that was only jumped to was not played', () => {
-    assert.equal(isPlayed(58, 58), false);
-    assert.equal(isPlayed(58, 58.4), false);
-    assert.equal(isPlayed(58, 59), true);
-    assert.equal(isPlayed(0, 12), true);
-    assert.equal(isPlayed(40, 12), false, 'back, and not on again yet');
+    assert.equal(isPlayed({ from: 58, to: 58 }), false);
+    assert.equal(isPlayed({ from: 58, to: 58.4 }), false);
+    assert.equal(isPlayed({ from: 58, to: 59 }), true);
+  });
+});
+
+describe('whether the student is where the video is', () => {
+  test('anywhere they play or jump to', () => {
+    assert.equal(isPlace({ from: 0, to: 0.5 }, 340), true);
+    assert.equal(isPlace({ from: 200, to: 200 }, 340), true);
+    assert.equal(isPlace({ from: 300, to: 340 }, 340), true, 'played into the end');
+  });
+  test('but not for a look at the end', () => {
+    assert.equal(isPlace({ from: 322, to: 322 }, 340), false);
+    assert.equal(isPlace({ from: 322, to: 323.6 }, 340), false);
+    assert.equal(isPlace({ from: 322, to: 327 }, 340), true, 'they stay there');
+    assert.equal(isPlace({ from: 19, to: 20 }, 20), false);
   });
 });
 
@@ -73,21 +153,32 @@ describe('when the player tells the server', () => {
     assert.equal(isDue(10_000, true), true);
   });
   test('and only what has changed', () => {
-    const told = { at: 30, furthest: 40, speed: 1 };
-    assert.equal(isNews(undefined, told), true);
-    assert.equal(isNews(told, { ...told }), false);
-    assert.equal(isNews(told, { ...told, at: 30.9 }), false);
-    assert.equal(isNews(told, { ...told, at: 31 }), true);
-    assert.equal(isNews(told, { ...told, at: 12 }), true, 'back is a move too');
-    assert.equal(isNews(told, { ...told, furthest: 41 }), true);
-    assert.equal(isNews(told, { ...told, speed: 0.5 }), true);
+    const parts = addPlayed(NO_PARTS, 0, 30, 60);
+    const told = { at: 30, speed: 1, parts, furthest: 30 };
+    const news = (now: object) => isNews(told, { ...told, ...now }, 60);
+    assert.equal(isNews(undefined, told, 60), true);
+    assert.equal(news({}), false);
+    assert.equal(news({ at: 30.9 }), false);
+    assert.equal(news({ at: 31 }), true);
+    assert.equal(news({ at: 12 }), true, 'back is a move too');
+    assert.equal(news({ speed: 0.5 }), true);
+    assert.equal(news({ parts: addPlayed(parts, 30, 33, 60) }), true);
+    assert.equal(news({ furthest: 60 }), true, 'the end was reached by playing');
+    assert.equal(isNews({ ...told, furthest: 60 }, { ...told, furthest: 60 }, 60), false, 'and that was told');
+  });
+  test('while only a moment is looked at, neither where it is nor its speed', () => {
+    const told = { at: 30, speed: 1, parts: NO_PARTS, furthest: 0 };
+    assert.equal(isNews(told, { ...told, at: null, speed: null }, 60), false);
+    assert.equal(isNews(undefined, { at: null, speed: null, parts: NO_PARTS, furthest: 0 }, 60), false);
+    assert.equal(isNews({ ...told, at: null, speed: null }, told, 60), true, 'now they are there');
   });
 });
 
 describe('what the player sends', () => {
   const parse = (fields: Record<string, string>) => parseProgress(new URLSearchParams({ post_id: ID, ...fields }));
-  const whole = { video_id: VIDEO, length: '340.4', at: '130.25', furthest: '200', speed: '0.5' };
-  const played = { videoId: VIDEO, length: 340.4, at: 130.25, furthest: 200, speed: 0.5 };
+  const parts = addPlayed(NO_PARTS, 0, 200, 340.4);
+  const whole = { video_id: VIDEO, length: '340.4', at: '130.25', furthest: '200', speed: '0.5', parts };
+  const played = { videoId: VIDEO, length: 340.4, at: 130.25, furthest: 200, speed: 0.5, parts };
 
   test('a page that was opened is the post alone', () => {
     assert.deepEqual(parse({}), { postId: ID, played: null });
@@ -100,6 +191,14 @@ describe('what the player sends', () => {
     const { speed: _, ...home } = whole;
     assert.deepEqual(parse(home), { postId: ID, played: { ...played, speed: null } }, 'the home page has no speeds');
   });
+  test('without the place when a moment was only looked at', () => {
+    const { speed: _, at: __, ...look } = whole;
+    assert.deepEqual(parse(look), { postId: ID, played: { ...played, at: null, speed: null } });
+  });
+  test('from a page that was open before the site knew of parts: none', () => {
+    const { parts: _, ...old } = whole;
+    assert.deepEqual(parse(old), { postId: ID, played: { ...played, parts: NO_PARTS } });
+  });
   test('a moment past the end is the end', () => {
     assert.deepEqual(parse({ ...whole, at: '340.41', furthest: '99999' }), { postId: ID, played: { ...played, at: 340.4, furthest: 340.4 } });
   });
@@ -109,6 +208,7 @@ describe('what the player sends', () => {
         assert.equal(parse({ ...whole, [field]: wrong }), null, `${field}=${JSON.stringify(wrong)}`);
       }
     }
+    for (const wrong of ['', '1', parts.slice(1), `${parts}0`, parts.replace('1', '2')]) assert.equal(parse({ ...whole, parts: wrong }), null);
     assert.equal(parse({ ...whole, length: '0' }), null);
     assert.equal(parse({ ...whole, length: '86401' }), null);
     assert.equal(parse({ ...whole, speed: '0' }), null);

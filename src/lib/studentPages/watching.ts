@@ -8,7 +8,7 @@
 // are not thrown away each time a place is told, or nothing could be fetched
 // ahead while a video plays; but once when it is told for the first time, and
 // once when the student goes on from the page: `settle` below.
-import { isDue, isNews, isPlayed, type Told } from '../watching';
+import { addPlayed, isDue, isNews, isPlace, isPlayed, NO_PARTS, type Run, type Told } from '../watching';
 import type { SetUp } from './content';
 import { askAfter, changing, forgetEverywhere } from './pages';
 
@@ -75,9 +75,12 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
   const hasSpeeds = video.closest('[data-study-player]') !== null;
   /** The student has played it on this page. Until then there is nothing to tell. */
   let played = false;
+  /** What is played since the last jump. */
+  let run: Run = { from: 0, to: 0 };
+  /** The parts of it that were played here. */
+  let parts = NO_PARTS;
+  /** The furthest moment that was played since it was last told. */
   let furthest = 0;
-  /** Where the last jump went. */
-  let landed = 0;
   let told: Told | undefined;
   /** Told at least once here. (`told` goes when an answer was not a good one.) */
   let toldBefore = false;
@@ -91,9 +94,11 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
     clearTimeout(timer);
     const { currentTime: at, duration: length } = video;
     if (!played || over || !(length > 0 && length < Infinity)) return;
-    const now: Told = { at, furthest, speed: hasSpeeds ? video.playbackRate : null };
-    if (!isNews(told, now)) return;
+    const place = isPlace(run, length);
+    const now: Told = { at: place ? at : null, speed: place && hasSpeeds ? video.playbackRate : null, parts, furthest };
+    if (!isNews(told, now, length)) return;
     told = now;
+    furthest = 0;
     since = performance.now();
     if (!toldBefore) forgetEverywhere();
     toldBefore = true;
@@ -102,13 +107,15 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
       post_id: post,
       video_id: file,
       length: length.toFixed(2),
-      at: at.toFixed(2),
-      furthest: furthest.toFixed(2),
+      ...(now.at !== null && { at: now.at.toFixed(2) }),
       ...(now.speed !== null && { speed: String(now.speed) }),
+      furthest: now.furthest.toFixed(2),
+      parts,
     }).then((status) => {
       if (status === 200) return;
       if (status === 401 || status === 403 || status === 404) over = true;
-      else if (told === now) told = undefined; // once more the next time
+      furthest = Math.max(furthest, now.furthest);
+      if (told === now) told = undefined; // once more the next time
     });
     onTheWay = Promise.all([onTheWay, answer]).then(() => {});
   };
@@ -117,9 +124,13 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
     clearTimeout(timer);
     if (played && video.paused) timer = window.setTimeout(tell, 1000);
   };
-  /** What was played, not what was only jumped to: looking at the last picture is not watching to the end. */
-  const reached = () => {
-    if (!video.seeking && isPlayed(landed, video.currentTime)) furthest = Math.max(furthest, video.currentTime);
+  /** Adds what was played since the last time. Every jump begins anew (`seeking`), so nothing between is taken for played. */
+  const add = () => {
+    const at = video.currentTime;
+    if (video.seeking || at < run.to) return;
+    parts = addPlayed(parts, run.to, at, video.duration);
+    run = { from: run.from, to: at };
+    if (isPlayed(run)) furthest = Math.max(furthest, at);
   };
 
   const on = (event: string, listener: () => void) => video.addEventListener(event, listener, { signal });
@@ -127,17 +138,17 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
   on('timeupdate', () => {
     if (video.paused || video.seeking || video.currentTime === 0) return;
     played = true;
-    reached();
+    add();
     if (isDue(performance.now() - since, toldBefore)) tell();
   });
   // The end is a pause too.
   for (const event of ['pause', 'ended']) {
     on(event, () => {
-      reached();
+      add();
       tell();
     });
   }
-  on('seeking', () => (landed = video.currentTime));
+  on('seeking', () => (run = { from: video.currentTime, to: video.currentTime }));
   on('seeked', tellSoon);
   on('ratechange', tellSoon);
   signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
