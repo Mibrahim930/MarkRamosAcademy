@@ -3,20 +3,25 @@ import Admin from '../../layouts/Admin.astro';
 import Notice from '../../components/admin/Notice.astro';
 import {
   adminEnabled,
+  adminReturnPath,
   clearLoginAttempts,
+  giveBackLoginAttempt,
   isAdminSession,
   isHttps,
   isSameOrigin,
-  MAX_ATTEMPTS,
   passwordMatches,
+  staffLoginLimits,
   startSession,
   takeLoginAttempt,
 } from '../../server/auth';
 import { clientIp } from '../../server/ratelimit';
 
 const enabled = adminEnabled();
+// The page that was asked for (src/middleware.ts). The form posts back to this
+// same address, so it is still in the query then.
+const returnTo = adminReturnPath(Astro.url.searchParams.get('next'));
 if (enabled && Astro.request.method === 'GET' && isAdminSession(Astro.cookies)) {
-  return Astro.redirect('/admin/');
+  return Astro.redirect(returnTo);
 }
 
 let error: string | null = null;
@@ -33,8 +38,8 @@ if (Astro.request.method === 'POST') {
   } else {
     // Counted before the form is read and checked, so guesses sent at the same
     // moment cannot all slip in ahead of the count.
-    const limit = { key: clientIp(Astro.request, () => Astro.clientAddress), max: MAX_ATTEMPTS };
-    const locked = takeLoginAttempt([limit]);
+    const limits = staffLoginLimits(clientIp(Astro.request, () => Astro.clientAddress));
+    const locked = takeLoginAttempt([limits.ip, limits.all]);
     if (locked) {
       Astro.response.status = 429;
       Astro.response.headers.set('Retry-After', String(locked * 60));
@@ -43,9 +48,10 @@ if (Astro.request.method === 'POST') {
       const form = await Astro.request.formData().catch(() => null);
       const password = form?.get('password');
       if (typeof password === 'string' && password.length <= 500 && passwordMatches(password)) {
-        clearLoginAttempts(limit);
+        clearLoginAttempts(limits.ip);
+        giveBackLoginAttempt(limits.all);
         startSession(Astro.cookies, isHttps(Astro.request, Astro.url));
-        return Astro.redirect('/admin/', 303);
+        return Astro.redirect(returnTo, 303);
       }
       Astro.response.status = 401;
       error = 'That password is not right. Check it and try again.';

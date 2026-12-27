@@ -11,7 +11,7 @@
 import type { MiddlewareHandler } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { site } from './data/site';
-import { isAdminSession, isHttps } from './server/auth';
+import { adminLoginPath, isAdminSession, isHttps } from './server/auth';
 import { canonicalRedirect } from './server/canonical';
 import { config, warnEmailSetupOnce } from './server/config';
 import { withTimeout } from './server/db';
@@ -65,7 +65,9 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
     (path.startsWith('/admin') && !path.startsWith('/admin/login')) || path.startsWith('/api/admin');
   if (needsAdmin && !isAdminSession(context.cookies)) {
     if (path.startsWith('/api/')) return json(401, { ok: false, error: 'Not signed in' });
-    return context.redirect('/admin/login/');
+    // Back to the page asked for after signing in. A form that was posted is gone
+    // by then, so its page is opened without the query.
+    return context.redirect(adminLoginPath(request.method === 'GET' ? path + url.search : path));
   }
 
   // Student area: everything under /students and /api/students needs a

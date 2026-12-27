@@ -37,6 +37,8 @@ if (enabled && Astro.request.method === 'GET') {
 
 let error: string | null = null;
 let badDetails = false;
+// Whether only a coach can help now: then the message ends with the academy's number.
+let needsCoach = false;
 let email = '';
 const signedOut = Astro.url.searchParams.has('signed-out');
 
@@ -63,21 +65,29 @@ if (Astro.request.method === 'POST') {
       error = `Too many attempts. Try again in ${wait} minute${wait === 1 ? '' : 's'}.`;
     } else {
       try {
-        const signedIn =
+        const answer =
           email && typeof password === 'string' && password.length <= 500
             ? await passwordWorkFor([`ip:${ip}`], () => signIn(email, password))
             : null;
-        if (signedIn) {
+        if (answer) {
           // The two shared counts lose only this attempt: they may hold other people's wrong guesses.
           clearLoginAttempts(limits.pair);
           giveBackLoginAttempt(limits.ip);
           giveBackLoginAttempt(limits.email);
-          startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
-          return Astro.redirect(returnTo, 303);
         }
-        Astro.response.status = 401;
-        error = 'That email or password is not right. Try again, or ask a coach for a new link.';
-        badDetails = true;
+        if (answer === 'paused') {
+          Astro.response.status = 403;
+          error = 'Your account is paused, so you cannot sign in right now. Speak to a coach at the academy, or call';
+          needsCoach = true;
+        } else if (answer) {
+          startStudentSession(Astro.cookies, answer, isHttps(Astro.request, Astro.url));
+          return Astro.redirect(returnTo, 303);
+        } else {
+          Astro.response.status = 401;
+          error = 'That email or password is not right. Try again, or ask a coach for a new link:';
+          badDetails = true;
+          needsCoach = true;
+        }
       } catch (err) {
         // Nothing was checked, so it was not an attempt.
         all.forEach(giveBackLoginAttempt);
@@ -118,7 +128,14 @@ const staff = isAdminSession(Astro.cookies);
                     tabindex="-1"
                     autofocus={!badDetails}
                   >
-                    {error}
+                    <span>
+                      {error}
+                      {needsCoach && (
+                        <>
+                          {' '}<a class="link lg-call" href={site.phone.href}>{site.phone.display}</a>.
+                        </>
+                      )}
+                    </span>
                   </p>
                 )}
                 <form method="post">
@@ -160,7 +177,10 @@ const staff = isAdminSession(Astro.cookies);
         {
           enabled && (
             <p class="sa-help lg-under">
-              No account yet, or forgot your password? Ask a coach at the academy. They will give you a link to set one.
+              {/* The message above has the number already, where a coach is what is needed. */}
+              No account yet, or forgot your password? {needsCoach ? 'Ask a coach at the academy.' : (
+                <>Ask a coach at the academy, or call <a class="link lg-call" href={site.phone.href}>{site.phone.display}</a>.</>
+              )} They will give you a link to set one.
             </p>
           )
         }
@@ -203,6 +223,9 @@ const staff = isAdminSession(Astro.cookies);
   .lg-card form .btn { margin-top: var(--sa-1); }
   .lg-under { margin-top: var(--sa-4); text-align: center; text-wrap: balance; }
   .lg-under .sa-more { flex: initial; }
+  /* The academy's number in a sentence, with a finger's room around it. */
+  .lg-call { position: relative; white-space: nowrap; }
+  .lg-call::before { content: ''; position: absolute; inset: -0.75rem -0.5rem; }
 
   @media (width >= 40rem) {
     .lg-card { padding: var(--sa-6); }

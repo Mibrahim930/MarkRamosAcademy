@@ -12,15 +12,22 @@
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { z } from 'zod';
+import { safeReturnPath } from './auth';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import { ACADEMY_TZ } from './time';
+import { COMMON_PASSWORDS } from '../data/commonPasswords';
+import { site } from '../data/site';
 import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
 export const STUDENT_COOKIE = 'mra_student';
 
-const SESSION_DAYS = 30;
-const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a student stays signed in after opening the student area: the cookie is made anew as they visit. */
+const SESSION_DAYS = 90;
+const SESSION_MS = SESSION_DAYS * DAY_MS;
+/** A cookie younger than this is left as it is: at most one new one a day. */
+const RENEW_AFTER_MS = DAY_MS;
 /** A visit to the student area this long after the last one counts as a new visit. */
 const VISIT_GAP_HOURS = 4;
 /** How long a set-up link works. */
@@ -155,10 +162,36 @@ export function parseStudentLines(text: string): { lines: number; ready: Student
   return { lines, ready, problems };
 }
 
-/** A new password, as the student types it twice. */
-export function passwordProblem(password: string, again: string): string | null {
+// Small letters without accents: "Zoë O'Neil" is "zoe oneil".
+const plainLetters = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[\p{M}'\u2019]/gu, '');
+const lettersOnly = (text: string) => plainLetters(text).replace(/\P{L}/gu, '');
+/** The words of a name or an email address, without single letters. */
+const wordsOf = (text: string) => plainLetters(text).split(/\P{L}+/u).filter((word) => word.length > 1);
+
+/** Whether the text is these words and nothing else, in any order and number. */
+function isMadeOf(text: string, words: string[]): boolean {
+  const reached = [true];
+  for (let end = 1; end <= text.length; end += 1) {
+    reached[end] = words.some((word) => reached[end - word.length] && text.endsWith(word, end));
+  }
+  return text !== '' && reached[text.length];
+}
+
+/**
+ * A new password, as the student types it twice. The first thing that is wrong
+ * with it, or null. Digits and signs do not make a common word or a name hard to
+ * guess: "Football 2027!" and "ana.silva1" are refused as "football" and "Ana Silva" are.
+ */
+export function passwordProblem(password: string, again: string, student: Pick<Student, 'name' | 'email'>): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
   if (password.length > PASSWORD_MAX) return `Keep the password to ${PASSWORD_MAX} characters or fewer.`;
+  const letters = lettersOnly(password);
+  if (isMadeOf(letters, [student.name, student.email, site.name].flatMap(wordsOf))) {
+    return "That is easy to guess: it is made of your name, your email or the academy's name. Choose another one.";
+  }
+  if (COMMON_PASSWORDS.has(password.normalize('NFKC').toLowerCase().trim()) || COMMON_PASSWORDS.has(letters)) {
+    return 'That is easy to guess: many people use it. Choose another one.';
+  }
   if (password !== again) return 'The two passwords are not the same. Type them again.';
   return null;
 }
@@ -321,38 +354,32 @@ export function sessionMatches(session: { id: string; expires: number; signature
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** A session is kept going for this long after the student last typed their password, and then runs out. */
-const RENEW_FOR_MS = 180 * 24 * 60 * 60 * 1000;
-
 /**
- * True when it is time to issue a fresh cookie: less than half of the session's
- * life is left, and the student signed in with their password within the last
- * 180 days. Without that end, a copied cookie would work for ever, because
- * signing out only deletes the one in the student's own browser.
+ * True when it is time to issue a fresh cookie: the one the student has was
+ * made more than a day ago (its age is what is gone of its life). So a student
+ * who comes back within 90 days stays signed in, however long ago they last
+ * typed their password: only a coach can replace a lost one. The other side of
+ * that: signing out deletes the cookie in that one browser, and a copy of it
+ * lives on until the student's session key is replaced (a new password, a pause).
  */
-export const sessionNeedsRenewal = (expires: number, lastSignIn: Date | null, now = Date.now()): boolean =>
-  expires - now < SESSION_MS / 2 && lastSignIn !== null && now - lastSignIn.getTime() <= RENEW_FOR_MS;
+export const sessionNeedsRenewal = (expires: number, now = Date.now()): boolean =>
+  SESSION_MS - (expires - now) > RENEW_AFTER_MS;
 
 /**
  * Where to go after signing in: the page the student asked for, if it is a page
  * of the student area on this site, and the student home for anything else.
  */
-export function studentReturnPath(next: unknown): string {
-  const home = '/students/';
-  if (typeof next !== 'string' || next.length > 300 || !next.startsWith(home)) return home;
-  // A double slash or a backslash can turn a path into another site's address; browsers drop control characters.
-  if (next.includes('//') || /[\\\u0000-\u001f\u007f]/.test(next)) return home;
-  let url: URL;
-  try {
-    url = new URL(next, 'http://site.invalid');
-  } catch {
-    return home;
-  }
-  // Read again after "/../" (also written %2e%2e) has been resolved.
-  if (url.host !== 'site.invalid' || !url.pathname.startsWith(home) || url.pathname.includes('//')) return home;
-  if (/^\/students\/(login|welcome)(\/|$)/.test(url.pathname)) return home;
-  return url.pathname + url.search + url.hash;
-}
+export const studentReturnPath = (next: unknown): string =>
+  safeReturnPath(next, '/students/', /^\/students\/(login|welcome)(\/|$)/);
+
+/**
+ * Whether a student is signed in, as far as the cookie alone can tell: no query,
+ * so the public pages can ask too. A session that a coach has ended still
+ * counts here until its cookie runs out, so use it for the wording of a link and
+ * for nothing that needs a signed-in student (currentStudent).
+ */
+export const looksSignedIn = (cookies: AstroCookies, now = Date.now()): boolean =>
+  studentsEnabled() && parseSession(cookies.get(STUDENT_COOKIE)?.value, now) !== null;
 
 const cookieOptions = (secure: boolean) => ({ httpOnly: true, sameSite: 'lax' as const, secure, path: '/' });
 
@@ -448,7 +475,7 @@ const dayOf = (date: Date, now: Date) => (yearOf.format(date) === yearOf.format(
 
 /** The day the set-up link that still works was made. */
 const linkMadeOn = (expires: Date, now: Date) =>
-  dayOf(new Date(expires.getTime() - SETUP_LINK_DAYS * 24 * 60 * 60 * 1000), now);
+  dayOf(new Date(expires.getTime() - SETUP_LINK_DAYS * DAY_MS), now);
 
 /** The line under a student's name on /admin/students/. */
 export function studentStatus(s: Student, now = new Date()): string {
@@ -588,14 +615,31 @@ export async function newSetupLink(id: string, replace: boolean): Promise<SetupL
   return { ok: false, reason: now.active ? 'ask' : 'paused', student: toStudent(now) };
 }
 
-/** The student a set-up link belongs to, while the link still works. */
-export async function studentForSetupToken(token: string): Promise<Student | null> {
-  if (!isSetupToken(token)) return null;
+/**
+ * What a set-up link is good for. 'open': it still works. 'spent': it does not,
+ * but its student has a password, so signing in is the way on (most often it is
+ * the text they chose the password with, tapped again). 'unknown': it never
+ * existed, was replaced by a newer one, was sent to the wrong address, or ran out
+ * before a password was chosen; then only a coach can help.
+ */
+export function setupLinkState(owner: Pick<Student, 'active' | 'hasPassword' | 'setupExpiresAt'> | null): 'open' | 'spent' | 'unknown' {
+  if (owner?.active && owner.setupExpiresAt) return 'open';
+  return owner?.hasPassword ? 'spent' : 'unknown';
+}
+
+/**
+ * Looks a set-up link up. A link stops working when its end is taken away or has
+ * passed (setup_expires_at); its hash stays until another link takes the place, so
+ * that 'spent' can be told from 'unknown'. Only correcting the email takes the hash
+ * away too: that link may have gone to the wrong person.
+ */
+export async function openSetupLink(token: string): Promise<{ state: 'open'; student: Student } | { state: 'spent' | 'unknown'; student: null }> {
+  if (!isSetupToken(token)) return { state: 'unknown', student: null };
   await ensureSchema();
-  const [row] = await sql()<Row[]>`
-    select ${sql()(COLUMNS)} from students
-    where setup_token_hash = ${tokenHash(token)} and setup_expires_at > now() and active`;
-  return row ? toStudent(row) : null;
+  const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where setup_token_hash = ${tokenHash(token)}`;
+  const student = row ? toStudent(row) : null;
+  const state = setupLinkState(student);
+  return state === 'open' ? { state, student: student! } : { state, student: null };
 }
 
 /** Sets the password from a set-up link. The link works once; every older session ends. */
@@ -605,8 +649,7 @@ export async function completeSetup(token: string, password: string): Promise<Si
   const hash = await hashPassword(password);
   const [row] = await sql()<Row[]>`
     update students
-    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null,
-        last_login_at = now()
+    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_expires_at = null, last_login_at = now()
     where setup_token_hash = ${tokenHash(token)} and setup_expires_at > now() and active
     returning ${sql()(COLUMNS)}`;
   return row ? { student: toStudent(row), sessionKey: row.session_key } : null;
@@ -618,8 +661,15 @@ export interface SignedIn {
   sessionKey: string;
 }
 
-/** Checks an email and password. The same answer (null) for every way of failing. */
-export async function signIn(email: string, password: string): Promise<SignedIn | null> {
+/** What a sign-in comes to. That an account is there and paused is told to nobody who does not know its password. */
+export const signInOutcome = (account: { active: boolean } | undefined, passwordRight: boolean): 'in' | 'paused' | 'wrong' =>
+  !account || !passwordRight ? 'wrong' : account.active ? 'in' : 'paused';
+
+/**
+ * Checks an email and password. 'paused' when they are right but a coach has
+ * paused the account; the same answer (null) for every other way of failing.
+ */
+export async function signIn(email: string, password: string): Promise<SignedIn | 'paused' | null> {
   await ensureSchema();
   const address = email.trim().toLowerCase();
   // Postgres refuses a null character with an error. No account has one, so it
@@ -627,8 +677,8 @@ export async function signIn(email: string, password: string): Promise<SignedIn 
   const [row] = address.includes('\0')
     ? []
     : await sql()<Row[]>`select ${sql()(COLUMNS)} from students where lower(email) = ${address}`;
-  const ok = await verifyPassword(password, row?.active ? row.password_hash : null);
-  if (!row || !ok) return null;
+  const outcome = signInOutcome(row, await verifyPassword(password, row?.password_hash ?? null));
+  if (outcome !== 'in') return outcome === 'paused' ? outcome : null;
   await sql()`update students set last_login_at = now() where id = ${row.id}`;
   return { student: toStudent(row), sessionKey: row.session_key };
 }
@@ -643,7 +693,7 @@ export async function changePassword(id: string, current: string, next: string):
   // password was replaced through a set-up link, that later change stands.
   const [updated] = await sql()<Row[]>`
     update students
-    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
+    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_expires_at = null
     where id = ${id} and active and password_hash = ${row.password_hash}
     returning ${sql()(COLUMNS)}`;
   return updated ? { student: toStudent(updated), sessionKey: updated.session_key } : null;
@@ -654,10 +704,10 @@ export async function setStudentActive(id: string, active: boolean): Promise<Stu
   await ensureSchema();
   const [row] = active
     ? await sql()<Row[]>`
-        update students set active = true, setup_token_hash = null, setup_expires_at = null
+        update students set active = true, setup_expires_at = null
         where id = ${id} returning ${sql()(COLUMNS)}`
     : await sql()<Row[]>`
-        update students set active = false, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
+        update students set active = false, session_key = ${newSessionKey()}, setup_expires_at = null
         where id = ${id} returning ${sql()(COLUMNS)}`;
   return row ? toStudent(row) : null;
 }
@@ -669,8 +719,8 @@ export async function removeStudent(id: string): Promise<Student | null> {
   return row ? toStudent(row) : null;
 }
 
-export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, secure: boolean): void {
-  const expires = Date.now() + SESSION_MS;
+export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, secure: boolean, now = Date.now()): void {
+  const expires = now + SESSION_MS;
   cookies.set(STUDENT_COOKIE, sessionValue(signedIn.student.id, signedIn.sessionKey, expires), {
     ...cookieOptions(secure),
     maxAge: SESSION_MS / 1000,
@@ -689,22 +739,22 @@ export const opensAPage = (request: Pick<Request, 'method' | 'headers'>): boolea
  * The signed-in student for this request, or null. One small query.
  *
  * Pass `visit` when the student is opening a page (src/middleware.ts). That
- * keeps the session going while it is in use, and writes the visit down, at
- * most once every few hours. Not for videos, pictures and form posts: their
+ * keeps the session going while it is in use (a new cookie, at most once a day),
+ * and writes the visit down, at most once every few hours. Not for videos, pictures and form posts: their
  * answer can arrive after the student has signed out or changed the password
  * in the meantime, and a renewed cookie would undo that.
  */
-export async function currentStudent(cookies: AstroCookies, visit?: { secure: boolean }): Promise<Student | null> {
+export async function currentStudent(cookies: AstroCookies, visit?: { secure: boolean }, now = Date.now()): Promise<Student | null> {
   if (!studentsEnabled()) return null;
-  const session = parseSession(cookies.get(STUDENT_COOKIE)?.value);
+  const session = parseSession(cookies.get(STUDENT_COOKIE)?.value, now);
   if (!session) return null;
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where id = ${session.id} and active`;
   if (!row || !sessionMatches(session, row.session_key)) return null;
   if (!visit) return toStudent(row);
   const student = toStudent(await recordVisit(row));
-  if (sessionNeedsRenewal(session.expires, row.last_login_at)) {
-    startStudentSession(cookies, { student, sessionKey: row.session_key }, visit.secure);
+  if (sessionNeedsRenewal(session.expires, now)) {
+    startStudentSession(cookies, { student, sessionKey: row.session_key }, visit.secure, now);
   }
   return student;
 }

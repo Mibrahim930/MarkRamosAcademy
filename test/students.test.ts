@@ -2,21 +2,28 @@
 // set-up links. Nothing here touches the database.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
+import type { AstroCookies } from 'astro';
 import {
   BusyError,
   hashPassword,
   isSetupToken,
   limitConcurrency,
   limitPerSource,
+  looksSignedIn,
   parseSession,
   parseStudentLines,
+  PASSWORD_MIN,
   passwordProblem,
   replaceQuestion,
   sessionMatches,
   sessionNeedsRenewal,
   sessionValue,
+  setupLinkState,
   setupMessage,
+  signInOutcome,
+  startStudentSession,
   type Student,
+  STUDENT_COOKIE,
   StudentInput,
   studentReturnPath,
   studentState,
@@ -24,6 +31,7 @@ import {
   tokenHash,
   verifyPassword,
 } from '../src/server/students';
+import { COMMON_PASSWORDS } from '../src/data/commonPasswords';
 import { posterFromDataUrl, PostInput, VideoInput } from '../src/server/studentPosts';
 
 const ID = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -51,11 +59,62 @@ describe('student passwords', () => {
     assert.equal(await verifyPassword('anything', 'scrypt$999999999$8$1$AAAA$AAAA'), false);
   });
 
+  const ana = { name: 'Ana Silva', email: 'ana.silva@example.com' };
+  const problem = (password: string, who = ana) => passwordProblem(password, password, who);
+
   test('the rules for a new password', () => {
-    assert.equal(passwordProblem('longenough', 'longenough'), null);
-    assert.match(passwordProblem('short', 'short') ?? '', /at least 8/);
-    assert.match(passwordProblem('longenough', 'different1') ?? '', /not the same/);
-    assert.match(passwordProblem('x'.repeat(201), 'x'.repeat(201)) ?? '', /200 characters/);
+    assert.equal(problem('longenough'), null);
+    assert.match(problem('short') ?? '', /at least 8/);
+    assert.match(passwordProblem('longenough', 'different1', ana) ?? '', /not the same/);
+    assert.match(problem('xy'.repeat(101)) ?? '', /200 characters/);
+    assert.match(problem('dragon1') ?? '', /at least 8/, 'the length comes first');
+  });
+
+  test('the commonest passwords are refused, however they are dressed up', () => {
+    for (const password of ['password', 'PASSWORD', 'Password1', 'password 2027!', '12345678', 'qwerty123', '1q2w3e4r', 'P@ssw0rd', 'iloveyou', ' football ', 'Jiu-Jitsu', 'Black Belt 2030']) {
+      assert.match(problem(password) ?? '', /many people use it/, password);
+    }
+    for (const password of ['armbar from guard', 'passwords are hard', 'footballer77', 'tatami-lodi-7', '20270115x', 'ßtraße99x', '\u67d4\u8853\u67d4\u8853\u67d4\u8853\u67d4\u8853']) {
+      assert.equal(problem(password), null, password);
+    }
+  });
+
+  test('the list is short, and every line of it can matter', () => {
+    assert.ok(COMMON_PASSWORDS.size > 300 && COMMON_PASSWORDS.size < 600, String(COMMON_PASSWORDS.size));
+    for (const password of COMMON_PASSWORDS) {
+      assert.ok(password.length >= PASSWORD_MIN, password);
+      assert.equal(password, password.toLowerCase());
+    }
+  });
+
+  test("so are the student's own name and email and the academy's name", () => {
+    const refused = ['Ana Silva', 'silva-ana', 'ana12345', 'SILVA2010', 'ana.silva@example.com', 'anasilva!', 'example123', 'Mark Ramos', 'markramosacademy', 'academy1', 'Ramos-Ana-99', 'anaanaana'];
+    for (const password of refused) assert.match(problem(password) ?? '', /your name, your email or the academy's name/, password);
+    for (const password of ['bananas are good', 'ana loves armbars', 'silvana-1990', 'marksman22']) assert.equal(problem(password), null, password);
+
+    assert.match(problem('zoereis7', { name: 'Zo\u00eb Reis', email: 'z@example.com' }) ?? '', /your name/);
+    assert.match(problem('ZO\u00cb REIS', { name: 'Zoe Reis', email: 'z@example.com' }) ?? '', /your name/);
+    assert.match(problem('oneil2010', { name: 'Sean O\u2019Neil', email: 's@example.com' }) ?? '', /your name/);
+    assert.equal(problem('b1234567', { name: 'Ana B', email: 'b@example.com' }), null, 'a single letter is not a name');
+    assert.equal(problem('ana12345', { name: 'Ben Cole', email: 'ben@example.com' }), null, "somebody else's name");
+  });
+
+  test('a password as long as can be, made of names, is read at once', () => {
+    const started = performance.now();
+    problem('a'.repeat(199) + '!', { name: 'Aa Aaa Aaaa Aaaaa', email: 'aa.aaaaaa@example.com' });
+    problem('a'.repeat(199) + 'b', { name: 'Aa Aaa Aaaa Aaaaa', email: 'aa.aaaaaa@example.com' });
+    assert.ok(performance.now() - started < 50);
+  });
+});
+
+describe('a sign-in', () => {
+  test('that an account is paused is said only to whoever knows its password', () => {
+    assert.equal(signInOutcome({ active: true }, true), 'in');
+    assert.equal(signInOutcome({ active: false }, true), 'paused');
+    assert.equal(signInOutcome({ active: false }, false), 'wrong');
+    assert.equal(signInOutcome({ active: true }, false), 'wrong');
+    assert.equal(signInOutcome(undefined, false), 'wrong');
+    assert.equal(signInOutcome(undefined, true), 'wrong');
   });
 });
 
@@ -97,20 +156,107 @@ describe('student sessions', () => {
 });
 
 describe('how long a session lasts', () => {
-  test('a session is renewed in the second half of its 30 days', () => {
-    const now = Date.now();
-    const signedIn = new Date(now - 20 * DAY);
-    assert.equal(sessionNeedsRenewal(now + 30 * DAY, signedIn, now), false, 'a fresh one');
-    assert.equal(sessionNeedsRenewal(now + 15 * DAY, signedIn, now), false, 'exactly half left');
-    assert.equal(sessionNeedsRenewal(now + 15 * DAY - 1, signedIn, now), true);
-    assert.equal(sessionNeedsRenewal(now + 1000, signedIn, now), true);
+  const start = Date.UTC(2026, 11, 27, 15);
+  const student = { id: ID } as Student;
+  /** A browser with one student's cookie in it. It drops a cookie that has run out, as every browser does. */
+  function browser(sessionKey = 'key-one') {
+    let kept: { value: string; until: number; options: Record<string, unknown> } | undefined;
+    let made = 0;
+    let now = start;
+    const cookies = {
+      get: () => (kept && kept.until > now ? { value: kept.value } : undefined),
+      set: (name: string, value: string, options: { maxAge: number }) => {
+        assert.equal(name, STUDENT_COOKIE);
+        kept = { value, until: now + options.maxAge * 1000, options };
+        made += 1;
+      },
+    } as unknown as AstroCookies;
+    return {
+      signIn: (day = 0) => {
+        now = start + day * DAY;
+        startStudentSession(cookies, { student, sessionKey }, true, now);
+      },
+      /** What currentStudent does with the cookie when a page is opened that many days after the start. */
+      visit(day: number, keyNow = sessionKey) {
+        now = start + day * DAY;
+        const session = parseSession(cookies.get(STUDENT_COOKIE)?.value, now);
+        if (!session || !sessionMatches(session, keyNow)) return false;
+        if (sessionNeedsRenewal(session.expires, now)) startStudentSession(cookies, { student, sessionKey }, true, now);
+        return true;
+      },
+      put: (value: string, until: number) => void (kept = { value, until, options: {} }),
+      made: () => made,
+      options: () => kept?.options,
+    };
+  }
+
+  test('back after 20 days and 60 more: still signed in; after 90 and more, not', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.ok(phone.visit(20));
+    assert.ok(phone.visit(80), '60 days later');
+    assert.ok(phone.visit(80 + 90 - 0.01), 'just inside 90 days');
+    assert.equal(phone.visit(80 + 90 - 0.01 + 100), false, '100 days later');
+
+    const other = browser();
+    other.signIn();
+    assert.equal(other.visit(90), false, 'to the millisecond');
   });
 
-  test('and no longer once the last sign-in is over 180 days ago, so every session ends', () => {
-    const now = Date.now();
-    assert.equal(sessionNeedsRenewal(now + DAY, new Date(now - 180 * DAY), now), true);
-    assert.equal(sessionNeedsRenewal(now + DAY, new Date(now - 180 * DAY - 1), now), false);
-    assert.equal(sessionNeedsRenewal(now + DAY, null, now), false);
+  test('there is no end counted from the day the password was typed', () => {
+    const phone = browser();
+    phone.signIn();
+    for (let day = 80; day <= 5 * 365; day += 80) assert.ok(phone.visit(day), `day ${day}`);
+  });
+
+  test('a new cookie once a day at the most, however many pages are opened', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.equal(phone.made(), 1);
+    for (let hour = 0; hour <= 24; hour += 0.5) phone.visit(hour / 24);
+    assert.equal(phone.made(), 1, 'none within a day of signing in');
+    phone.visit(1.001);
+    assert.equal(phone.made(), 2);
+    for (let hour = 25; hour <= 48; hour += 0.5) phone.visit(hour / 24);
+    assert.equal(phone.made(), 2);
+    phone.visit(2.1);
+    assert.equal(phone.made(), 3);
+  });
+
+  test('a cookie from before the change (30 days) is renewed at the next visit, also long after the last sign-in', () => {
+    const phone = browser();
+    phone.put(sessionValue(ID, 'key-one', start + 2 * DAY), start + 2 * DAY);
+    assert.ok(phone.visit(1));
+    assert.equal(phone.made(), 1);
+    assert.ok(phone.visit(89));
+  });
+
+  test('a replaced key ends it at once, and nothing is renewed any more', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.ok(phone.visit(5));
+    const made = phone.made();
+    assert.equal(phone.visit(5.001, 'key-two'), false);
+    assert.equal(phone.visit(40, 'key-two'), false);
+    assert.equal(phone.made(), made);
+  });
+
+  test('the word in the menu goes by the cookie alone', () => {
+    process.env.DATABASE_URL = 'postgres://nowhere.test/none';
+    const holding = (value?: string) => ({ get: () => (value === undefined ? value : { value }) }) as unknown as AstroCookies;
+    const value = sessionValue(ID, 'key-one', start + DAY);
+    assert.equal(looksSignedIn(holding(value), start), true);
+    assert.equal(looksSignedIn(holding(value), start + DAY), false, 'run out');
+    assert.equal(looksSignedIn(holding('anything'), start), false);
+    assert.equal(looksSignedIn(holding(), start), false);
+    process.env.DATABASE_URL = '';
+    assert.equal(looksSignedIn(holding(value), start), false, 'a site without the student area');
+  });
+
+  test('the cookie: out of reach of scripts, https only, not sent along by other sites, for the whole site', () => {
+    const phone = browser();
+    phone.signIn();
+    assert.deepEqual(phone.options(), { httpOnly: true, sameSite: 'lax', secure: true, path: '/', maxAge: 90 * 24 * 60 * 60 });
   });
 });
 
@@ -359,6 +505,18 @@ describe('set-up links', () => {
     assert.match(tokenHash(token), /^[0-9a-f]{64}$/);
     assert.equal(tokenHash(token), tokenHash(token));
     assert.notEqual(tokenHash(token), tokenHash('B'.repeat(43)));
+  });
+
+  test('what a link is good for when it is tapped', () => {
+    const until = new Date(Date.now() + DAY);
+    const owner = { active: true, hasPassword: false, setupExpiresAt: until };
+    assert.equal(setupLinkState(owner), 'open');
+    assert.equal(setupLinkState({ ...owner, hasPassword: true }), 'open', 'a new link for a forgotten password');
+    assert.equal(setupLinkState({ ...owner, hasPassword: true, setupExpiresAt: null }), 'spent', 'used, or run out with a password there');
+    assert.equal(setupLinkState({ ...owner, setupExpiresAt: null }), 'unknown', 'run out before a password was chosen: a coach must make another');
+    assert.equal(setupLinkState(null), 'unknown', 'never existed, or replaced');
+    assert.equal(setupLinkState({ ...owner, active: false }), 'unknown', 'paused: never open, whatever its end');
+    assert.equal(setupLinkState({ active: false, hasPassword: true, setupExpiresAt: null }), 'spent', 'signing in then says that the account is paused');
   });
 
   test('anything that is not a token is refused before the database is asked', () => {
