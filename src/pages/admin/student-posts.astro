@@ -2,6 +2,7 @@
 // What students see in the student area: staff post the move of the day, a
 // video from a class or a competition, or an announcement, each with a video if
 // there is one, and can correct it afterwards (?edit=<id> opens the same form filled in).
+// A post they delete is put away for a week, in a list of its own, before it is gone for good.
 //
 // The video goes from this page straight to the video store as soon as it is
 // chosen (the script at the bottom); the post is saved once it has arrived.
@@ -12,8 +13,8 @@ import { randomUUID } from 'node:crypto';
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
-import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS, postLabels } from '../../lib/library';
-import { firstLines } from '../../lib/studentCards';
+import PostedWhat from '../../components/admin/PostedWhat.astro';
+import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS } from '../../lib/library';
 import { visibleToStudents } from '../../lib/studentText';
 import { isSameOrigin } from '../../server/auth';
 import { getSchedule } from '../../server/content';
@@ -24,12 +25,15 @@ import {
   classTitles,
   createPost,
   deletePost,
+  deletePostForGood,
   discardVideo,
   formatPostDate,
   formatPostDay,
   getPost,
+  goneOn,
   isSamePost,
   KIND_LABELS,
+  listDeleted,
   listPosts,
   needsVideo,
   PIN_DAYS_MAX,
@@ -39,14 +43,18 @@ import {
   POST_TITLE_MAX,
   postDateProblem,
   PostInput,
+  pruneDeletedPosts,
   pruneUnusedVideos,
+  restorable,
+  RESTORE_DAYS,
+  restorePost,
   sentLabel,
   sizeLabel,
   updatePost,
-  VideoNotDeletedError,
   VIDEO_IN_USE,
   videoPlan,
   waitingVideos,
+  type DeletedPost,
   type PostKind,
   type StudentPost,
   type WaitingVideo,
@@ -68,7 +76,11 @@ const doneMessages: Record<string, string> = {
   saved: 'Students see the changed post now.',
   'video-left':
     'The old video is off the post, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
-  deleted: 'Deleted. Students no longer see it.',
+  deleted: `Students no longer see it. You can bring it back for ${RESTORE_DAYS} days: see "Recently deleted" above the list.`,
+  restored: 'The post is back as it was, with the saves and notes students had under it.',
+  'deleted-for-good': 'The post is gone, with its video and the saves and notes students had under it.',
+  'delete-later':
+    'Nobody can see or restore the post any more, but its video could not be deleted from the video store yet. The site keeps trying.',
   discarded: 'The video was discarded.',
   'discard-later':
     'The video is not offered any more, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
@@ -219,6 +231,15 @@ if (Astro.request.method === 'POST') {
         errorTitle = 'Not deleted';
         await deletePost(text('id'));
         return goTo('done=deleted');
+      } else if (intent === 'restore' && isUuid(text('id'))) {
+        errorTitle = 'Not restored';
+        if (await restorePost(text('id'))) return goTo('done=restored');
+        errors.form = `That post can no longer be restored: its ${RESTORE_DAYS} days are over, or somebody has deleted it for good.`;
+      } else if (intent === 'delete-for-good' && isUuid(text('id'))) {
+        errorTitle = 'Not deleted';
+        const result = await deletePostForGood(text('id'));
+        if (result !== 'restored') return goTo(result === 'later' ? 'done=delete-later' : 'done=deleted-for-good');
+        errors.form = 'Somebody has restored that post in the meantime, so it was not deleted. It is in the list of posts.';
       } else if (intent === 'discard' && isUuid(text('id'))) {
         errorTitle = 'Not discarded';
         const result = await discardVideo(text('id'));
@@ -228,16 +249,9 @@ if (Astro.request.method === 'POST') {
         errors.form = 'That request was not understood. Reload the page and try again.';
       }
     } catch (err) {
-      if (err instanceof VideoNotDeletedError) {
-        status = 503;
-        errors.form = videoOn
-          ? 'The video could not be deleted from the video store, so the post was kept and is still up. Try again in a few minutes.'
-          : 'The video store is not connected, so the video could not be deleted. The post was kept and is still up. Whoever manages the hosting needs to connect the store again (VIDEO_BUCKET in the README); then delete the post.';
-      } else {
-        console.error('[admin] student post save failed:', err);
-        status = 500;
-        errors.form = 'The change could not be saved. Try again in a moment.';
-      }
+      console.error('[admin] student post save failed:', err);
+      status = 500;
+      errors.form = 'The change could not be saved. Try again in a moment.';
     }
   }
   if (wantsJson) return json(status, { ok: false, fields: errors, videoGone });
@@ -251,9 +265,11 @@ let posts: StudentPost[] = [];
 let more = false;
 let loadFailed = false;
 let waiting: WaitingVideo[] = [];
+let deleted: DeletedPost[] = [];
 if (db) {
   // Not waited for: a video store that is slow to answer must not hold up the page.
   void pruneUnusedVideos().catch((err) => console.error('[admin] could not clean up unused videos:', err));
+  void pruneDeletedPosts().catch((err) => console.error('[admin] could not delete old posts for good:', err));
   try {
     if (videoOn) waiting = await waitingVideos();
     // "Use it" without JavaScript is a link back to this page with the video's id.
@@ -261,7 +277,7 @@ if (db) {
     if (Astro.request.method === 'GET' && waiting.some((video) => video.id === useId)) {
       values = { ...values, videoId: useId, videoChange: 'replace' };
     }
-    if (!editing) ({ posts, more } = await listPosts(POST_KINDS, PER_PAGE, (page - 1) * PER_PAGE));
+    if (!editing) [{ posts, more }, deleted] = await Promise.all([listPosts(POST_KINDS, PER_PAGE, (page - 1) * PER_PAGE), listDeleted()]);
   } catch (err) {
     console.error('[admin] could not load student posts:', err);
     loadFailed = true;
@@ -273,7 +289,7 @@ const todaysTitles = classTitles(classes, now.weekday, now.time);
 const errorList = [...new Set(Object.values(errors))];
 const doneKey = query.get('done') ?? '';
 const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
-const doneTitle = ({ deleted: 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
+const doneTitle = ({ deleted: 'Deleted', restored: 'Restored', 'deleted-for-good': 'Deleted for good', 'delete-later': 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
 // Without a video store a post that needs a video cannot be made, so it is not offered (an old one can still be edited).
 const kinds = POST_KINDS.filter((kind) => videoOn || !needsVideo(kind) || values.kind === kind);
 /** The finished video the form opens with ("Use it" without JavaScript). */
@@ -595,43 +611,73 @@ const kindHelp: Record<PostKind, string> = {
     !editing && (
       <section class="mt-10" aria-labelledby="list-heading">
         <h2 id="list-heading">Posted</h2>
+        {deleted.length > 0 && (
+          <details class="card recently mt-3" id="deleted" open={doneKey === 'deleted'}>
+            <summary class="disclose flex items-center font-semibold">Recently deleted ({deleted.length})</summary>
+            <p class="help">
+              Students do not see these. {RESTORE_DAYS} days after a post was deleted it is gone for good, with its video and the saves and
+              notes students had under it.
+            </p>
+            <ul>
+              {deleted.map((post) => (
+                <li class="posted">
+                  <PostedWhat post={post} today={today}>
+                    <p class="posted-when">
+                      <span>
+                        {restorable(post.deletedAt)
+                          ? `Deleted ${formatPostDay(academyParts(post.deletedAt).date, today)}. Gone for good on ${formatPostDay(goneOn(post.deletedAt), today)}.`
+                          : 'Its video could not be deleted from the video store yet. The site keeps trying.'}
+                      </span>
+                    </p>
+                  </PostedWhat>
+                  {restorable(post.deletedAt) && (
+                    <div class="trio is-duo">
+                      <form method="post" action={HERE}>
+                        <input type="hidden" name="intent" value="restore" />
+                        <input type="hidden" name="id" value={post.id} />
+                        <button type="submit" class="btn btn-outline">
+                          Restore<span class="sr-only"> {post.title}</span>
+                        </button>
+                      </form>
+                      <details>
+                        <summary class="btn btn-outline btn-quiet">
+                          Delete now<span class="sr-only"> {post.title}</span>
+                        </summary>
+                        <form method="post" action={HERE}>
+                          <input type="hidden" name="intent" value="delete-for-good" />
+                          <input type="hidden" name="id" value={post.id} />
+                          <button type="submit" class="btn btn-outline btn-danger">
+                            Yes, delete it for good
+                          </button>
+                        </form>
+                      </details>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {posts.length === 0 ? (
           !loadFailed && <p class="card empty mt-3">{page > 1 ? 'There are no older posts.' : 'Nothing has been posted yet.'}</p>
         ) : (
           <ul class="rows mt-3">
             {posts.map((post) => (
               <li class="card posted">
-                <div class="posted-what">
-                  {post.video ? (
-                    <span class="still">{post.video.hasPoster ? <img src={`/api/students/poster/${post.video.id}`} alt="" loading="lazy" /> : 'No picture'}</span>
-                  ) : (
-                    <span class="still is-words" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
-                    </span>
-                  )}
-                  <div class="posted-words">
-                    <p class="posted-title">{post.title}</p>
-                    <p class="posted-meta text-muted">
-                      <span class="text-ink">{KIND_LABELS[post.kind]}</span>
-                      {/* A post that is not up yet says its date once, in the line that matters. */}
-                      {visibleToStudents(post.kind, post.date, today) && <> · <span class="min-[24rem]:whitespace-nowrap">{formatPostDate(post.date, today)}</span></>}
-                      {postLabels(post) && <> · {postLabels(post)}</>}
+                <PostedWhat post={post} today={today} dated={visibleToStudents(post.kind, post.date, today)}>
+                  {!visibleToStudents(post.kind, post.date, today) && (
+                    <p class="posted-when">
+                      <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="10" r="6.5" /><path d="M8 6.5V10l2.5 1.5" /></svg>
+                      <span>Goes up <span class="min-[24rem]:whitespace-nowrap">{formatPostDate(post.date, today)}</span></span>
                     </p>
-                    {!visibleToStudents(post.kind, post.date, today) && (
-                      <p class="posted-when">
-                        <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="10" r="6.5" /><path d="M8 6.5V10l2.5 1.5" /></svg>
-                        <span>Goes up <span class="min-[24rem]:whitespace-nowrap">{formatPostDate(post.date, today)}</span></span>
-                      </p>
-                    )}
-                    {post.pinUntil && post.pinUntil >= today && (
-                      <p class="posted-when">
-                        <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 4h11M8 17V7.5M4 11.5l4-4 4 4" /></svg>
-                        <span>At the top until <span class="min-[24rem]:whitespace-nowrap">{formatPostDay(post.pinUntil, today)}</span></span>
-                      </p>
-                    )}
-                    {post.body && <p class="posted-body line-clamp-2 text-muted">{firstLines(post.body)}</p>}
-                  </div>
-                </div>
+                  )}
+                  {post.pinUntil && post.pinUntil >= today && (
+                    <p class="posted-when">
+                      <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 4h11M8 17V7.5M4 11.5l4-4 4 4" /></svg>
+                      <span>At the top until <span class="min-[24rem]:whitespace-nowrap">{formatPostDay(post.pinUntil, today)}</span></span>
+                    </p>
+                  )}
+                </PostedWhat>
                 <div class="trio">
                   <a class="btn btn-outline btn-quiet" href={`/students/post/${post.id}/`}>
                     View<span class="sr-only"> {post.title}</span>
@@ -647,9 +693,9 @@ const kindHelp: Record<PostKind, string> = {
                       <input type="hidden" name="intent" value="delete" />
                       <input type="hidden" name="id" value={post.id} />
                       <button type="submit" class="btn btn-outline btn-danger">
-                        Yes, delete it{post.video ? ' and its video' : ''}
+                        Yes, delete it
                       </button>
-                      <p class="help">It also comes off students' saved lists, with any notes they wrote under it.</p>
+                      <p class="help">Students stop seeing it at once. You can restore it for {RESTORE_DAYS} days.</p>
                     </form>
                   </details>
                 </div>
@@ -837,26 +883,6 @@ const kindHelp: Record<PostKind, string> = {
 
   .problem { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; }
 
-  /* A picture of a video: always the same box, before the picture is there too. */
-  .still {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    align-self: start;
-    width: 6.5rem;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    background: var(--ink);
-    color: var(--bg);
-    font-size: 0.75rem;
-  }
-  /* The whole picture, whatever its shape: staff check it is the right clip. */
-  .still :global(img) { width: 100%; height: 100%; object-fit: contain; }
-  /* A post of words only keeps the place, so every title starts on one line. */
-  .still.is-words { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
-  .still.is-words svg { width: 1.5rem; }
-
   /* A finished video waiting for a post. */
   .waiting {
     display: grid;
@@ -888,25 +914,19 @@ const kindHelp: Record<PostKind, string> = {
 
   /* ---- The list: one box, a hairline between two posts ---- */
   .rows > li + li { margin-top: -1px; }
+  /* What was deleted: folded, above the list. */
+  .recently { padding: 0 1rem; }
+  .recently > summary { min-height: 3.25rem; }
+  .recently > .help { margin-top: 0; max-width: 42rem; }
+  .recently .posted { padding-inline: 0; border-top: 1px solid var(--line); }
+  .recently ul { margin-top: 1rem; }
   .posted { display: grid; gap: 0.75rem; padding: 1rem; }
-  .posted-what { display: flex; min-width: 0; align-items: flex-start; gap: 0.875rem; }
-  .posted .still { width: 5.5rem; }
-  .posted-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .posted-title { margin-top: -0.125rem; font-weight: 600; line-height: 1.5rem; }
-  .posted-meta { font-size: 0.875rem; line-height: 1.25rem; }
-  .posted-when { display: flex; gap: 0.375rem; margin-top: 0.25rem; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
-  .posted-when svg { flex: none; width: 1rem; height: 1.25rem; }
-  .posted-body { margin-top: 0.25rem; font-size: 0.9375rem; line-height: 1.375rem; }
-
   @media (width >= 40rem) {
     /* In the middle of the picture's height, and still there when "Discard" opens. */
     .waiting { grid-template-columns: auto minmax(0, 1fr) 16rem; gap: 1rem; align-items: start; }
     .waiting > p { margin-top: 1.05rem; line-height: 1.5rem; }
     .waiting > .trio { grid-column: auto; margin-top: 0.45rem; }
     .posted { grid-template-columns: minmax(0, 1fr) 16rem; gap: 1rem; }
-  }
-  @media (width >= 52rem) {
-    .posted .still { width: 8rem; }
   }
 
   /* These two depend on a choice above them. In CSS, so they follow it without

@@ -1,5 +1,6 @@
 // Background jobs: class reminders, post-class follow-ups, morning digest,
-// and a daily purge of bookings past the retention period.
+// a daily purge of bookings past the retention period, and the student posts
+// that staff deleted more than a week ago.
 // The in-process timer starts at server boot: server.mjs makes one request to
 // /api/health/ as soon as it listens, and src/middleware.ts calls
 // startScheduler() on every request (only the first call starts anything).
@@ -16,6 +17,7 @@ import { config } from './config';
 import { listClosedDays } from './content';
 import { ensureSchema, hasDb, sql } from './db';
 import { sendDigest, sendFollowup, sendReminder } from './email';
+import { pruneDeletedPosts } from './studentPosts';
 import { academyParts } from './time';
 import type { Booking } from './types';
 
@@ -25,6 +27,8 @@ export interface JobReport {
   digestSent: boolean;
   /** Bookings deleted by the daily retention purge, when it ran during this call. */
   purged?: number;
+  /** Student posts deleted for good, with their videos, if there were any. */
+  postsDeleted?: number;
 }
 
 const INTERVAL_MS = 5 * 60 * 1000;
@@ -149,6 +153,15 @@ async function run(now: Date): Promise<JobReport> {
   // Last, and self-contained, so a purge problem never holds up the emails above.
   const purged = await runPurge(now);
   if (purged !== null) report.purged = purged;
+  try {
+    const gone = await pruneDeletedPosts();
+    if (gone > 0) {
+      report.postsDeleted = gone;
+      console.log(`[scheduler] deleted ${gone} student post(s) for good`);
+    }
+  } catch (err) {
+    console.error('[scheduler] could not delete old student posts for good:', err instanceof Error ? err.message : err);
+  }
   return report;
 }
 

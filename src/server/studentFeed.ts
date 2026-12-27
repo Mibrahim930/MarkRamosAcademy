@@ -5,7 +5,7 @@
 import { ensureSchema, sql } from './db';
 import type { LibrarySection } from '../lib/library';
 import { LEFT_MAX_SECONDS, LEFT_SHARE, STARTED_SECONDS, type Place } from '../lib/watching';
-import { POST_KINDS, postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import { POST_KINDS, postColumns, postsWithVideo, sectionOf, standsSql, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import type { Student } from './students';
 import { academyParts } from './time';
 
@@ -72,12 +72,14 @@ const toFeedPost = (reader: Reader, row: Row): FeedPost => {
 };
 
 /**
- * visibleToStudents (src/lib/studentText.ts) in SQL, as a condition on a post
- * `p`. test/studentFeed.test.ts holds the two together. This is the only place
- * the rule is written in SQL: studentSaves.ts uses it too.
+ * What students may see, as a condition on a post `p`: it stands (staff have not
+ * deleted it), and its day has come, which is visibleToStudents
+ * (src/lib/studentText.ts) in SQL. test/studentFeed.test.ts holds the two
+ * together. This is the only place the rule is written in SQL: studentSaves.ts
+ * and studentProgress.ts use it too.
  */
 export const visibleSql = (reader: Pick<Reader, 'today'>) =>
-  sql()`(p.kind = 'announcement' or p.post_date <= ${reader.today}::date)`;
+  sql()`(${standsSql()} and (p.kind = 'announcement' or p.post_date <= ${reader.today}::date))`;
 
 /**
  * Whether students could first see a post after this moment: it was posted

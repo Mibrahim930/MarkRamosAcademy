@@ -39,6 +39,8 @@ export const PIN_DAYS_MAX = 60;
  * the academy opened; a year before this one is a slip of the keyboard ("1919").
  */
 export const COMPETITION_DATE_MIN = '1990-01-01';
+/** A deleted post is kept this long, out of every student's sight, before it is deleted for good. */
+export const RESTORE_DAYS = 7;
 /** The largest still picture kept with a video, in bytes. */
 export const POSTER_MAX_BYTES = 80 * 1024;
 
@@ -226,6 +228,14 @@ export interface PostRow {
 type Row = PostRow;
 
 /**
+ * A post `p` that stands: staff have not deleted it. Deleting only puts a post
+ * away at first (deletePost), so whatever reads posts asks for this, or for
+ * visibleSql (studentFeed.ts), which has it in it. test/deletedPosts.test.ts
+ * looks for a query that does neither.
+ */
+export const standsSql = () => sql()`p.deleted_at is null`;
+
+/**
  * Every query that reads posts is built from these two, so that what counts
  * as a post's video is said once: a finished upload that has not been
  * discarded. `p` is the post and `v` its video.
@@ -262,16 +272,16 @@ export async function listPosts(kinds: readonly PostKind[], limit: number, offse
   await ensureSchema();
   const rows = await sql()<Row[]>`
     select ${postColumns()} from ${postsWithVideo()}
-    where p.kind in ${sql()(kinds as PostKind[])}
+    where ${standsSql()} and p.kind in ${sql()(kinds as PostKind[])}
     order by p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map(toPost), more: rows.length > limit };
 }
 
-/** One post, or null when it is not there (any more). */
+/** One post, or null when it is not there (any more), or deleted. */
 export async function getPost(id: string): Promise<StudentPost | null> {
   await ensureSchema();
-  const [row] = await sql()<Row[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id}`;
+  const [row] = await sql()<Row[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id} and ${standsSql()}`;
   return row ? toPost(row) : null;
 }
 
@@ -351,7 +361,8 @@ export async function updatePost(
 ): Promise<'saved' | 'video-left' | 'gone' | 'changed' | VideoProblem> {
   await ensureSchema();
   const result = await sql().begin(async (tx) => {
-    const [row] = await tx<{ video_id: string | null }[]>`select video_id from student_posts where id = ${id} for update`;
+    const [row] = await tx<{ video_id: string | null }[]>`
+      select p.video_id from student_posts p where p.id = ${id} and ${standsSql()} for update`;
     if (!row) return 'gone' as const;
     if (seen && row.video_id !== seen.video && row.video_id !== videoId) return 'changed' as const;
     if (videoId && videoId !== row.video_id) {
@@ -371,22 +382,63 @@ export async function updatePost(
   return (await discardVideo(result.video_id)) === 'later' ? 'video-left' : 'saved';
 }
 
-/** The video store refused to delete a file, or is not connected, so nothing was deleted. */
-export class VideoNotDeletedError extends Error {}
+/* ---------------------------------------------------------------
+   Deleting. A deleted post is put away first: students no longer see it or its
+   video, and nothing of it is touched, so that restoring it brings back all of
+   it, the saves and notes under it too. After RESTORE_DAYS it is
+   deleted for good.
+---------------------------------------------------------------- */
 
-/**
- * Deletes a post and, with it, its video. The stored file goes first: if the
- * store refuses, the post stays, so the file is never left behind with
- * nothing pointing to it (a parent may have asked for it to come down).
- * Throws VideoNotDeletedError then. False when the post was already gone.
- */
+/** Whether a post deleted then can still be restored. */
+export const restorable = (deletedAt: Date, now = Date.now()): boolean => now - deletedAt.getTime() < RESTORE_DAYS * 24 * 60 * 60 * 1000;
+/** The day a post deleted then is deleted for good, by the academy's calendar. */
+export const goneOn = (deletedAt: Date): string => academyParts(new Date(deletedAt.getTime() + RESTORE_DAYS * 24 * 60 * 60 * 1000)).date;
+/** restorable(), on a post `p` that is deleted. */
+const restorableSql = () => sql()`p.deleted_at > now() - make_interval(days => ${RESTORE_DAYS})`;
+
+/** Puts a post away. False when it was not there, or put away already. */
 export async function deletePost(id: string): Promise<boolean> {
   await ensureSchema();
-  const [row] = await sql()<{ video_id: string | null; storage_key: string | null }[]>`
-    select p.video_id, v.storage_key from student_posts p left join student_videos v on v.id = p.video_id
-    where p.id = ${id}`;
-  if (!row) return false;
-  if (row.storage_key && !(await removeFile(row.storage_key))) throw new VideoNotDeletedError();
+  const rows = await sql()`update student_posts p set deleted_at = now() where p.id = ${id} and ${standsSql()} returning 1`;
+  return rows.length > 0;
+}
+
+/** Brings a deleted post back as it was. False when it is too late for that. */
+export async function restorePost(id: string): Promise<boolean> {
+  await ensureSchema();
+  const rows = await sql()`
+    update student_posts p set deleted_at = null where p.id = ${id} and (${standsSql()} or ${restorableSql()}) returning 1`;
+  return rows.length > 0;
+}
+
+export interface DeletedPost extends StudentPost {
+  deletedAt: Date;
+}
+
+/** The posts staff have deleted and that are not gone for good yet, the last one first. */
+export async function listDeleted(): Promise<DeletedPost[]> {
+  await ensureSchema();
+  const rows = await sql()<(Row & { deleted_at: Date })[]>`
+    select ${postColumns()}, p.deleted_at from ${postsWithVideo()} where p.deleted_at is not null order by p.deleted_at desc, p.id`;
+  return rows.map((row) => ({ ...toPost(row), deletedAt: row.deleted_at }));
+}
+
+/**
+ * Deletes a deleted post for good and, with it, its video. From the first step
+ * on nobody can restore it, so a post never comes back without its video. The
+ * stored file goes before the record: if the store refuses, or is not
+ * connected, the record stays, so the file is never left behind with nothing
+ * pointing to it (a parent may have asked for it to come down). 'later' then:
+ * pruneDeletedPosts tries again. 'restored': it stands, so nothing was done.
+ */
+export async function deletePostForGood(id: string): Promise<'deleted' | 'later' | 'restored'> {
+  await ensureSchema();
+  const [row] = await sql()<{ video_id: string | null }[]>`
+    update student_posts set deleted_at = least(deleted_at, now() - make_interval(days => ${RESTORE_DAYS}))
+    where id = ${id} and deleted_at is not null returning video_id`;
+  if (!row) return (await getPost(id)) ? 'restored' : 'deleted';
+  const [video] = await sql()<{ storage_key: string }[]>`select storage_key from student_videos where id = ${row.video_id}`;
+  if (video && !(await removeFile(video.storage_key))) return 'later';
   await sql().begin(async (tx) => {
     await tx`delete from student_posts where id = ${id}`;
     if (row.video_id) {
@@ -396,7 +448,21 @@ export async function deletePost(id: string): Promise<boolean> {
     }
   });
   if (row.video_id) await forgetOldRow(row.video_id);
-  return true;
+  return 'deleted';
+}
+
+/**
+ * Deletes for good what was deleted more than RESTORE_DAYS ago, and tries again
+ * where the store refused. Run when staff open the posts page and by the
+ * scheduler, so that it also happens when nobody opens it. How many are gone.
+ */
+export async function pruneDeletedPosts(): Promise<number> {
+  await ensureSchema();
+  const rows = await sql()<{ id: string }[]>`
+    select p.id from student_posts p where p.deleted_at is not null and not ${restorableSql()}`;
+  let gone = 0;
+  for (const { id } of rows) if ((await deletePostForGood(id)) === 'deleted') gone++;
+  return gone;
 }
 
 /* ---------------------------------------------------------------
@@ -514,7 +580,7 @@ export async function waitingVideos(): Promise<WaitingVideo[]> {
   return rows.map((row) => ({ id: row.id, sentAt: row.created_at, hasPoster: row.has_poster }));
 }
 
-/** Said when staff discard a video that somebody has posted meanwhile. */
+/** Said when staff discard a video that somebody has posted meanwhile. (A deleted post keeps its video too, until it is gone for good.) */
 export const VIDEO_IN_USE = 'That video is on a post, so it was not discarded. To take it down, edit or delete the post.';
 
 /**

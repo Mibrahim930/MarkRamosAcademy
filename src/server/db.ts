@@ -215,6 +215,10 @@ alter table student_posts add column if not exists program text;
 alter table student_posts drop constraint if exists student_posts_kind_check;
 alter table student_posts add constraint student_posts_kind_check
   check (kind in ('move','class','competition','announcement')) not valid;
+-- When staff deleted the post; null while it stands. No student sees it or its
+-- video from then on, and staff can restore it for a week; after that it is
+-- deleted for good. Whatever reads posts says so with standsSql() (studentPosts.ts).
+alter table student_posts add column if not exists deleted_at timestamptz;
 
 
 
