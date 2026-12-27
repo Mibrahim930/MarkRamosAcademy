@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
-import { cleanSearch, HOME_FEEDS, kindsIn, SEARCH_MAX, visibleSql } from '../src/server/studentFeed';
+import { resumeFrom } from '../src/lib/watching';
+import { cameAfter, cameAfterSql, cleanSearch, HOME_FEEDS, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, startedSql, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
 
 describe('the search box', () => {
@@ -52,6 +53,89 @@ describe('posts dated ahead', () => {
     for (const kind of POST_KINDS) {
       for (const date of ['2026-12-24', today, '2026-12-26', '2027-01-01']) {
         assert.equal(inSql({ kind, post_date: date }, today), visibleToStudents(kind, date, today), `${kind} ${date}`);
+      }
+    }
+  });
+});
+
+describe('what is new to a student', () => {
+  const now = Date.parse('2026-12-25T17:00:00Z');
+  const ago = (days: number) => new Date(now - days * 24 * 60 * 60 * 1000);
+  const dayOf = (at: Date) => at.toISOString().slice(0, 10);
+  const post = (kind: (typeof POST_KINDS)[number], days: number) => ({ kind, createdAt: ago(days), date: dayOf(ago(days)) });
+  /** Has had an account for 200 days and was here `last` days ago, before this visit. */
+  const student = (last: number | null, made = 200) =>
+    readerFor({ id: 'ana', newSince: last === null ? null : ago(last), createdAt: ago(made) }, '2026-12-25', now);
+
+  test('a post of the library stays new until it is opened, however often the student comes', () => {
+    for (const kind of ['move', 'class', 'competition'] as const) {
+      assert.equal(isNewTo(student(5), post(kind, 3), false), true, 'came since the last visit');
+      assert.equal(isNewTo(student(0.2), post(kind, 3), false), true, 'seen on a list since, and not opened');
+      assert.equal(isNewTo(student(5), post(kind, 3), true), false, 'opened');
+    }
+  });
+  test('but not for ever: a month, or until the visit after it came', () => {
+    assert.equal(isNewTo(student(1), post('move', NEW_DAYS - 1), false), true);
+    assert.equal(isNewTo(student(1), post('move', NEW_DAYS + 1), false), false);
+    assert.equal(isNewTo(student(90), post('move', 60), false), true, 'the student was away for three months');
+  });
+  test('an announcement is read in the list: new until the next visit, or until it is opened', () => {
+    assert.equal(isNewTo(student(5), post('announcement', 3), false), true);
+    assert.equal(isNewTo(student(5), post('announcement', 3), true), false);
+    assert.equal(isNewTo(student(0.2), post('announcement', 3), false), false);
+  });
+  test('what was there before the account was made is not new', () => {
+    assert.equal(isNewTo(student(null, 2), post('move', 3), false), false);
+    assert.equal(isNewTo(student(null, 2), post('move', 1), false), true, 'posted between then and the first visit');
+    assert.equal(isNewTo(student(null, 2), post('announcement', 1), false), false);
+  });
+  test('nothing is new to staff or to a visitor', () => {
+    const reader = readerFor(null, '2026-12-25', now);
+    assert.deepEqual(reader, { today: '2026-12-25', studentId: null, newSince: null, newFrom: null });
+    for (const kind of POST_KINDS) assert.equal(isNewTo(reader, post(kind, 0), false), false);
+  });
+  test('a move dated ahead is new from its day, whenever it was posted', () => {
+    const ahead = { kind: 'move' as const, createdAt: ago(20), date: '2026-12-25' };
+    assert.equal(cameAfter(ago(2), ahead), true);
+    assert.equal(cameAfter(ago(2), { ...ahead, kind: 'announcement' as const }), false, 'an announcement showed at once');
+    assert.equal(cameAfter(ago(2), { ...ahead, date: '2026-12-20' }), false);
+  });
+
+  /** A condition from studentFeed.ts, read as JavaScript. Writing a query needs an address but never connects to it. */
+  const asJs = (write: () => unknown) => {
+    process.env.DATABASE_URL = 'postgres://nobody@127.0.0.1:1/none';
+    const { strings, args } = write() as { strings: string[]; args: unknown[] };
+    delete process.env.DATABASE_URL;
+    const js = strings
+      .map((part, i) => part + (i < args.length ? `args[${i}]` : ''))
+      .join('')
+      .replaceAll(/::\w+/g, '')
+      .replaceAll('<>', '!==')
+      .replaceAll(' or ', ' || ')
+      .replaceAll(' and ', ' && ')
+      .replaceAll('least(', 'Math.min(');
+    return { js, run: (names: string[], values: unknown[]) => new Function('args', ...names, `return ${js}`)(args, ...values) as boolean };
+  };
+  test('the SQL that counts them gives the same answer as cameAfter', () => {
+    const since = ago(2);
+    const { js, run } = asJs(() => cameAfterSql(since));
+    assert.match(js, /^\(p\.created_at > args\[0\] \|\| \(p\.kind !== 'announcement' && p\.post_date > args\[1\]\)\)$/, 'the SQL changed: check it against cameAfter');
+    for (const kind of POST_KINDS) {
+      for (const made of [1, 2, 3]) {
+        for (const date of ['2026-12-22', '2026-12-23', '2026-12-24']) {
+          const inJs = cameAfter(since, { kind, createdAt: ago(made), date });
+          assert.equal(run(['p'], [{ kind, created_at: ago(made), post_date: date }]), inJs, `${kind} ${made} ${date}`);
+        }
+      }
+    }
+  });
+  test('the SQL that finds the videos to go on with gives the same answer as resumeFrom', () => {
+    const { js, run } = asJs(startedSql);
+    assert.match(js, /^\(w\.stopped_s >= args\[0\] && w\.length_s - w\.stopped_s > Math\.min\(w\.length_s \* args\[1\], args\[2\]\)\)$/, 'the SQL changed: check it against resumeFrom');
+    for (const length of [4, 6, 60, 340, 1800]) {
+      for (const at of [0, 4.9, 5, 5.5, 53, 54, 55, 305, 307, 1739, 1741, length]) {
+        if (at > length) continue;
+        assert.equal(run(['w'], [{ stopped_s: at, length_s: length }]), resumeFrom({ at, length }) !== null, `${at} of ${length}`);
       }
     }
   });

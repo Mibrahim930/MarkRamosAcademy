@@ -1,0 +1,13 @@
+---
+// How far a video has been watched: a thin line that is filled from its start.
+// For the eye only; the words beside it say the same (placeWords in
+// src/lib/watching.ts). The look is .sa-far in src/styles/students.css.
+import { placeShare, type Place } from '../../lib/watching';
+
+interface Props {
+  place: Place;
+}
+const { place } = Astro.props;
+---
+
+<div class="sa-far" aria-hidden="true"><span style={`width: ${(placeShare(place) * 100).toFixed(1)}%`}></span></div>

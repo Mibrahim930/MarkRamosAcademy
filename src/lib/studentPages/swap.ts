@@ -17,6 +17,7 @@ import { comeBack, isShown, mayGoBack, moveBack, moveOn } from './places';
 import { askAgain, forgetEverywhere, getPage, Nothing, silence } from './pages';
 import { isPlain, letGo } from './pressed';
 import { AGAIN_MS, hasOtherStyles, hushed, missingStyles, opensInPlace, swapsAfter } from './rules';
+import { settle } from './watching';
 
 const ON = 'sa-swap';
 let on = true;
@@ -202,6 +203,8 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     const { url, way, over } = mine;
     // A Back that was still on its way is called off.
     const here = way.back ? undefined : comeBack();
+    // How far the student got in a video goes to the server first (watching.ts).
+    settle();
     // The page that is open, once more: the student wants to see what is new on it.
     const { html, asked } = await getPage(url, over.signal, !way.back && isShown(url));
     const { signal, end } = silence(over.signal);

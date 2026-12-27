@@ -66,7 +66,8 @@ that large browser text does not blow the bar up.
 | Help under a field | `sa-help` | 14, muted | Barlow 400 |
 | Field label | `.field label` | 14, ink | Barlow 600, sentence case |
 | Eyebrow | `eyebrow` + `text-muted` | 12 tracked capitals | above a page or feature title only |
-- Meta line order: `New`, date, then facts, joined with ` · `: "Yesterday · Submissions · Gi". Title first, meta under it.
+- Meta line order: `New` or the watched tick (never both), date, then facts, joined with ` · `: "Yesterday · Submissions ·
+  Gi". Title first, meta under it.
 - Coach's notes are `<div class="sa-lead sa-paras">` with one `<p>` per paragraph:
   `text.trim().split(/\n\s*\n/).map((t) => <p><LinkedText text={t} /></p>)`. Never a whole empty line.
 - An `h2` that should not be Anton needs `sa-card-title`: the site's base style makes every h1 to h3 Anton.
@@ -150,6 +151,15 @@ that large browser text does not blow the bar up.
 - **Facts (account, timetable):** `<ul class="sa-list" role="list"><li class="sa-row">`; label or time in a first column
   of 7rem, value in the second. See `NextClasses.astro`. For a `<dl>` use the same look with `<div>`s as rows.
 - The whole card is the link: `stretched-link` on the title's `<a>`; the ring goes round the card.
+- **Watched** (`Watched.astro`, `.sa-seen`): a tick in a circle, 18px, in the meta line's own grey, where `New` stands
+  before the post is opened. No word beside it (the one icon without: there is a tick on many cards at once); a screen reader
+  hears "Watched". On every card with a video, on Home's move of the day, nowhere else. What counts as watched: `src/lib/watching.ts`.
+- **How far** (`PlaceBar.astro`, `.sa-far`): the thin line under the loop of the study player, filled in black from the start,
+  8px under the meta line that says it in words, "Thu, Dec 24 · 2:10 of 5:40". Only for a video that was begun and not
+  finished, and only where the student goes on with it: "Continue watching" on Home and the move of the day. Not red, not on
+  the picture. `<PostCard place={...}>` makes that card: the date and the place, no labels and no words of the coach.
+- **Home's order:** the pinned announcement, the move of the day, "Continue watching" (up to three, the one played last
+  first; no section when there is nothing), "Latest in the library", classes, announcements. A post stands on the page once.
 - Pictures always have their box (16:9) before they load. Tall videos sit on a blurred copy of themselves (PostThumb).
 - Newer / Older posts under a post: two rows of one `sa-surface` or `sa-cards is-list` look, not big grey boxes. Opened from a search
   or a filter they stay in it, and their heading says so: More for "kimura", with "All results" at its end.
@@ -170,6 +180,11 @@ that large browser text does not blow the bar up.
 - A small empty place in a column: `<p class="sa-surface sa-row text-muted">No announcements yet.</p>`.
 - Result of a small action (saved, notes kept): a line of 14px 600 beside the button in space that is already there;
   errors in `--brand-text`. Nothing under it may move: reserve the line (`min-height: 1.45em`).
+- **Where a video opens:** the line under the study controls says it, in the room that is there: "You left off at 2:10, at
+  half speed. **Start from the beginning**" (`.sp-left` in `StudyPlayer.astro`; a `link`, with a finger's height around it).
+  What was just done takes its place, as it takes the hint's.
+- "7 new since your last visit" in the band leads to the library (to the announcements when nothing else is new): words in the
+  band's grey and a chevron, underlined under the mouse.
 - Loading: no spinners. The button dims; pictures have a grey box.
 
 ## 9. Motion
@@ -234,6 +249,12 @@ that large browser text does not blow the bar up.
   video) when the signal says so. No `<script>` in a page or a component of the area; the bar stands directly in `.sa`.
 - **A script that changes something another page shows** sends it through `changing()` (`pages.ts`, as `save.ts` and `notes.ts` do),
   or the student may see the page as it was for up to a minute.
+- **A video's place is the one thing that is told quietly** (`watching.ts`): told every ten seconds, it would leave nothing of
+  what was fetched ahead. Nothing is thrown away for it but at the first time and as the student goes on: a finger that lands
+  on a link sends the place first and asks for the next page after it (`settle`), so that page shows it. After a video was played
+  a tab therefore takes one answer of the server; everywhere else it is there at once, as before.
+- **"New" goes when the post is opened**, and a page that is only fetched ahead is not opened: it says so in
+  `data-first-time`, and its script tells the server when it is on the screen.
 - Styles need nothing special: a page's own come in with it, at the place in the order they have there. A style file that is here
   already under the same name with other content is a new version of the site, so no two pages of the area may bring files of the
   same name (their names come from the page files: `index`, `[section]`, `[id]`).

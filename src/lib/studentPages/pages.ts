@@ -39,8 +39,21 @@ export function silence(over: AbortSignal) {
   };
 }
 
+/** What the server is being told that the next pages show. They do not wait for it longer than this. */
+let telling: Promise<unknown> | undefined;
+const TELL_MS = 1500;
+/** Every page from here on is asked for once this is done. It must not fail. */
+export function askAfter(work: Promise<unknown>) {
+  const mine = Promise.race([work, new Promise((done) => setTimeout(done, TELL_MS))]).finally(() => {
+    if (telling === mine) telling = undefined;
+  });
+  telling = mine;
+}
+
 /** What the server sends for this address, if it is a page and the very one that was asked for. */
 async function askFor(url: string, over: AbortSignal, priority: RequestPriority, ahead: boolean): Promise<string> {
+  if (telling) await telling;
+  over.throwIfAborted();
   const { signal, heard, end } = silence(over);
   try {
     const headers = { Accept: 'text/html', ...(ahead && { [AHEAD_HEADER]: '1' }) };

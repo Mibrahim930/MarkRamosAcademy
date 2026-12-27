@@ -13,10 +13,12 @@ import { setUpSave } from './save';
 import { setUpStudy } from './study';
 import { setUpSwitches } from './switches';
 import { setUpVideo } from './video';
+import { setUpWatching } from './watching';
 
 export type SetUp = (content: HTMLElement, signal: AbortSignal) => void;
 
-const PARTS: SetUp[] = [setUpVideo, setUpStudy, setUpFind, setUpNotes, setUpSave, setUpPassword, setUpSwitches];
+// (The place in a video is told before the video is let go of, so that part clears up first.)
+const PARTS: SetUp[] = [setUpWatching, setUpVideo, setUpStudy, setUpFind, setUpNotes, setUpSave, setUpPassword, setUpSwitches];
 
 let current: AbortController | undefined;
 

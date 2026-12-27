@@ -1,0 +1,145 @@
+// Keeps the student's place in a video, on the server and so on every device:
+// what the player tells of a video that is played (PostVideo.astro with
+// `data-post`: only for a student, and only a post that is up). When it tells is
+// decided by the rules in ../watching.ts; between that it is silent, and a video
+// that stands still says nothing.
+//
+// Other pages show it too (Home's "Continue watching", the tick on a card). They
+// are not thrown away each time a place is told, or nothing could be fetched
+// ahead while a video plays; but once when it is told for the first time, and
+// once when the student goes on from the page: `settle` below.
+import { isDue, isNews, isPlayed, type Told } from '../watching';
+import type { SetUp } from './content';
+import { askAfter, changing, forgetEverywhere } from './pages';
+
+/** The videos on this page: each tells where it is, if there is anything to tell. */
+const players = new Set<() => void>();
+/** What was told and is not answered yet. */
+let onTheWay: Promise<void> = Promise.resolve();
+/** Something was told since the pages that are kept were last thrown away: they do not show it. */
+let behind = false;
+
+/** Sent even as the page is closed or put aside. Gives the answer's status, or 0 when none came. */
+const send = (body: Record<string, string>): Promise<number> =>
+  fetch('/api/students/progress', { method: 'POST', body: new URLSearchParams(body), keepalive: true }).then(
+    ({ status }) => status,
+    () => 0,
+  );
+
+/**
+ * The student is going on to another page, in place: the place in the video is
+ * told first, and that page is asked for after it, so that it shows it. As soon
+ * as a finger lands on the link, and again when the page is opened.
+ */
+export function settle() {
+  for (const tell of players) tell();
+  if (!behind) return;
+  behind = false;
+  forgetEverywhere();
+  askAfter(onTheWay);
+}
+
+export const setUpWatching: SetUp = (content, signal) => {
+  // Opened for the first time: "New" goes from every other page. One that was
+  // fetched ahead was not opened then, so the server is told now.
+  const page = content.querySelector<HTMLElement>('[data-first-time]');
+  if (page?.dataset.firstTime === 'kept') forgetEverywhere();
+  else if (page) void changing(send({ post_id: page.dataset.postPage! }));
+
+  const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video][data-post]')];
+  const mine = videos.map((video) => follow(video, signal));
+  if (mine.length === 0) return;
+  for (const tell of mine) players.add(tell);
+  const tellAll = () => mine.forEach((tell) => tell());
+  // Put aside, closed, or left for a page the browser loads in full: that one is
+  // asked for with the click, before this one goes.
+  document.addEventListener('visibilitychange', () => document.hidden && tellAll(), { signal });
+  addEventListener('pagehide', tellAll, { signal });
+  content.addEventListener('click', ({ target }) => target instanceof Element && target.closest('a[href]') && tellAll(), { signal, capture: true });
+  // This content makes way for the next one. (Before the video is let go of, video.ts.)
+  signal.addEventListener(
+    'abort',
+    () => {
+      settle();
+      for (const tell of mine) players.delete(tell);
+    },
+    { once: true },
+  );
+};
+
+/** Follows one video. Gives what tells its place now. */
+function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
+  const post = video.dataset.post!;
+  const file = /[^/]+$/.exec(video.getAttribute('src') ?? '')?.[0] ?? '';
+  /** Only the study player has speeds to choose from; elsewhere the one set there stands. */
+  const hasSpeeds = video.closest('[data-study-player]') !== null;
+  /** The student has played it on this page. Until then there is nothing to tell. */
+  let played = false;
+  let furthest = 0;
+  /** Where the last jump went. */
+  let landed = 0;
+  let told: Told | undefined;
+  /** Told at least once here. (`told` goes when an answer was not a good one.) */
+  let toldBefore = false;
+  /** When it was last told, or began to play. */
+  let since = 0;
+  let timer = 0;
+  /** The server will have none of it: signed out, or the post or its video is gone. */
+  let over = false;
+
+  const tell = () => {
+    clearTimeout(timer);
+    const { currentTime: at, duration: length } = video;
+    if (!played || over || !(length > 0 && length < Infinity)) return;
+    const now: Told = { at, furthest, speed: hasSpeeds ? video.playbackRate : null };
+    if (!isNews(told, now)) return;
+    told = now;
+    since = performance.now();
+    if (!toldBefore) forgetEverywhere();
+    toldBefore = true;
+    behind = true;
+    const answer = send({
+      post_id: post,
+      video_id: file,
+      length: length.toFixed(2),
+      at: at.toFixed(2),
+      furthest: furthest.toFixed(2),
+      ...(now.speed !== null && { speed: String(now.speed) }),
+    }).then((status) => {
+      if (status === 200) return;
+      if (status === 401 || status === 403 || status === 404) over = true;
+      else if (told === now) told = undefined; // once more the next time
+    });
+    onTheWay = Promise.all([onTheWay, answer]).then(() => {});
+  };
+  /** After a jump or another speed while it stands still: once the student has settled on it. */
+  const tellSoon = () => {
+    clearTimeout(timer);
+    if (played && video.paused) timer = window.setTimeout(tell, 1000);
+  };
+  /** What was played, not what was only jumped to: looking at the last picture is not watching to the end. */
+  const reached = () => {
+    if (!video.seeking && isPlayed(landed, video.currentTime)) furthest = Math.max(furthest, video.currentTime);
+  };
+
+  const on = (event: string, listener: () => void) => video.addEventListener(event, listener, { signal });
+  on('play', () => (since = performance.now()));
+  on('timeupdate', () => {
+    if (video.paused || video.seeking || video.currentTime === 0) return;
+    played = true;
+    reached();
+    if (isDue(performance.now() - since, toldBefore)) tell();
+  });
+  // The end is a pause too.
+  for (const event of ['pause', 'ended']) {
+    on(event, () => {
+      reached();
+      tell();
+    });
+  }
+  on('seeking', () => (landed = video.currentTime));
+  on('seeked', tellSoon);
+  on('ratechange', tellSoon);
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  return tell;
+}

@@ -24,7 +24,7 @@ import {
   programsIn,
   type LibrarySection,
 } from '../../lib/library';
-import { cleanSearch, countMatches, listFeed, SEARCH_MAX, type Feed, type FeedPost } from '../../server/studentFeed';
+import { cleanSearch, countMatches, listFeed, readerFor, SEARCH_MAX, type Feed, type FeedPost } from '../../server/studentFeed';
 import { findPosts } from '../../server/studentSearch';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
@@ -94,7 +94,7 @@ const exact = search !== '' && Astro.url.searchParams.has('exact');
 const narrowed = search !== '' || position !== '' || program !== '';
 const student = Astro.locals.student ?? null;
 const today = academyParts().date;
-const reader = { today, newSince: student?.newSince ?? null };
+const reader = readerFor(student, today);
 
 const base = `/students/${name}/`;
 /** This list with nothing narrowed. */

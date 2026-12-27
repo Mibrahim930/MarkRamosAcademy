@@ -169,7 +169,7 @@ create index if not exists student_posts_date_idx on student_posts (post_date de
 
 -- Added after the first version. The tables above may already exist, so a new
 -- column goes in with "add column if not exists", never into the create
--- statements. Three blocks, kept apart on purpose: add to your own.
+-- statements. Four blocks, kept apart on purpose: add to your own.
 
 -- [accounts] src/server/students.ts
 -- The newest visit to the student area (written at most a few times a day),
@@ -233,6 +233,28 @@ create table if not exists student_notes (
   post_id uuid not null references student_posts(id) on delete cascade,
   body text not null,
   updated_at timestamptz not null default now(),
+  primary key (student_id, post_id)
+);
+
+
+
+-- [watching] src/server/studentProgress.ts
+-- What a student has opened and how far they got in its video: for their own
+-- place, the "watched" tick and the "New" mark. Shown to that student alone.
+-- A row is there from the first time the student opens the post's page or plays
+-- its video. The rest is about the video named in it, and empty until that
+-- was played: once staff put another video on the post, it says nothing.
+create table if not exists student_progress (
+  student_id uuid not null references students(id) on delete cascade,
+  post_id uuid not null references student_posts(id) on delete cascade,
+  opened_at timestamptz not null default now(),
+  video_id uuid,
+  length_s real,          -- how long the video is, as the player says
+  stopped_s real,         -- where the student stopped
+  furthest_s real,        -- the furthest moment they played
+  speed real,             -- the speed they had set
+  watched_at timestamptz, -- when it first counted as watched (src/lib/watching.ts)
+  played_at timestamptz,  -- when it was last played
   primary key (student_id, post_id)
 );
 `;

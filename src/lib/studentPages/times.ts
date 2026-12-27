@@ -15,6 +15,7 @@ const wanted = new WeakMap<HTMLVideoElement, number>();
 
 /** Goes to that moment and plays, also in a video that is not loaded yet, and brings the picture into view. */
 export function goTo(video: HTMLVideoElement, time: number, signal: AbortSignal) {
+  delete video.dataset.from; // not where the student left off (video.ts)
   // Kept by the browser for when it loads, and set once more then: whatever else would have it start elsewhere came before.
   video.currentTime = clampTime(time, video.duration);
   if (!isLoaded(video)) {
