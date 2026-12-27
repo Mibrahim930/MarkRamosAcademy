@@ -110,7 +110,7 @@ const tabs = [
 <style>
   /* Phones: the two halves of the screen, a thumb wide each. */
   .sv-tabs { display: flex; margin-bottom: var(--sa-4); }
-  .sv-tabs > a { flex-basis: 0; padding-inline: var(--sa-2); white-space: normal; text-align: center; }
+  .sv-tabs > a { flex-basis: 0; padding-inline: var(--sa-2); white-space: normal; text-align: center; line-height: 1.25; }
 
   /* The student's own words, on a quiet block with their name on it, so they
      are never taken for the coach's. It is cut to its first lines already (NoteText.astro). */
@@ -163,7 +163,7 @@ const tabs = [
 
   @media (width >= 40rem) {
     .sv-tabs { width: fit-content; margin-bottom: var(--sa-5); }
-    .sv-tabs > a { flex-basis: auto; padding-inline: 1.25rem; white-space: nowrap; }
+    .sv-tabs > a { flex-basis: auto; padding-inline: 1.25rem; white-space: nowrap; line-height: inherit; }
     .sv-pages .btn { flex: none; }
     .sv-pages .is-older { margin-left: auto; }
   }
