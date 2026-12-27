@@ -139,7 +139,8 @@ export function readSearch(search: string): Wanted[] {
     // Two or three words that the text has as one.
     for (const length of [2, 3]) {
       for (let from = Math.max(0, i - length + 1); from <= i && from + length <= words.length; from++) {
-        forms.push(spaced(joined(words.slice(from, from + length)), false));
+        const letters = joined(words.slice(from, from + length));
+        if (letters.length > 3) forms.push(spaced(letters, false));
       }
     }
     return { word, parts, spaced: forms, names: names.filter(({ from, to }) => from <= i && i <= to).map(({ group }) => group.names[0]) };

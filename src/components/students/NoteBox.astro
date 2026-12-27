@@ -34,7 +34,7 @@ const said =
 <form method="post" action="/api/students/note" class="nb sa-surface" id="your-notes" data-note-form>
   <input type="hidden" name="post_id" value={postId} />
   <div class="field">
-    <div class="nb-head">
+    <div class:list={['nb-head', hasVideo && 'has-add']}>
       <label for="note">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z"></path><path d="M14 6.8l3.2 3.2"></path></svg>
         Your notes
@@ -74,9 +74,10 @@ const said =
   }
   .nb-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--sa-3);
+    gap: 0 var(--sa-3);
     margin-bottom: var(--sa-1);
   }
   .nb .field label {
@@ -84,10 +85,12 @@ const said =
     align-items: center;
     gap: var(--sa-2);
     margin-bottom: 0;
+    white-space: nowrap;
     font-size: var(--sa-t-card);
     line-height: 1.3;
   }
   .nb label svg {
+    flex: none;
     width: 1.25rem;
     height: 1.25rem;
     margin-left: -0.1875rem;
@@ -106,16 +109,16 @@ const said =
     field-sizing: content;
     max-height: 60svh;
   }
-  /* In room that is there already, so that nothing moves when it comes. */
+  /* The button's room is there before it is, so that nothing moves when it comes. */
+  .nb-head.has-add {
+    min-height: 2.75rem;
+    margin-block: -0.5rem 0;
+  }
   .nb .nb-add {
     flex: none;
-    margin-block: -0.625rem;
+    gap: 0.3em;
     white-space: nowrap;
-  }
-  .nb-add > span {
-    min-width: 2.25em;
     font-variant-numeric: tabular-nums;
-    text-align: right;
   }
   /* The moments of the video in the notes, each a button that goes there. */
   .nb-times {
@@ -141,6 +144,14 @@ const said =
   .nb-times .sa-chip {
     font-variant-numeric: tabular-nums;
     cursor: pointer;
+  }
+  .nb-times .sa-chip:active {
+    background: color-mix(in oklab, var(--ink) 10%, var(--bg));
+  }
+  @media (hover: hover) {
+    .nb-times .sa-chip:hover:not(:active) {
+      background: color-mix(in oklab, var(--ink) 5%, var(--bg));
+    }
   }
   /* Without a script there is nothing they could do. */
   @media (scripting: none) {

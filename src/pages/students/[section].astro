@@ -347,7 +347,8 @@ const [back, on] = search ? ['Previous', 'Next'] : ['Newer', 'Older'];
   .lb-count strong { font-weight: 600; color: var(--ink); }
 
   /* Nothing found: what else there is to open, and the way back to everything. */
-  .lb-positions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); max-width: 28rem; margin-block: var(--sa-1); }
+  .sa-empty:has(.lb-positions) { padding-block: var(--sa-5); }
+  .lb-positions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); max-width: 28rem; margin-block: var(--sa-1); color: var(--ink); }
   .lb-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); margin-top: var(--sa-3); }
 
   /* The answer is on its way: what is shown now steps back. */

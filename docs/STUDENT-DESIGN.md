@@ -130,7 +130,11 @@ that large browser text does not blow the bar up.
   Plain links with the view in the address (`?show=notes`, `?show=competition`); the first view has the plain address. On
   a phone the full width, one half each. The library's switch comes first, then the search and its lists, 12px apart. From
   70rem the three stand in one row over the three columns of cards, so the switch costs the laptop no height.
-- Chips (what a post is sorted as): `<a class="sa-chip">Guard</a>`, 8px apart.
+- Chips (what a post is sorted as): `<a class="sa-chip">Guard</a>`, 8px apart. Also as buttons: the moments of the video that a
+  student's note names ("Go to" and one chip each, `NoteBox.astro`).
+- **A moment of the video in a note** is plain text, "0:12". "Add time 0:12" (compact, secondary) stands at the right end of the
+  line "Your notes", once the video is loaded; its room is kept before that. On a card the time is a `link` in the
+  sentence, 600, with a finger's room round it (`NoteText.astro`); its name is "Go to 0:12" everywhere.
 - Links: in a sentence `link` (thin grey underline). A link that leads on: `sa-more` (words and a chevron). The title of
   the one feature on a page: `sa-go` on the link (chevron after the last word; see `.hm-title` in index.astro).
 - Focus ring: the site's 3px ring, always visible; do not remove it. Fields use black (red would read as an error).
@@ -147,7 +151,8 @@ that large browser text does not blow the bar up.
   of 7rem, value in the second. See `NextClasses.astro`. For a `<dl>` use the same look with `<div>`s as rows.
 - The whole card is the link: `stretched-link` on the title's `<a>`; the ring goes round the card.
 - Pictures always have their box (16:9) before they load. Tall videos sit on a blurred copy of themselves (PostThumb).
-- Newer / Older posts under a post: two rows of one `sa-surface` or `sa-cards is-list` look, not big grey boxes.
+- Newer / Older posts under a post: two rows of one `sa-surface` or `sa-cards is-list` look, not big grey boxes. Opened from a search
+  or a filter they stay in it, and their heading says so: More for "kimura", with "All results" at its end.
 
 ## 8. Messages and states
 - Happened: `<p class="sa-notice is-done" role="status">`. Wrong: `<p class="sa-notice is-error" role="alert">`. News or
@@ -156,6 +161,12 @@ that large browser text does not blow the bar up.
 - A notice's content must be ONE element or plain text (it is a flex row): wrap mixed text and links in a `<span>`.
 - Empty: `<div class="sa-empty"><p class="sa-empty-title">No posts found for "zebra".</p><p>...</p><a class="btn
   btn-outline">Show everything</a></div>`. One plain sentence as today; a button only if a way on exists today.
+- A search that found nothing says so, then offers one thing: where the same search finds something, one sentence and "Show it" or
+  "Show them" ("1 competition video was found for it."), with "Clear search" quiet beside it. If there is no such place: "Look
+  through a position instead:" and the positions as chips, "Clear search" under them.
+- A typing mistake that was put right: "Showing results for **"kimura"**. 2 posts found.", then the links `Search for "kimora"
+  instead` and "Clear search". The box keeps what was typed. After a search the pages are "Previous" and "Next", not "Newer" and
+  "Older": posts with the words in their title come first.
 - A small empty place in a column: `<p class="sa-surface sa-row text-muted">No announcements yet.</p>`.
 - Result of a small action (saved, notes kept): a line of 14px 600 beside the button in space that is already there;
   errors in `--brand-text`. Nothing under it may move: reserve the line (`min-height: 1.45em`).
@@ -227,6 +238,7 @@ that large browser text does not blow the bar up.
   already under the same name with other content is a new version of the site, so no two pages of the area may bring files of the
   same name (their names come from the page files: `index`, `[section]`, `[id]`).
 - `.sa` carries the address the page answers and the time its build was made (`Student.astro`), for the script alone.
+- `?t=72` in the address of a post opens it at 1:12 of its video, once: the script takes it off the address again (`times.ts`).
 - `?swap=0` in the address of a student page turns all of it off for that browser session, `?swap=1` on again: to compare, and to
   rule it out when something looks wrong.
 
