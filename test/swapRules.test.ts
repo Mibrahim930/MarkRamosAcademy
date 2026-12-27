@@ -83,7 +83,7 @@ test('pages are fetched ahead only for a student who is there, on a connection t
   assert.equal(fetchesAhead({ ...now, saveData: true }), false);
   assert.equal(fetchesAhead({ ...now, hidden: true }), false);
   // A phone that wakes: asking the server for a page then could write down a visit
-  // nobody made, and "new since your last visit" would forget what came in between.
+  // nobody made, and staff would read "Last here" of a student who was not.
   assert.equal(fetchesAhead({ ...now, sinceOpened: 5 * 3600_000 }), false);
   assert.equal(fetchesAhead({ ...now, sinceOpened: 10 * 60_000 }), false);
   assert.equal(fetchesAhead({ ...now, sinceOpened: -1 }), false);

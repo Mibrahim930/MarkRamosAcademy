@@ -1,5 +1,5 @@
 // Which requests count as a student opening a page (src/server/students.ts): only
-// those write a visit down, and "new since your last visit" is counted from it.
+// those write a visit down, and only what is opened loses its "New" mark.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

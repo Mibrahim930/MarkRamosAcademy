@@ -203,7 +203,7 @@ export function setUpSwap(area: HTMLElement, nav: HTMLElement, bar: Bar, more: P
     const { url, way, over } = mine;
     // A Back that was still on its way is called off.
     const here = way.back ? undefined : comeBack();
-    // How far the student got in a video goes to the server first (watching.ts).
+    // How far the student got in a video goes along to the server (watching.ts).
     settle();
     // The page that is open, once more: the student wants to see what is new on it.
     const { html, asked } = await getPage(url, over.signal, !way.back && isShown(url));

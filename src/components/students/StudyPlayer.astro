@@ -15,11 +15,12 @@ interface Props {
   /** Said to screen readers: what the video shows. */
   label: string;
   /** The post, and what is kept of this student and its video; only where a place is to be kept. */
-  watch?: { postId: string } & Pick<Watching, 'place' | 'speed'>;
+  watch?: { postId: string; /** The student's id: a loop is theirs alone. */ whose: string; /** The moment of the video that the address asks for: it opens there. */ look?: number } & Pick<Watching, 'place' | 'speed'>;
   class?: string;
 }
 const { video, label, watch, class: className } = Astro.props;
-const from = resumeFrom(watch?.place ?? null);
+const left = resumeFrom(watch?.place ?? null);
+const from = watch?.look === undefined ? left : null;
 // The speed belongs to the place: a video that opens from its start opens as it was filmed.
 const speed = (from !== null && watch?.speed) || 1;
 const speeds = [
@@ -34,9 +35,9 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 ---
 
 {/* One white surface: the video, and the study controls that belong to it. */}
-<div class:list={['sp sa-surface', upright && 'is-upright', className]} style={`--sp-ratio: ${ratio}`} data-study-player data-speed={speed === 1 ? undefined : speed}>
+<div class:list={['sp sa-surface', upright && 'is-upright', className]} style={`--sp-ratio: ${ratio}`} data-study-player data-whose={watch?.whose} data-speed={speed === 1 ? undefined : speed}>
   <div class="sp-in">
-    <PostVideo video={video} label={label} watch={watch && { postId: watch.postId, from }} />
+    <PostVideo video={video} label={label} watch={watch && { postId: watch.postId, left, length: watch.place?.length, look: watch.look }} />
     <div class="sp-panel">
       {/* In the page from the start, so that they are there with the first picture. */}
       <noscript><style is:inline>.sp-controls { display: none !important; }</style></noscript>

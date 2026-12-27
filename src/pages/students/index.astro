@@ -36,7 +36,7 @@ let unfinished: FeedPost[] = [];
 let latest: FeedPost[] = [];
 let announcements: FeedPost[] = [];
 let pinned: FeedPost | null = null;
-let news = { all: 0, announcements: 0 };
+let news = { technique: 0, announcement: 0 };
 let failed = false;
 try {
   [{ posts: [move] }, unfinished, { posts: latest }, { posts: announcements }, pinned, news] = await Promise.all([
@@ -71,8 +71,10 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     title={firstName ? `Hi, ${firstName}` : 'Student area'}
     student={student}
     current="home"
-    note={news.all > 0 ? `${news.all} new since your last visit` : undefined}
-    noteHref={news.all > news.announcements ? '/students/library/' : '/students/announcements/'}
+    news={[
+      { words: `${news.technique} new in the library`, href: '/students/library/', shown: news.technique > 0 },
+      { words: `${news.announcement} new ${news.announcement === 1 ? 'announcement' : 'announcements'}`, href: '/students/announcements/', shown: news.announcement > 0 },
+    ].filter(({ shown }) => shown)}
   />
 
   <div class="wrap sa-main">
@@ -119,7 +121,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
           <!-- Move of the day -->
           <section class:list={['sa-surface hm-move', move?.video && 'has-video']} aria-labelledby="move-heading">
             {/* On a phone a tall video is kept short enough to be whole on the first screen. */}
-            {move?.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="hm-media" watch={student ? { postId: move.id, from: resumeFrom(move.place) } : undefined} />}
+            {move?.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="hm-media" watch={student ? { postId: move.id, left: resumeFrom(move.place) } : undefined} />}
             {/* Without a still the player would have to load part of the
                 video to show anything, so the box opens the post instead.
                 The title below is the same link, in words. */}
@@ -138,8 +140,9 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                   <p class="sa-meta">
                     {move.isNew && <span class="sa-new">New</span>}
                     {move.watched && <Watched />}
-                    {fullDate(move.date, today)}
-                    {moveAt && <>· <span class="whitespace-nowrap"><span class="sr-only">You left off at </span>{placeWords(moveAt)}</span></>}
+                    {/* The dot ends the line before, when the place needs one of its own. */}
+                    <span class="inline-block">{fullDate(move.date, today)}{moveAt && '\u00a0·'}</span>
+                    {moveAt && <span class="inline-block"><span class="sr-only">You left off at </span>{placeWords(moveAt)}</span>}
                     {move.video && !move.video.hasPoster && <span class="sr-only">Video</span>}
                   </p>
                   {moveAt && <PlaceBar place={moveAt} />}

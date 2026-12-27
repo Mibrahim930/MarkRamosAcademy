@@ -459,7 +459,6 @@ describe('where a student stands', () => {
     setupExpiresAt: null,
     linkSentAt: null,
     lastSeenAt: null,
-    newSince: null,
     belt: null,
     stripes: 0,
     promotedOn: null,

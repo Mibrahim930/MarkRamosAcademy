@@ -28,22 +28,16 @@ export interface Reader {
   today: string;
   /** Null for staff and for a visitor of an open preview: to them nothing is new, started or watched. */
   studentId: string | null;
-  /** Student.newSince, the visit before this one: null on a first visit. */
-  newSince: Date | null;
-  /** What came to the library after this is new to the student until they open it. */
+  /** What came after this is new to the student until they open it. */
   newFrom: Date | null;
 }
 
-/**
- * This long a post of the library may be marked new, when the student never
- * opens it. (Longer only while it came after the visit before this one.)
- */
-export const NEW_DAYS = 30;
+/** This long a post may be marked new, when the student never opens it: so the marks cannot pile up for ever. */
+export const NEW_DAYS = 14;
 
-export const readerFor = (student: Pick<Student, 'id' | 'newSince' | 'createdAt'> | null, today: string, now = Date.now()): Reader => ({
+export const readerFor = (student: Pick<Student, 'id' | 'createdAt'> | null, today: string, now = Date.now()): Reader => ({
   today,
   studentId: student?.id ?? null,
-  newSince: student?.newSince ?? null,
   // Not what was there before the account was made: a new student would find a whole library "New".
   newFrom: student && new Date(Math.max(student.createdAt.getTime(), now - NEW_DAYS * 24 * 60 * 60 * 1000)),
 });
@@ -106,18 +100,15 @@ export const cameAfterSql = (since: Date) =>
   sql()`(p.created_at > ${since} or (p.kind <> 'announcement' and p.post_date > ${academyParts(since).date}::date))`;
 
 /**
- * Whether a post is marked "New". Never once the student has opened it. Until
- * then a post of the library stays new, for NEW_DAYS at the most. An
- * announcement can be read in the list without being opened, so for that one
- * the next visit is the end of it, as for anything that came since the last.
+ * Whether a post is marked "New": it came in the last NEW_DAYS, and the student
+ * has not opened it. The one rule for the marks and for the number on the
+ * home (countNew), whatever kind of post it is and however often they come.
  */
 export const isNewTo = (
-  { newSince, newFrom }: Pick<Reader, 'newSince' | 'newFrom'>,
+  { newFrom }: Pick<Reader, 'newFrom'>,
   post: Pick<StudentPost, 'kind' | 'createdAt' | 'date'>,
   opened: boolean,
-): boolean =>
-  !opened &&
-  ((newSince !== null && cameAfter(newSince, post)) || (post.kind !== 'announcement' && newFrom !== null && cameAfter(newFrom, post)));
+): boolean => !opened && newFrom !== null && cameAfter(newFrom, post);
 
 /**
  * What the student knows of a post `p` with the video `v` (student_progress as
@@ -199,19 +190,18 @@ export async function countMatches(feed: Feed, reader: Reader, filter: FeedFilte
   return row.n;
 }
 
-/**
- * How many posts of these feeds came since the student's last visit and are
- * not opened yet, and how many of them are announcements. (Not every post that
- * is still marked new: "since your last visit" would not be true of those.)
- */
-export async function countNew(feeds: readonly Feed[], reader: Reader): Promise<{ all: number; announcements: number }> {
-  if (!reader.newSince) return { all: 0, announcements: 0 };
+/** How many of the posts on each of these lists are marked new to the student (isNewTo). */
+export async function countNew<F extends Feed>(feeds: readonly F[], reader: Reader): Promise<Record<F, number>> {
+  const counts = Object.fromEntries(feeds.map((feed) => [feed, 0])) as Record<F, number>;
+  if (!reader.newFrom) return counts;
   await ensureSchema();
-  const [row] = await sql()<{ all: number; announcements: number }[]>`
-    select count(*)::int as all, (count(*) filter (where p.kind = 'announcement'))::int as announcements
+  const rows = await sql()<{ kind: PostKind; n: number }[]>`
+    select p.kind, count(*)::int as n
     from student_posts p ${watchJoin(reader)}
-    where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${cameAfterSql(reader.newSince)} and w.post_id is null`;
-  return row;
+    where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${cameAfterSql(reader.newFrom)} and w.post_id is null
+    group by p.kind`;
+  for (const { kind, n } of rows) counts[feeds.find((feed) => kindsIn(feed).includes(kind))!] += n;
+  return counts;
 }
 
 /** The videos of these feeds that the student began and has not watched, the one played last first. */
