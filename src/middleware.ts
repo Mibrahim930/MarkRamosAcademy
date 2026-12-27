@@ -19,7 +19,9 @@ import { fail, json } from './server/http';
 import { cachedImage, refusal } from './server/images';
 import { contentSecurityPolicy, MAX_REQUEST_BODY_BYTES, securityHeaders } from './server/policy.mjs';
 import { startScheduler } from './server/scheduler';
+import { keepTold } from './server/studentProgress';
 import { currentStudent, opensAPage, studentReturnPath, type Student } from './server/students';
+import { PLACE_HEADER } from './lib/studentPages/rules';
 
 const isPrivatePath = (path: string) =>
   path.startsWith('/admin') || path.startsWith('/api/') || path.startsWith('/booking/') || path.startsWith('/students');
@@ -110,6 +112,17 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
       return context.redirect(`/students/login/${wanted === '/students/' ? '' : `?next=${encodeURIComponent(wanted)}`}`);
     }
     context.locals.student = student;
+    // Where the student is in the video of the page before: kept before this page
+    // is made, so that it shows it. (A header of our own: only a script of this
+    // very site can send it.)
+    const place = asksForPage && request.headers.get(PLACE_HEADER);
+    if (student && place) {
+      try {
+        await withTimeout(keepTold(student.id, place), 1500, 'keeping a place in a video');
+      } catch (err) {
+        console.error('[students] could not keep a place in a video:', err instanceof Error ? err.message : err);
+      }
+    }
   }
 
   return next();

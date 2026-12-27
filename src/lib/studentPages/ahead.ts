@@ -85,9 +85,10 @@ export function setUpAhead(tabs: HTMLAnchorElement[], busy: () => boolean): Ahea
       plan();
     },
     touched(url) {
+      if (!may() || isShown(url)) return;
       // A video was played here: the next page is to show how far. What is kept does not.
       settle();
-      if (may() && !isShown(url) && !isHere(url)) fetchAhead(url).catch(() => {});
+      if (!isHere(url)) fetchAhead(url).catch(() => {});
     },
   };
 }

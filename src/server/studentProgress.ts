@@ -7,9 +7,11 @@
 // request says. No page shows any of it to staff.
 import { countPlayed, isWatched, NO_PARTS, type Place } from '../lib/watching';
 import { ensureSchema, sql } from './db';
+import { RateLimiter } from './ratelimit';
 import { visibleSql } from './studentFeed';
 import type { StudentPost } from './studentPosts';
 import { isUuid } from './students';
+import { academyParts } from './time';
 
 /** What the player says about a video that was played. */
 export interface Played {
@@ -95,6 +97,25 @@ export async function savePlace(studentId: string, postId: string, played: Playe
       where student_id = ${studentId} and post_id = ${postId} and video_id = ${videoId} and watched_at is null`;
   }
   return Boolean(row);
+}
+
+// A player tells six times a minute, and once more for a pause or a jump: this
+// is room for a phone and a laptop at once, and an end to a script gone wild.
+const perStudent = new RateLimiter(60, 60 * 1000);
+
+/**
+ * Keeps what the page of a signed-in student tells (parseProgress): sent by
+ * itself (src/pages/api/students/progress.ts), or brought along by the request
+ * for the next page (src/middleware.ts).
+ */
+export async function keepTold(studentId: string, text: string): Promise<'kept' | 'gone' | 'unclear' | 'too-many'> {
+  if (perStudent.retryAfter(studentId)) return 'too-many';
+  perStudent.record(studentId);
+  const told = parseProgress(new URLSearchParams(text));
+  if (!told) return 'unclear';
+  const today = academyParts().date;
+  const kept = await (told.played ? savePlace(studentId, told.postId, told.played, today) : markOpened(studentId, told.postId, today));
+  return kept ? 'kept' : 'gone';
 }
 
 export interface Watching {

@@ -10,41 +10,56 @@
 // once when the student goes on from the page: `settle` below.
 import { addPlayed, isDue, isInVideo, isNews, isPlace, isPlayed, NO_PARTS, watchesOn, type Run, type Told } from '../watching';
 import type { SetUp } from './content';
-import { askAfter, changing, forgetEverywhere } from './pages';
+import { bringAlong, changing, forgetEverywhere } from './pages';
 
-/** The videos on this page: each tells where it is, if there is anything to tell. */
-const players = new Set<() => void>();
-/** What was told and is not answered yet. */
-let onTheWay: Promise<void> = Promise.resolve();
-/** Something was told since the pages that are kept were last thrown away: they do not show it. */
-let behind = false;
-
-/** Sent even as the page is closed or put aside. Gives the answer's status, or 0 when none came. */
-const send = (body: Record<string, string>): Promise<number> =>
-  fetch('/api/students/progress', { method: 'POST', body: new URLSearchParams(body), keepalive: true }).then(
+/** Tells the server. Gives the answer's status, or 0 when none came. */
+type Send = (word: URLSearchParams) => Promise<number>;
+/** By itself, also as the page is closed or put aside. */
+const send: Send = (word) =>
+  fetch('/api/students/progress', { method: 'POST', body: word, keepalive: true }).then(
     ({ status }) => status,
     () => 0,
   );
+/** With the request for the next page; by itself after all if that one does not get through. */
+const sendAlong: Send = async (word) => ((await bringAlong(String(word))) ? 200 : send(word));
+
+/** The videos on this page: each tells where it is, if there is anything to tell. */
+const players = new Set<(how?: Send) => void>();
+/** Something was told since the pages that are kept were last thrown away: they do not show it. */
+let behind = false;
+const forgetBehind = () => {
+  if (behind) forgetEverywhere();
+  behind = false;
+};
 
 /**
- * The student is going on to another page, in place: the place in the video is
- * told first, and that page is asked for after it, so that it shows it. As soon
- * as a finger lands on the link, and again when the page is opened.
+ * The student is going on to another page, in place: the request for it brings
+ * the place in the video along, so that it shows it. As soon as a finger lands on
+ * the link, and again when the page is opened. The page is asked for right after this.
  */
 export function settle() {
-  for (const tell of players) tell();
-  if (!behind) return;
-  behind = false;
-  forgetEverywhere();
-  askAfter(onTheWay);
+  for (const tell of players) tell(sendAlong);
+  forgetBehind();
 }
 
+/** The posts that were opened in this document. */
+const opened = new Set<string>();
+/** Home says how many posts are new: that is all a post that is opened changes on another page but its own mark. */
+const saysHowMany = (url: string) => new URL(url).pathname === '/students/';
+
 export const setUpWatching: SetUp = (content, signal) => {
-  // Opened for the first time: "New" goes from every other page. One that was
-  // fetched ahead was not opened then, so the server is told now.
-  const page = content.querySelector<HTMLElement>('[data-first-time]');
-  if (page?.dataset.firstTime === 'kept') forgetEverywhere();
-  else if (page) void changing(send({ post_id: page.dataset.postPage! }));
+  // Opened for the first time: it is not new any more. One that was fetched
+  // ahead was not opened then, so the server is told now.
+  const page = content.querySelector<HTMLElement>('[data-post-page]');
+  const { postPage: id = '', firstTime } = page?.dataset ?? {};
+  if (id) opened.add(id);
+  if (firstTime === 'kept') forgetEverywhere(saysHowMany);
+  else if (firstTime) void changing(send(new URLSearchParams({ post_id: id })), saysHowMany);
+  // And on a list that was fetched before that, its mark goes here.
+  for (const card of content.querySelectorAll('.sa-card')) {
+    const link = card.querySelector<HTMLAnchorElement>('.stretched-link');
+    if (link && opened.has(link.pathname.split('/')[3])) card.querySelector('.sa-new')?.remove();
+  }
 
   const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video][data-post]')];
   const followed = videos.map((video) => follow(video, signal));
@@ -66,7 +81,8 @@ export const setUpWatching: SetUp = (content, signal) => {
   signal.addEventListener(
     'abort',
     () => {
-      settle();
+      tellAll();
+      forgetBehind();
       for (const tell of mine) players.delete(tell);
     },
     { once: true },
@@ -74,7 +90,7 @@ export const setUpWatching: SetUp = (content, signal) => {
 };
 
 /** Follows one video. `tell`: its place, now. `look`: the student goes to a moment of it to look something up. */
-function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: () => void; look: () => void } {
+function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: (how?: Send) => void; look: () => void } {
   const post = video.dataset.post!;
   const file = /[^/]+$/.exec(video.getAttribute('src') ?? '')?.[0] ?? '';
   /** Only the study player has speeds to choose from; elsewhere the one set there stands. */
@@ -94,19 +110,22 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: () => voi
   let told: Told | undefined;
   /** Told at least once here. (`told` goes when an answer was not a good one.) */
   let toldBefore = false;
+  /** What was sent by itself last is not answered yet. */
+  let waiting: Promise<void> | undefined;
   /** When it was last told, or began to play. */
   let since = 0;
   let timer = 0;
   /** The server will have none of it: signed out, or the post or its video is gone. */
   let over = false;
 
-  const tell = () => {
+  const tell = (how = send) => {
     clearTimeout(timer);
     const { currentTime: at, duration: length } = video;
     if (!played || over || looking || !(length > 0 && length < Infinity)) return;
     const place = isPlace(run, length);
     const now: Told = { at: place ? at : null, speed: place && hasSpeeds ? video.playbackRate : null, parts, furthest };
-    if (!isNews(told, now, length)) return;
+    // The request for the next page may overtake what is on its way: then it brings the same along.
+    if (!isNews(told, now, length) && !(waiting && how === sendAlong)) return;
     told = now;
     left = now.at ?? left;
     furthest = 0;
@@ -114,21 +133,17 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: () => voi
     if (!toldBefore) forgetEverywhere();
     toldBefore = true;
     behind = true;
-    const answer = send({
-      post_id: post,
-      video_id: file,
-      length: length.toFixed(2),
-      ...(now.at !== null && { at: now.at.toFixed(2) }),
-      ...(now.speed !== null && { speed: String(now.speed) }),
-      furthest: now.furthest.toFixed(2),
-      parts,
-    }).then((status) => {
+    const word = new URLSearchParams({ post_id: post, video_id: file, length: length.toFixed(2), furthest: now.furthest.toFixed(2), parts });
+    if (now.at !== null) word.set('at', now.at.toFixed(2));
+    if (now.speed !== null) word.set('speed', String(now.speed));
+    const answer = how(word).then((status) => {
+      if (waiting === answer) waiting = undefined;
       if (status === 200) return;
       if (status === 401 || status === 403 || status === 404) over = true;
       furthest = Math.max(furthest, now.furthest);
       if (told === now) told = undefined; // once more the next time
     });
-    onTheWay = Promise.all([onTheWay, answer]).then(() => {});
+    if (how === send) waiting = answer;
   };
   /** After a jump or another speed while it stands still: once the student has settled on it. */
   const tellSoon = () => {

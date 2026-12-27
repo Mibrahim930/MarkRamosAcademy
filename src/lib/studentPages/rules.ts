@@ -28,6 +28,13 @@ export const isFresh = (age: number): boolean => age >= 0 && age < KEEP_MS;
 export const AHEAD_HEADER = 'x-fetch-ahead';
 
 /**
+ * The header with which a request for a page brings along where the student is
+ * in the video on the page before (watching.ts). The server keeps it and then makes
+ * the page, which so shows it: one answer to wait for, not two.
+ */
+export const PLACE_HEADER = 'x-place';
+
+/**
  * Longer than this since a page was opened, and the student may have been away:
  * then only opening a page asks the server for one, and that is what writes the
  * visit down. So it must be far under the 4 hours between two visits.
