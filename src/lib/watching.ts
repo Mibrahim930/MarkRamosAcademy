@@ -45,8 +45,8 @@ export function addPlayed(parts: string, from: number, to: number, length: numbe
 export const countPlayed = (parts: string): number => parts.replaceAll('0', '').length;
 
 /**
- * Whether a video counts as watched: its end has just been reached by playing,
- * and most of it was played by then, today or before.
+ * Whether a video counts as watched: its end was reached by playing, and most of
+ * it was played, in any order and in as many sittings as it took.
  */
 export const isWatched = ({ furthest, length, played }: { furthest: number; length: number; played: number }): boolean =>
   isAtEnd({ at: furthest, length }) && played >= WATCHED_PARTS;
@@ -82,12 +82,15 @@ export const isPlayed = (run: Run): boolean => runs(run) >= 1;
 /** After a jump to the end so much of it must be played before that is where the student is. */
 const END_SECONDS = 5;
 export const isPlace = (run: Run, length: number): boolean => !isAtEnd({ at: run.from, length }) || runs(run) >= END_SECONDS;
+/** Whether it was played to its very last moment. (Half a second of slack: browsers stop a hair before it.) */
+export const isFinished = (run: Run, length: number): boolean => length - run.to <= 0.5 && isPlayed(run);
 
 /**
  * A student who went to a moment that is named in a note ("0:12") is looking
  * something up: where they left off stays as it was, and its speed. Until they
  * watch on from there: so long without a jump (or half of a shorter video), or
- * past the place where they had left off.
+ * past the place where they had left off. (What they play to the very end
+ * counts for "watched" all the same: isFinished.)
  */
 export const LOOK_SECONDS = 30;
 export const watchesOn = (run: Run, length: number, left: number | null): boolean =>
@@ -114,7 +117,7 @@ export interface Told {
   speed: number | null;
   /** The parts that were played on this page. */
   parts: string;
-  /** The furthest moment that was played since the last time it told. */
+  /** The furthest moment that was played since the last time it told (a look at the end is not one). */
   furthest: number;
 }
 /** Whether there is anything to tell: a second either way, another speed, a part that was not played before, or the end. */

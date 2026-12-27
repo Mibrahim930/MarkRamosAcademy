@@ -110,7 +110,7 @@ const tabs = [
 <style>
   /* Phones: the two halves of the screen, a thumb wide each. */
   .sv-tabs { display: flex; margin-bottom: var(--sa-4); }
-  .sv-tabs > a { flex-basis: 0; }
+  .sv-tabs > a { flex-basis: 0; padding-inline: var(--sa-2); white-space: normal; text-align: center; }
 
   /* The student's own words, on a quiet block with their name on it, so they
      are never taken for the coach's. It is cut to its first lines already (NoteText.astro). */
@@ -137,11 +137,11 @@ const tabs = [
     .sv-notes > :global(li + li:has(.sa-card-thumb)::before) { left: var(--sa-pad); }
     .sv-notes :global(.sa-card:not(.is-text)) {
       display: grid;
-      grid-template-columns: 6.25rem minmax(0, 1fr);
+      grid-template-columns: min(6.25rem, 40%) minmax(0, 1fr); /* as wide as the picture is in any row */
       grid-template-rows: auto auto auto;
       gap: 0 var(--sa-3);
     }
-    .sv-notes :global(.sa-card:not(.is-text) .sa-card-thumb) { grid-row: 1 / 3; align-self: start; }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-card-thumb) { grid-row: 1 / 3; align-self: start; width: auto; }
     .sv-notes :global(.sa-card:not(.is-text) .sa-card-words) { display: contents; }
     .sv-notes :global(.sa-card:not(.is-text) .sa-card-title) { grid-column: 2; align-self: end; }
     .sv-notes :global(.sa-card:not(.is-text) .sa-meta) { grid-column: 2; align-self: start; }
@@ -163,7 +163,7 @@ const tabs = [
 
   @media (width >= 40rem) {
     .sv-tabs { width: fit-content; margin-bottom: var(--sa-5); }
-    .sv-tabs > a { flex-basis: auto; }
+    .sv-tabs > a { flex-basis: auto; padding-inline: 1.25rem; white-space: nowrap; }
     .sv-pages .btn { flex: none; }
     .sv-pages .is-older { margin-left: auto; }
   }

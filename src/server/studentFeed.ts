@@ -20,7 +20,7 @@ import {
   type StudentPost,
 } from './studentPosts';
 import type { Student } from './students';
-import { academyParts } from './time';
+import { academyParts, addDays } from './time';
 
 /** Who is reading, and when. */
 export interface Reader {
@@ -95,20 +95,23 @@ export const visibleSql = (reader: Pick<Reader, 'today'>) =>
  */
 export const cameAfter = (since: Date, post: Pick<StudentPost, 'kind' | 'createdAt' | 'date'>): boolean =>
   post.createdAt > since || (post.kind !== 'announcement' && post.date > academyParts(since).date);
-/** The same in SQL. test/studentFeed.test.ts holds the two together. */
-export const cameAfterSql = (since: Date) =>
-  sql()`(p.created_at > ${since} or (p.kind <> 'announcement' and p.post_date > ${academyParts(since).date}::date))`;
 
 /**
- * Whether a post is marked "New": it came in the last NEW_DAYS, and the student
- * has not opened it. The one rule for the marks and for the number on the
- * home (countNew), whatever kind of post it is and however often they come.
+ * Whether a post is marked "New": it came in the last NEW_DAYS, its own date is
+ * no older than that, and the student has not opened it. (The academy puts up
+ * sixty old videos in a day: they stand among the old ones, by their dates, and
+ * nobody would find what is marked there.) The one rule for the marks and for the
+ * number on the home (countNew), for every kind of post and however often they come.
  */
 export const isNewTo = (
-  { newFrom }: Pick<Reader, 'newFrom'>,
+  { newFrom, today }: Pick<Reader, 'newFrom' | 'today'>,
   post: Pick<StudentPost, 'kind' | 'createdAt' | 'date'>,
   opened: boolean,
-): boolean => !opened && newFrom !== null && cameAfter(newFrom, post);
+): boolean => !opened && newFrom !== null && cameAfter(newFrom, post) && post.date >= addDays(today, -NEW_DAYS);
+/** The same in SQL, but for whether it was opened, on a post `p`. test/studentFeed.test.ts holds the two together. */
+export const isNewSql = (newFrom: Date, today: string) => sql()`
+  (p.created_at > ${newFrom} or (p.kind <> 'announcement' and p.post_date > ${academyParts(newFrom).date}::date))
+  and p.post_date >= ${addDays(today, -NEW_DAYS)}::date`;
 
 /**
  * What the student knows of a post `p` with the video `v` (student_progress as
@@ -198,7 +201,7 @@ export async function countNew<F extends Feed>(feeds: readonly F[], reader: Read
   const rows = await sql()<{ kind: PostKind; n: number }[]>`
     select p.kind, count(*)::int as n
     from student_posts p ${watchJoin(reader)}
-    where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${cameAfterSql(reader.newFrom)} and w.post_id is null
+    where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${isNewSql(reader.newFrom, reader.today)} and w.post_id is null
     group by p.kind`;
   for (const { kind, n } of rows) counts[feeds.find((feed) => kindsIn(feed).includes(kind))!] += n;
   return counts;

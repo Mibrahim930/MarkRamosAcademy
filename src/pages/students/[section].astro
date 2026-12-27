@@ -26,6 +26,8 @@ import {
 } from '../../lib/library';
 import { cleanSearch, countMatches, listFeed, readerFor, SEARCH_MAX, type Feed, type FeedPost } from '../../server/studentFeed';
 import { findPosts, type Answer } from '../../server/studentSearch';
+import { markSeen } from '../../server/studentProgress';
+import { opensAPage } from '../../server/students';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
@@ -150,6 +152,19 @@ try {
   console.error('[students] could not load posts:', err);
   failed = true;
   Astro.response.status = 503;
+}
+// An announcement is read in its list: the new ones on this page are marked, and
+// are not new any more the next time. The page is only fetched ahead as a rule;
+// then its script says so once it is on the screen (src/lib/studentPages/watching.ts).
+const seen = student && !isLibrary ? posts.filter(({ isNew }) => isNew).map(({ id }) => id) : [];
+let firstTime: 'kept' | 'tell' | undefined;
+if (student && seen.length > 0) {
+  firstTime = 'tell';
+  try {
+    if (opensAPage(Astro.request) && (await markSeen(student.id, seen, today))) firstTime = 'kept';
+  } catch (err) {
+    console.error('[students] could not keep which announcements were seen:', err instanceof Error ? err.message : err);
+  }
 }
 const nothingHere = !failed && posts.length === 0;
 // Nothing to search on a list that has never had a post.
@@ -286,7 +301,7 @@ const [back, on] = search ? ['Previous', 'Next'] : ['Newer', 'Older'];
       }
       {
         posts.length > 0 && (
-          <ul class:list={['sa-cards', !isLibrary && 'is-list']} role="list">
+          <ul class:list={['sa-cards', !isLibrary && 'is-list']} role="list" data-seen={firstTime && seen.join(' ')} data-first-time={firstTime}>
             {posts.map((post, i) => (
               <li>
                 {/* On a phone the library is titles and pictures, to look through fast. A

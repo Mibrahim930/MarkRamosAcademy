@@ -19,7 +19,7 @@ import { cleanSearch } from '../../../server/studentFeed';
 import { findPosts } from '../../../server/studentSearch';
 import { KIND_LABELS, sectionOf, type PostKind, type StudentPost } from '../../../server/studentPosts';
 import { isUuid, opensAPage } from '../../../server/students';
-import { markOpened, watchingOf, type Watching } from '../../../server/studentProgress';
+import { markSeen, watchingOf, type Watching } from '../../../server/studentProgress';
 import { isSaved, neighboursOf, noteFor, postDateLabel, postFor, viewerFor, type Neighbour } from '../../../server/studentSaves';
 import { academyParts, formatDateLong } from '../../../server/time';
 import { site } from '../../../data/site';
@@ -84,7 +84,7 @@ if (student && post && visibleToStudents(post.kind, post.date, today)) {
     watching = await watchingOf(student.id, post);
     if (!watching.opened) {
       firstTime = 'tell';
-      if (opensAPage(Astro.request) && (await markOpened(student.id, post.id, today))) firstTime = 'kept';
+      if (opensAPage(Astro.request) && (await markSeen(student.id, [post.id], today))) firstTime = 'kept';
     }
   } catch (err) {
     console.error('[students] could not read or keep what a student has seen of a post:', err instanceof Error ? err.message : err);
@@ -164,7 +164,7 @@ const besides = [
           <article
             class:list={['pp-post', video ? 'pp-with-video' : canNote && 'pp-two', upright && 'pp-upright']}
             style={video ? `--pp-ratio: ${ratio}` : undefined}
-            data-post-page={post.id}
+            data-seen={post.id}
             data-first-time={firstTime}
           >
             {video && (

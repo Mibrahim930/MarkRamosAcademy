@@ -21,7 +21,7 @@ export interface Played {
   at: number | null;
   /** Null where the player has no speeds to choose from: what was set before stays. */
   speed: number | null;
-  /** The furthest moment that was played since it last told. */
+  /** The furthest moment that was played since it last told. (Not one the student only looked at.) */
   furthest: number;
   /** Which hundredths of it were played, '1' for each. */
   parts: string;
@@ -32,16 +32,21 @@ const LENGTH_MAX = 24 * 60 * 60;
 /** Seconds as the player writes them: plain digits, never '', ' 1', '1e9' or 'NaN'. */
 const seconds = (text: string | null): number | null => (text !== null && /^\d{1,6}(\.\d{1,9})?$/.test(text) ? Number(text) : null);
 
+/** As many as a list shows on a page, and room for more. */
+const POSTS_MAX = 20;
+
 /**
- * What the player sends: a post whose page was opened, and with it, once its
- * video was played, how far. Null when it is not that. A moment past the end
- * (a player may report one by a hair) is the end.
+ * What a page sends: the posts the student has seen on it, one that was opened or
+ * the new ones of a list of announcements; and with a single one, once its video
+ * was played, how far. Null when it is not that. A moment past the end (a player
+ * may report one by a hair) is the end.
  */
-export function parseProgress(form: URLSearchParams): { postId: string; played: Played | null } | null {
-  const postId = form.get('post_id') ?? '';
-  if (!isUuid(postId)) return null;
+export function parseProgress(form: URLSearchParams): { postIds: string[]; played: Played | null } | null {
+  const postIds = form.getAll('post_id');
+  if (postIds.length === 0 || postIds.length > POSTS_MAX || !postIds.every(isUuid)) return null;
   const videoId = form.get('video_id');
-  if (videoId === null) return { postId, played: null };
+  if (videoId === null) return { postIds, played: null };
+  if (postIds.length > 1) return null;
   const [length, at, furthest, speed] = ['length', 'at', 'furthest', 'speed'].map((name) => seconds(form.get(name)));
   if (!isUuid(videoId) || length === null || furthest === null || length === 0 || length > LENGTH_MAX) return null;
   if ((form.has('at') && at === null) || (form.has('speed') && speed === null)) return null;
@@ -50,14 +55,14 @@ export function parseProgress(form: URLSearchParams): { postId: string; played: 
   // (A page that was open before the site knew of parts tells none.)
   const parts = form.get('parts') ?? NO_PARTS;
   if (!/^[01]{100}$/.test(parts)) return null;
-  return { postId, played: { videoId, length, at: at && Math.min(at, length), speed, furthest: Math.min(furthest, length), parts } };
+  return { postIds, played: { videoId, length, at: at && Math.min(at, length), speed, furthest: Math.min(furthest, length), parts } };
 }
 
-/** The student has opened this post: from now on it is not new to them. False when there is no such post for them to see. */
-export async function markOpened(studentId: string, postId: string, today: string): Promise<boolean> {
+/** The student has seen these posts: from now on they are not new to them. False when none of them is there for them to see. */
+export async function markSeen(studentId: string, postIds: string[], today: string): Promise<boolean> {
   await ensureSchema();
   const rows = await sql()`
-    with post as (select p.id from student_posts p where p.id = ${postId} and ${visibleSql({ today })}),
+    with post as (select p.id from student_posts p where p.id = any(${postIds}::uuid[]) and ${visibleSql({ today })}),
     mark as (
       insert into student_progress (student_id, post_id) select ${studentId}, id from post
       on conflict (student_id, post_id) do nothing
@@ -75,7 +80,7 @@ export async function markOpened(studentId: string, postId: string, today: strin
 export async function savePlace(studentId: string, postId: string, played: Played, today: string): Promise<boolean> {
   await ensureSchema();
   const { videoId, length, at, furthest, speed, parts } = played;
-  const [row] = await sql()<{ watched: boolean; played: string }[]>`
+  const [row] = await sql()<{ watched: boolean; played: string; furthest_s: number; length_s: number }[]>`
     insert into student_progress as w (student_id, post_id, video_id, length_s, stopped_s, furthest_s, speed, played, played_at)
     select ${studentId}, p.id, p.video_id, ${length}::real, ${at}::real, ${furthest}::real, ${speed}::real, ${parts}::bit(100), now()
     from student_posts p
@@ -90,10 +95,12 @@ export async function savePlace(studentId: string, postId: string, played: Playe
       furthest_s = case when w.video_id = excluded.video_id then greatest(w.furthest_s, excluded.furthest_s) else excluded.furthest_s end,
       played = case when w.video_id = excluded.video_id then coalesce(w.played | excluded.played, excluded.played) else excluded.played end,
       watched_at = case when w.video_id = excluded.video_id then w.watched_at end
-    returning watched_at is not null as watched, played::text as played`;
-  if (row && !row.watched && isWatched({ furthest, length, played: countPlayed(row.played) })) {
+    returning watched_at is not null as watched, played::text as played, furthest_s, length_s`;
+  // By what is kept, not by what was just told: the end may have been seen first and the beginning later.
+  if (row && !row.watched && isWatched({ furthest: row.furthest_s, length: row.length_s, played: countPlayed(row.played) })) {
+    // Finished from a moment they had looked up: they did not leave off anywhere, and it opens from its start again.
     await sql()`
-      update student_progress set watched_at = now()
+      update student_progress set watched_at = now() ${at === null ? sql()`, stopped_s = length_s` : sql()``}
       where student_id = ${studentId} and post_id = ${postId} and video_id = ${videoId} and watched_at is null`;
   }
   return Boolean(row);
@@ -114,12 +121,12 @@ export async function keepTold(studentId: string, text: string): Promise<'kept' 
   const told = parseProgress(new URLSearchParams(text));
   if (!told) return 'unclear';
   const today = academyParts().date;
-  const kept = await (told.played ? savePlace(studentId, told.postId, told.played, today) : markOpened(studentId, told.postId, today));
+  const kept = await (told.played ? savePlace(studentId, told.postIds[0], told.played, today) : markSeen(studentId, told.postIds, today));
   return kept ? 'kept' : 'gone';
 }
 
 export interface Watching {
-  /** The student has opened this post before. */
+  /** The student has opened this post before (or seen it in the list, an announcement). */
   opened: boolean;
   /** Where they stopped in the video it has now; null when they have not played it. */
   place: Place | null;

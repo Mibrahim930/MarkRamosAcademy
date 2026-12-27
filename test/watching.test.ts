@@ -10,6 +10,7 @@ import {
   countPlayed,
   isAtEnd,
   isDue,
+  isFinished,
   isInVideo,
   isNews,
   isPlace,
@@ -90,6 +91,11 @@ describe('watched', () => {
     assert.equal(watched(323.6, 340, 4), false, 'a second near the end');
     assert.equal(watched(212, 340, 62), false, 'not at the end yet');
   });
+  test('in whatever order: the end first, the beginning another day', () => {
+    const end = addPlayed(NO_PARTS, 27, 60, 60);
+    assert.equal(watched(60, 60, countPlayed(end)), false, 'the first 27 seconds were skipped');
+    assert.equal(watched(60, 60, countPlayed(addPlayed(end, 0, 29, 60))), true, 'and seen later');
+  });
   test('for a clip of twenty seconds and for a class of half an hour', () => {
     const played = (seconds: number, length: number) => countPlayed(addPlayed(NO_PARTS, 0, seconds, length));
     assert.equal(watched(18, 20, played(18, 20)), true);
@@ -134,6 +140,13 @@ describe('looking something up', () => {
     assert.equal(on(200, 230, null), true);
     assert.equal(on(4, 14, null, 20), true, 'half of a short clip');
     assert.equal(on(4, 13, null, 20), false);
+  });
+  test('seen to its very end from there, it is finished, though the place stays', () => {
+    assert.equal(isFinished({ from: 46, to: 60 }, 60), true);
+    assert.equal(isFinished({ from: 325, to: 339.7 }, 340), true, 'some browsers stop a hair before the end');
+    assert.equal(isFinished({ from: 325, to: 338 }, 340), false);
+    assert.equal(isFinished({ from: 59.5, to: 60 }, 60), false, 'only jumped to');
+    assert.equal(on(325, 340, 121), false);
   });
   test('and so does playing past the place itself, but not a jump beyond it', () => {
     assert.equal(on(115, 121, 121), true);
@@ -212,26 +225,33 @@ describe('what the player sends', () => {
   const played = { videoId: VIDEO, length: 340.4, at: 130.25, furthest: 200, speed: 0.5, parts };
 
   test('a page that was opened is the post alone', () => {
-    assert.deepEqual(parse({}), { postId: ID, played: null });
+    assert.deepEqual(parse({}), { postIds: [ID], played: null });
     assert.equal(parseProgress(new URLSearchParams({ post_id: 'x' })), null);
     assert.equal(parseProgress(new URLSearchParams()), null);
   });
+  test('announcements that were seen in their list are the posts of a page of it', () => {
+    const list = (n: number, more: [string, string][] = []) => parseProgress(new URLSearchParams([...Array.from({ length: n }, () => ['post_id', ID]), ...more]));
+    assert.equal(list(12)?.postIds.length, 12);
+    assert.equal(list(21), null);
+    assert.equal(list(2, [['post_id', "' or 1=1"]]), null);
+    assert.equal(list(2, Object.entries(whole)), null, 'one video, one post');
+  });
   test('a video that was played comes with its place, the furthest moment and the speed', () => {
-    assert.deepEqual(parse(whole), { postId: ID, played });
-    assert.deepEqual(parse({ ...whole, student_id: 'someone-else' }), { postId: ID, played }, 'a student in the form is ignored');
+    assert.deepEqual(parse(whole), { postIds: [ID], played });
+    assert.deepEqual(parse({ ...whole, student_id: 'someone-else' }), { postIds: [ID], played }, 'a student in the form is ignored');
     const { speed: _, ...home } = whole;
-    assert.deepEqual(parse(home), { postId: ID, played: { ...played, speed: null } }, 'the home page has no speeds');
+    assert.deepEqual(parse(home), { postIds: [ID], played: { ...played, speed: null } }, 'the home page has no speeds');
   });
   test('without the place when a moment was only looked at', () => {
     const { speed: _, at: __, ...look } = whole;
-    assert.deepEqual(parse(look), { postId: ID, played: { ...played, at: null, speed: null } });
+    assert.deepEqual(parse(look), { postIds: [ID], played: { ...played, at: null, speed: null } });
   });
   test('from a page that was open before the site knew of parts: none', () => {
     const { parts: _, ...old } = whole;
-    assert.deepEqual(parse(old), { postId: ID, played: { ...played, parts: NO_PARTS } });
+    assert.deepEqual(parse(old), { postIds: [ID], played: { ...played, parts: NO_PARTS } });
   });
   test('a moment past the end is the end', () => {
-    assert.deepEqual(parse({ ...whole, at: '340.41', furthest: '99999' }), { postId: ID, played: { ...played, at: 340.4, furthest: 340.4 } });
+    assert.deepEqual(parse({ ...whole, at: '340.41', furthest: '99999' }), { postIds: [ID], played: { ...played, at: 340.4, furthest: 340.4 } });
   });
   test('anything that is not a time, a length or a speed is refused', () => {
     for (const wrong of ['', ' 1', '-1', 'NaN', 'Infinity', '1e9', '1.', '.5', '0x10', '1234567', '1;drop']) {

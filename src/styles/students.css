@@ -111,11 +111,11 @@
 /* Told to a keyboard and a screen reader as where the page begins; nothing to press, so no ring. */
 .sa .sa-page-title:focus { outline: none; }
 .sa .sa-page-title {
-  font-size: var(--sa-t-page);
+  font-size: min(var(--sa-t-page), 11.5vw); /* very large text: "Announcements" still fits on its line */
   line-height: 1.05;
 }
 .sa .sa-title {
-  font-size: var(--sa-t-section);
+  font-size: min(var(--sa-t-section), 11.5vw);
   line-height: 1.1;
 }
 /* A section's title with its "see all" link at the far end of the line. */
@@ -123,10 +123,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sa-4);
+  flex-wrap: wrap;
+  gap: 0 var(--sa-4);
   min-height: 2.75rem;
   margin-bottom: var(--sa-2);
 }
+/* The title keeps its words whole: where its longest has no room beside the link
+   (very large text), the link goes under it. */
+.sa .sa-head > .sa-title { flex: 1 1 min-content; min-width: 0; overflow-wrap: break-word; }
 .sa .sa-card-title {
   font-family: var(--font-sans);
   font-size: var(--sa-t-card);
