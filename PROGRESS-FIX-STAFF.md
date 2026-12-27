@@ -29,3 +29,16 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - Safari and any real phone: the drafts when iOS throws the page away, the date fields, the bar at the foot of belt day.
 - A real bucket: everything ran against a folder.
 - Going back to the version before this one: it does not know `deleted_at` and would show deleted posts again until they are gone.
+
+# The tester's findings of 2026-12-27 (scripts in `test5/`, copies for this build in `fix-staff-2/`)
+- [x] 1, 3, 5. A student is locked, looked at and saved in one transaction (`editStudent`); only what the coach changed is written; where
+  both changed the same thing the coach is shown it and chooses. A corrected promotion gets a new id, so an older Undo misses it.
+- [ ] 6. Rank and history that disagree
+- [ ] 7. Ranks that go back or repeat; dates in order
+- [ ] 2. Enter on the promote form
+- [ ] 4. An older tab with the same text
+- [ ] 8. A video that is being played when its post is deleted
+- [ ] 9. Sentences that were wrong
+- [ ] 10. Belt day names everybody a date is too early for
+- [ ] 11. What was typed goes at staff sign-out and sign-in
+- [ ] 12. Edit goes back to the search it was opened from

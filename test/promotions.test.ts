@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   BELTS,
+  beltKey,
   beltsAfter,
   cleanStep,
   nextBelt,
@@ -12,6 +13,7 @@ import {
   promotionDateProblem,
   promotionTo,
   rankKey,
+  rankPhrase,
   sameRank,
   STRIPES_MAX,
 } from '../src/lib/belts';
@@ -75,6 +77,15 @@ describe('a promotion', () => {
   });
 });
 
+describe('a rank in a sentence', () => {
+  test('has the article it needs, and its stripes or degrees', () => {
+    assert.equal(rankPhrase({ belt: 'white', stripes: 0 }), 'a white belt');
+    assert.equal(rankPhrase({ belt: 'orange', stripes: 2 }), 'an orange belt with 2 stripes');
+    assert.equal(rankPhrase({ belt: 'black', stripes: 1 }), 'a black belt with 1 degree');
+    assert.equal(rankPhrase(null), 'no belt');
+  });
+});
+
 describe('what a form carries', () => {
   test('a rank comes back as it went', () => {
     for (const rank of [null, { belt: 'white', stripes: 0 }, { belt: 'black', stripes: 4 }]) {
@@ -88,22 +99,31 @@ describe('what a form carries', () => {
     assert.equal(cleanStep('grey'), 'grey');
     for (const step of ['', 'other', 'pink']) assert.equal(cleanStep(step), '');
   });
+  test('the belt with its stripes and date is one word, and no belt is one too', () => {
+    assert.equal(beltKey({ belt: 'blue', stripes: 2, promotedOn: '2026-05-02' }), 'blue.2.2026-05-02');
+    assert.equal(beltKey({ belt: 'blue', stripes: 2, promotedOn: null }), 'blue.2.');
+    assert.equal(beltKey({ belt: '', stripes: 3, promotedOn: '2026-05-02' }), beltKey({ belt: null, stripes: 0, promotedOn: null }));
+  });
 });
 
 describe('a batch, when it is each one’s turn', () => {
   const blue = (stripes: number) => ({ belt: 'blue', stripes });
   test('whoever still has the rank the coach saw is promoted', () => {
-    assert.equal(outcomeFor(blue(2), '2026-03-01', blue(2), 'stripe', TODAY), 'promote');
-    assert.equal(outcomeFor(null, null, null, 'white', TODAY), 'promote');
+    assert.equal(outcomeFor(blue(2), '2026-03-01', blue(2), 'stripe', TODAY, null), 'promote');
+    assert.equal(outcomeFor(null, null, null, 'white', TODAY, null), 'promote');
   });
   test('the same form twice, or two coaches with the same list, promote once', () => {
-    assert.equal(outcomeFor(blue(3), TODAY, blue(2), 'stripe', TODAY), 'done');
-    assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(4), 'purple', TODAY), 'done');
+    assert.equal(outcomeFor(blue(3), TODAY, blue(2), 'stripe', TODAY, null), 'done');
+    assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(4), 'purple', TODAY, null), 'done');
+  });
+  test('nobody is promoted on a day before a promotion they have', () => {
+    assert.equal(outcomeFor(blue(2), null, blue(2), 'stripe', '2020-01-01', '2026-02-02'), 'early', 'their last one has no date, the one before it has');
+    assert.equal(outcomeFor(blue(2), '2026-02-02', blue(2), 'stripe', '2026-02-02', '2026-02-02'), 'promote');
   });
   test('whoever was changed to anything else is left out', () => {
-    assert.equal(outcomeFor(blue(3), '2026-12-01', blue(2), 'stripe', TODAY), 'changed', 'a stripe of another day');
-    assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(2), 'stripe', TODAY), 'changed');
-    assert.equal(outcomeFor(null, null, blue(2), 'stripe', TODAY), 'changed', 'the belt was taken off');
-    assert.equal(outcomeFor(blue(4), TODAY, blue(4), 'stripe', TODAY), 'changed', 'and nobody gets a fifth stripe');
+    assert.equal(outcomeFor(blue(3), '2026-12-01', blue(2), 'stripe', TODAY, null), 'changed', 'a stripe of another day');
+    assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(2), 'stripe', TODAY, null), 'changed');
+    assert.equal(outcomeFor(null, null, blue(2), 'stripe', TODAY, null), 'changed', 'the belt was taken off');
+    assert.equal(outcomeFor(blue(4), TODAY, blue(4), 'stripe', TODAY, null), 'changed', 'and nobody gets a fifth stripe');
   });
 });

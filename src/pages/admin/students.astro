@@ -17,26 +17,29 @@ import {
   BELTS,
   beltOf,
   beltsAfter,
+  beltKey,
   beltWords,
   cleanBelt,
   cleanStep,
   cleanStripes,
   nextBelt,
   parseRank,
-  promotedProblem,
   promotionDateProblem,
   promotionTo,
   rankKey,
+  rankPhrase,
   STRIPES_MAX,
   type Rank,
   type Step,
 } from '../../lib/belts';
+import { shownKey, type Part, type Shown } from '../../lib/studentEdit';
 import { formatPostDay } from '../../server/studentPosts';
 import { promote, promotionsOf, takeBack, type Promotion } from '../../server/promotions';
 import { academyParts } from '../../server/time';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
 import BeltBar from '../../components/ui/BeltBar.astro';
+import EnterButton from '../../components/admin/EnterButton.astro';
 import { isHttps, isSameOrigin } from '../../server/auth';
 import { config } from '../../server/config';
 import { hasDb } from '../../server/db';
@@ -44,6 +47,7 @@ import {
   createStudent,
   createStudents,
   DuplicateStudentError,
+  editStudent,
   isUuid,
   listStudents,
   MAX_STUDENT_LINES,
@@ -54,7 +58,7 @@ import {
   StudentInput,
   studentState,
   studentStatus,
-  updateStudent,
+  type EditOutcome,
   type LineProblem,
   type Student,
   type StudentLine,
@@ -65,9 +69,6 @@ const HERE = '/admin/students/';
 const wholeDates = (text: string) => text.replace(/[A-Z][a-z]+ \d{1,2}(?:, \d{4})?/g, (date) => date.replaceAll(' ', '\u00a0'));
 /** One email is one account. The site sends no email, so for a second child it need not be an address of its own. */
 const SIBLINGS = 'Brothers and sisters each need a sign-in of their own: an address like parent+sam@gmail.com works for that.';
-/** A belt as the edit form shows it, in one word: how the form tells whether a coach changed it. */
-const beltAsSent = ({ belt, stripes, promotedOn }: { belt: string; stripes: number; promotedOn: string }) => `${belt}.${stripes}.${promotedOn}`;
-const NO_BELT = '.0.';
 const db = hasDb();
 const ready = db && Boolean(config.sessionSecret);
 
@@ -94,7 +95,7 @@ const address = (changes: Record<string, string> = {}, anchor = '') => {
 /* ---- What just happened, carried over the redirect ----
    In a cookie the next page view uses up, not in the address: the message names
    the student, and names stay out of the address bar and the server's log. */
-type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number; linkCancelled?: boolean; date?: string };
+type Done = { what: string; id?: string; name?: string; next?: string; count?: number; left?: number; linkCancelled?: boolean; date?: string; others?: Part[] };
 const DONE_COOKIE = 'mra_students_done';
 const doneCookie = {
   path: '/admin/students',
@@ -111,8 +112,10 @@ let errors: string[] = [];
 /** The field an error belongs to, in the "Add a student" form or a row's edit form. */
 let wrongField = null as 'name' | 'email' | 'promoted' | 'date' | 'belt' | null;
 let addValues = { name: '', email: '' };
-/** The row whose name, email and belt are being edited; the rest is what was typed, after a refused save. */
-let editing: { id: string; name?: string; email?: string; belt?: string; stripes?: number; promotedOn?: string } | null = null;
+/** The row whose name, email and belt are being edited; the rest is what the form showed at first and what was typed, after a refused save. */
+let editing: { id: string; was?: Shown; name?: string; email?: string; belt?: string; stripes?: number; promotedOn?: string | null } | null = null;
+/** The student as somebody else saved them meanwhile, and what of it this coach has changed too. */
+let clash: Extract<EditOutcome, { is: 'clash' }> | null = null;
 const editId = Astro.url.searchParams.get('edit') ?? '';
 if (isUuid(editId)) editing = { id: editId };
 const today = academyParts().date;
@@ -227,9 +230,9 @@ if (Astro.request.method === 'POST') {
               const from = parseRank(key ?? '');
               return isUuid(who) && ticked.has(who) && from !== undefined ? [{ id: who, from }] : [];
             });
-            const { promoted, changed } = await promote(candidates, promotions.step, date);
+            const { promoted, left } = await promote(candidates, promotions.step, date);
             return redirectDone(
-              { what: 'promoted-several', count: promoted, date, left: changed.length, name: changed.join(', ').slice(0, 1000) },
+              { what: 'promoted-several', count: promoted, date, left: left.length, name: left.map((one) => one.name).join(', ').slice(0, 1000) },
               `${HERE}#list-heading`,
             );
           }
@@ -237,35 +240,21 @@ if (Astro.request.method === 'POST') {
       } else if (!isUuid(id)) {
         errors = ['That request was not understood. Reload the page and try again.'];
       } else if (intent === 'edit') {
-        const belt = { belt: cleanBelt(text('belt')), stripes: cleanStripes(text('stripes')), promotedOn: text('promoted_on').trim() };
-        editing = { id, name: text('name'), email: text('email'), ...belt };
+        const belt = { belt: cleanBelt(text('belt')), stripes: cleanStripes(text('stripes')), promotedOn: text('promoted_on').trim() || null };
+        const was = { name: text('was_name'), email: text('was_email'), belt: text('belt_was') };
+        editing = { id, was, name: text('name'), email: text('email'), ...belt };
         const input = read({ name: text('name'), email: text('email') });
-        // A form that leaves the belt as it came says nothing about it: somebody may have promoted the student since.
-        const beltChanged = beltAsSent(belt) !== text('belt_was');
-        // "Not set" takes a belt off. On a student who had none it means the belt was forgotten:
-        // stripes or a date without a belt would be dropped without a word.
-        const hadBelt = !text('belt_was').startsWith('.');
-        const [last, before] = beltChanged ? await promotionsOf(id) : [];
-        const lastSent = last ? beltAsSent({ ...last, promotedOn: last.promotedOn ?? '' }) : NO_BELT;
-        const promotedWrong = !beltChanged
-          ? null
-          : lastSent !== text('belt_was')
-            ? `Somebody else changed this belt in the meantime: it is ${last ? beltWords(last.belt, last.stripes) : 'not set'} now. Nothing was saved. Check it below, then save again.`
-            : !belt.belt && !hadBelt && (belt.stripes > 0 || belt.promotedOn !== '')
-              ? 'Choose a belt first. Stripes and a promotion date are kept with a belt.'
-              : !belt.belt && before
-                ? 'This student has more than one promotion. Take them back one by one below, the last one first.'
-                : belt.belt
-                  ? promotedProblem(belt.promotedOn, today, before?.promotedOn)
-                  : null;
-        if (input && promotedWrong) {
-          errors = [promotedWrong];
+        const outcome = input && (await editStudent(id, { was, typed: { ...input, belt }, over: text('over') }, today));
+        if (outcome?.is === 'saved') {
+          return redirectDone({ what: 'edited', id, linkCancelled: outcome.linkCancelled, others: outcome.others }, address({}, `#student-${id}`));
+        }
+        if (outcome?.is === 'clash') {
+          clash = outcome;
+          errors = ['Somebody else changed this student while you had the page open. Nothing of yours is saved yet: what you typed is still in the form.'];
+        } else if (outcome?.is === 'problem') {
+          errors = [outcome.problem];
           wrongField = 'promoted';
-        } else if (input) {
-          const saved = await updateStudent(id, input, beltChanged ? { ...belt, promotedOn: belt.promotedOn || null } : undefined);
-          if (saved) {
-            return redirectDone({ what: 'edited', id, linkCancelled: saved.linkCancelled }, address({}, `#student-${id}`));
-          }
+        } else if (outcome) {
           errors = [missing];
           editing = null;
         }
@@ -274,9 +263,8 @@ if (Astro.request.method === 'POST') {
         const date = text('promoted_on').trim();
         const from = parseRank(text('from'));
         promoting = { id, date, belt: text('to') === 'other' ? text('belt') : '' };
-        const [last] = await promotionsOf(id);
         const next = step && from !== undefined ? promotionTo(from, step) : null;
-        const wrong = promotionDateProblem(date, today, last?.promotedOn ?? null);
+        const wrong = promotionDateProblem(date, today, null);
         if (!next) {
           errors = ['Choose the belt they get.'];
           wrongField = 'belt';
@@ -287,11 +275,17 @@ if (Astro.request.method === 'POST') {
           errors = [wrong];
           wrongField = 'date';
         } else {
-          const { promoted, changed } = await promote([{ id, from: from! }], step as Step, date);
+          const { promoted, left } = await promote([{ id, from: from! }], step as Step, date);
           if (promoted) return redirectDone({ what: 'promoted', id }, address({}, `#student-${id}`));
-          errors = changed.length
-            ? [`Somebody else changed this belt in the meantime: it is ${last ? beltWords(last.belt, last.stripes) : 'not set'} now. Nobody was promoted.`]
-            : [missing];
+          const [one] = left;
+          errors = [
+            one?.outcome === 'early'
+              ? promotionDateProblem(date, today, one.last)!
+              : one
+                ? `Somebody else changed this belt in the meantime: it is ${rankPhrase(one.now)} now. Nobody was promoted.`
+                : missing,
+          ];
+          if (one?.outcome === 'early') wrongField = 'date';
         }
       } else if (intent === 'take-back') {
         failedId = id;
@@ -313,7 +307,7 @@ if (Astro.request.method === 'POST') {
       } else {
         errors = ['That request was not understood. Reload the page and try again.'];
       }
-      if (errors.length) Astro.response.status = 400;
+      if (errors.length) Astro.response.status = clash ? 409 : 400;
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
         Astro.response.status = 400;
@@ -353,6 +347,19 @@ if (ready && !check && !promotions) {
   }
 }
 
+/** What a clash comes down to: what each thing says now, and what saving does to it. */
+const clashLines = clash
+  ? clash.clashes.map((part) => {
+      const { student } = clash!;
+      if (part !== 'belt') return { label: part === 'name' ? 'Name' : 'Email', now: student[part] };
+      const phrase = rankPhrase(student.belt ? { belt: student.belt, stripes: student.stripes } : null);
+      const mine = editing?.belt ? `puts ${rankPhrase({ belt: editing.belt, stripes: editing.stripes ?? 0 })} in its place` : 'takes it off';
+      return { label: 'Belt', now: `${phrase[0].toUpperCase()}${phrase.slice(1)}${student.promotedOn ? `, ${formatPostDay(student.promotedOn, today)}` : ''}. Saving yours ${mine}.` };
+    })
+  : [];
+/** What the edit form of a row showed when it was opened: it goes on saying so after a refused save. */
+const shownIn = (s: Student): Shown => editing?.was ?? { name: s.name, email: s.email, belt: beltKey(s) };
+
 const people = (n: number) => (n === 1 ? '1 student' : `${n} students`);
 
 /** A message that belongs to one row, shown inside it: the page returns to the row, not to the top. */
@@ -363,7 +370,7 @@ const rowMessage = (s: Student): { kind: 'success' | 'error'; text: string } | n
     added: `${s.name} was added. Send them a set-up link so they can choose a password.`,
     edited: `Saved. ${s.name} signs in with ${s.email}.${beltWords(s.belt, s.stripes) ? ` ${beltWords(s.belt, s.stripes)}.` : ''}${
       done.linkCancelled ? ` The link made before no longer works. Send ${s.name} a new link.` : ''
-    }`,
+    }${done.others?.length ? ` Somebody else changed the ${done.others.join(' and ')} in the meantime, and that stays.` : ''}`,
     paused: `${s.name} was paused and signed out. They cannot sign in until you resume them.`,
     resumed: s.hasPassword
       ? `${s.name} was resumed and can sign in again with the password they had.`
@@ -882,8 +889,33 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                   ) : editing?.id === s.id ? (
                     <>
                     <form method="post" action={address({}, `#student-${s.id}`)} class="edit">
+                      <EnterButton />
                       <input type="hidden" name="intent" value="edit" />
                       <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="was_name" value={shownIn(s).name} />
+                      <input type="hidden" name="was_email" value={shownIn(s).email} />
+                      <input type="hidden" name="belt_was" value={shownIn(s).belt} />
+                      {clash && (
+                        <div class="choice-box">
+                          <p class="font-semibold">What it says now, where yours says something else:</p>
+                          <dl>
+                            {clashLines.map(({ label, now }) => (
+                              <div>
+                                <dt>{label}</dt>
+                                <dd>{now}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          <button
+                            type="submit"
+                            class="btn btn-outline"
+                            name="over"
+                            value={shownKey({ name: clash.student.name, email: clash.student.email, belt: beltKey(clash.student) })}
+                          >
+                            Save mine anyway
+                          </button>
+                        </div>
+                      )}
                       <div class="field min-w-0">
                         <label for="edit-name">Name</label>
                         <input
@@ -921,11 +953,6 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       </div>
                       <fieldset class="edit-belt">
                         <legend class="sr-only">Belt</legend>
-                        <input
-                          type="hidden"
-                          name="belt_was"
-                          value={beltAsSent({ belt: s.belt ?? '', stripes: s.stripes, promotedOn: s.promotedOn ?? '' })}
-                        />
                         <div class="field min-w-0">
                           <label for="edit-belt">Belt</label>
                           <select id="edit-belt" name="belt">
@@ -949,7 +976,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                             id="edit-promoted"
                             name="promoted_on"
                             type="date"
-                            value={editing.promotedOn ?? s.promotedOn ?? ''}
+                            value={(editing.was ? editing.promotedOn : s.promotedOn) ?? ''}
                             aria-invalid={editError && wrongField === 'promoted' ? 'true' : undefined}
                             aria-describedby={`${editError && wrongField === 'promoted' ? `message-${s.id} ` : ''}edit-belt-help`}
                           />
@@ -1272,6 +1299,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 
   /* ---- Editing a student, in the row ---- */
   .edit { display: grid; gap: 1.25rem; }
+  /* Something to decide before it is saved: what somebody else did meanwhile, or a rank that goes back. */
+  .choice-box { grid-column: 1 / -1; background: var(--bg); padding: 0.75rem 0.875rem; box-shadow: inset 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+  .choice-box dl { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+  .choice-box dt { font-size: 0.875rem; color: var(--muted); }
+  .choice-box .btn { margin-top: 0.75rem; }
   .edit .form-end { margin-top: 0; }
   .edit-belt { display: grid; gap: 1.25rem 1rem; }
   .edit-belt-help { margin-top: -0.75rem; }

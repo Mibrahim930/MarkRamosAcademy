@@ -59,6 +59,16 @@ export function parseRank(key: string): Rank | null | undefined {
 }
 export const sameRank = (a: Rank | null, b: Rank | null): boolean => rankKey(a) === rankKey(b);
 
+/** A rank in a sentence: "a white belt", "an orange belt with 2 stripes", "no belt". */
+export function rankPhrase(rank: Rank | null): string {
+  const found = beltOf(rank?.belt);
+  if (!rank || !found) return 'no belt';
+  const label = found.label.toLowerCase();
+  const unit = found.id === 'black' ? 'degree' : 'stripe';
+  const marks = rank.stripes > 0 ? ` with ${rank.stripes} ${unit}${rank.stripes === 1 ? '' : 's'}` : '';
+  return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label} belt${marks}`;
+}
+
 /** What a student is given: one more stripe, or a belt without stripes. */
 export type Step = 'stripe' | BeltId;
 export const cleanStep = (typed: string): Step | '' => (typed === 'stripe' ? typed : (beltOf(typed)?.id ?? ''));
@@ -99,6 +109,16 @@ export function promotionDateProblem(date: string, today: string, last: string |
   if (date < '1950-01-01') return 'Check the year of the promotion.';
   return last && date < last ? `The last promotion was on ${dayWords(last)}. Choose that day or a later one.` : null;
 }
+
+/** A belt as staff set it: '' for none, and null for a date they did not give. */
+export interface BeltFields {
+  belt: string;
+  stripes: number;
+  promotedOn: string | null;
+}
+/** The three in one word: how a form tells what it showed, and whether a coach changed it. */
+export const beltKey = ({ belt, stripes, promotedOn }: { belt: string | null; stripes: number; promotedOn: string | null }): string =>
+  `${belt ?? ''}.${belt ? stripes : 0}.${(belt && promotedOn) || ''}`;
 
 /**
  * What is wrong with the date of the last promotion, in words for staff, or
