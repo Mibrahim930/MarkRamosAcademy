@@ -2,16 +2,31 @@
 // A video to study: the usual player, and under it slower speeds, a step
 // back, and a part that repeats. The browser's own controls stay; these add
 // to them. Without JavaScript the extra controls never appear.
+//
+// A video that the student left in the middle opens there, at the speed it had,
+// and the line under the controls says so. Its script is src/lib/studentPages/study.ts.
 import PostVideo from './PostVideo.astro';
+import { resumeFrom, resumeLine } from '../../lib/watching';
 import type { PostVideo as Video } from '../../server/studentPosts';
+import type { Watching } from '../../server/studentProgress';
 
 interface Props {
   video: Video;
   /** Said to screen readers: what the video shows. */
   label: string;
+  /** The post, and what is kept of this student and its video; only where a place is to be kept. */
+  watch?: { postId: string } & Pick<Watching, 'place' | 'speed'>;
   class?: string;
 }
-const { video, label, class: className } = Astro.props;
+const { video, label, watch, class: className } = Astro.props;
+const from = resumeFrom(watch?.place ?? null);
+// The speed belongs to the place: a video that opens from its start opens as it was filmed.
+const speed = (from !== null && watch?.speed) || 1;
+const speeds = [
+  { rate: 1, label: 'Normal' },
+  { rate: 0.5, label: 'Half' },
+  { rate: 0.25, label: 'Quarter' },
+];
 const sized = Boolean(video.width && video.height);
 // A video filmed upright: where there is room its controls stand beside it.
 const upright = sized && video.width! < video.height!;
@@ -19,9 +34,9 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 ---
 
 {/* One white surface: the video, and the study controls that belong to it. */}
-<div class:list={['sp sa-surface', upright && 'is-upright', className]} style={`--sp-ratio: ${ratio}`} data-study-player>
+<div class:list={['sp sa-surface', upright && 'is-upright', className]} style={`--sp-ratio: ${ratio}`} data-study-player data-speed={speed === 1 ? undefined : speed}>
   <div class="sp-in">
-    <PostVideo video={video} label={label} />
+    <PostVideo video={video} label={label} watch={watch && { postId: watch.postId, from }} />
     <div class="sp-panel">
       {/* In the page from the start, so that they are there with the first picture. */}
       <noscript><style is:inline>.sp-controls { display: none !important; }</style></noscript>
@@ -30,9 +45,9 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
           <p class="sp-label">Speed</p>
           <div class="sp-pair sp-pace">
             <div class="sa-tabs sp-speeds">
-              <button type="button" data-study-speed="1" aria-pressed="true">Normal<span class="sr-only"> speed</span></button>
-              <button type="button" data-study-speed="0.5" aria-pressed="false">Half<span class="sr-only"> speed</span></button>
-              <button type="button" data-study-speed="0.25" aria-pressed="false">Quarter<span class="sr-only"> speed</span></button>
+              {speeds.map(({ rate, label }) => (
+                <button type="button" data-study-speed={rate} aria-pressed={rate === speed ? 'true' : 'false'}>{label}<span class="sr-only"> speed</span></button>
+              ))}
             </div>
             <button type="button" class="btn btn-outline btn-sm sp-back" aria-label="Back 5 seconds" data-study-back>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12.5a7.5 7.5 0 1 0 2.6-5.7"></path><path d="M7.6 2.9L6.9 7l4.1.6"></path></svg>
@@ -58,6 +73,11 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
         </div>
         <div class="sp-say">
           <p class="sp-status" role="status" data-study-status></p>
+          {from !== null && (
+            <p class="sp-left" data-study-left>
+              {resumeLine(from, speed)} <button type="button" class="link" data-study-again>Start from the beginning</button>
+            </p>
+          )}
           <p class="sp-hint">Slow it down, or mark where a part starts and ends and it will repeat.</p>
         </div>
         <p class="sp-note" data-study-iphone hidden>
@@ -285,8 +305,28 @@ const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
   .sp-hint {
     color: var(--muted);
   }
-  .sp-status:not(:empty) + .sp-hint {
+  /* One at a time: what was just done, or else where the video opens, or else the hint. */
+  .sp-status:not(:empty) ~ :is(.sp-left, .sp-hint),
+  .sp-left:not([hidden]) + .sp-hint {
     visibility: hidden;
+  }
+  .sp-left {
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-left[hidden] {
+    display: none;
+  }
+  /* A finger high, in the room the line has around it. */
+  .sp-left > button {
+    position: relative;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sp-left > button::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem -0.5rem;
   }
   .sp-note {
     font-size: var(--sa-t-small);

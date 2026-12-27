@@ -5,14 +5,17 @@
 // the notes are complete. Put it in <ul class="sa-cards" role="list">: rows of
 // one white surface on a phone, cards with the picture on top from 40rem; add
 // .is-list for rows at every width. The look is in src/styles/students.css.
+import PlaceBar from './PlaceBar.astro';
 import PostThumb from './PostThumb.astro';
+import Watched from './Watched.astro';
 import { KIND_LABELS, type StudentPost } from '../../server/studentPosts';
 import { positionLabel, programLabel } from '../../lib/library';
 import { firstLines, shortDate } from '../../lib/studentCards';
+import { placeWords, type Place } from '../../lib/watching';
 
 interface Props {
-  /** `isNew` (studentFeed.ts) adds the "New" mark. */
-  post: StudentPost & { isNew?: boolean };
+  /** `isNew` and `watched` (studentFeed.ts) add the "New" mark and the tick. */
+  post: StudentPost & { isNew?: boolean; watched?: boolean };
   /** The academy's date today ('YYYY-MM-DD'), to say "Today". */
   today: string;
   headingLevel?: 'h2' | 'h3';
@@ -24,13 +27,15 @@ interface Props {
   sayKind?: boolean;
   /** On the first screen of the page: its picture is painted with the page. */
   first?: boolean;
+  /** Where the student stopped in the video: the card says that, and nothing else about the post but its date. */
+  place?: Place | null;
 }
-const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true, first = false } = Astro.props;
+const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true, first = false, place } = Astro.props;
 // "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
 // Among other posts (what a student saved) a match says what it is instead: "Today · Competition video", one line on a phone.
 const named = sayKind && post.kind === 'competition';
 const sortedAs = named ? [KIND_LABELS.competition] : [positionLabel(post.position), programLabel(post.program)];
-const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
+const facts = [shortDate(post.date, today), ...(place ? [] : sortedAs)].filter(Boolean);
 ---
 
 <article class:list={['sa-card', !post.video && 'is-text']}>
@@ -44,16 +49,19 @@ const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
     </Heading>
     <p class="sa-meta">
       {post.isNew && <span class="sa-new">New</span>}
+      {post.watched && <Watched />}
       {/* Each with the dot after it, so a new line never starts with a dot. */}
       {facts.map((fact, i) => (
         <>
-          <span class="whitespace-nowrap">{fact}{i < facts.length - 1 && ' ·'}</span>{' '}
+          <span class="whitespace-nowrap">{fact}{(place || i < facts.length - 1) && ' ·'}</span>{' '}
         </>
       ))}
+      {place && <span class="whitespace-nowrap"><span class="sr-only">You left off at </span>{placeWords(place)}</span>}
       {post.video && !named && <span class="sr-only">Video</span>}
     </p>
+    {place && <PlaceBar place={place} />}
     {
-      note ? (
+      place ? null : note ? (
         <p class="sa-card-text line-clamp-3 whitespace-pre-line">
           <span class="sr-only">Your notes<span class="sr-only">: </span></span>
           {firstLines(note)}

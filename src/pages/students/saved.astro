@@ -8,6 +8,7 @@ import PostCard from '../../components/students/PostCard.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
 import type { StudentPost } from '../../server/studentPosts';
 import { listNoted, listSaved } from '../../server/studentSaves';
+import { watchedAmong } from '../../server/studentProgress';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
@@ -19,11 +20,13 @@ const student = Astro.locals.student ?? null;
 const today = academyParts().date;
 
 let posts: (StudentPost & { note?: string })[] = [];
+let watched = new Set<string>();
 let more = false;
 let failed = false;
 if (student) {
   try {
     ({ posts, more } = await (notes ? listNoted : listSaved)(student.id, today, PER_PAGE, (page - 1) * PER_PAGE));
+    watched = await watchedAmong(student.id, posts);
   } catch (err) {
     console.error('[students] could not load saved posts:', err);
     failed = true;
@@ -79,7 +82,7 @@ const tabs = [
         <ul class:list={['sa-cards', notes && 'sv-notes']} role="list">
           {posts.map((post, i) => (
             <li>
-              <PostCard post={post} today={today} headingLevel="h2" note={post.note} brief first={i < 5} />
+              <PostCard post={{ ...post, watched: watched.has(post.id) }} today={today} headingLevel="h2" note={post.note} brief first={i < 5} />
             </li>
           ))}
         </ul>

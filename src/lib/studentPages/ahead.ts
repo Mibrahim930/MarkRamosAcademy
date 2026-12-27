@@ -12,6 +12,7 @@
 import { fetchAhead, forget, forgetEverywhere, isHere } from './pages';
 import { isShown } from './places';
 import { fetchesAhead, stylesIn } from './rules';
+import { settle } from './watching';
 
 /** The page on the screen, its pictures too, comes before those that may be next. */
 const SETTLE_MS = 300;
@@ -84,6 +85,8 @@ export function setUpAhead(tabs: HTMLAnchorElement[], busy: () => boolean): Ahea
       plan();
     },
     touched(url) {
+      // A video was played here: the next page is to show how far. What is kept does not.
+      settle();
       if (may() && !isShown(url) && !isHere(url)) fetchAhead(url).catch(() => {});
     },
   };

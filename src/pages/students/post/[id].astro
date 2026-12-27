@@ -14,7 +14,8 @@ import { libraryHref, positionLabel, programLabel } from '../../../lib/library';
 import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
 import { KIND_LABELS, sectionOf, type PostKind, type StudentPost } from '../../../server/studentPosts';
-import { isUuid } from '../../../server/students';
+import { isUuid, opensAPage } from '../../../server/students';
+import { markOpened, watchingOf, type Watching } from '../../../server/studentProgress';
 import { isSaved, neighboursOf, noteFor, postDateLabel, postFor, viewerFor, type Neighbour } from '../../../server/studentSaves';
 import { academyParts, formatDateLong } from '../../../server/time';
 import { site } from '../../../data/site';
@@ -57,6 +58,23 @@ try {
   console.error('[students] could not load a post:', err);
   failed = true;
   Astro.response.status = 503;
+}
+// What the student has seen of it: where they left off in the video, and whether
+// this is the first time they open it (from then on it is not "New"). A page that
+// is only fetched ahead has not been opened: then its script says so if it is
+// (src/lib/studentPages/watching.ts). The page is whole without any of it.
+let watching: Watching | null = null;
+let firstTime: 'kept' | 'tell' | undefined;
+if (student && post && visibleToStudents(post.kind, post.date, today)) {
+  try {
+    watching = await watchingOf(student.id, post);
+    if (!watching.opened) {
+      firstTime = 'tell';
+      if (opensAPage(Astro.request) && (await markOpened(student.id, post.id, today))) firstTime = 'kept';
+    }
+  } catch (err) {
+    console.error('[students] could not read or keep what a student has seen of a post:', err instanceof Error ? err.message : err);
+  }
 }
 // Deleted, or not up yet: the same answer for both, and inside the student
 // area, not the public "page not found" with its links for new visitors.
@@ -125,8 +143,12 @@ const besides = [
           <article
             class:list={['pp-post', video ? 'pp-with-video' : canNote && 'pp-two', upright && 'pp-upright']}
             style={video ? `--pp-ratio: ${ratio}` : undefined}
+            data-post-page={post.id}
+            data-first-time={firstTime}
           >
-            {video && <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" />}
+            {video && (
+              <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" watch={watching ? { postId: post.id, ...watching } : undefined} />
+            )}
             <div class="sa-surface pp-about">
               <div class="pp-head">
                 <div class="pp-what">

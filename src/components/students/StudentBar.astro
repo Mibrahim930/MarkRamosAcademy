@@ -18,6 +18,8 @@ interface Props {
   current?: StudentPage | 'archive';
   /** A short line beside the title, such as "2 new since your last visit" or "Page 2". */
   note?: string;
+  /** Where that line leads, if anywhere. */
+  noteHref?: string;
   /**
    * Staff looking around are told that this is what students see. A page that
    * shows staff something students cannot see yet says so itself and sets this
@@ -25,7 +27,7 @@ interface Props {
    */
   asStudentsSee?: boolean;
 }
-const { title, student, current = 'home', note, asStudentsSee = true } = Astro.props;
+const { title, student, current = 'home', note, noteHref, asStudentsSee = true } = Astro.props;
 // Also in a browser that is signed in as a student too: a coach trying both
 // sides comes here from "View" on the staff pages and needs the way back.
 const staff = isAdminSession(Astro.cookies);
@@ -43,7 +45,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
       {/* On the home page, beside the greeting: where the student stands. */}
       {showBelt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="sb-belt" />}
       {/* Beside the title where there is room, so the page's own content starts sooner. */}
-      {note && <p class:list={['sb-note hero-muted', showBelt && 'is-under']}>{note}</p>}
+      {note && <p class:list={['sb-note hero-muted', showBelt && 'is-under']}>{noteHref ? <a href={noteHref}>{note}</a> : note}</p>}
     </div>
     {
       student && (
@@ -102,6 +104,28 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
   }
   .sb-main :global(.sb-belt) { width: 9rem; margin-left: auto; }
   .sb-note { font-size: var(--sa-t-small); line-height: 1.35; }
+  /* It leads on: a finger high in the room around it, an arrow after the last word. */
+  .sb-note > a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sb-note > a::before { content: ''; position: absolute; inset: -0.75rem -0.5rem; }
+  .sb-note > a::after {
+    content: '';
+    flex: none;
+    width: 1em;
+    height: 1em;
+    background: currentColor;
+    mask: var(--sa-i-chevron) center / contain no-repeat;
+  }
+  .sb-note > a:is(:active, [data-held]) { opacity: 0.55; }
+  .sb-note > a:focus-visible { outline: 3px solid var(--hero-focus); outline-offset: 3px; border-radius: 0.5rem; }
+  @media (hover: hover) {
+    .sb-note > a:hover { color: var(--hero-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  }
   /* The bar is at the foot of the screen (students.css 9): no room for it here. */
   @media screen and (width >= 244px) and (width < 48rem) and (height >= 26rem) {
     .sb { padding-bottom: var(--sa-bar-foot); }

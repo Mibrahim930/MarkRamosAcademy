@@ -1,5 +1,25 @@
 // A video in the student area (PostVideo.astro).
+import { isAtEnd } from '../watching';
 import type { SetUp } from './content';
+
+/**
+ * Where a video is, or will be once its file is here: until play is pressed
+ * nothing is loaded, and a place to begin at waits in `data-from`.
+ */
+export const placeOf = (video: HTMLVideoElement): number =>
+  video.readyState === HTMLMediaElement.HAVE_NOTHING ? Number(video.dataset.from ?? 0) : video.currentTime;
+/** Goes to a moment of a video, whether its file is here or not. */
+export function goTo(video: HTMLVideoElement, time: number) {
+  if (video.readyState === HTMLMediaElement.HAVE_NOTHING) video.dataset.from = String(time);
+  else video.currentTime = time;
+}
+/** Goes to the place that was waiting. */
+function begin(video: HTMLVideoElement) {
+  const from = Number(video.dataset.from ?? 0);
+  // Not past the end of a file that turns out to be shorter.
+  if (from > 0 && !isAtEnd({ at: from, length: video.duration })) video.currentTime = from;
+  else delete video.dataset.from;
+}
 
 const isStudentVideo = (target: EventTarget | null): target is HTMLVideoElement =>
   target instanceof HTMLVideoElement && target.hasAttribute('data-student-video');
@@ -55,6 +75,23 @@ export const setUpVideo: SetUp = (content, signal) => {
     },
     catching,
   );
+
+  // It opens where the student left off (`data-from`) as soon as there is something
+  // to go to. A jump, this one or the student's own, is the end of that. Some
+  // phones do not take a jump so early: then once more as it begins to play.
+  const waits = (event: Event): HTMLVideoElement | undefined =>
+    isStudentVideo(event.target) && event.target.dataset.from !== undefined ? event.target : undefined;
+  content.addEventListener('loadedmetadata', (event) => {
+    const video = waits(event);
+    if (video) begin(video);
+  }, catching);
+  content.addEventListener('seeking', (event) => delete waits(event)?.dataset.from, catching);
+  content.addEventListener('playing', (event) => {
+    const video = waits(event);
+    if (!video) return;
+    begin(video);
+    delete video.dataset.from;
+  }, catching);
 
   // Until play is pressed: the still (or a dark box) under one large play mark.
   // The browser's own controls come with the first play: until then there is

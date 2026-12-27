@@ -4,20 +4,44 @@
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
 import { labelMatches, type LibrarySection } from '../lib/library';
+import { LEFT_MAX_SECONDS, LEFT_SHARE, STARTED_SECONDS, type Place } from '../lib/watching';
 import { POST_KINDS, postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
+import type { Student } from './students';
 import { academyParts } from './time';
 
 /** Who is reading, and when. */
 export interface Reader {
   /** The academy's date today ('YYYY-MM-DD'). */
   today: string;
-  /** Student.newSince: null on a first visit and for staff, when nothing is marked new. */
+  /** Null for staff and for a visitor of an open preview: to them nothing is new, started or watched. */
+  studentId: string | null;
+  /** Student.newSince, the visit before this one: null on a first visit. */
   newSince: Date | null;
+  /** What came to the library after this is new to the student until they open it. */
+  newFrom: Date | null;
 }
 
+/**
+ * This long a post of the library may be marked new, when the student never
+ * opens it. (Longer only while it came after the visit before this one.)
+ */
+export const NEW_DAYS = 30;
+
+export const readerFor = (student: Pick<Student, 'id' | 'newSince' | 'createdAt'> | null, today: string, now = Date.now()): Reader => ({
+  today,
+  studentId: student?.id ?? null,
+  newSince: student?.newSince ?? null,
+  // Not what was there before the account was made: a new student would find a whole library "New".
+  newFrom: student && new Date(Math.max(student.createdAt.getTime(), now - NEW_DAYS * 24 * 60 * 60 * 1000)),
+});
+
 export interface FeedPost extends StudentPost {
-  /** The student could not have seen it on the last visit. */
+  /** New to the student, who has not opened it (isNewTo). */
   isNew: boolean;
+  /** The student has watched its video. */
+  watched: boolean;
+  /** Where the student stopped in its video; null when they have not played it. */
+  place: Place | null;
 }
 
 /** The longest search, in characters. */
@@ -41,10 +65,21 @@ export const searchPatterns = (search: string): string[] =>
     .map((word) => `%${word.replace(/[\\%_]/g, '\\$&')}%`);
 
 interface Row extends PostRow {
-  is_new: boolean;
+  opened: boolean;
+  watched: boolean | null;
+  stopped_s: number | null;
+  length_s: number | null;
 }
 
-const toFeedPost = (row: Row): FeedPost => ({ ...toPost(row), isNew: row.is_new });
+const toFeedPost = (reader: Reader, row: Row): FeedPost => {
+  const post = toPost(row);
+  return {
+    ...post,
+    isNew: isNewTo(reader, post, row.opened),
+    watched: Boolean(row.watched),
+    place: row.stopped_s === null || row.length_s === null ? null : { at: row.stopped_s, length: row.length_s },
+  };
+};
 
 /**
  * visibleToStudents (src/lib/studentText.ts) in SQL, as a condition on a post
@@ -55,13 +90,46 @@ export const visibleSql = (reader: Pick<Reader, 'today'>) =>
   sql()`(p.kind = 'announcement' or p.post_date <= ${reader.today}::date)`;
 
 /**
- * New since the last visit: posted after it (by when it was posted, because
- * coaches back-date), or posted before it but dated ahead, so still hidden then.
+ * Whether students could first see a post after this moment: it was posted
+ * later (by when it was posted, because coaches back-date), or posted before
+ * but dated ahead, so still hidden then.
  */
-const newSql = (reader: Reader) =>
-  reader.newSince
-    ? sql()`(p.created_at > ${reader.newSince} or (p.kind <> 'announcement' and p.post_date > ${academyParts(reader.newSince).date}::date))`
-    : sql()`false`;
+export const cameAfter = (since: Date, post: Pick<StudentPost, 'kind' | 'createdAt' | 'date'>): boolean =>
+  post.createdAt > since || (post.kind !== 'announcement' && post.date > academyParts(since).date);
+/** The same in SQL. test/studentFeed.test.ts holds the two together. */
+export const cameAfterSql = (since: Date) =>
+  sql()`(p.created_at > ${since} or (p.kind <> 'announcement' and p.post_date > ${academyParts(since).date}::date))`;
+
+/**
+ * Whether a post is marked "New". Never once the student has opened it. Until
+ * then a post of the library stays new, for NEW_DAYS at the most. An
+ * announcement can be read in the list without being opened, so for that one
+ * the next visit is the end of it, as for anything that came since the last.
+ */
+export const isNewTo = (
+  { newSince, newFrom }: Pick<Reader, 'newSince' | 'newFrom'>,
+  post: Pick<StudentPost, 'kind' | 'createdAt' | 'date'>,
+  opened: boolean,
+): boolean =>
+  !opened &&
+  ((newSince !== null && cameAfter(newSince, post)) || (post.kind !== 'announcement' && newFrom !== null && cameAfter(newFrom, post)));
+
+/**
+ * What the student knows of a post `p` with the video `v` (student_progress as
+ * `w`). A place and a tick are the video's: they say nothing of another one
+ * that staff have put in its place.
+ */
+const watchColumns = () => sql()`
+  (w.post_id is not null) as opened, (w.video_id = v.id and w.watched_at is not null) as watched,
+  case when w.video_id = v.id then w.stopped_s end as stopped_s, case when w.video_id = v.id then w.length_s end as length_s`;
+const watchJoin = (reader: Reader) => sql()`left join student_progress w on w.post_id = p.id and w.student_id = ${reader.studentId}::uuid`;
+
+/**
+ * A video that was begun and not seen to its end: resumeFrom (src/lib/watching.ts)
+ * in SQL, on a row `w`. test/studentFeed.test.ts holds the two together.
+ */
+export const startedSql = () =>
+  sql()`(w.stopped_s >= ${STARTED_SECONDS}::real and w.length_s - w.stopped_s > least(w.length_s * ${LEFT_SHARE}::real, ${LEFT_MAX_SECONDS}::real))`;
 
 /**
  * Every word of the search must be in the title or the notes, or in the name
@@ -107,8 +175,8 @@ const filterSql = ({ search = '', position = '', program = '' }: FeedFilter) => 
   and ${program ? sql()`p.program = ${program}` : sql()`true`}`;
 
 const selectSql = (reader: Reader) => sql()`
-  select ${postColumns()}, ${newSql(reader)} as is_new
-  from ${postsWithVideo()}
+  select ${postColumns()}, ${watchColumns()}
+  from ${postsWithVideo()} ${watchJoin(reader)}
   where ${visibleSql(reader)}`;
 
 /**
@@ -125,7 +193,7 @@ export async function listFeed(
     ${selectSql(reader)} and ${feedSql(feed)} and ${filterSql(filter)}
     order by p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
-  return { posts: rows.slice(0, limit).map(toFeedPost), more: rows.length > limit };
+  return { posts: rows.slice(0, limit).map((row) => toFeedPost(reader, row)), more: rows.length > limit };
 }
 
 /** How many posts of a feed match a search and the filters. */
@@ -137,13 +205,30 @@ export async function countMatches(feed: Feed, reader: Reader, filter: FeedFilte
   return row.n;
 }
 
-/** How many posts of these feeds are new to the reader. */
-export async function countNew(feeds: readonly Feed[], reader: Reader): Promise<number> {
-  if (!reader.newSince) return 0;
+/**
+ * How many posts of these feeds came since the student's last visit and are
+ * not opened yet, and how many of them are announcements. (Not every post that
+ * is still marked new: "since your last visit" would not be true of those.)
+ */
+export async function countNew(feeds: readonly Feed[], reader: Reader): Promise<{ all: number; announcements: number }> {
+  if (!reader.newSince) return { all: 0, announcements: 0 };
   await ensureSchema();
-  const [row] = await sql()<{ n: number }[]>`
-    select count(*)::int as n from student_posts p where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${newSql(reader)}`;
-  return row.n;
+  const [row] = await sql()<{ all: number; announcements: number }[]>`
+    select count(*)::int as all, (count(*) filter (where p.kind = 'announcement'))::int as announcements
+    from student_posts p ${watchJoin(reader)}
+    where ${visibleSql(reader)} and ${feedSql(...feeds)} and ${cameAfterSql(reader.newSince)} and w.post_id is null`;
+  return row;
+}
+
+/** The videos of these feeds that the student began and has not watched, the one played last first. */
+export async function listUnfinished(feeds: readonly Feed[], reader: Reader, limit: number): Promise<FeedPost[]> {
+  if (!reader.studentId) return [];
+  await ensureSchema();
+  const rows = await sql()<Row[]>`
+    ${selectSql(reader)} and ${feedSql(...feeds)} and w.video_id = v.id and w.watched_at is null and ${startedSql()}
+    order by w.played_at desc
+    limit ${limit}`;
+  return rows.map((row) => toFeedPost(reader, row));
 }
 
 /** The announcement pinned to the top of the home today; the last one posted if there are several. */
@@ -153,5 +238,5 @@ export async function pinnedAnnouncement(reader: Reader): Promise<FeedPost | nul
     ${selectSql(reader)} and p.kind = 'announcement' and p.pin_until >= ${reader.today}::date
     order by p.created_at desc
     limit 1`;
-  return row ? toFeedPost(row) : null;
+  return row ? toFeedPost(reader, row) : null;
 }

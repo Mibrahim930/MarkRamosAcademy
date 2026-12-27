@@ -480,6 +480,30 @@
   vertical-align: 0.08em;
 }
 
+/* "Watched" (Watched.astro), in the same place: a tick in the line's own grey. */
+.sa .sa-seen > svg {
+  display: inline-block;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: -0.125rem 0.25rem 0 0;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* How far a video has been watched (PlaceBar.astro): the line under the loop of
+   the study player, filled from the start. */
+.sa .sa-far {
+  height: 4px;
+  margin-top: var(--sa-2);
+  border-radius: 2px;
+  background: var(--sa-hair);
+  overflow: hidden;
+}
+.sa .sa-far > span { display: block; height: 100%; background: var(--ink); }
+
 /* 7. Lists and cards -------------------------------------------- */
 /* Rows on one white surface with hairlines between them. */
 .sa .sa-list,

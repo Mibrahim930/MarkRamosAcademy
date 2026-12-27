@@ -4,15 +4,20 @@
 // is fetched until the student presses play, whether or not there is a still
 // picture to show first: a page of videos must open quickly on a phone.
 // Its script is src/lib/studentPages/video.ts.
+//
+// For a student (`watch`) it also carries whose place is kept (watching.ts beside
+// it), and where the video opens if they left off in the middle of it.
 import type { PostVideo } from '../../server/studentPosts';
 
 interface Props {
   video: PostVideo;
   /** Said to screen readers: what the video shows. */
   label: string;
+  /** The post it belongs to, for keeping this student's place in it. Not for staff, a visitor, or a post that is not up yet. */
+  watch?: { postId: string; from: number | null };
   class?: string;
 }
-const { video, label, class: className } = Astro.props;
+const { video, label, watch, class: className } = Astro.props;
 const sized = Boolean(video.width && video.height);
 const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 const src = `/api/students/video/${video.id}`;
@@ -36,7 +41,9 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
       src={src}
       aria-label={label}
       data-student-video
-      data-sized={sized ? '' : undefined}></video>
+      data-sized={sized ? '' : undefined}
+      data-post={watch?.postId}
+      data-from={watch?.from ?? undefined}></video>
     <button type="button" class:list={['sv-start', !still && 'is-plain']} aria-label={`Play. ${label}`} data-student-video-start>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path>

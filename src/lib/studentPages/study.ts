@@ -10,9 +10,33 @@ import {
   nextSpeed,
   pastLoop,
   statusLine,
+  type Loop,
   type StudyState,
 } from '../studyPlayer';
 import type { SetUp } from './content';
+import { goTo, placeOf } from './video';
+
+// A loop belongs to one sitting: it is kept in this browser tab, by the video's
+// address, and nowhere else. (The place and the speed are kept on the server, watching.ts.)
+const LOOPS = 'sa-loops';
+/** More videos than anyone loops in one sitting. */
+const MOST_LOOPS = 20;
+const loops = (): Record<string, Loop> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(LOOPS) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+function keepLoop(name: string, loop: Loop | null) {
+  try {
+    const { [name]: _, ...others } = loops();
+    const kept = [...Object.entries(others), ...(loop ? [[name, loop] as const] : [])].slice(-MOST_LOOPS);
+    sessionStorage.setItem(LOOPS, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // No storage: the loop lasts as long as the page.
+  }
+}
 
 export const setUpStudy: SetUp = (content, signal) => {
   for (const root of content.querySelectorAll<HTMLElement>('[data-study-player]')) setUp(root, signal);
@@ -29,6 +53,8 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
 
   const state: StudyState = { speed: null, start: null, loop: null, waiting: false };
   let shownSpeed = video.playbackRate;
+  const name = video.getAttribute('src')!;
+  let keptLoop: Loop | null = null;
 
   // One line says how things stand, and is announced each time it changes.
   // It is empty until the student has changed something.
@@ -46,6 +72,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
     mark(endButton!, '[data-study-to]', to);
     root.toggleAttribute('data-looping', Boolean(state.loop) && !state.waiting);
     showRun();
+    if (state.loop !== keptLoop) keepLoop(name, (keptLoop = state.loop));
   }
   function mark(button: HTMLElement, place: string, time: string) {
     button.querySelector(place)!.textContent = time;
@@ -55,7 +82,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   const run = root.querySelector<HTMLElement>('[data-study-run]')!;
   function showRun() {
     const { loop } = state;
-    const played = loop ? (video!.currentTime - loop.start) / (loop.end - loop.start) : 0;
+    const played = loop ? (placeOf(video!) - loop.start) / (loop.end - loop.start) : 0;
     run.style.scale = `${Math.min(1, Math.max(0, played))} 1`;
   }
 
@@ -64,13 +91,16 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-study-speed]')) {
     button.addEventListener('click', () => {
       const speed = nextSpeed(video.playbackRate, Number(button.dataset.studySpeed));
-      shownSpeed = speed;
-      state.speed = speed;
-      // The default too: a browser goes back to it when it loads the file.
-      video.defaultPlaybackRate = speed;
-      video.playbackRate = speed;
+      setSpeed(speed);
       show();
     }, { signal });
+  }
+  function setSpeed(speed: number) {
+    shownSpeed = speed;
+    state.speed = speed;
+    // The default too: a browser goes back to it when it loads the file.
+    video!.defaultPlaybackRate = speed;
+    video!.playbackRate = speed;
   }
   // The speed can also be changed from the browser's own menu.
   video.addEventListener('ratechange', () => {
@@ -82,8 +112,8 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
 
   root.querySelector('[data-study-back]')?.addEventListener('click', () => {
     const atEnd = video.ended;
-    const time = backTime(video.currentTime, state.loop);
-    video.currentTime = time;
+    const time = backTime(placeOf(video), state.loop);
+    goTo(video, time);
     state.waiting = pastLoop(time, state.loop);
     // After the end there is nothing left playing to go back in.
     if (atEnd) play();
@@ -91,7 +121,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   }, { signal });
 
   startButton.addEventListener('click', () => {
-    const marked = markStart(video.currentTime, state.loop, video.duration);
+    const marked = markStart(placeOf(video), state.loop, video.duration);
     if (!marked) return show('The start must be at least half a second before the end.');
     Object.assign(state, marked, { waiting: false });
     show();
@@ -99,11 +129,11 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
 
   endButton.addEventListener('click', () => {
     if (state.start === null) return show('Press Start here first, then End here where the part ends.');
-    const made = makeLoop(state.start, video.currentTime, video.duration);
+    const made = makeLoop(state.start, placeOf(video), video.duration);
     if (!made) return show('The end must be at least half a second after the start.');
     state.loop = made;
     state.waiting = false;
-    video.currentTime = made.start;
+    goTo(video, made.start);
     play();
     watch();
     show();
@@ -114,6 +144,18 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
     show('Loop stopped.');
     // The button just pressed is gone: keep a keyboard user in the same place.
     startButton.focus();
+  }, { signal });
+
+  // It opens where the student left off: the way to its beginning.
+  const left = root.querySelector<HTMLElement>('[data-study-left]');
+  root.querySelector('[data-study-again]')?.addEventListener('click', () => {
+    left!.hidden = true;
+    state.waiting = false;
+    goTo(video, 0);
+    play();
+    show('Playing from the beginning.');
+    // The button just pressed is gone, as the play mark is after a press.
+    video.focus();
   }, { signal });
 
   function repeat() {
@@ -168,4 +210,15 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
     document.fullscreenEnabled || (document as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled;
   const iphone = !webFullScreen && 'webkitEnterFullscreen' in video;
   root.querySelector<HTMLElement>('[data-study-iphone]')!.hidden = !iphone;
+
+  // As the student left it: the speed with the place, and the loop of this sitting,
+  // which begins at its start when there is no place to go on from.
+  if (root.dataset.speed) setSpeed(Number(root.dataset.speed));
+  const loop = loops()[name];
+  if (loop?.end > loop?.start) {
+    keptLoop = state.loop = loop;
+    if (video.dataset.from === undefined) goTo(video, loop.start);
+    state.waiting = pastLoop(placeOf(video), loop);
+    show();
+  }
 }
