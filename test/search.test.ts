@@ -252,6 +252,8 @@ describe('typing mistakes', () => {
     assert.equal(meant('heel huk', more), 'heel hook', 'too short to tell alone');
     assert.equal(meant('mata leo'), 'mata leão', 'shown as it is written');
     assert.equal(meant('arn bar'), 'armbar');
+    assert.equal(meant('juji gatami'), 'juji gatame', 'the name in it stays');
+    assert.equal(meant('rear nakid choke', ['Rear naked choke']), 'rear naked choke');
     // Also when each word stands somewhere, only not together.
     assert.equal(meant('heal hook', [...more, 'Let it heal']), 'heel hook');
   });

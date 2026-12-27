@@ -297,19 +297,22 @@ export function meantBy(search: string, texts: SearchText[], known: Known): Gues
     const there = close.filter(({ shown }) => count(shown) > 0).slice(0, CHANGES_MOST);
     changes.push(...there.map((one) => ({ from, to, ...one })));
   };
+  const anyMissing = missing.includes(true);
   for (let from = 0; from < typed.length; from++) {
     const word = single(typed[from]);
     if (missing[from]) {
       const close = closeTo(word, known);
-      const begun = close.length === 0 && word.length > 3 ? [...known].filter(([key]) => key.startsWith(word)) : [];
-      consider(from, from, [...close, ...begun.map(([, shown]) => ({ shown, slips: 2, begun: true }))]);
+      const begun = close.length === 0 && word.length > 3 ? [...known].filter(([key, shown]) => key.startsWith(word) && !shown.includes(' ')) : [];
+      consider(from, from, [...close, ...begun.map(([, shown]) => ({ shown, slips: 3, begun: true }))]);
     }
-    // Words together, as one name; a letter or two that are nowhere are not a slip of something else ("t guard").
+    // Words together, as one name. When each of them stands somewhere, only for one slip; and a letter or
+    // two that are nowhere are not a slip of something else ("t guard").
     for (let to = from + 1; to < Math.min(typed.length, from + 4); to++) {
       const run = typed.slice(from, to + 1);
+      if (anyMissing && !missing.slice(from, to + 1).includes(true)) continue;
       if (run.some((one, i) => missing[from + i] && one.length < 3)) continue;
       const key = joined(run);
-      consider(from, to, closeTo(key, NAMES, Math.min(slips(key.length), missing.includes(true) ? 2 : 1)));
+      consider(from, to, closeTo(key, NAMES, Math.min(slips(key.length), anyMissing ? 2 : 1)));
     }
   }
 
@@ -331,23 +334,25 @@ export function meantBy(search: string, texts: SearchText[], known: Known): Gues
     const long = namesIn(said).filter(({ from, to }) => to > from);
     let score = 0;
     let sure = true;
+    let allNamed = true;
     for (const { change, at, own } of put) {
       const whole = joined(own);
       const inName = long.some(({ from, to }) => from < at + own.length && at <= to);
+      allNamed &&= inName;
       // Of several words, one that stays as it is ("arn bar") says nothing against it.
       const gone = typed.slice(change.from, change.to + 1).filter((word, i) => missing[change.from + i] && !(change.to > change.from && whole.includes(single(word))));
       const wasReal = gone.some((word) => REAL_WORDS.has(single(word)) || LISTED.has(single(word)));
-      const wasName = names.some(({ from, to }) => change.from <= from && to <= change.to);
+      const wasName = names.some(({ from, to }) => change.from <= from && to <= change.to && !whole.includes(joined(typed.slice(from, to + 1))));
       // Between two that are as close: a first letter is seldom the wrong one, and a letter is more often left out than changed.
       const written = joined(typed.slice(change.from, change.to + 1));
-      score += change.slips - (inName ? 1.5 : 0) + (whole[0] === written[0] ? 0 : 0.25) + (whole.length > written.length ? 0 : 0.125);
+      score += change.slips + (whole[0] === written[0] ? 0 : 0.25) + (whole.length > written.length ? 0 : 0.125);
       sure &&= !change.begun && !wasName && (inName || (NAMES.has(whole) && !wasReal)) && (!wasReal || change.slips < 2);
     }
     const shown = typed.flatMap((word, i) => {
       const change = chosen.find(({ from, to }) => from <= i && i <= to);
       return change ? (change.from === i ? change.shown : []) : word;
     });
-    tries.push({ words: shown.join(' '), score, sure });
+    tries.push({ words: shown.join(' '), score: score - (allNamed ? 1.5 : 0), sure });
   };
   const choose = (at: number, chosen: Change[]) => {
     if (tries.length > 1000) return;
