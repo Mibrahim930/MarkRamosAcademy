@@ -1,7 +1,8 @@
 ---
 // The one-time set-up link staff give a student (/admin/students/). The
 // student chooses a password here; the link then stops working. A forgotten
-// password is replaced the same way, with a fresh link.
+// password is replaced the same way, with a fresh link. Students tap the old text
+// again to come back: then it leads to the student area, or to signing in.
 import StudentLayout from '../../../layouts/Student.astro';
 import PasswordField from '../../../components/students/PasswordField.astro';
 import { isHttps, isSameOrigin } from '../../../server/auth';
@@ -9,12 +10,13 @@ import { clientIp } from '../../../server/ratelimit';
 import {
   BusyError,
   completeSetup,
+  currentStudent,
+  openSetupLink,
   PASSWORD_MAX,
   PASSWORD_MIN,
   passwordProblem,
   passwordWorkFor,
   startStudentSession,
-  studentForSetupToken,
   studentsEnabled,
   type Student,
 } from '../../../server/students';
@@ -22,6 +24,7 @@ import { site } from '../../../data/site';
 
 const token = Astro.params.token ?? '';
 let student: Student | null = null;
+let state: 'open' | 'spent' | 'unknown' = 'unknown';
 let error: string | null = null;
 // Whether the error is about what was typed; then it stands under the field, and the cursor goes there.
 let badPassword = false;
@@ -29,7 +32,7 @@ let failed = false;
 
 if (studentsEnabled()) {
   try {
-    student = await studentForSetupToken(token);
+    ({ state, student } = await openSetupLink(token));
     if (student && Astro.request.method === 'POST') {
       if (!isSameOrigin(Astro.request, Astro.url)) {
         Astro.response.status = 403;
@@ -49,10 +52,11 @@ if (studentsEnabled()) {
             startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
             return Astro.redirect('/students/?welcome', 303);
           }
-          student = null; // used or expired between the two requests
+          ({ state, student } = await openSetupLink(token)); // used or expired between the two requests
         }
       }
     }
+    if (state === 'spent' && (await currentStudent(Astro.cookies))) return Astro.redirect('/students/', 303);
   } catch (err) {
     Astro.response.status = 503;
     if (err instanceof BusyError) {
@@ -64,7 +68,7 @@ if (studentsEnabled()) {
     }
   }
 }
-if (!student && !failed) Astro.response.status = 404;
+if (!student && !failed) Astro.response.status = state === 'spent' ? 410 : 404;
 // The address of this page holds the token. The Referrer-Policy every response
 // gets (src/server/policy.mjs) already keeps it from other sites. Do not make it
 // "no-referrer" here: browsers then send "Origin: null" with the form, and
@@ -125,6 +129,15 @@ if (!student && !failed) Astro.response.status = 404;
             <>
               <h1 class="sa-page-title">Try again in a minute</h1>
               <p class="text-muted">This page is not working right now. Your link is still good: open it again shortly.</p>
+            </>
+          ) : state === 'spent' ? (
+            <>
+              <h1 class="sa-page-title">Your password is already set</h1>
+              <p class="text-muted">
+                This link was only for choosing it. From now on, sign in with your email and your password. If you
+                forgot it, ask a coach at the academy for a new link.
+              </p>
+              <a href="/students/login/" class="btn btn-primary wl-go">Student login</a>
             </>
           ) : (
             <>

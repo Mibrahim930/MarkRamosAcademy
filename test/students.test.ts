@@ -17,6 +17,7 @@ import {
   sessionMatches,
   sessionNeedsRenewal,
   sessionValue,
+  setupLinkState,
   setupMessage,
   signInOutcome,
   startStudentSession,
@@ -491,6 +492,18 @@ describe('set-up links', () => {
     assert.match(tokenHash(token), /^[0-9a-f]{64}$/);
     assert.equal(tokenHash(token), tokenHash(token));
     assert.notEqual(tokenHash(token), tokenHash('B'.repeat(43)));
+  });
+
+  test('what a link is good for when it is tapped', () => {
+    const until = new Date(Date.now() + DAY);
+    const owner = { active: true, hasPassword: false, setupExpiresAt: until };
+    assert.equal(setupLinkState(owner), 'open');
+    assert.equal(setupLinkState({ ...owner, hasPassword: true }), 'open', 'a new link for a forgotten password');
+    assert.equal(setupLinkState({ ...owner, hasPassword: true, setupExpiresAt: null }), 'spent', 'used, or run out with a password there');
+    assert.equal(setupLinkState({ ...owner, setupExpiresAt: null }), 'unknown', 'run out before a password was chosen: a coach must make another');
+    assert.equal(setupLinkState(null), 'unknown', 'never existed, or replaced');
+    assert.equal(setupLinkState({ ...owner, active: false }), 'unknown', 'paused: never open, whatever its end');
+    assert.equal(setupLinkState({ active: false, hasPassword: true, setupExpiresAt: null }), 'spent', 'signing in then says that the account is paused');
   });
 
   test('anything that is not a token is refused before the database is asked', () => {

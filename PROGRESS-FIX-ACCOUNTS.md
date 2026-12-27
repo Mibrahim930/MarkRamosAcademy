@@ -7,7 +7,7 @@ Builder's log for the lead. Branch: this worktree's. Lab: database `mra_fix_acco
 - [x] 2. The academy's phone number on the sign-in page
 - [x] 3. A paused student is told so, after the right password only
 - [x] 4. The commonest passwords, one's own name and email, and the academy's name are refused
-- [ ] 5. A set-up link that is tapped again
+- [x] 5. A set-up link that is tapped again
 - [ ] 6. The menu while signed in; the welcome note
 - [ ] 7. Sign out (look only)
 - [ ] 8. Staff sign-in returns to the page that was asked for

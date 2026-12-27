@@ -619,14 +619,31 @@ export async function newSetupLink(id: string, replace: boolean): Promise<SetupL
   return { ok: false, reason: now.active ? 'ask' : 'paused', student: toStudent(now) };
 }
 
-/** The student a set-up link belongs to, while the link still works. */
-export async function studentForSetupToken(token: string): Promise<Student | null> {
-  if (!isSetupToken(token)) return null;
+/**
+ * What a set-up link is good for. 'open': it still works. 'spent': it does not,
+ * but its student has a password, so signing in is the way on (most often it is
+ * the text they chose the password with, tapped again). 'unknown': it never
+ * existed, was replaced by a newer one, was sent to the wrong address, or ran out
+ * before a password was chosen; then only a coach can help.
+ */
+export function setupLinkState(owner: Pick<Student, 'active' | 'hasPassword' | 'setupExpiresAt'> | null): 'open' | 'spent' | 'unknown' {
+  if (owner?.active && owner.setupExpiresAt) return 'open';
+  return owner?.hasPassword ? 'spent' : 'unknown';
+}
+
+/**
+ * Looks a set-up link up. A link stops working when its end is taken away or has
+ * passed (setup_expires_at); its hash stays until another link takes the place, so
+ * that 'spent' can be told from 'unknown'. Only correcting the email takes the hash
+ * away too: that link may have gone to the wrong person.
+ */
+export async function openSetupLink(token: string): Promise<{ state: 'open'; student: Student } | { state: 'spent' | 'unknown'; student: null }> {
+  if (!isSetupToken(token)) return { state: 'unknown', student: null };
   await ensureSchema();
-  const [row] = await sql()<Row[]>`
-    select ${sql()(COLUMNS)} from students
-    where setup_token_hash = ${tokenHash(token)} and setup_expires_at > now() and active`;
-  return row ? toStudent(row) : null;
+  const [row] = await sql()<Row[]>`select ${sql()(COLUMNS)} from students where setup_token_hash = ${tokenHash(token)}`;
+  const student = row ? toStudent(row) : null;
+  const state = setupLinkState(student);
+  return state === 'open' ? { state, student: student! } : { state, student: null };
 }
 
 /** Sets the password from a set-up link. The link works once; every older session ends. */
@@ -636,8 +653,7 @@ export async function completeSetup(token: string, password: string): Promise<Si
   const hash = await hashPassword(password);
   const [row] = await sql()<Row[]>`
     update students
-    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null,
-        last_login_at = now()
+    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_expires_at = null, last_login_at = now()
     where setup_token_hash = ${tokenHash(token)} and setup_expires_at > now() and active
     returning ${sql()(COLUMNS)}`;
   return row ? { student: toStudent(row), sessionKey: row.session_key } : null;
@@ -681,7 +697,7 @@ export async function changePassword(id: string, current: string, next: string):
   // password was replaced through a set-up link, that later change stands.
   const [updated] = await sql()<Row[]>`
     update students
-    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
+    set password_hash = ${hash}, session_key = ${newSessionKey()}, setup_expires_at = null
     where id = ${id} and active and password_hash = ${row.password_hash}
     returning ${sql()(COLUMNS)}`;
   return updated ? { student: toStudent(updated), sessionKey: updated.session_key } : null;
@@ -692,10 +708,10 @@ export async function setStudentActive(id: string, active: boolean): Promise<Stu
   await ensureSchema();
   const [row] = active
     ? await sql()<Row[]>`
-        update students set active = true, setup_token_hash = null, setup_expires_at = null
+        update students set active = true, setup_expires_at = null
         where id = ${id} returning ${sql()(COLUMNS)}`
     : await sql()<Row[]>`
-        update students set active = false, session_key = ${newSessionKey()}, setup_token_hash = null, setup_expires_at = null
+        update students set active = false, session_key = ${newSessionKey()}, setup_expires_at = null
         where id = ${id} returning ${sql()(COLUMNS)}`;
   return row ? toStudent(row) : null;
 }
