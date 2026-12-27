@@ -15,6 +15,8 @@ import { z } from 'zod';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import { ACADEMY_TZ } from './time';
+import { COMMON_PASSWORDS } from '../data/commonPasswords';
+import { site } from '../data/site';
 import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
 export const STUDENT_COOKIE = 'mra_student';
@@ -159,10 +161,36 @@ export function parseStudentLines(text: string): { lines: number; ready: Student
   return { lines, ready, problems };
 }
 
-/** A new password, as the student types it twice. */
-export function passwordProblem(password: string, again: string): string | null {
+// Small letters without accents: "Zoë O'Neil" is "zoe oneil".
+const plainLetters = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[\p{M}'\u2019]/gu, '');
+const lettersOnly = (text: string) => plainLetters(text).replace(/\P{L}/gu, '');
+/** The words of a name or an email address, without single letters. */
+const wordsOf = (text: string) => plainLetters(text).split(/\P{L}+/u).filter((word) => word.length > 1);
+
+/** Whether the text is these words and nothing else, in any order and number. */
+function isMadeOf(text: string, words: string[]): boolean {
+  const reached = [true];
+  for (let end = 1; end <= text.length; end += 1) {
+    reached[end] = words.some((word) => reached[end - word.length] && text.endsWith(word, end));
+  }
+  return text !== '' && reached[text.length];
+}
+
+/**
+ * A new password, as the student types it twice. The first thing that is wrong
+ * with it, or null. Digits and signs do not make a common word or a name hard to
+ * guess: "Football 2027!" and "ana.silva1" are refused as "football" and "Ana Silva" are.
+ */
+export function passwordProblem(password: string, again: string, student: Pick<Student, 'name' | 'email'>): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
   if (password.length > PASSWORD_MAX) return `Keep the password to ${PASSWORD_MAX} characters or fewer.`;
+  const letters = lettersOnly(password);
+  if (isMadeOf(letters, [student.name, student.email, site.name].flatMap(wordsOf))) {
+    return "That is easy to guess: it is made of your name, your email or the academy's name. Choose another one.";
+  }
+  if (COMMON_PASSWORDS.has(password.normalize('NFKC').toLowerCase().trim()) || COMMON_PASSWORDS.has(letters)) {
+    return 'That is easy to guess: many people use it. Choose another one.';
+  }
   if (password !== again) return 'The two passwords are not the same. Type them again.';
   return null;
 }

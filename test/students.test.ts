@@ -11,6 +11,7 @@ import {
   limitPerSource,
   parseSession,
   parseStudentLines,
+  PASSWORD_MIN,
   passwordProblem,
   replaceQuestion,
   sessionMatches,
@@ -28,6 +29,7 @@ import {
   tokenHash,
   verifyPassword,
 } from '../src/server/students';
+import { COMMON_PASSWORDS } from '../src/data/commonPasswords';
 import { posterFromDataUrl, PostInput, VideoInput } from '../src/server/studentPosts';
 
 const ID = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -55,11 +57,51 @@ describe('student passwords', () => {
     assert.equal(await verifyPassword('anything', 'scrypt$999999999$8$1$AAAA$AAAA'), false);
   });
 
+  const ana = { name: 'Ana Silva', email: 'ana.silva@example.com' };
+  const problem = (password: string, who = ana) => passwordProblem(password, password, who);
+
   test('the rules for a new password', () => {
-    assert.equal(passwordProblem('longenough', 'longenough'), null);
-    assert.match(passwordProblem('short', 'short') ?? '', /at least 8/);
-    assert.match(passwordProblem('longenough', 'different1') ?? '', /not the same/);
-    assert.match(passwordProblem('x'.repeat(201), 'x'.repeat(201)) ?? '', /200 characters/);
+    assert.equal(problem('longenough'), null);
+    assert.match(problem('short') ?? '', /at least 8/);
+    assert.match(passwordProblem('longenough', 'different1', ana) ?? '', /not the same/);
+    assert.match(problem('xy'.repeat(101)) ?? '', /200 characters/);
+    assert.match(problem('dragon1') ?? '', /at least 8/, 'the length comes first');
+  });
+
+  test('the commonest passwords are refused, however they are dressed up', () => {
+    for (const password of ['password', 'PASSWORD', 'Password1', 'password 2027!', '12345678', 'qwerty123', '1q2w3e4r', 'P@ssw0rd', 'iloveyou', ' football ', 'Jiu-Jitsu', 'Black Belt 2030']) {
+      assert.match(problem(password) ?? '', /many people use it/, password);
+    }
+    for (const password of ['armbar from guard', 'passwords are hard', 'footballer77', 'tatami-lodi-7', '20270115x', 'ßtraße99x', '\u67d4\u8853\u67d4\u8853\u67d4\u8853\u67d4\u8853']) {
+      assert.equal(problem(password), null, password);
+    }
+  });
+
+  test('the list is short, and every line of it can matter', () => {
+    assert.ok(COMMON_PASSWORDS.size > 300 && COMMON_PASSWORDS.size < 600, String(COMMON_PASSWORDS.size));
+    for (const password of COMMON_PASSWORDS) {
+      assert.ok(password.length >= PASSWORD_MIN, password);
+      assert.equal(password, password.toLowerCase());
+    }
+  });
+
+  test("so are the student's own name and email and the academy's name", () => {
+    const refused = ['Ana Silva', 'silva-ana', 'ana12345', 'SILVA2010', 'ana.silva@example.com', 'anasilva!', 'example123', 'Mark Ramos', 'markramosacademy', 'academy1', 'Ramos-Ana-99', 'anaanaana'];
+    for (const password of refused) assert.match(problem(password) ?? '', /your name, your email or the academy's name/, password);
+    for (const password of ['bananas are good', 'ana loves armbars', 'silvana-1990', 'marksman22']) assert.equal(problem(password), null, password);
+
+    assert.match(problem('zoereis7', { name: 'Zo\u00eb Reis', email: 'z@example.com' }) ?? '', /your name/);
+    assert.match(problem('ZO\u00cb REIS', { name: 'Zoe Reis', email: 'z@example.com' }) ?? '', /your name/);
+    assert.match(problem('oneil2010', { name: 'Sean O\u2019Neil', email: 's@example.com' }) ?? '', /your name/);
+    assert.equal(problem('b1234567', { name: 'Ana B', email: 'b@example.com' }), null, 'a single letter is not a name');
+    assert.equal(problem('ana12345', { name: 'Ben Cole', email: 'ben@example.com' }), null, "somebody else's name");
+  });
+
+  test('a password as long as can be, made of names, is read at once', () => {
+    const started = performance.now();
+    problem('a'.repeat(199) + '!', { name: 'Aa Aaa Aaaa Aaaaa', email: 'aa.aaaaaa@example.com' });
+    problem('a'.repeat(199) + 'b', { name: 'Aa Aaa Aaaa Aaaaa', email: 'aa.aaaaaa@example.com' });
+    assert.ok(performance.now() - started < 50);
   });
 });
 

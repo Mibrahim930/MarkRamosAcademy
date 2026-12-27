@@ -23,7 +23,7 @@ import { site } from '../../../data/site';
 const token = Astro.params.token ?? '';
 let student: Student | null = null;
 let error: string | null = null;
-// Whether the error is about what was typed; then the cursor goes to the field.
+// Whether the error is about what was typed; then it stands under the field, and the cursor goes there.
 let badPassword = false;
 let failed = false;
 
@@ -38,7 +38,7 @@ if (studentsEnabled()) {
         const form = await Astro.request.formData().catch(() => null);
         const password = String(form?.get('password') ?? '');
         const again = String(form?.get('again') ?? '');
-        error = passwordProblem(password, again);
+        error = passwordProblem(password, again, student);
         if (error) {
           badPassword = true;
           Astro.response.status = 400;
@@ -84,13 +84,13 @@ if (!student && !failed) Astro.response.status = 404;
                 Choose a password for the student area. You will sign in with <strong class="font-semibold text-ink">{student.email}</strong> and
                 this password.
               </p>
-              {error && (
+              {error && !badPassword && (
                 <p
                   id="setup-error"
                   class="sa-notice is-error outline-none"
                   role="alert"
                   tabindex="-1"
-                  autofocus={!badPassword}
+                  autofocus
                 >
                   {error}
                 </p>
@@ -105,8 +105,8 @@ if (!student && !failed) Astro.response.status = 404;
                   minlength={PASSWORD_MIN}
                   maxlength={PASSWORD_MAX}
                   help={`At least ${PASSWORD_MIN} characters.`}
-                  invalid={badPassword}
-                  errorId={error ? 'setup-error' : undefined}
+                  problem={badPassword ? error : null}
+                  errorId={error && !badPassword ? 'setup-error' : undefined}
                   autofocus={badPassword}
                 />
                 <PasswordField
@@ -116,7 +116,7 @@ if (!student && !failed) Astro.response.status = 404;
                   autocomplete="new-password"
                   minlength={PASSWORD_MIN}
                   maxlength={PASSWORD_MAX}
-                  errorId={error ? 'setup-error' : undefined}
+                  errorId={error && !badPassword ? 'setup-error' : undefined}
                 />
                 <button type="submit" class="btn btn-primary">Save password and sign in</button>
               </form>

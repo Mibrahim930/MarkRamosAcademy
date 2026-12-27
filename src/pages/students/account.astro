@@ -33,7 +33,9 @@ const student = Astro.locals.student ?? null;
 if (!student) return Astro.redirect('/students/');
 
 let error: string | null = null;
-// Which field the error is about; null when it is about neither.
+// Which field the error is about; null when it is about neither. What is wrong
+// with the new password stands under its field, which on a phone that does not
+// put the cursor there is below the first screen: then the notice says so.
 let wrong: 'current' | 'new' | null = null;
 const words = beltWords(student.belt, student.stripes);
 const saved = Astro.url.searchParams.has('saved');
@@ -46,7 +48,7 @@ if (Astro.request.method === 'POST') {
   const current = String(form?.get('current') ?? '');
   const password = String(form?.get('password') ?? '');
   const again = String(form?.get('again') ?? '');
-  error = passwordProblem(password, again);
+  error = passwordProblem(password, again, student);
   if (error) {
     wrong = 'new';
     Astro.response.status = 400;
@@ -134,7 +136,7 @@ if (Astro.request.method === 'POST') {
             tabindex="-1"
             autofocus={!wrong}
           >
-            {error}
+            {wrong === 'new' ? 'Your password was not changed. The reason is under "New password".' : error}
           </p>
         )}
         <form method="post">
@@ -155,8 +157,7 @@ if (Astro.request.method === 'POST') {
             minlength={PASSWORD_MIN}
             maxlength={PASSWORD_MAX}
             help={`At least ${PASSWORD_MIN} characters.`}
-            invalid={wrong === 'new'}
-            errorId={wrong === 'new' ? 'password-error' : undefined}
+            problem={wrong === 'new' ? error : null}
             autofocus={wrong === 'new'}
           />
           <PasswordField
@@ -166,7 +167,6 @@ if (Astro.request.method === 'POST') {
             autocomplete="new-password"
             minlength={PASSWORD_MIN}
             maxlength={PASSWORD_MAX}
-            errorId={wrong === 'new' ? 'password-error' : undefined}
           />
           <button type="submit" class="btn btn-primary">Change password</button>
         </form>
