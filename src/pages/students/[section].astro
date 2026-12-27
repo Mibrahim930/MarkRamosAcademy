@@ -25,7 +25,7 @@ import {
   type LibrarySection,
 } from '../../lib/library';
 import { cleanSearch, countMatches, listFeed, readerFor, SEARCH_MAX, type Feed, type FeedPost } from '../../server/studentFeed';
-import { findPosts } from '../../server/studentSearch';
+import { findPosts, type Answer } from '../../server/studentSearch';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
@@ -115,12 +115,15 @@ let failed = false;
 /** What was searched for in place of a mistyped word. */
 let meant: string | null = null;
 /** After a search that found nothing: what may have been meant, and where the same search finds something. */
-let maybe: string | null = null;
+let maybe: { words: string; href: string; elsewhere: boolean } | undefined;
 let elsewhere: { found: number; nouns: [string, string]; words: string; href: string } | undefined;
 try {
-  const answer = search ? await findPosts(list.feed, reader, search, { asTyped: exact }) : undefined;
+  const answer = search ? await findPosts(list.feed, reader, search, { asTyped: exact, position, program }) : undefined;
   meant = answer?.meant ?? null;
-  maybe = answer?.maybe ?? null;
+  /** Only what the link then finds: with the lists as they are chosen, or without them. */
+  const offer = ({ maybe: words, maybeElsewhere }: Answer) =>
+    words ? { words, elsewhere: maybeElsewhere, href: isLibrary ? libraryHref({ section, search: words, ...(maybeElsewhere ? {} : { position, program }) }) : base + narrowedQuery({ search: words }) } : undefined;
+  maybe = answer && offer(answer);
   const filter = { found: answer, position, program };
   [{ posts, more }, found] = await Promise.all([
     listFeed(list.feed, reader, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE, ...filter }),
@@ -132,9 +135,9 @@ try {
       // Only the lists stand in the way.
       elsewhere = { found: answer.ids.length, nouns: list.nouns, words: 'it in all positions and programs', href: libraryHref({ section, search, exact }) };
     } else if (exact) {
-      const guess = await findPosts(list.feed, reader, search);
+      const guess = await findPosts(list.feed, reader, search, { position, program });
       const href = isLibrary ? libraryHref({ section, search }) : base + narrowedQuery({ search });
-      maybe = guess.maybe;
+      maybe = offer(guess);
       if (guess.meant) elsewhere = { found: guess.ids.length, nouns: list.nouns, words: inPlaceOf(guess.meant), href };
     }
     for (const { id } of LIBRARY_SECTIONS) {
@@ -245,7 +248,7 @@ const [back, on] = search ? ['Previous', 'Next'] : ['Newer', 'Older'];
             <p class="sa-empty-title" role="status">{`No ${list.nouns[1]} found for ${narrowedTo}.`}</p>
             {maybe && (
               <p>
-                Did you mean <a class="link lb-maybe" href={isLibrary ? libraryHref({ section, search: maybe, position, program }) : `${base}${narrowedQuery({ search: maybe })}`}>{maybe}</a>?
+                Did you mean <a class="link lb-maybe" href={maybe.href}>{maybe.words}</a>{maybe.elsewhere && ', in all positions and programs'}?
               </p>
             )}
             {elsewhere && <p>{`${count(elsewhere.found, elsewhere.nouns)} ${elsewhere.found === 1 ? 'was' : 'were'} found for ${elsewhere.words}.`}</p>}
