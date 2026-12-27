@@ -81,6 +81,16 @@ nothing built. `docs/audit/student-review-2026-12-27/0-summary.md` is the merged
 what exists, what must be in place before real students, 19 things worth adding in order, what not
 to build); the four agents' reports are beside it. He was given the summary and asked what to build.
 
+**"The three additions", "then fixes for all"** (2026-12-27): the review's C1, C2 and C3 are built by
+two Opus builders, merged, and on the preview at `1bac7ea` (324 tests): pick up where you left off
+(table `student_progress`, `PROGRESS-RESUME.md`), notes tied to a moment and search that knows other
+names and slips (`PROGRESS-SEARCH.md`, `docs/SEARCH-NAMES.md` for Mark to check: 147 groups, 30
+marked unsure). An independent tester was started on all three; its findings were not in when this
+was written. He has not yet said how it feels. The privacy page has new words about what is
+recorded of watching: he and Mark must read them. After this: fixes for all of the review's
+section A (A2, A3, A4 and part of A10 are done by these additions; A5 smaller copies of videos and
+A9 siblings on one email are large and need his choices first).
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
