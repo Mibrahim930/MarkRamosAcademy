@@ -508,15 +508,15 @@ export function sizeLabel(bytes: number): string {
 export const tooLargeMessage = (size: number, limit: number): string =>
   `That video is too large: ${sizeLabel(size)}, and the limit is ${sizeLabel(limit)}. Trim it in Photos, then choose it again.`;
 
-/** Records a video that is about to be uploaded and returns where to send it. */
-export async function prepareVideo(input: { type: string; size: number }): Promise<{ id: string; uploadUrl: string }> {
+/** Records a video that is about to be uploaded from this browser and returns where to send it. */
+export async function prepareVideo(input: { type: string; size: number }, browser: string): Promise<{ id: string; uploadUrl: string }> {
   if (input.size > maxVideoBytes()) throw new VideoTooLargeError();
   await ensureSchema();
   const id = randomUUID();
   const key = `videos/${id}.${(VIDEO_TYPES as Record<string, string>)[input.type]}`;
   await sql()`
-    insert into student_videos (id, storage_key, content_type, size_bytes)
-    values (${id}, ${key}, ${input.type}, ${input.size})`;
+    insert into student_videos (id, storage_key, content_type, size_bytes, browser_id)
+    values (${id}, ${key}, ${input.type}, ${input.size}, ${browser})`;
   return { id, uploadUrl: uploadUrl(key, input.size) };
 }
 
@@ -565,7 +565,7 @@ export async function completeVideo(
   return done.length > 0;
 }
 
-/** A finished upload whose post was never saved, offered again on the posts page. */
+/** A finished upload whose post was never saved, offered again on the posts page, to the browser that sent it. */
 export interface WaitingVideo {
   id: string;
   sentAt: Date;
@@ -573,14 +573,14 @@ export interface WaitingVideo {
 }
 
 /**
- * Finished uploads no post uses, newest first. The page may have been closed
+ * Finished uploads from this browser that no post uses, newest first. The page may have been closed
  * after the file arrived and before the browser could say so: those are
  * looked up in the store and finished here (without a still picture).
  */
-export async function waitingVideos(): Promise<WaitingVideo[]> {
+export async function waitingVideos(browser: string): Promise<WaitingVideo[]> {
   await ensureSchema();
   const pending = await sql()<{ id: string }[]>`
-    select id from student_videos where status = 'pending' and discarded_at is null
+    select id from student_videos where browser_id = ${browser} and status = 'pending' and discarded_at is null
       and created_at > now() - interval '1 day'
     order by created_at desc limit 3`;
   const none = { poster: null, width: null, height: null };
@@ -592,7 +592,7 @@ export async function waitingVideos(): Promise<WaitingVideo[]> {
   ).catch((err) => console.warn('[students] could not look for arrived videos:', err instanceof Error ? err.message : err));
   const rows = await sql()<{ id: string; created_at: Date; has_poster: boolean }[]>`
     select v.id, v.created_at, (v.poster is not null) as has_poster from student_videos v
-    where v.status = 'ready' and v.discarded_at is null and v.created_at > now() - interval '1 day'
+    where v.browser_id = ${browser} and v.status = 'ready' and v.discarded_at is null and v.created_at > now() - interval '1 day'
       and not exists (select 1 from student_posts p where p.video_id = v.id)
     order by v.created_at desc`;
   return rows.map((row) => ({ id: row.id, sentAt: row.created_at, hasPoster: row.has_poster }));
@@ -600,6 +600,21 @@ export async function waitingVideos(): Promise<WaitingVideo[]> {
 
 /** Said when staff discard a video that somebody has posted meanwhile. (A deleted post keeps its video too, until it is gone for good.) */
 export const VIDEO_IN_USE = 'That video is on a post, so it was not discarded. To take it down, edit or delete the post.';
+
+/** Said when a browser asks to discard a video that another one sent. */
+export const VIDEO_NOT_YOURS = 'That video was sent from another phone or computer, so it was not discarded.';
+
+/**
+ * Discards a video at the word of the browser that sent it, and of no other:
+ * a coach may still be typing the post it is for. ('deleted' for one that is
+ * not there any more, as discardVideo says.)
+ */
+export async function discardOwnVideo(id: string, browser: string | null): Promise<'deleted' | 'later' | 'in-use' | 'not-yours'> {
+  await ensureSchema();
+  const [video] = await sql()<{ browser_id: string | null }[]>`select browser_id from student_videos where id = ${id}`;
+  if (video && (!browser || video.browser_id !== browser)) return 'not-yours';
+  return discardVideo(id);
+}
 
 /**
  * Deletes a stored file. False when the store refused, and also when no store

@@ -222,6 +222,8 @@ alter table student_posts add column if not exists deleted_at timestamptz;
 -- The id of the form that saved the post last (mayOverwrite in studentPosts.ts):
 -- a form that was filled in from another version does not overwrite this one.
 alter table student_posts add column if not exists version uuid;
+-- The browser that sent the video (src/server/staffBrowser.ts): until it is posted, only that one is offered it.
+alter table student_videos add column if not exists browser_id uuid;
 
 
 

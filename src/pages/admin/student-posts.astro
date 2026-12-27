@@ -16,7 +16,7 @@ import Notice from '../../components/admin/Notice.astro';
 import PostedWhat from '../../components/admin/PostedWhat.astro';
 import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS } from '../../lib/library';
 import { visibleToStudents } from '../../lib/studentText';
-import { isSameOrigin } from '../../server/auth';
+import { isHttps, isSameOrigin } from '../../server/auth';
 import { getSchedule } from '../../server/content';
 import { hasDb } from '../../server/db';
 import { json } from '../../server/http';
@@ -27,7 +27,7 @@ import {
   createPost,
   deletePost,
   deletePostForGood,
-  discardVideo,
+  discardOwnVideo,
   formatPostDate,
   formatPostDay,
   getPost,
@@ -53,6 +53,7 @@ import {
   sizeLabel,
   updatePost,
   VIDEO_IN_USE,
+  VIDEO_NOT_YOURS,
   videoPlan,
   waitingVideos,
   type DeletedPost,
@@ -61,6 +62,7 @@ import {
   type StudentPost,
   type WaitingVideo,
 } from '../../server/studentPosts';
+import { browserOf, knownBrowser } from '../../server/staffBrowser';
 import { isUuid } from '../../server/students';
 import { academyParts, isIsoDate } from '../../server/time';
 
@@ -289,9 +291,9 @@ if (Astro.request.method === 'POST') {
         errors.form = 'Somebody has restored that post in the meantime, so it was not deleted. It is in the list of posts.';
       } else if (intent === 'discard' && isUuid(text('id'))) {
         errorTitle = 'Not discarded';
-        const result = await discardVideo(text('id'));
-        if (result !== 'in-use') return goTo(result === 'later' ? 'done=discard-later' : 'done=discarded');
-        errors.form = VIDEO_IN_USE;
+        const result = await discardOwnVideo(text('id'), browserOf(Astro.cookies));
+        if (result === 'deleted' || result === 'later') return goTo(result === 'later' ? 'done=discard-later' : 'done=discarded');
+        errors.form = result === 'in-use' ? VIDEO_IN_USE : VIDEO_NOT_YOURS;
       } else {
         errors.form = 'That request was not understood. Reload the page and try again.';
       }
@@ -310,6 +312,7 @@ if (Astro.request.method === 'POST') {
   Astro.response.status = status;
 }
 
+const browser = knownBrowser(Astro.cookies, isHttps(Astro.request, Astro.url));
 const PER_PAGE = 30;
 const pageParam = Number(query.get('page') ?? '1');
 const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
@@ -323,7 +326,7 @@ if (db) {
   void pruneUnusedVideos().catch((err) => console.error('[admin] could not clean up unused videos:', err));
   void pruneDeletedPosts().catch((err) => console.error('[admin] could not delete old posts for good:', err));
   try {
-    if (videoOn) waiting = await waitingVideos();
+    if (videoOn) waiting = await waitingVideos(browser);
     // "Use it" without JavaScript is a link back to this page with the video's id.
     const useId = query.get('use') ?? '';
     if (Astro.request.method === 'GET' && waiting.some((video) => video.id === useId)) {
