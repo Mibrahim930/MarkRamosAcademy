@@ -830,6 +830,11 @@ const kindHelp: Record<PostKind, string> = {
           !loadFailed && (
             <p class="card empty mt-3">
               {page > 1 ? 'There are no older posts.' : search || onlyKind ? `No posts found${search && ` for "${search}"`}${onlyKind ? ` under ${KIND_LABELS[onlyKind]}` : ''}.` : 'Nothing has been posted yet.'}
+              {page <= 1 && answer?.maybe && (
+                <>
+                  {' '}Did you mean <a class="underline" href={`${HERE}?${new URLSearchParams({ q: answer.maybe, ...(onlyKind ? { kind: onlyKind } : {}) })}#list-heading`}>{answer.maybe}</a>?{' '}
+                </>
+              )}
               {(search || onlyKind) && <a class="underline" href={`${HERE}#list-heading`}>Show everything</a>}
             </p>
           )
