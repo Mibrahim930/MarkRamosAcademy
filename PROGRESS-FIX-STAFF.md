@@ -33,8 +33,8 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 # The tester's findings of 2026-12-27 (scripts in `test5/`, copies for this build in `fix-staff-2/`)
 - [x] 1, 3, 5. A student is locked, looked at and saved in one transaction (`editStudent`); only what the coach changed is written; where
   both changed the same thing the coach is shown it and chooses. A corrected promotion gets a new id, so an older Undo misses it.
-- [ ] 6. Rank and history that disagree
-- [ ] 7. Ranks that go back or repeat; dates in order
+- [x] 6. Rank and history that disagree: `ranksInStep.ts` (every start, and before a rank changes); the edit form says so and Save settles it
+- [x] 7. Ranks that go back or repeat are asked about once (`correctionFor`); dates stay in order past one that has none
 - [ ] 2. Enter on the promote form
 - [ ] 4. An older tab with the same text
 - [ ] 8. A video that is being played when its post is deleted

@@ -17,7 +17,7 @@ import {
   sameRank,
   STRIPES_MAX,
 } from '../src/lib/belts';
-import { outcomeFor } from '../src/server/promotions';
+import { correctionFor, inStep, outcomeFor, type Promotion } from '../src/server/promotions';
 
 const TODAY = '2026-12-26';
 
@@ -66,14 +66,14 @@ describe('a promotion', () => {
   test('is dated today or before, and not before the last one', () => {
     assert.equal(promotionDateProblem(TODAY, TODAY, null), null);
     assert.equal(promotionDateProblem('2026-12-20', TODAY, '2026-12-20'), null);
-    assert.equal(promotionDateProblem('2026-12-19', TODAY, '2026-12-20'), 'The last promotion was on December 20, 2026. Choose that day or a later one.');
+    assert.equal(promotionDateProblem('2026-12-19', TODAY, '2026-12-20'), 'An earlier promotion was on December 20, 2026. Choose that day or a later one.');
     assert.match(promotionDateProblem('2026-12-27', TODAY, null) ?? '', /future/);
     for (const date of ['', '2026-02-30', 'today']) assert.match(promotionDateProblem(date, TODAY, null) ?? '', /^Choose the date/, date);
   });
   test('put right later, it does not get older than the one before it', () => {
     assert.equal(promotedProblem('', TODAY, '2026-01-10'), null);
     assert.equal(promotedProblem('2026-01-10', TODAY, '2026-01-10'), null);
-    assert.equal(promotedProblem('2026-01-09', TODAY, '2026-01-10'), 'The promotion before this one was on January 10, 2026. Choose that day or a later one.');
+    assert.equal(promotedProblem('2026-01-09', TODAY, '2026-01-10'), 'An earlier promotion was on January 10, 2026. Choose that day or a later one.');
   });
 });
 
@@ -125,5 +125,46 @@ describe('a batch, when it is each one’s turn', () => {
     assert.equal(outcomeFor({ belt: 'purple', stripes: 0 }, TODAY, blue(2), 'stripe', TODAY, null), 'changed');
     assert.equal(outcomeFor(null, null, blue(2), 'stripe', TODAY, null), 'changed', 'the belt was taken off');
     assert.equal(outcomeFor(blue(4), TODAY, blue(4), 'stripe', TODAY, null), 'changed', 'and nobody gets a fifth stripe');
+  });
+});
+
+describe('a rank that a coach puts right', () => {
+  const one = (id: string, belt: string, stripes: number, promotedOn: string | null): Promotion => ({ id, belt, stripes, promotedOn, recordedAt: new Date() });
+  const history = [one('3', 'purple', 1, '2026-02-02'), one('2', 'purple', 0, '2026-01-01'), one('1', 'blue', 4, '2025-06-01')];
+  const own = { belt: 'purple', stripes: 1 };
+  const put = (belt: string, stripes: number, promotedOn: string | null = '2026-02-02', agreed = '') => correctionFor({ belt, stripes, promotedOn }, own, history, TODAY, agreed);
+
+  test('takes the place of the last promotion', () => {
+    assert.deepEqual(put('purple', 2), { replaces: history[0] });
+    assert.deepEqual(put('brown', 0), { replaces: history[0] });
+  });
+  test('is asked about once where it goes back behind the one before it, or repeats it', () => {
+    assert.deepEqual(put('white', 1), { question: 'This is lower than the promotion before it, a purple belt. Save it as a correction?', agree: 'white.1 2' });
+    assert.deepEqual(put('purple', 0), { question: 'This is the same as the promotion before it, a purple belt. Save it as a correction?', agree: 'purple.0 2' });
+    assert.deepEqual(put('white', 1, '2026-02-02', 'white.1 2'), { replaces: history[0] });
+    assert.ok('question' in put('white', 2, '2026-02-02', 'white.1 2'), 'a yes is for one rank only');
+    assert.ok('question' in put('white', 1, '2026-02-02', 'white.1 1'), 'and over one promotion only');
+  });
+  test('keeps the dates in order, past one that has none', () => {
+    assert.deepEqual(put('purple', 1, '2025-12-31'), { problem: 'An earlier promotion was on January 1, 2026. Choose that day or a later one.' });
+    const gap = [history[0], one('2', 'purple', 0, null), history[2]];
+    assert.deepEqual(correctionFor({ ...own, promotedOn: '2020-01-01' }, own, gap, TODAY, ''), { problem: 'An earlier promotion was on June 1, 2025. Choose that day or a later one.' });
+    assert.deepEqual(put('purple', 1, null), { replaces: history[0] }, 'a date may be left empty');
+  });
+  test('no belt takes the only promotion away, and never several', () => {
+    assert.deepEqual(correctionFor({ belt: '', stripes: 0, promotedOn: null }, own, history.slice(0, 1), TODAY, ''), { replaces: history[0] });
+    assert.ok('problem' in correctionFor({ belt: '', stripes: 0, promotedOn: null }, own, history, TODAY, ''));
+  });
+  test('where the rank and the history disagree, the history is made to match what is saved', () => {
+    const older = [one('1', 'blue', 2, '2026-01-01')];
+    const set = { belt: 'purple', stripes: 0 };
+    assert.equal(inStep({ ...set, promotedOn: null }, older[0]), false);
+    assert.equal(inStep({ belt: 'blue', stripes: 2, promotedOn: '2026-06-06' }, older[0]), false, 'only the date');
+    assert.equal(inStep({ belt: 'blue', stripes: 2, promotedOn: '2026-01-01' }, older[0]), true);
+    assert.equal(inStep({ belt: null, stripes: 0, promotedOn: null }, undefined), true);
+    assert.equal(inStep({ belt: null, stripes: 0, promotedOn: null }, older[0]), false);
+    // The belt was right: Blue stays under it. The list was right: nothing is added to it.
+    assert.deepEqual(correctionFor({ belt: 'purple', stripes: 1, promotedOn: null }, set, older, TODAY, ''), { replaces: undefined });
+    assert.deepEqual(correctionFor({ belt: 'blue', stripes: 2, promotedOn: '2026-01-01' }, set, older, TODAY, ''), { replaces: older[0] });
   });
 });

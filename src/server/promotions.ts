@@ -3,8 +3,9 @@
 // the student's own row (students.belt, stripes, promoted_on), where every page
 // reads it. Whatever changes one changes the other, in one transaction.
 import type postgres from 'postgres';
-import { promotedProblem, promotionTo, sameRank, type BeltFields, type Rank, type Step } from '../lib/belts';
+import { comesAfter, promotedProblem, promotionTo, rankPhrase, sameRank, type BeltFields, type Rank, type Step } from '../lib/belts';
 import { ensureSchema, sql } from './db';
+import { addMissingRanks, putDatesRight } from './ranksInStep';
 
 export interface Promotion extends Rank {
   id: string;
@@ -14,7 +15,7 @@ export interface Promotion extends Rank {
   recordedAt: Date;
 }
 
-const rankOf = (row: { belt: string | null; stripes: number }): Rank | null => (row.belt ? { belt: row.belt, stripes: row.stripes } : null);
+export const rankOf = (row: { belt: string | null; stripes: number }): Rank | null => (row.belt ? { belt: row.belt, stripes: row.stripes } : null);
 
 /** A student's promotions, the newest first: `db` is the transaction that has locked the student, when something hangs on them. */
 export async function promotionsOf(studentId: string, db?: postgres.TransactionSql): Promise<Promotion[]> {
@@ -24,6 +25,18 @@ export async function promotionsOf(studentId: string, db?: postgres.TransactionS
     from student_promotions where student_id = ${studentId} order by id desc`;
   return rows.map((row) => ({ id: row.id, belt: row.belt, stripes: row.stripes, promotedOn: row.promoted_on, recordedAt: row.recorded_at }));
 }
+
+/** Brings the promotions of these students in step with their own rows, which are locked. Changes nothing where they are. */
+export async function bringInStep(tx: postgres.TransactionSql, ids: readonly string[]): Promise<void> {
+  for (const statement of [addMissingRanks, putDatesRight]) await tx.unsafe(statement('s.id = any($1::uuid[])'), [[...ids]]);
+}
+
+/**
+ * Whether a student's own rank and the last of their promotions say the same. They do
+ * unless a version of the site from before there was a history set the rank (ranksInStep.ts).
+ */
+export const inStep = (own: { belt: string | null; stripes: number; promotedOn: string | null }, last: Promotion | undefined): boolean =>
+  own.belt ? last !== undefined && sameRank(rankOf(own), last) && last.promotedOn === own.promotedOn : last === undefined;
 
 /** A student as the coach saw them when they chose to promote them. */
 export interface Candidate {
@@ -81,6 +94,7 @@ export async function promote(candidates: readonly Candidate[], step: Step, date
     const rows = await tx<{ id: string; name: string; belt: string | null; stripes: number; promoted_on: string | null }[]>`
       select id, name, belt, stripes, to_char(promoted_on, 'YYYY-MM-DD') as promoted_on
       from students where id = any(${[...from.keys()]}::uuid[]) order by id for update`;
+    await bringInStep(tx, [...from.keys()]);
     const dates = await lastDates([...from.keys()], tx);
     const all = rows.map((row) => {
       const [now, last] = [rankOf(row), dates.get(row.id) ?? null];
@@ -103,12 +117,13 @@ export async function promote(candidates: readonly Candidate[], step: Step, date
 /**
  * Takes a student's last promotion back: they have the rank before it again, or
  * none if it was the first. False when the one that is named is not the last
- * any more, or was put right since (correctLast gives it another id).
+ * any more, or was put right since (writeCorrection gives it another id).
  */
 export async function takeBack(studentId: string, promotionId: string): Promise<boolean> {
   await ensureSchema();
   return sql().begin(async (tx) => {
     await tx`select 1 from students where id = ${studentId} for update`;
+    await bringInStep(tx, [studentId]);
     const [last, before] = await tx<{ id: string }[]>`
       select id from student_promotions where student_id = ${studentId} order by id desc limit 2`;
     if (last?.id !== promotionId) return false;
@@ -124,25 +139,50 @@ export async function takeBack(studentId: string, promotionId: string): Promise<
   });
 }
 
-/** What is wrong with a rank that a coach puts right, in words for staff, or null. `history` is what the student has now. */
-export function correctionProblem(typed: BeltFields, history: readonly Promotion[], today: string): string | null {
-  const [, before] = history;
+/** What comes of a rank that a coach puts right on the edit form. */
+export type Correction =
+  | { problem: string }
+  /** It goes back behind the promotion before it, or repeats it: asked about once. `agree` is what the form then sends with a yes. */
+  | { question: string; agree: string }
+  /** What it takes the place of: the last promotion, or nothing when it is a new line on top. */
+  | { replaces: Promotion | undefined };
+
+/**
+ * Decides about a rank that a coach puts right. `own` is the rank on the
+ * student's row and `history` their promotions. The last of those is the one
+ * that is put right, unless it is another rank than the student's own (an
+ * older version of the site set that): then it stays, and this one is written over it.
+ */
+export function correctionFor(typed: BeltFields, own: Rank | null, history: readonly Promotion[], today: string, agreed: string): Correction {
+  const [last] = history;
   if (!typed.belt) {
-    return before ? 'This student has more than one promotion. Take them back one by one below, the last one first.' : null;
+    if (history.length < 2) return { replaces: last };
+    return { problem: 'This student has more than one promotion. Take them back one by one below, the last one first.' };
   }
-  return promotedProblem(typed.promotedOn ?? '', today, before?.promotedOn);
+  const replaces = last && (sameRank(own, last) || sameRank(typed, last)) ? last : undefined;
+  const under = replaces ? history.slice(1) : history;
+  const latest = under.reduce<string | null>((date, one) => (one.promotedOn && one.promotedOn > (date ?? '') ? one.promotedOn : date), null);
+  const problem = promotedProblem(typed.promotedOn ?? '', today, latest);
+  if (problem) return { problem };
+  const [before] = under;
+  if (!before || comesAfter(typed, before)) return { replaces };
+  const agree = `${typed.belt}.${typed.stripes} ${before.id}`;
+  if (agreed === agree) return { replaces };
+  const how = sameRank(typed, before) ? 'the same as' : 'lower than';
+  return { question: `This is ${how} the promotion before it, ${rankPhrase(before)}. Save it as a correction?`, agree };
 }
 
 /**
- * Puts the last promotion right, or writes the first one down; no belt takes it
- * away. In the transaction that changes the student's own row, which is locked.
- * The corrected one gets a new id: an "Undo" from before is for a promotion that
- * is not there any more, and must not take this one.
+ * Writes a rank that a coach has put right: in the place of the last promotion
+ * (`replaces`), as a new line, or, with no belt, by taking that one away. In
+ * the transaction that changes the student's own row, which is locked. It gets an id
+ * of its own: an "Undo" from before is for a promotion that is not there any
+ * more, and must not take this one.
  */
-export async function correctLast(tx: postgres.TransactionSql, studentId: string, { belt, stripes, promotedOn }: BeltFields, last: Promotion | undefined): Promise<void> {
-  if (last) await tx`delete from student_promotions where id = ${last.id}`;
+export async function writeCorrection(tx: postgres.TransactionSql, studentId: string, { belt, stripes, promotedOn }: BeltFields, replaces: Promotion | undefined): Promise<void> {
+  if (replaces) await tx`delete from student_promotions where id = ${replaces.id}`;
   if (!belt) return;
   await tx`
     insert into student_promotions (student_id, belt, stripes, promoted_on, recorded_at)
-    values (${studentId}, ${belt}, ${stripes}, ${promotedOn}, ${last?.recordedAt ?? new Date()})`;
+    values (${studentId}, ${belt}, ${stripes}, ${promotedOn}, ${replaces?.recordedAt ?? new Date()})`;
 }

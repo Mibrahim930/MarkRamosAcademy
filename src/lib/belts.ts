@@ -69,6 +69,10 @@ export function rankPhrase(rank: Rank | null): string {
   return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label} belt${marks}`;
 }
 
+/** Whether a rank comes after another in the order of BELTS: a later belt, or the same with more stripes. */
+export const comesAfter = (rank: Rank, before: Rank): boolean =>
+  rank.belt === before.belt ? rank.stripes > before.stripes : placeOf(rank.belt) > placeOf(before.belt);
+
 /** What a student is given: one more stripe, or a belt without stripes. */
 export type Step = 'stripe' | BeltId;
 export const cleanStep = (typed: string): Step | '' => (typed === 'stripe' ? typed : (beltOf(typed)?.id ?? ''));
@@ -102,12 +106,15 @@ export function promotionTo(from: Rank | null, step: Step): { to: Rank } | { pro
 /** 'December 20, 2026'. */
 const dayWords = (date: string) => `${formatDateLong(date).replace(/^\w+, /, '')}, ${date.slice(0, 4)}`;
 
-/** What is wrong with the date of a new promotion, in words for staff, or null. `last` is the date of the one before it, if a coach gave one. */
+const tooEarly = (date: string, last: string | null | undefined): string | null =>
+  last && date < last ? `An earlier promotion was on ${dayWords(last)}. Choose that day or a later one.` : null;
+
+/** What is wrong with the date of a new promotion, in words for staff, or null. `last` is the latest date of the ones before it, if a coach gave any. */
 export function promotionDateProblem(date: string, today: string, last: string | null): string | null {
   if (!isIsoDate(date)) return 'Choose the date of the promotion.';
   if (date > today) return 'A promotion cannot be in the future.';
   if (date < '1950-01-01') return 'Check the year of the promotion.';
-  return last && date < last ? `The last promotion was on ${dayWords(last)}. Choose that day or a later one.` : null;
+  return tooEarly(date, last);
 }
 
 /** A belt as staff set it: '' for none, and null for a date they did not give. */
@@ -123,7 +130,7 @@ export const beltKey = ({ belt, stripes, promotedOn }: { belt: string | null; st
 /**
  * What is wrong with the date of the last promotion, in words for staff, or
  * null, when a coach puts it right. '' means it was left empty; `before` is the
- * date of the promotion before it. Dates are 'YYYY-MM-DD' and compare as text.
+ * latest date of the promotions before it. Dates are 'YYYY-MM-DD' and compare as text.
  */
 export function promotedProblem(date: string, today: string, before: string | null = null): string | null {
   if (date === '') return null;
@@ -131,5 +138,5 @@ export function promotedProblem(date: string, today: string, before: string | nu
   if (!isIsoDate(date)) return 'Choose a real date for the last promotion, or leave it empty.';
   if (date > today) return 'The last promotion cannot be in the future.';
   if (date < '1950-01-01') return 'Check the year of the last promotion.';
-  return before && date < before ? `The promotion before this one was on ${dayWords(before)}. Choose that day or a later one.` : null;
+  return tooEarly(date, before);
 }

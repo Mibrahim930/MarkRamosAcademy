@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { safeReturnPath } from './auth';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
-import { correctionProblem, correctLast, promotionsOf } from './promotions';
+import { bringInStep, correctionFor, promotionsOf, rankOf, writeCorrection } from './promotions';
 import { ACADEMY_TZ } from './time';
 import { COMMON_PASSWORDS } from '../data/commonPasswords';
 import { site } from '../data/site';
@@ -549,6 +549,8 @@ export interface StudentEdit {
   typed: { name: string; email: string; belt: BeltFields };
   /** The student the coach was shown when they chose "Save mine anyway" (shownKey); '' when they were not asked. */
   over: string;
+  /** The rank that goes back, or repeats, and that they said yes to (correctionFor); '' when they were not asked. */
+  agreed: string;
 }
 export type EditOutcome =
   /** `others`: what somebody else changed since the form was opened, and which stays. */
@@ -556,6 +558,8 @@ export type EditOutcome =
   /** Somebody else has changed the same things meanwhile: nothing was saved. */
   | { is: 'clash'; student: Student; clashes: Part[] }
   | { is: 'problem'; problem: string }
+  /** The rank goes back behind the one before it, or repeats it: nothing was saved yet. */
+  | { is: 'question'; question: string; agree: string }
   | { is: 'missing' };
 
 const shownOf = (s: Student): Shown => ({ name: s.name, email: s.email, belt: beltKey(s) });
@@ -570,7 +574,7 @@ const shownOf = (s: Student): Shown => ({ name: s.name, email: s.email, belt: be
  * email cancels a set-up link that has not been used: the usual reason for the
  * correction is that the link went to the wrong person.
  */
-export async function editStudent(id: string, { was, typed, over }: StudentEdit, today: string): Promise<EditOutcome> {
+export async function editStudent(id: string, { was, typed, over, agreed }: StudentEdit, today: string): Promise<EditOutcome> {
   await ensureSchema();
   // "Not set" takes a belt off. On a student who has none it means the belt was
   // forgotten: stripes or a date without one would be dropped without a word.
@@ -588,12 +592,15 @@ export async function editStudent(id: string, { was, typed, over }: StudentEdit,
 
       if (changed.includes('belt')) {
         const history = await promotionsOf(id, tx);
-        const problem = correctionProblem(typed.belt, history, today);
-        if (problem) return { is: 'problem', problem };
+        const correction = correctionFor(typed.belt, rankOf(student), history, today, agreed);
+        if ('problem' in correction) return { is: 'problem', ...correction };
+        if ('question' in correction) return { is: 'question', ...correction };
         // No belt, no stripes and no promotion: the three go together.
         const { belt, stripes, promotedOn } = typed.belt.belt ? typed.belt : { belt: null, stripes: 0, promotedOn: null };
         await tx`update students set belt = ${belt}, stripes = ${stripes}, promoted_on = ${promotedOn} where id = ${id}`;
-        await correctLast(tx, id, typed.belt, history[0]);
+        await writeCorrection(tx, id, typed.belt, correction.replaces);
+      } else {
+        await bringInStep(tx, [id]);
       }
       if (changed.includes('name')) await tx`update students set name = ${typed.name} where id = ${id}`;
       const newEmail = changed.includes('email') && typed.email.toLowerCase() !== student.email.toLowerCase();

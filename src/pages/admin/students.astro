@@ -34,7 +34,7 @@ import {
 } from '../../lib/belts';
 import { shownKey, type Part, type Shown } from '../../lib/studentEdit';
 import { formatPostDay } from '../../server/studentPosts';
-import { promote, promotionsOf, takeBack, type Promotion } from '../../server/promotions';
+import { inStep, promote, promotionsOf, takeBack, type Promotion } from '../../server/promotions';
 import { academyParts } from '../../server/time';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
@@ -113,9 +113,11 @@ let errors: string[] = [];
 let wrongField = null as 'name' | 'email' | 'promoted' | 'date' | 'belt' | null;
 let addValues = { name: '', email: '' };
 /** The row whose name, email and belt are being edited; the rest is what the form showed at first and what was typed, after a refused save. */
-let editing: { id: string; was?: Shown; name?: string; email?: string; belt?: string; stripes?: number; promotedOn?: string | null } | null = null;
+let editing: { id: string; was?: Shown; name?: string; email?: string; belt?: string; stripes?: number; promotedOn?: string | null; over?: string; agreed?: string } | null = null;
 /** The student as somebody else saved them meanwhile, and what of it this coach has changed too. */
 let clash: Extract<EditOutcome, { is: 'clash' }> | null = null;
+/** A rank that goes back, or repeats: asked about before it is saved. */
+let question: Extract<EditOutcome, { is: 'question' }> | null = null;
 const editId = Astro.url.searchParams.get('edit') ?? '';
 if (isUuid(editId)) editing = { id: editId };
 const today = academyParts().date;
@@ -242,15 +244,19 @@ if (Astro.request.method === 'POST') {
       } else if (intent === 'edit') {
         const belt = { belt: cleanBelt(text('belt')), stripes: cleanStripes(text('stripes')), promotedOn: text('promoted_on').trim() || null };
         const was = { name: text('was_name'), email: text('was_email'), belt: text('belt_was') };
-        editing = { id, was, name: text('name'), email: text('email'), ...belt };
+        editing = { id, was, name: text('name'), email: text('email'), ...belt, over: text('over'), agreed: text('agreed') };
         const input = read({ name: text('name'), email: text('email') });
-        const outcome = input && (await editStudent(id, { was, typed: { ...input, belt }, over: text('over') }, today));
+        const outcome = input && (await editStudent(id, { was, typed: { ...input, belt }, over: text('over'), agreed: text('agreed') }, today));
         if (outcome?.is === 'saved') {
           return redirectDone({ what: 'edited', id, linkCancelled: outcome.linkCancelled, others: outcome.others }, address({}, `#student-${id}`));
         }
         if (outcome?.is === 'clash') {
           clash = outcome;
           errors = ['Somebody else changed this student while you had the page open. Nothing of yours is saved yet: what you typed is still in the form.'];
+        } else if (outcome?.is === 'question') {
+          question = outcome;
+          errors = [outcome.question];
+          wrongField = 'promoted';
         } else if (outcome?.is === 'problem') {
           errors = [outcome.problem];
           wrongField = 'promoted';
@@ -307,7 +313,7 @@ if (Astro.request.method === 'POST') {
       } else {
         errors = ['That request was not understood. Reload the page and try again.'];
       }
-      if (errors.length) Astro.response.status = clash ? 409 : 400;
+      if (errors.length) Astro.response.status = clash || question ? 409 : 400;
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
         Astro.response.status = 400;
@@ -357,6 +363,9 @@ const clashLines = clash
       return { label: 'Belt', now: `${phrase[0].toUpperCase()}${phrase.slice(1)}${student.promotedOn ? `, ${formatPostDay(student.promotedOn, today)}` : ''}. Saving yours ${mine}.` };
     })
   : [];
+/** "a purple belt, June 6", "a purple belt, no date". */
+const sayRank = (one: { belt: string | null; stripes: number; promotedOn: string | null }) =>
+  `${rankPhrase(one.belt ? { belt: one.belt, stripes: one.stripes } : null)}, ${one.promotedOn ? formatPostDay(one.promotedOn, today) : 'no date'}`;
 /** What the edit form of a row showed when it was opened: it goes on saying so after a refused save. */
 const shownIn = (s: Student): Shown => editing?.was ?? { name: s.name, email: s.email, belt: beltKey(s) };
 
@@ -895,8 +904,26 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       <input type="hidden" name="was_name" value={shownIn(s).name} />
                       <input type="hidden" name="was_email" value={shownIn(s).email} />
                       <input type="hidden" name="belt_was" value={shownIn(s).belt} />
+                      {question && (
+                        <div>
+                          {/* What they have said yes to already stays said. */}
+                          <input type="hidden" name="over" value={editing.over} />
+                          <button type="submit" class="btn btn-outline" name="agreed" value={question.agree}>Yes, save it as a correction</button>
+                        </div>
+                      )}
+                      {/* A version of the site from before there was a history set this belt. */}
+                      {!errors.length && !inStep(s, history[0]) && (
+                        <p class="choice-box">
+                          {!s.belt
+                            ? 'No belt is set, but there are promotions in the list below. Choose the belt they have and press Save, or take the promotions back.'
+                            : history[0]
+                              ? `The belt here (${sayRank(s)}) and the last promotion in the list below (${sayRank(history[0])}) do not say the same. Set the belt as it should be, or leave it, and press Save: the list then says the same.`
+                              : 'This belt is not in the list of promotions yet. Press Save and it is.'}
+                        </p>
+                      )}
                       {clash && (
                         <div class="choice-box">
+                          <input type="hidden" name="agreed" value={editing.agreed} />
                           <p class="font-semibold">What it says now, where yours says something else:</p>
                           <dl>
                             {clashLines.map(({ label, now }) => (
