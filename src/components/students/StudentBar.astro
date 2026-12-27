@@ -16,10 +16,10 @@ interface Props {
   student: Student | null;
   /** The page to mark in the row of links. 'archive': a page that is not in the row. */
   current?: StudentPage | 'archive';
-  /** A short line beside the title, such as "2 new since your last visit" or "Page 2". */
+  /** A short line beside the title, such as "Page 2". */
   note?: string;
-  /** Where that line leads, if anywhere. */
-  noteHref?: string;
+  /** What is new, in that line's place: "5 new in the library", each leading to the list that marks the same ones. */
+  news?: { words: string; href: string }[];
   /**
    * Staff looking around are told that this is what students see. A page that
    * shows staff something students cannot see yet says so itself and sets this
@@ -27,7 +27,7 @@ interface Props {
    */
   asStudentsSee?: boolean;
 }
-const { title, student, current = 'home', note, noteHref, asStudentsSee = true } = Astro.props;
+const { title, student, current = 'home', note, news = [], asStudentsSee = true } = Astro.props;
 // Also in a browser that is signed in as a student too: a coach trying both
 // sides comes here from "View" on the staff pages and needs the way back.
 const staff = isAdminSession(Astro.cookies);
@@ -45,7 +45,12 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
       {/* On the home page, beside the greeting: where the student stands. */}
       {showBelt && <Belt belt={student.belt} stripes={student.stripes} size="sm" class="sb-belt" />}
       {/* Beside the title where there is room, so the page's own content starts sooner. */}
-      {note && <p class:list={['sb-note hero-muted', showBelt && 'is-under']}>{noteHref ? <a href={noteHref}>{note}</a> : note}</p>}
+      {(note || news.length > 0) && (
+        <p class:list={['sb-note hero-muted', showBelt && 'is-under']}>
+          {note}
+          {news.map(({ words, href }) => <a href={href}>{words}</a>)}
+        </p>
+      )}
     </div>
     {
       student && (
@@ -104,6 +109,7 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
   }
   .sb-main :global(.sb-belt) { width: 9rem; margin-left: auto; }
   .sb-note { font-size: var(--sa-t-small); line-height: 1.35; }
+  .sb-note:has(> a) { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
   /* It leads on: a finger high in the room around it, an arrow after the last word. */
   .sb-note > a {
     position: relative;

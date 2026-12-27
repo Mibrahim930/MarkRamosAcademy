@@ -2,9 +2,9 @@
 // for the server: soon after a page has opened, one after the other, and once
 // more as a finger lands on a tab, for one that is not kept (any more).
 //
-// Opening a page may write a visit down on the server, and what is new is
-// counted from the visit before it (src/server/students.ts). Fetching one ahead
-// does not: the request says so. Nothing at all is fetched ahead unless the
+// Opening a page may write a visit down on the server (src/server/students.ts),
+// and opening a post takes its "New" mark away. Fetching one ahead does
+// neither: the request says so. Nothing at all is fetched ahead unless the
 // student has just opened a page: a phone that wakes in a pocket asks for
 // nothing, and the first page opened after a rest is asked for as it is opened,
 // which writes the visit down. Nor is anything on a connection where it would

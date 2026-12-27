@@ -173,7 +173,8 @@ create index if not exists student_posts_date_idx on student_posts (post_date de
 
 -- [accounts] src/server/students.ts
 -- The newest visit to the student area (written at most a few times a day),
--- and the visit before it: a post created after previous_seen_at is "new".
+-- and the visit before it (written down, and read by no page: what is new goes
+-- by what the student has opened, in "[watching]" below).
 alter table students add column if not exists last_seen_at timestamptz;
 alter table students add column if not exists previous_seen_at timestamptz;
 -- When staff last made a set-up link for this student.

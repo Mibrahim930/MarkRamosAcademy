@@ -54,11 +54,6 @@ export interface Student {
   linkSentAt: Date | null;
   /** The student's newest visit to the student area; null before the first. */
   lastSeenAt: Date | null;
-  /**
-   * Posts created after this moment are new to the student (the "New" mark):
-   * the visit before the current one. Null on a first visit, when nothing is marked.
-   */
-  newSince: Date | null;
   /** The belt a coach set (an id from src/lib/belts.ts); null until one is chosen. */
   belt: string | null;
   /** The stripes on that belt, 0 to 4. */
@@ -410,7 +405,6 @@ interface Row {
   setup_expires_at: Date | null;
   link_sent_at: Date | null;
   last_seen_at: Date | null;
-  previous_seen_at: Date | null;
   belt: string | null;
   stripes: number;
   /** A date column arrives as midnight UTC of its day. */
@@ -428,7 +422,6 @@ const toStudent = (row: Row, now = Date.now()): Student => ({
   setupExpiresAt: row.setup_expires_at && row.setup_expires_at.getTime() > now ? row.setup_expires_at : null,
   linkSentAt: row.link_sent_at,
   lastSeenAt: row.last_seen_at,
-  newSince: row.previous_seen_at,
   belt: row.belt,
   stripes: row.stripes,
   promotedOn: row.promoted_on ? row.promoted_on.toISOString().slice(0, 10) : null,
@@ -446,7 +439,6 @@ const COLUMNS = [
   'setup_expires_at',
   'link_sent_at',
   'last_seen_at',
-  'previous_seen_at',
   'belt',
   'stripes',
   'promoted_on',
@@ -730,7 +722,7 @@ export function startStudentSession(cookies: AstroCookies, signedIn: SignedIn, s
 /**
  * Whether a request for a page is a student opening it. Not one that the page
  * before fetches ahead (src/lib/studentPages/ahead.ts): nobody may ever look at
- * that one, and what came in since the last visit must stay new until they do.
+ * that one. It is no visit, and what it shows is not opened.
  */
 export const opensAPage = (request: Pick<Request, 'method' | 'headers'>): boolean =>
   request.method === 'GET' && !request.headers.has(AHEAD_HEADER);

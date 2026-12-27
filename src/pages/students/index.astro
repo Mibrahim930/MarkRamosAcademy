@@ -36,7 +36,7 @@ let unfinished: FeedPost[] = [];
 let latest: FeedPost[] = [];
 let announcements: FeedPost[] = [];
 let pinned: FeedPost | null = null;
-let news = { all: 0, announcements: 0 };
+let news = { technique: 0, announcement: 0 };
 let failed = false;
 try {
   [{ posts: [move] }, unfinished, { posts: latest }, { posts: announcements }, pinned, news] = await Promise.all([
@@ -71,8 +71,10 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     title={firstName ? `Hi, ${firstName}` : 'Student area'}
     student={student}
     current="home"
-    note={news.all > 0 ? `${news.all} new since your last visit` : undefined}
-    noteHref={news.all > news.announcements ? '/students/library/' : '/students/announcements/'}
+    news={[
+      { words: `${news.technique} new in the library`, href: '/students/library/', shown: news.technique > 0 },
+      { words: `${news.announcement} new ${news.announcement === 1 ? 'announcement' : 'announcements'}`, href: '/students/announcements/', shown: news.announcement > 0 },
+    ].filter(({ shown }) => shown)}
   />
 
   <div class="wrap sa-main">

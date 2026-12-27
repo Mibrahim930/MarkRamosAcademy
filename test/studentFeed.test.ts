@@ -63,35 +63,29 @@ describe('what is new to a student', () => {
   const ago = (days: number) => new Date(now - days * 24 * 60 * 60 * 1000);
   const dayOf = (at: Date) => at.toISOString().slice(0, 10);
   const post = (kind: (typeof POST_KINDS)[number], days: number) => ({ kind, createdAt: ago(days), date: dayOf(ago(days)) });
-  /** Has had an account for 200 days and was here `last` days ago, before this visit. */
-  const student = (last: number | null, made = 200) =>
-    readerFor({ id: 'ana', newSince: last === null ? null : ago(last), createdAt: ago(made) }, '2026-12-25', now);
+  /** Has had an account for so many days. */
+  const student = (made = 200) => readerFor({ id: 'ana', createdAt: ago(made) }, '2026-12-25', now);
 
-  test('a post of the library stays new until it is opened, however often the student comes', () => {
-    for (const kind of ['move', 'class', 'competition'] as const) {
-      assert.equal(isNewTo(student(5), post(kind, 3), false), true, 'came since the last visit');
-      assert.equal(isNewTo(student(0.2), post(kind, 3), false), true, 'seen on a list since, and not opened');
-      assert.equal(isNewTo(student(5), post(kind, 3), true), false, 'opened');
+  test('one rule for every kind: it came in the last two weeks, and the student has not opened it', () => {
+    for (const kind of POST_KINDS) {
+      assert.equal(isNewTo(student(), post(kind, 3), false), true, kind);
+      assert.equal(isNewTo(student(), post(kind, NEW_DAYS - 1), false), true, kind);
+      assert.equal(isNewTo(student(), post(kind, 3), true), false, `${kind}, opened`);
+      assert.equal(isNewTo(student(), post(kind, NEW_DAYS + 1), false), false, `${kind}, never opened: not for ever`);
     }
   });
-  test('but not for ever: a month, or until the visit after it came', () => {
-    assert.equal(isNewTo(student(1), post('move', NEW_DAYS - 1), false), true);
-    assert.equal(isNewTo(student(1), post('move', NEW_DAYS + 1), false), false);
-    assert.equal(isNewTo(student(90), post('move', 60), false), true, 'the student was away for three months');
-  });
-  test('an announcement is read in the list: new until the next visit, or until it is opened', () => {
-    assert.equal(isNewTo(student(5), post('announcement', 3), false), true);
-    assert.equal(isNewTo(student(5), post('announcement', 3), true), false);
-    assert.equal(isNewTo(student(0.2), post('announcement', 3), false), false);
+  test('how often the student comes makes no difference: a mark cannot vanish unseen', () => {
+    // The reader knows of no visits, so neither do the marks or the number on the home.
+    assert.deepEqual(Object.keys(student()).sort(), ['newFrom', 'studentId', 'today']);
   });
   test('what was there before the account was made is not new', () => {
-    assert.equal(isNewTo(student(null, 2), post('move', 3), false), false);
-    assert.equal(isNewTo(student(null, 2), post('move', 1), false), true, 'posted between then and the first visit');
-    assert.equal(isNewTo(student(null, 2), post('announcement', 1), false), false);
+    assert.equal(isNewTo(student(2), post('move', 3), false), false);
+    assert.equal(isNewTo(student(2), post('move', 1), false), true);
+    assert.equal(isNewTo(student(2), post('announcement', 3), false), false);
   });
   test('nothing is new to staff or to a visitor', () => {
     const reader = readerFor(null, '2026-12-25', now);
-    assert.deepEqual(reader, { today: '2026-12-25', studentId: null, newSince: null, newFrom: null });
+    assert.deepEqual(reader, { today: '2026-12-25', studentId: null, newFrom: null });
     for (const kind of POST_KINDS) assert.equal(isNewTo(reader, post(kind, 0), false), false);
   });
   test('a move dated ahead is new from its day, whenever it was posted', () => {
