@@ -200,3 +200,8 @@ test('isSameOrigin', () => {
   assert.equal(isSameOrigin(req({ origin: 'null' }), url), false);
   assert.equal(isSameOrigin(req({}), url), false);
 });
+
+test('the two staff cookies about a browser do not share a name', async () => {
+  const { BROWSER_COOKIE } = await import('../src/server/staffBrowser');
+  assert.notEqual(STAFF_BROWSER_COOKIE, BROWSER_COOKIE);
+});

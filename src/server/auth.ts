@@ -104,7 +104,8 @@ export function endSession(cookies: AstroCookies, secure: boolean): void {
    below), so that a stranger's wrong guesses cannot keep the coaches out.
    <random name of the browser>.<expiry ms>.<signature>
 ---------------------------------------------------------------- */
-export const STAFF_BROWSER_COOKIE = 'mra_staff_browser';
+// Not 'mra_staff_browser': that one says which browser sent an upload (staffBrowser.ts).
+export const STAFF_BROWSER_COOKIE = 'mra_staff_known';
 /** From the last time staff signed in on it. */
 const STAFF_BROWSER_MS = 365 * 24 * 60 * 60 * 1000;
 
