@@ -198,6 +198,8 @@ export async function saveNote(studentId: string, postId: string, body: string, 
 export interface NotedPost extends StudentPost {
   /** What the student wrote under it. */
   note: string;
+  /** How long its video is, in seconds, as the student's own player said (studentProgress.ts); null until they have played it. */
+  videoLength: number | null;
 }
 
 /** The posts the student has written notes under, the note changed last first. */
@@ -208,15 +210,16 @@ export async function listNoted(
   offset = 0,
 ): Promise<{ posts: NotedPost[]; more: boolean }> {
   await ensureSchema();
-  const rows = await sql()<(PostRow & { note: string })[]>`
-    select ${postColumns()}, n.body as note
+  const rows = await sql()<(PostRow & { note: string; length_s: number | null })[]>`
+    select ${postColumns()}, n.body as note, w.length_s
     from student_notes n
     join student_posts p on p.id = n.post_id
     left join student_videos v on v.id = p.video_id and v.status = 'ready' and v.discarded_at is null
+    left join student_progress w on w.student_id = n.student_id and w.post_id = p.id and w.video_id = v.id
     where n.student_id = ${studentId} and ${visible('student', today)}
     order by n.updated_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
-  return { posts: rows.slice(0, limit).map((row) => ({ ...toPost(row), note: row.note })), more: rows.length > limit };
+  return { posts: rows.slice(0, limit).map((row) => ({ ...toPost(row), note: row.note, videoLength: row.length_s })), more: rows.length > limit };
 }
 
 /** A post's date in full, as its own page and the home page show it (fullDate in src/lib/studentCards.ts). */

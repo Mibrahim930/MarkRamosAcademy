@@ -23,8 +23,17 @@ describe('times in a note', () => {
   test('only within the length of the video, once that is known', () => {
     assert.deepEqual(noteTimes('0:12 and 6:30'), [12, 390]);
     assert.deepEqual(noteTimes('0:12 and 6:30', NaN), [12, 390]);
-    assert.deepEqual(noteTimes('0:12, 0:20 and 6:30', 20), [12, 20]);
+    assert.deepEqual(noteTimes('0:12, 0:20 and 6:30', 20.04), [12, 20]);
+    assert.deepEqual(noteTimes('0:12, 0:20 and 6:30', 20), [12], 'nothing to see at the very end');
     assert.deepEqual(noteTimes('0:12', 0), []);
+  });
+
+  test('while the length is not known, a time that reads like the clock is left alone', () => {
+    assert.deepEqual(noteTimes('Grip at 0:12 and finish 0:45, class at 6:30, end 9:59'), [12, 45, 599]);
+    assert.deepEqual(noteTimes('At 12:15 the door opens, at 13:05 it shuts'), [785], 'no clock here says 13:05');
+    assert.deepEqual(noteTimes('that 6:30, a hat 1:05'), [390, 65], 'only the word "at"');
+    assert.deepEqual(noteTimes('Class at 6:30', 600), [390], 'known, and within it: a moment of the video');
+    assert.deepEqual(noteTimes('Class at 6:30', 60), []);
   });
 
   test('nothing of the note is lost', () => {

@@ -6,11 +6,12 @@ import type { StudentPost } from '../../server/studentPosts';
 
 interface Props {
   note: string;
-  post: StudentPost;
+  /** With the length of its video, where that is known (listNoted): a time past it is no link. */
+  post: StudentPost & { videoLength?: number | null };
 }
 const { note, post } = Astro.props;
 const text = shortNote(note);
-const parts = post.video ? noteParts(text) : [{ text }];
+const parts = post.video ? noteParts(text, post.videoLength ?? undefined) : [{ text }];
 ---
 
 {parts.map(({ text, time }) => (time === undefined ? text : <a class="link nt-time" href={postAt(post.id, time)} aria-label={`Go to ${text}`}>{text}</a>))}
