@@ -14,7 +14,7 @@ import {
   type StudyState,
 } from '../studyPlayer';
 import type { SetUp } from './content';
-import { goTo, placeOf } from './video';
+import { placeOf, putAt } from './video';
 
 // A loop belongs to one sitting: it is kept in this browser tab, by the video's
 // address, and nowhere else. (The place and the speed are kept on the server, watching.ts.)
@@ -113,7 +113,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   root.querySelector('[data-study-back]')?.addEventListener('click', () => {
     const atEnd = video.ended;
     const time = backTime(placeOf(video), state.loop);
-    goTo(video, time);
+    putAt(video, time);
     state.waiting = pastLoop(time, state.loop);
     // After the end there is nothing left playing to go back in.
     if (atEnd) play();
@@ -133,7 +133,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
     if (!made) return show('The end must be at least half a second after the start.');
     state.loop = made;
     state.waiting = false;
-    goTo(video, made.start);
+    putAt(video, made.start);
     play();
     watch();
     show();
@@ -151,7 +151,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   root.querySelector('[data-study-again]')?.addEventListener('click', () => {
     left!.hidden = true;
     state.waiting = false;
-    goTo(video, 0);
+    putAt(video, 0);
     play();
     show('Playing from the beginning.');
     // The button just pressed is gone, as the play mark is after a press. (Only with its controls does a video take the focus.)
@@ -218,7 +218,7 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
   const loop = loops()[name];
   if (loop?.end > loop?.start) {
     keptLoop = state.loop = loop;
-    if (video.dataset.from === undefined) goTo(video, loop.start);
+    if (video.dataset.from === undefined) putAt(video, loop.start);
     state.waiting = pastLoop(placeOf(video), loop);
     show();
   }

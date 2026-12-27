@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
 import { resumeFrom } from '../src/lib/watching';
-import { cameAfter, cameAfterSql, cleanSearch, HOME_FEEDS, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, searchPatterns, startedSql, visibleSql } from '../src/server/studentFeed';
+import { cameAfter, cameAfterSql, cleanSearch, HOME_FEEDS, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, startedSql, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
 
 describe('the search box', () => {
@@ -20,15 +20,6 @@ describe('the search box', () => {
     assert.equal(cleanSearch('arm\u0000bar'), 'arm bar');
     // An emoji on the 80-character line is kept whole or left out, never halved.
     assert.ok(cleanSearch(`${'x'.repeat(79)}🥋🥋`).isWellFormed());
-  });
-
-  test('one pattern for each word', () => {
-    assert.deepEqual(searchPatterns('mount armbar'), ['%mount%', '%armbar%']);
-    assert.deepEqual(searchPatterns(''), []);
-  });
-
-  test('the characters ilike treats specially stand for themselves', () => {
-    assert.deepEqual(searchPatterns('100% a_b c\\d'), ['%100\\%%', '%a\\_b%', '%c\\\\d%']);
   });
 });
 

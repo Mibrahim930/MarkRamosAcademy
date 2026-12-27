@@ -1,7 +1,11 @@
 // The student's own notes under a post (NoteBox.astro), kept in place. Without
-// a script the page reloads with the notes kept.
+// a script the page reloads with the notes kept. And the moments of the video in
+// them ("0:12"): a button puts one in, and each that is there is a button that goes to it.
+import { formatTime } from '../studyPlayer';
+import { noteTimes, timeToAdd } from '../noteTimes';
 import type { SetUp } from './content';
 import { changing } from './pages';
+import { goTo, honourAsked, isLoaded, studyVideo } from './times';
 
 /** The boxes on this page. */
 const boxes = new Set<{ words(): string; kept(): string; given: string | undefined }>();
@@ -21,8 +25,11 @@ export function giveUpNotes(given: boolean) {
 }
 
 export const setUpNotes: SetUp = (content, signal) => {
+  honourAsked(content, signal);
+  const video = studyVideo(content);
   for (const form of content.querySelectorAll<HTMLFormElement>('[data-note-form]')) {
-    const button = form.querySelector<HTMLButtonElement>('button')!;
+    if (video) setUpTimes(form, video, signal);
+    const button = form.querySelector<HTMLButtonElement>('[type=submit]')!;
     const box = form.querySelector<HTMLTextAreaElement>('textarea')!;
     const status = form.querySelector<HTMLElement>('[data-note-status]')!;
     // What the page came with. The box itself may hold more already: after Back a
@@ -102,3 +109,82 @@ export const setUpNotes: SetUp = (content, signal) => {
     );
   }
 };
+
+/** The button that adds the video's time to the notes, and the row of buttons for the times that are in them. */
+function setUpTimes(form: HTMLFormElement, video: HTMLVideoElement, signal: AbortSignal) {
+  const box = form.querySelector<HTMLTextAreaElement>('textarea')!;
+  const status = form.querySelector<HTMLElement>('[data-note-status]')!;
+  const add = form.querySelector<HTMLButtonElement>('[data-note-add]')!;
+  const now = add.querySelector<HTMLElement>('[data-note-add-time]')!;
+  const row = form.querySelector<HTMLElement>('[data-note-times]')!;
+  const list = row.querySelector('ul')!;
+
+  const showNow = () => {
+    // There is a time to add once the video is loaded, and none any more when it cannot be played.
+    add.hidden = !isLoaded(video);
+    const time = formatTime(video.currentTime);
+    if (now.textContent !== time) now.textContent = time;
+  };
+  let shown = [...list.querySelectorAll<HTMLElement>('[data-note-go]')].map((go) => go.dataset.noteGo).join();
+  const showTimes = () => {
+    const times = video.error ? [] : noteTimes(box.value, video.duration);
+    row.hidden = times.length === 0;
+    if (times.join() === shown) return;
+    shown = times.join();
+    list.replaceChildren(
+      ...times.map((time) => {
+        const item = document.importNode(form.querySelector<HTMLTemplateElement>('[data-note-time]')!.content, true);
+        const go = item.querySelector<HTMLElement>('[data-note-go]')!;
+        go.dataset.noteGo = String(time);
+        go.setAttribute('aria-label', `Go to ${formatTime(time)}`);
+        go.textContent = formatTime(time);
+        return item;
+      }),
+    );
+  };
+  const showBoth = () => {
+    showNow();
+    showTimes();
+  };
+  for (const event of ['loadedmetadata', 'emptied', 'error']) video.addEventListener(event, showBoth, { signal });
+  for (const event of ['timeupdate', 'seeking']) video.addEventListener(event, showNow, { signal });
+  box.addEventListener('input', showTimes, { signal });
+  // After Back a browser puts in again what was typed: only then is it in the box.
+  addEventListener('pageshow', showBoth, { signal });
+  showBoth();
+
+  list.addEventListener(
+    'click',
+    ({ target }) => {
+      const go = target instanceof Element && target.closest<HTMLElement>('[data-note-go]');
+      if (go) goTo(video, Number(go.dataset.noteGo), signal);
+    },
+    { signal },
+  );
+
+  // Before the student has been in the box there is no cursor to speak of: the time goes on a new line at the end.
+  let been = document.activeElement === box;
+  box.addEventListener('focus', () => (been = true), { once: true, signal });
+  add.addEventListener(
+    'click',
+    () => {
+      const end = box.value.trimEnd();
+      const at = been ? box.selectionStart : box.value.length;
+      const newLine = !been && end !== '' && !box.value.endsWith('\n') ? '\n' : '';
+      const words = newLine + timeToAdd(video.currentTime, newLine || box.value.slice(0, at), box.value.slice(at));
+      if (box.value.length + words.length > box.maxLength) {
+        status.toggleAttribute('data-problem', true);
+        status.textContent = 'There is no room for the time. Shorten your notes first.';
+        return;
+      }
+      box.focus({ preventScroll: true });
+      // Words that are marked stay: the time goes before them.
+      box.setSelectionRange(at, at);
+      // As if it was typed: it can be undone, and it counts as not saved.
+      if (document.execCommand('insertText', false, words)) return;
+      box.setRangeText(words, at, at, 'end');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    { signal },
+  );
+}

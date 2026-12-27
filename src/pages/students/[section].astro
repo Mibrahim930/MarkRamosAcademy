@@ -1,6 +1,7 @@
 ---
 // The full lists of the student area, newest first, twelve to a page, with a
-// search over the titles and the coach's notes. The library has two sections
+// search over the titles and the coach's notes that knows other names for the
+// same thing and forgives a typing mistake (src/server/studentSearch.ts). The library has two sections
 // with a switch at its top: every move of the day and class video together, and
 // the competition videos (?show=competition). A section can be narrowed to what
 // a video teaches (its position; not a match) and who it is for (its program).
@@ -15,13 +16,16 @@ import {
   labelsIn,
   LIBRARY_SECTIONS,
   libraryHref,
+  narrowedQuery,
   positionLabel,
+  POSITIONS,
   positionsIn,
   programLabel,
   programsIn,
   type LibrarySection,
 } from '../../lib/library';
 import { cleanSearch, countMatches, listFeed, readerFor, SEARCH_MAX, type Feed, type FeedPost } from '../../server/studentFeed';
+import { findPosts } from '../../server/studentSearch';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
@@ -35,13 +39,16 @@ interface List {
   find: string;
   nouns: [string, string];
 }
-const libraryLists: Record<LibrarySection, List> = {
+/** `elsewhere`: what it holds, said on another list. */
+type LibraryList = List & { elsewhere: [string, string] };
+const libraryLists: Record<LibrarySection, LibraryList> = {
   technique: {
     feed: 'technique',
     title: 'Library',
     empty: ['No moves or class videos yet.', 'Check back after class.'],
     find: 'Find a move or a class',
     nouns: ['post', 'posts'],
+    elsewhere: ['move or class video', 'moves and class videos'],
   },
   competition: {
     feed: 'competition',
@@ -49,6 +56,7 @@ const libraryLists: Record<LibrarySection, List> = {
     empty: ['No competition videos yet.', 'Check back after the next tournament.'],
     find: 'Find a match',
     nouns: ['competition video', 'competition videos'],
+    elsewhere: ['competition video', 'competition videos'],
   },
 };
 const announcements: List = {
@@ -81,7 +89,8 @@ const programs = isLibrary ? programsIn(section) : [];
 const { position, program } = isLibrary
   ? labelsIn(section, { position: Astro.url.searchParams.get('position'), program: Astro.url.searchParams.get('program') })
   : { position: '', program: '' };
-const filter = { search, position, program };
+/** Asked for as it is typed, mistakes and all. */
+const exact = search !== '' && Astro.url.searchParams.has('exact');
 const narrowed = search !== '' || position !== '' || program !== '';
 const student = Astro.locals.student ?? null;
 const today = academyParts().date;
@@ -92,9 +101,9 @@ const base = `/students/${name}/`;
 const whole = isLibrary ? libraryHref({ section }) : base;
 /** This list at another page, with the same search and filters. */
 const pageHref = (n: number) => {
-  if (isLibrary) return libraryHref({ section, ...filter, page: n });
-  const query = new URLSearchParams();
-  if (search) query.set('q', search);
+  if (isLibrary) return libraryHref({ section, search, position, program, exact, page: n });
+  const query = new URLSearchParams(narrowedQuery({ search }));
+  if (exact) query.set('exact', '1');
   if (n > 1) query.set('page', String(n));
   return query.size ? `${base}?${query}` : base;
 };
@@ -103,11 +112,34 @@ let posts: FeedPost[] = [];
 let more = false;
 let found = 0;
 let failed = false;
+/** What was searched for in place of a mistyped word. */
+let meant: string | null = null;
+/** After a search that found nothing: where the same one finds something. */
+let elsewhere: { found: number; nouns: [string, string]; words: string; href: string } | undefined;
 try {
+  const answer = search ? await findPosts(list.feed, reader, search, { asTyped: exact }) : undefined;
+  meant = answer?.meant ?? null;
+  const filter = { found: answer, position, program };
   [{ posts, more }, found] = await Promise.all([
     listFeed(list.feed, reader, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE, ...filter }),
     narrowed ? countMatches(list.feed, reader, filter) : 0,
   ]);
+  if (answer && found === 0) {
+    const inPlaceOf = (words: string | null) => (words ? `"${words}"` : 'it');
+    if (answer.ids.length > 0) {
+      // Only the lists stand in the way.
+      elsewhere = { found: answer.ids.length, nouns: list.nouns, words: 'it in all positions and programs', href: libraryHref({ section, search, exact }) };
+    } else if (exact) {
+      const guess = await findPosts(list.feed, reader, search);
+      const href = isLibrary ? libraryHref({ section, search }) : base + narrowedQuery({ search });
+      if (guess.meant) elsewhere = { found: guess.ids.length, nouns: list.nouns, words: inPlaceOf(guess.meant), href };
+    }
+    for (const { id } of LIBRARY_SECTIONS) {
+      if (elsewhere || (isLibrary && id === section)) continue;
+      const there = await findPosts(id, reader, search);
+      if (there.ids.length > 0) elsewhere = { found: there.ids.length, nouns: libraryLists[id].elsewhere, words: inPlaceOf(there.meant), href: libraryHref({ section: id, search }) };
+    }
+  }
 } catch (err) {
   console.error('[students] could not load posts:', err);
   failed = true;
@@ -120,8 +152,15 @@ const canFind = !failed && (narrowed || page > 1 || posts.length > 0);
 const noneFound = nothingHere && narrowed && found === 0;
 const shownPage = noneFound ? 1 : page;
 // What the list was narrowed to, in words: "sweep", Guard, No-Gi.
-const narrowedTo = [search && `"${search}"`, positionLabel(position), programLabel(program)].filter(Boolean).join(', ');
+const narrowedTo = [search && `"${meant ?? search}"`, positionLabel(position), programLabel(program)].filter(Boolean).join(', ');
 const showAll = search && !position && !program ? 'Clear search' : 'Show everything';
+const count = (n: number, nouns: [string, string]) => `${n} ${nouns[n === 1 ? 0 : 1]}`;
+/** This search again, as it was typed. */
+const asTyped = isLibrary ? libraryHref({ section, search, position, program, exact: true }) : `${base}${narrowedQuery({ search })}&exact=1`;
+/** What a post's page is told of this list, so that Newer and Older stay in it. */
+const query = narrowedQuery({ search: meant ?? search, position, program });
+// A search shows the posts with it in their title first, so its next page is not simply older.
+const [back, on] = search ? ['Previous', 'Next'] : ['Newer', 'Older'];
 ---
 
 <StudentLayout
@@ -186,8 +225,13 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
         !failed && narrowed && !noneFound && (
           <div class="lb-count">
             <p class="sa-meta" role="status">
-              {`${found} ${list.nouns[found === 1 ? 0 : 1]} found for ${narrowedTo}.`}
+              {meant ? (
+                <>Showing results for <strong>{narrowedTo}</strong>. {count(found, list.nouns)} found.</>
+              ) : (
+                `${count(found, list.nouns)} found for ${narrowedTo}.`
+              )}
             </p>
+            {meant && <a class="link" href={asTyped}>Search for "{search}" instead</a>}
             <a class="link" href={whole}>{showAll}</a>
           </div>
         )
@@ -196,7 +240,19 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
         noneFound && (
           <div class="sa-empty">
             <p class="sa-empty-title" role="status">{`No ${list.nouns[1]} found for ${narrowedTo}.`}</p>
-            <a class="btn btn-outline" href={whole}>{showAll}</a>
+            {elsewhere && <p>{`${count(elsewhere.found, elsewhere.nouns)} ${elsewhere.found === 1 ? 'was' : 'were'} found for ${elsewhere.words}.`}</p>}
+            {isLibrary && !elsewhere && (
+              <>
+                <p id="positions">Look through a position instead:</p>
+                <ul class="lb-positions" role="list" aria-labelledby="positions">
+                  {POSITIONS.map(({ id, label }) => <li><a class="sa-chip" href={libraryHref({ position: id })}>{label}</a></li>)}
+                </ul>
+              </>
+            )}
+            <div class="lb-ways">
+              {elsewhere && <a class="btn btn-outline" href={elsewhere.href}>{elsewhere.found === 1 ? 'Show it' : 'Show them'}</a>}
+              <a class:list={['btn', elsewhere ? 'btn-quiet' : 'btn-outline']} href={whole}>{showAll}</a>
+            </div>
           </div>
         )
       }
@@ -224,7 +280,7 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
               <li>
                 {/* On a phone the library is titles and pictures, to look through fast. A
                     search also finds words in the notes, so then the notes show. */}
-                <PostCard post={post} today={today} headingLevel="h2" brief={isLibrary && !search} sayKind={false} first={i < 5} />
+                <PostCard post={post} today={today} headingLevel="h2" brief={isLibrary && !search} sayKind={false} first={i < 5} query={query} />
               </li>
             ))}
           </ul>
@@ -235,12 +291,12 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
           <nav class="lb-pages" aria-label="Pages">
             {shownPage > 1 && (
               <a class="btn btn-outline is-newer" href={pageHref(page - 1)}>
-                Newer
+                {back}
               </a>
             )}
             {more && (
               <a class="btn btn-outline is-older" href={pageHref(page + 1)}>
-                Older
+                {on}
               </a>
             )}
           </nav>
@@ -287,6 +343,13 @@ const showAll = search && !position && !program ? 'Clear search' : 'Show everyth
     margin-block: calc(-1 * var(--sa-2)) var(--sa-1);
   }
   .lb-count .link { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--sa-t-small); font-weight: 600; }
+
+  .lb-count strong { font-weight: 600; color: var(--ink); }
+
+  /* Nothing found: what else there is to open, and the way back to everything. */
+  .sa-empty:has(.lb-positions) { padding-block: var(--sa-5); }
+  .lb-positions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); max-width: 28rem; margin-block: var(--sa-1); color: var(--ink); }
+  .lb-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); margin-top: var(--sa-3); }
 
   /* The answer is on its way: what is shown now steps back. */
   .lb-shown { transition: opacity var(--sa-dur) var(--ease-out); }

@@ -10,9 +10,12 @@ import NoteBox from '../../../components/students/NoteBox.astro';
 import SaveButton from '../../../components/students/SaveButton.astro';
 import StudentBar from '../../../components/students/StudentBar.astro';
 import StudyPlayer from '../../../components/students/StudyPlayer.astro';
-import { libraryHref, positionLabel, programLabel } from '../../../lib/library';
+import { labelsIn, libraryHref, narrowedQuery, positionLabel, programLabel } from '../../../lib/library';
+import { timeAsked } from '../../../lib/noteTimes';
 import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
+import { cleanSearch } from '../../../server/studentFeed';
+import { findPosts } from '../../../server/studentSearch';
 import { KIND_LABELS, sectionOf, type PostKind, type StudentPost } from '../../../server/studentPosts';
 import { isUuid, opensAPage } from '../../../server/students';
 import { markOpened, watchingOf, type Watching } from '../../../server/studentProgress';
@@ -30,6 +33,7 @@ const lists = {
 } as const satisfies Record<PostKind, { href: string; label: string; page: string }>;
 
 const id = Astro.params.id ?? '';
+const asked = Astro.url.searchParams;
 if (!isUuid(id)) return Astro.rewrite('/404');
 const student = Astro.locals.student ?? null;
 const viewer = viewerFor(Astro.cookies);
@@ -41,6 +45,8 @@ let older: Neighbour | null = null;
 let saved = false;
 let note = '';
 let failed = false;
+/** The search and the filters of the list the post was opened from: Newer and Older stay in them. */
+let narrowed = { search: '', position: '', program: '' };
 try {
   post = await postFor(viewer, id, today);
   if (post) {
@@ -48,8 +54,12 @@ try {
     // either side are the ones a student is offered. Only from a post that is
     // not up yet do the links carry on through the others that are waiting.
     const among = visibleToStudents(post.kind, post.date, today) ? 'student' : viewer;
+    const inSection = sectionOf(post.kind);
+    const labels = inSection ? labelsIn(inSection, { position: asked.get('position'), program: asked.get('program') }) : { position: '', program: '' };
+    narrowed = { search: cleanSearch(asked.get('q')), ...labels };
+    const found = narrowed.search ? await findPosts(inSection ?? 'announcement', { today }, narrowed.search, { asTyped: true }) : undefined;
     [{ newer, older }, saved, note] = await Promise.all([
-      neighboursOf(among, post, today),
+      neighboursOf(among, post, today, { found, ...labels }),
       student ? isSaved(student.id, id) : false,
       student ? noteFor(student.id, id) : '',
     ]);
@@ -68,6 +78,8 @@ let firstTime: 'kept' | 'tell' | undefined;
 if (student && post && visibleToStudents(post.kind, post.date, today)) {
   try {
     watching = await watchingOf(student.id, post);
+    // The address asks for a moment of the video ("0:12" in a note): that one, and not where the student left off.
+    if (timeAsked(Astro.url.search) !== null) watching = { ...watching, place: null, speed: null };
     if (!watching.opened) {
       firstTime = 'tell';
       if (opensAPage(Astro.request) && (await markOpened(student.id, post.id, today))) firstTime = 'kept';
@@ -86,7 +98,6 @@ const waiting = post && !visibleToStudents(post.kind, post.date, today);
 const problem = Astro.url.searchParams.has('not-changed') ? 'This was not saved. Try again in a minute.' : undefined;
 // The student's own notes: theirs to write once the post is up for students.
 const canNote = Boolean(student && post && !waiting);
-const asked = Astro.url.searchParams;
 const noteOutcome = asked.has('note-saved') ? 'saved' : asked.has('note-cleared') ? 'cleared' : asked.has('note-not-saved') ? 'failed' : undefined;
 // Two class videos often share a title: the date tells their browser tabs apart.
 const tabTitle = post ? `${post.title}, ${shortDate(post.date, today)}` : missing ? 'Post not found' : 'Student area';
@@ -104,6 +115,12 @@ const sortedAs = post
       { label: programLabel(post.program), href: libraryHref({ section, program: post.program ?? '' }) },
     ].filter((item) => item.label)
   : [];
+const query = narrowedQuery(narrowed);
+/** What the list was narrowed to, in words: "sweep", Guard. */
+const narrowedTo = [narrowed.search && `"${narrowed.search}"`, positionLabel(narrowed.position), programLabel(narrowed.program)].filter(Boolean).join(', ');
+const more = query
+  ? { title: `More for ${narrowedTo}`, label: 'All results', href: section ? libraryHref({ section, ...narrowed }) : `${lists.announcement.href}${query}` }
+  : { title: 'More posts', label: list?.label, href: list?.href };
 /** The coach's notes as paragraphs: an empty line between two is a gap, not a whole line. */
 const paragraphs = (text: string) => text.trim().split(/\n\s*\n/);
 const video = post?.video;
@@ -185,13 +202,13 @@ const besides = [
                 </div>
               )}
             </div>
-            {canNote && <NoteBox postId={post.id} note={note} outcome={noteOutcome} />}
+            {canNote && <NoteBox postId={post.id} note={note} hasVideo={Boolean(video)} outcome={noteOutcome} />}
           </article>
 
           <nav class="sa-section" aria-labelledby="more-posts">
             <div class="sa-head">
-              <h2 class="sa-title" id="more-posts">More posts</h2>
-              <a class="sa-more" href={list.href}>{list.label}</a>
+              <h2 class="sa-title" id="more-posts">{more.title}</h2>
+              <a class="sa-more" href={more.href}>{more.label}</a>
             </div>
             {(newer || older) && (
               <ul class="sa-surface pp-besides" role="list">
@@ -199,7 +216,7 @@ const besides = [
                   ({ label, to }) =>
                     to && (
                       <li class:list={[label === 'Newer' && 'is-newer']}>
-                        <a href={`/students/post/${to.id}/`}>
+                        <a href={`/students/post/${to.id}/${query}`}>
                           <span class="pp-beside">
                             <span class="sa-meta">{label} · {shortDate(to.date, today)}</span>
                             <span class="sa-card-title">{to.title}</span>

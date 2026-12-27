@@ -113,12 +113,9 @@ const tabs = [
   .sv-tabs > a { flex-basis: 0; }
 
   /* The student's own words, on a quiet block with their name on it, so they
-     are never taken for the coach's. The edge is drawn as a shadow: a shortened
-     text with padding would show the top of the line it cuts off. */
+     are never taken for the coach's. It is cut to its first lines already (NoteText.astro). */
   .sv-notes :global(.sa-card-text) {
     --_edge: 0.75rem;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
     margin: calc(var(--sa-3) + var(--_edge)) var(--_edge) var(--_edge);
     border-radius: 3px; /* with the edge round it: the 12px of an inset */
     background: var(--sa-inset);

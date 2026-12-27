@@ -6,10 +6,9 @@ import type { SetUp } from './content';
  * Where a video is, or will be once its file is here: until play is pressed
  * nothing is loaded, and a place to begin at waits in `data-from`.
  */
-export const placeOf = (video: HTMLVideoElement): number =>
-  video.readyState === HTMLMediaElement.HAVE_NOTHING ? Number(video.dataset.from ?? 0) : video.currentTime;
-/** Goes to a moment of a video, whether its file is here or not. */
-export function goTo(video: HTMLVideoElement, time: number) {
+export const placeOf = (video: HTMLVideoElement): number => Number(video.dataset.from ?? video.currentTime);
+/** Puts a video at a moment, whether its file is here or not. (`goTo` in times.ts also plays it, and shows it.) */
+export function putAt(video: HTMLVideoElement, time: number) {
   if (video.readyState === HTMLMediaElement.HAVE_NOTHING) video.dataset.from = String(time);
   else video.currentTime = time;
 }
