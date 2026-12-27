@@ -51,6 +51,11 @@ same builder and merged; the preview runs **`0e8f5e9`** (270 tests pass). Each i
 finding 1 and of the tabs, a post and Back on the preview). Still nothing in Safari.
 The preview pins in the table further down are out of date: it runs this branch at `0e8f5e9`.
 
+**"Add the student login"** (2026-12-27): "Student Login" is in the menu too (`Header.astro`): a row
+in the phone menu, and beside Contact from 1024 px up. Between 768 and 1023 px the row has no room
+for it (the Free Week button was pushed off the side), so there the footer link is the way in; he
+was told. The footer link stays. On the preview at `e2fec68`.
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
