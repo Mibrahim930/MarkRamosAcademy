@@ -16,14 +16,16 @@ import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
 import PostedWhat from '../../components/admin/PostedWhat.astro';
 import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS } from '../../lib/library';
-import { visibleToStudents } from '../../lib/studentText';
+import { sameDaySaid, visibleToStudents } from '../../lib/studentText';
 import { isHttps, isSameOrigin } from '../../server/auth';
 import { getSchedule } from '../../server/content';
 import { hasDb } from '../../server/db';
 import { json } from '../../server/http';
 import { maxVideoBytes, mediaEnabled } from '../../server/media.mjs';
 import { differences, type Difference, type FormVideo } from '../../server/postConflict';
+import { pinnedAnnouncement, readerFor } from '../../server/studentFeed';
 import {
+  asksAboutDay,
   classTitles,
   createPost,
   deletePost,
@@ -37,6 +39,7 @@ import {
   KIND_LABELS,
   listDeleted,
   listPosts,
+  movesFrom,
   needsVideo,
   PIN_DAYS_MAX,
   pinProblem,
@@ -64,7 +67,7 @@ import {
 } from '../../server/studentPosts';
 import { browserOf, knownBrowser } from '../../server/staffBrowser';
 import { isUuid } from '../../server/students';
-import { academyParts, isIsoDate, sentLabel } from '../../server/time';
+import { academyParts, addDays, isIsoDate, sentLabel } from '../../server/time';
 
 const HERE = '/admin/student-posts/';
 const now = academyParts();
@@ -111,6 +114,10 @@ let errorTitle = 'Not saved';
 /** Messages by the field they belong to; 'form' for the ones that belong to none. */
 let errors: Record<string, string> = {};
 let conflict: Conflict | null = null;
+/** The moves there are already on the day of this one, when the coach has not said yet that it may go there too. */
+let sameDay: string[] = [];
+/** The day they said it of. */
+let sameDayAgreed = '';
 /** The post being edited, or null for a new one. */
 let editing: StudentPost | null = null;
 let editMissing = false;
@@ -232,7 +239,12 @@ if (Astro.request.method === 'POST') {
               : `${what} post needs a video. Choose one.`;
           }
 
-          if (Object.keys(errors).length === 0 && !conflict) {
+          if (agreedTo('same_day', input.date)) sameDayAgreed = input.date;
+          else if (Object.keys(errors).length === 0 && !conflict && asksAboutDay(input, editing)) {
+            sameDay = (await movesFrom(input.date, editing?.id ?? values.formId))[input.date] ?? [];
+          }
+
+          if (Object.keys(errors).length === 0 && !conflict && sameDay.length === 0) {
             let result: Awaited<ReturnType<typeof updatePost>>;
             if (video && video !== current && !isUuid(video)) {
               result = 'video-missing';
@@ -308,7 +320,8 @@ if (Astro.request.method === 'POST') {
     // The page offers the choice now that the post has a video: theirs still takes its place.
     if (values.videoChange === '' && values.videoId) values.videoChange = 'replace';
   }
-  if (wantsJson) return json(status, { ok: false, fields: errors, videoGone, conflict });
+  if (sameDay.length > 0) status = 409;
+  if (wantsJson) return json(status, { ok: false, fields: errors, videoGone, conflict, sameDay });
   Astro.response.status = status;
 }
 
@@ -321,6 +334,10 @@ let more = false;
 let loadFailed = false;
 let waiting: WaitingVideo[] = [];
 let deleted: DeletedPost[] = [];
+/** The announcement students see at the top now: one, the newest of those that are kept there. */
+let onTop: StudentPost | null = null;
+/** The days ahead (and the last week) that have a move already: the script asks before it sends anything. */
+let moves: Record<string, string[]> = {};
 if (db) {
   // Not waited for: a video store that is slow to answer must not hold up the page.
   void pruneUnusedVideos().catch((err) => console.error('[admin] could not clean up unused videos:', err));
@@ -332,7 +349,15 @@ if (db) {
     if (Astro.request.method === 'GET' && waiting.some((video) => video.id === useId)) {
       values = { ...values, videoId: useId, videoChange: 'replace' };
     }
-    if (!editing) [{ posts, more }, deleted] = await Promise.all([listPosts(POST_KINDS, PER_PAGE, (page - 1) * PER_PAGE), listDeleted()]);
+    moves = await movesFrom(addDays(today, -7), editing?.id ?? values.formId);
+    if (editing?.kind === 'move') delete moves[editing.date];
+    if (!editing) {
+      [{ posts, more }, deleted, onTop] = await Promise.all([
+        listPosts(POST_KINDS, PER_PAGE, (page - 1) * PER_PAGE),
+        listDeleted(),
+        pinnedAnnouncement(readerFor(null, today)),
+      ]);
+    }
   } catch (err) {
     console.error('[admin] could not load student posts:', err);
     loadFailed = true;
@@ -341,7 +366,7 @@ if (db) {
 const { classes } = await getSchedule();
 const classNames = [...new Set(classes.map((c) => c.name))];
 const todaysTitles = classTitles(classes, now.weekday, now.time);
-const errorList = [...new Set([...Object.values(errors), ...(conflict ? [conflict.said] : [])])];
+const errorList = [...new Set([...Object.values(errors), ...(conflict ? [conflict.said] : []), ...(sameDay.length ? [sameDaySaid(sameDay)] : [])])];
 const doneKey = query.get('done') ?? '';
 const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
 const doneTitle = ({ deleted: 'Deleted', restored: 'Restored', 'deleted-for-good': 'Deleted for good', 'delete-later': 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
@@ -378,6 +403,7 @@ const kindHelp: Record<PostKind, string> = {
           ))}
         </ul>
         {conflict && <p><a href="#conflict">See what the post says now</a></p>}
+        {sameDay.length > 0 && <p><a href="#same-day">{editing ? 'Save' : 'Post'} it anyway, or change the date</a></p>}
       </Notice>
     )
   }
@@ -409,6 +435,7 @@ const kindHelp: Record<PostKind, string> = {
         class="card post-form mt-6"
         id="post-form"
         data-post={editing?.id ?? ''}
+        data-moves={JSON.stringify(moves)}
         autocomplete={editing ? 'off' : undefined}
         data-max-bytes={maxVideoBytes()}
         data-max-label={maxLabel}
@@ -417,6 +444,7 @@ const kindHelp: Record<PostKind, string> = {
         <input type="hidden" name="form_id" value={values.formId} />
         <input type="hidden" name="version" value={values.version} />
         <input type="hidden" name="video_seen" value={values.videoSeen} />
+        <input type="hidden" name="same_day" value={sameDayAgreed} />
         <input type="hidden" name="video_id" value={values.videoId} data-video-id={values.videoId} />
         <h2>{editing ? 'Edit post' : 'New post'}</h2>
 
@@ -577,6 +605,7 @@ const kindHelp: Record<PostKind, string> = {
           <p class="field-problem" id="pin-problem" data-problem="pinUntil" hidden={!errors.pinUntil}>{errors.pinUntil}</p>
           <p id="pin-help" class="help">
             For an announcement: the last day it stays above everything else, up to {PIN_DAYS_MAX} days ahead. Leave it empty for none.
+            If there are two, students see only the newer one there.
           </p>
         </div>
         <div class="field">
@@ -675,6 +704,17 @@ const kindHelp: Record<PostKind, string> = {
             Save mine anyway
           </button>
         </div>
+        {/* A second move on one day: asked before anything is sent, by the script or with the page. */}
+        <div class="problem" id="same-day" role="alert" tabindex="-1" hidden={sameDay.length === 0} data-same-day>
+          <p class="font-semibold wrap-anywhere" data-same-day-said>{sameDay.length > 0 && sameDaySaid(sameDay)}</p>
+          <p class="mt-1">Students see one move at the top of their home page: of two on one day, the one posted last. Both are in the library.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-outline" name="same_day" value={values.date} data-agree>
+              {editing ? 'Save' : 'Post'} it anyway
+            </button>
+            <a class="btn btn-outline btn-quiet" href="#date" data-change-date>Change the date</a>
+          </div>
+        </div>
         <div class="form-end">
           <button type="submit" class="btn btn-primary btn-main" data-post-button>{submitLabel}</button>
           {editing && (
@@ -762,7 +802,10 @@ const kindHelp: Record<PostKind, string> = {
                   {post.pinUntil && post.pinUntil >= today && (
                     <p class="posted-when">
                       <svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2.5 4h11M8 17V7.5M4 11.5l4-4 4 4" /></svg>
-                      <span>At the top until <span class="min-[24rem]:whitespace-nowrap">{formatPostDay(post.pinUntil, today)}</span></span>
+                      <span>
+                        {post.id === onTop?.id || !onTop ? 'At the top until ' : `Not at the top now: students see the newer one there, "${onTop.title}". This one is kept until `}
+                        <span class="min-[24rem]:whitespace-nowrap">{formatPostDay(post.pinUntil, today)}</span>
+                      </span>
                     </p>
                   )}
                 </PostedWhat>
@@ -1067,6 +1110,7 @@ const kindHelp: Record<PostKind, string> = {
     type Draft,
     type DraftFields,
   } from '../../lib/postDraft';
+  import { sameDaySaid } from '../../lib/studentText';
   import { sentLabel } from '../../server/time';
 
   const form = document.getElementById('post-form') as HTMLFormElement | null;
@@ -1097,6 +1141,10 @@ const kindHelp: Record<PostKind, string> = {
     const problemText = find('[data-form-problem-text]')!;
     const signIn = find('[data-sign-in]')!;
     const conflictBox = find('[data-conflict]')!;
+    const sameDayBox = find('[data-same-day]')!;
+    const sameDayInput = find<HTMLInputElement>('input[name="same_day"]')!;
+    /** The titles of the moves there are, by day. */
+    const moves: Record<string, string[]> = JSON.parse(form.dataset.moves ?? '{}');
     const titleInput = find<HTMLInputElement>('#title')!;
     const press = button.textContent!.trim(); // "Post" or "Save changes"
     const posting = press === 'Post';
@@ -1209,9 +1257,21 @@ const kindHelp: Record<PostKind, string> = {
       conflictBox.hidden = false;
       conflictBox.focus();
     }
+    function showSameDay(date: string, titles: string[]) {
+      find('[data-same-day-said]')!.textContent = sameDaySaid(titles);
+      sameDayBox.querySelector<HTMLButtonElement>('[data-agree]')!.value = date;
+      sameDayBox.hidden = false;
+      sameDayBox.focus();
+    }
+    find('[data-change-date]')!.addEventListener('click', (event) => {
+      event.preventDefault();
+      sameDayBox.hidden = true;
+      find('#date')!.focus();
+    });
     function clearProblems() {
       problemBox.hidden = true;
       conflictBox.hidden = true;
+      sameDayBox.hidden = true;
       form.querySelectorAll<HTMLElement>('[data-problem]').forEach((p) => clearProblem(p.dataset.problem!));
     }
 
@@ -1820,6 +1880,10 @@ const kindHelp: Record<PostKind, string> = {
         return;
       }
       clearProblems();
+      // Asked now, not once a long video has been sent. The page may not know of a move posted since: then the server asks.
+      const day = find<HTMLInputElement>('#date')!.value;
+      if (agreedTo === 'same_day') sameDayInput.value = agreedOn;
+      if (chosen('kind') === 'move' && moves[day] && sameDayInput.value !== day) return showSameDay(day, moves[day]);
       // From here on the post goes out with a video or not at all, if it had one when Post was pressed.
       const withVideo = wantsVideo() && (upload !== null || idInput.value !== '');
       setSaving(true);
@@ -1883,6 +1947,7 @@ const kindHelp: Record<PostKind, string> = {
         }
         first?.focus();
         if (data.conflict) showConflict(data.conflict);
+        if (data.sameDay?.length) showSameDay(String(fields.get('date')), data.sameDay);
       } catch (err) {
         setSaving(false);
         if (err instanceof Trouble && err.kind === 'signed-out') return explainSignedOut(withVideo);

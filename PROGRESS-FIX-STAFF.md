@@ -8,6 +8,6 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - [x] 1 Two coaches on one post
 - [x] 2 Uploads belong to the browser that sent them
 - [x] 6 What was typed is kept when the tab closes
-- [ ] 7 A second move on a day; two pinned announcements
+- [x] 7 A second move on a day; two pinned announcements
 - [ ] 5 Search and kind in the staff list; "Edit this post"
 - [ ] 4 Promotions: one student, belt day, history, taking one back

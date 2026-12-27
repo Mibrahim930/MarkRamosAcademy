@@ -160,6 +160,10 @@ export function pinProblem(pinUntil: string, today: string): string | null {
   return null;
 }
 
+/** Whether a coach is asked before a move goes on a day that has one: not when the post is that day's move already. */
+export const asksAboutDay = (input: Pick<StudentPost, 'kind' | 'date'>, kept?: Pick<StudentPost, 'kind' | 'date'> | null): boolean =>
+  input.kind === 'move' && !(kept?.kind === 'move' && kept.date === input.date);
+
 /**
  * What saving an edited post does to its video. `change` is what staff chose
  * on a post that showed a video, '' on a form that showed none; `videoId` is
@@ -292,6 +296,21 @@ export async function getPost(id: string): Promise<StudentPost | null> {
   await ensureSchema();
   const [row] = await sql()<Row[]>`select ${postColumns()} from ${postsWithVideo()} where p.id = ${id} and ${standsSql()}`;
   return row ? toPost(row) : null;
+}
+
+/**
+ * The moves of the day that there are from a day on, other than one post: their
+ * titles by date. A coach is told before a second one goes on the same day.
+ */
+export async function movesFrom(date: string, except: string): Promise<Record<string, string[]>> {
+  await ensureSchema();
+  const rows = await sql()<{ date: string; title: string }[]>`
+    select to_char(p.post_date, 'YYYY-MM-DD') as date, p.title from student_posts p
+    where ${standsSql()} and p.kind = 'move' and p.post_date >= ${date}::date and p.id <> ${except}
+    order by p.created_at desc`;
+  const moves: Record<string, string[]> = {};
+  for (const row of rows) (moves[row.date] ??= []).push(row.title);
+  return moves;
 }
 
 /** True when the post with this id is already exactly this: the same form, sent twice. */
