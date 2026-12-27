@@ -91,6 +91,19 @@ recorded of watching: he and Mark must read them. After this: fixes for all of t
 section A (A2, A3, A4 and part of A10 are done by these additions; A5 smaller copies of videos and
 A9 siblings on one email are large and need his choices first).
 
+**The fixes round** ("then fixes for all"), started 2026-12-27 about 04:00 UTC: two Opus builders,
+one on signing in and accounts (90 days signed in, paused message, common passwords refused, the
+set-up text's dead end, the menu word, staff sign-in's return), one on the staff side (a save
+refused when the post changed meanwhile, uploads tied to the browser that made them, deleted posts
+kept 7 days with Restore, Promote and promotion history, search in the staff list, the form kept
+when a tab closes, the second-move warning). On three he said **"Go with yours"** to the lead's
+recommendations: (1) videos stuttering on slow lines: no smaller copies built yet; first measure one
+real class clip from Mark's phone (he must post one on the preview and say how it plays; the lead
+cannot sign in there); (2) siblings on one email: no family accounts; a hint on the staff page that
+`parent+sam@gmail.com` works as a sign-in name (the staff builder has it); (3) the library's first
+section keeps its name "Move of the day" and class videos get a mark on their cards (not built yet:
+do it after the tester on the three additions reports, since it is the same card).
+
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
 
