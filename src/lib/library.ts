@@ -64,31 +64,39 @@ export const labelsIn = (section: LibrarySection, { position, program }: { posit
   program: programsIn(section).some(({ id }) => id === program) ? String(program) : '',
 });
 
-/** The positions and programs whose name holds this word, whatever its case: what a search for it also finds. */
-export function labelMatches(word: string): { positions: string[]; programs: string[] } {
-  const wanted = word.toLowerCase();
-  const holding = (list: readonly { id: string; label: string }[]) =>
-    wanted ? list.filter((item) => item.label.toLowerCase().includes(wanted)).map((item) => item.id) : [];
-  return { positions: holding(POSITIONS), programs: holding(LIBRARY_PROGRAMS) };
-}
-
 /** A post's labels as its card shows them: "Guard · No-Gi", or '' for none. */
 export const postLabels = (post: { position: string | null; program: string | null }): string =>
   [positionLabel(post.position), programLabel(post.program)].filter(Boolean).join(' · ');
 
-/** The library's address: a section with these filters, a search and a page. The plain address is the first section with none. */
-export function libraryHref({
-  section = 'technique',
-  position = '',
-  program = '',
-  search = '',
-  page = 1,
-}: { section?: LibrarySection; position?: string; program?: string; search?: string; page?: number } = {}): string {
+/** What a list is narrowed to. The search is as it stands in an address, not what it found. */
+export interface Narrowed {
+  search?: string;
+  position?: string;
+  program?: string;
+}
+
+/** A list's search and filters as an address carries them: "?q=armbar&position=mount", or '' for none. */
+export function narrowedQuery({ search = '', position = '', program = '' }: Narrowed): string {
   const query = new URLSearchParams();
-  if (section !== 'technique') query.set('show', section);
   if (search) query.set('q', search);
   if (position) query.set('position', position);
   if (program) query.set('program', program);
+  return query.size ? `?${query}` : '';
+}
+
+/**
+ * The library's address: a section with these filters, a search and a page. The plain address is the first section
+ * with none. `exact`: the search as it was typed, with no typing mistake put right.
+ */
+export function libraryHref({
+  section = 'technique',
+  exact = false,
+  page = 1,
+  ...narrowed
+}: { section?: LibrarySection; exact?: boolean; page?: number } & Narrowed = {}): string {
+  const query = new URLSearchParams(section === 'technique' ? '' : { show: section });
+  for (const [name, value] of new URLSearchParams(narrowedQuery(narrowed))) query.set(name, value);
+  if (exact) query.set('exact', '1');
   if (page > 1) query.set('page', String(page));
   return query.size ? `/students/library/?${query}` : '/students/library/';
 }

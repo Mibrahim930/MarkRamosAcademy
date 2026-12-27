@@ -5,6 +5,7 @@
 // the notes are complete. Put it in <ul class="sa-cards" role="list">: rows of
 // one white surface on a phone, cards with the picture on top from 40rem; add
 // .is-list for rows at every width. The look is in src/styles/students.css.
+import NoteText from './NoteText.astro';
 import PostThumb from './PostThumb.astro';
 import { KIND_LABELS, type StudentPost } from '../../server/studentPosts';
 import { positionLabel, programLabel } from '../../lib/library';
@@ -24,8 +25,10 @@ interface Props {
   sayKind?: boolean;
   /** On the first screen of the page: its picture is painted with the page. */
   first?: boolean;
+  /** The search and filters of the list it stands in ("?q=armbar"), so that Newer and Older on the post's page stay in them. */
+  query?: string;
 }
-const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true, first = false } = Astro.props;
+const { post, today, headingLevel: Heading = 'h3', brief = false, note, sayKind = true, first = false, query = '' } = Astro.props;
 // "Today · Guard · No-Gi": the date, and how the library sorts the post when staff said.
 // Among other posts (what a student saved) a match says what it is instead: "Today · Competition video", one line on a phone.
 const named = sayKind && post.kind === 'competition';
@@ -38,7 +41,7 @@ const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
   <div class="sa-card-words">
     <Heading class="sa-card-title">
       {/* The date is said with the title: two class videos often share one. */}
-      <a class="stretched-link" href={`/students/post/${post.id}/`}>
+      <a class="stretched-link" href={`/students/post/${post.id}/${query}`}>
         {post.title}<span class="sr-only">, {shortDate(post.date, today)}</span>
       </a>
     </Heading>
@@ -54,9 +57,9 @@ const facts = [shortDate(post.date, today), ...sortedAs].filter(Boolean);
     </p>
     {
       note ? (
-        <p class="sa-card-text line-clamp-3 whitespace-pre-line">
+        <p class="sa-card-text whitespace-pre-line">
           <span class="sr-only">Your notes<span class="sr-only">: </span></span>
-          {firstLines(note)}
+          <NoteText note={note} post={post} />
         </p>
       ) : (
         post.body && (
