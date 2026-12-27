@@ -41,6 +41,7 @@ import {
   KIND_LABELS,
   listDeleted,
   listPosts,
+  mayOverwrite,
   movesFrom,
   needsVideo,
   PIN_DAYS_MAX,
@@ -231,6 +232,9 @@ if (Astro.request.method === 'POST') {
             // Only the script sends videos. Without this the post would go up as if none had been chosen.
             errors.video =
               'The video was not sent, so nothing was saved. Choose it again: the page says when it is sending. (Adding a video needs JavaScript.)';
+          } else if (editing && !mayOverwrite(editing.version, edition) && !(await isSamePost(editing.id, input, video))) {
+            // Before anything is said of a video that somebody else may have taken off.
+            conflict = conflictWith(editing, input, formVideo);
           } else if ('problem' in plan) {
             if (plan.problem === 'choose') errors.video = 'Choose the new video, or keep the one that is there.';
             else conflict = conflictWith(editing!, input, formVideo);
