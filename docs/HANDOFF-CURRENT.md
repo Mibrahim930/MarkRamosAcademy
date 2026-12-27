@@ -104,6 +104,8 @@ makes students (`ana@x.test` / `password1`) and about 65 posts with small mp4s w
 session's scratch folder as `seed-main.mjs`; write one again from `src/server/db.ts` if it is gone.
 Each agent gets a database and a port of its own. Playwright with Chromium is preinstalled.
 
+**The preview runs `8e9d9c1`** (set 2026-12-27 about 06:50 UTC; a later handoff-only commit does not need a new build).
+
 **How the day was run** (it suited him): for each piece of work a builder and then an independent
 tester, both `model: "opus", effort: "xhigh", isolation: "worktree"`; the tester's report goes back
 to the SAME builder (SendMessage to its id resumes it); builders working at once get separate file
