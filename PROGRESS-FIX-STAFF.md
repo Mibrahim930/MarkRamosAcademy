@@ -17,9 +17,9 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
   see) has it in it. `test/deletedPosts.test.ts` reads every statement on posts in `src/server` and fails on one that asks neither,
   unless it is on the list there with its reason. Deleting for good first makes the post one that cannot be restored, then the file
   goes, then the record: `pruneDeletedPosts`, by the posts page and by the scheduler.
-- **Versions**: `student_posts.version` is the id of the form that saved last (`mayOverwrite`). A form sends the version it was
-  filled in from and its own id, so its own second try is not taken for somebody else's change. "Save mine anyway" (`over`) and "Post
-  it anyway" (`same_day`) carry exactly what the coach was shown.
+- **Versions**: `student_posts.version` is the id of the save that wrote the post last (`mayOverwrite`). A form sends the version it
+  was filled in from, an id for this try, and the ids of its tries that had no answer. "Save mine anyway" (`over`) and "Post it
+  anyway" (`same_day`) carry exactly what the coach was shown.
 - **Uploads**: `student_videos.browser_id`, from the cookie `mra_staff_browser` (`staffBrowser.ts`).
 - **What was typed**: `src/lib/postDraft.ts`, in `localStorage` under `mra-draft:new` and `mra-draft:<post>`, by form id, for 7 days.
 - **Promotions**: `student_promotions`; the newest row is the rank on the student's row (`promotions.ts` changes both at once). Edit
@@ -36,7 +36,7 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - [x] 6. Rank and history that disagree: `ranksInStep.ts` (every start, and before a rank changes); the edit form says so and Save settles it
 - [x] 7. Ranks that go back or repeat are asked about once (`correctionFor`); dates stay in order past one that has none
 - [x] 2. Enter on the promote form, the edit form and the post form (`EnterButton.astro` stands first in each)
-- [ ] 4. An older tab with the same text
+- [x] 4. An older tab with the same text: every try to save has an id of its own (`save_id`), and a form may save over an own try only if its answer never came (`tried`)
 - [ ] 8. A video that is being played when its post is deleted
 - [ ] 9. Sentences that were wrong
 - [x] 10. Belt day names everybody a date is too early for

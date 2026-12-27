@@ -70,7 +70,7 @@ export interface StudentPost {
   /** How the library sorts it (src/lib/library.ts): what it teaches and who it is for. Null for none. */
   position: string | null;
   program: string | null;
-  /** Another one with every save: the id of the form that saved it, '' for a post nobody has saved since there are versions. */
+  /** Another one with every save: that save's id, '' for a post nobody has saved since there are versions. */
   version: string;
 }
 
@@ -187,18 +187,23 @@ export function videoPlan(
   return current ? { problem: 'changed' } : { video: videoId };
 }
 
-/** A form that saves a post: the version it was filled in from, and its own id, which becomes the version it saves. */
+/** One try to save a post. */
 export interface Edition {
+  /** The version the form was filled in from. */
   seen: string;
-  form: string;
+  /** Earlier tries with this text whose answer never came: one of them may have been saved. */
+  tried: readonly string[];
+  /** The id of this try, which becomes the version it saves. */
+  save: string;
 }
 
 /**
- * Whether a form may save over what the post is now: only when nobody else has
- * saved it since the form was filled in. What the form itself saved does not
- * count: the answer to a first try may have got lost on the way.
+ * Whether a try may save over what the post is now: only when nobody else has
+ * saved it since the form was filled in. What this form saved itself does not
+ * count, when the answer got lost on the way. Another tab with the same text is
+ * somebody else: it may say less by now.
  */
-export const mayOverwrite = (version: string, { seen, form }: Edition): boolean => version === seen || version === form;
+export const mayOverwrite = (version: string, { seen, tried, save }: Edition): boolean => version === seen || version === save || tried.includes(version);
 
 /** The day to store: only an announcement is kept at the top. */
 export const pinFor = (input: PostFields): string | null => (input.kind === 'announcement' && input.pinUntil ? input.pinUntil : null);
@@ -372,6 +377,7 @@ export async function createPost(
   input: PostFields,
   videoId: string | null,
   id: string = randomUUID(),
+  version: string = id,
 ): Promise<'saved' | 'exists' | VideoProblem> {
   await ensureSchema();
   return sql().begin(async (tx) => {
@@ -382,7 +388,7 @@ export async function createPost(
     const labels = labelsFor(input);
     const rows = await tx`
       insert into student_posts (id, version, kind, post_date, title, body, video_id, pin_until, position, program)
-      values (${id}, ${id}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program})
+      values (${id}, ${version}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program})
       on conflict (id) do nothing
       returning id`;
     return rows.length > 0 ? 'saved' : 'exists';
@@ -421,7 +427,7 @@ export async function updatePost(
       update student_posts
       set kind = ${input.kind}, post_date = ${input.date}, title = ${input.title}, body = ${input.body},
           pin_until = ${pinFor(input)}, position = ${labelsFor(input).position}, program = ${labelsFor(input).program},
-          video_id = ${videoId}, version = ${edition.form}, updated_at = now()
+          video_id = ${videoId}, version = ${edition.save}, updated_at = now()
       where id = ${id}`;
     return row;
   });

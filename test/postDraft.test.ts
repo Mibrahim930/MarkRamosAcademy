@@ -5,8 +5,10 @@ import { DRAFT_DAYS, DRAFT_FIELDS, draftKey, draftSaid, isDraftKey, readDrafts, 
 
 const NOW = Date.parse('2026-12-27T01:00:00Z');
 const start: DraftFields = { kind: 'move', date: '2026-12-26', title: '', body: '', pin_until: '', position: '', program: '', video_change: '' };
-const draft = (form: string, changes: Partial<DraftFields> = {}, more: Partial<Draft> = {}): Draft => ({
-  form,
+const draft = (tab: string, changes: Partial<DraftFields> = {}, more: Partial<Draft> = {}): Draft => ({
+  tab,
+  form: tab,
+  tried: [],
   at: NOW,
   fields: { ...start, title: 'Knee cut', ...changes },
   version: '',
@@ -37,23 +39,28 @@ describe('what is worth keeping', () => {
 describe('what the browser kept', () => {
   test('comes back as it was, the newest first', () => {
     const list = withDraft([draft('a', {}, { at: NOW - 1000 })], draft('b', { body: 'Line one\nline "two"' }));
-    assert.deepEqual(readDrafts(JSON.stringify(list), NOW).map((d) => d.form), ['b', 'a']);
+    assert.deepEqual(readDrafts(JSON.stringify(list), NOW).map((d) => d.tab), ['b', 'a']);
     assert.deepEqual(readDrafts(JSON.stringify([list[1], list[0]]), NOW), list);
   });
   test('for a week, and nothing that is broken', () => {
     const week = DRAFT_DAYS * 24 * 60 * 60 * 1000;
     assert.equal(readDrafts(JSON.stringify([draft('a')]), NOW + week - 1).length, 1);
     assert.equal(readDrafts(JSON.stringify([draft('a')]), NOW + week).length, 0);
-    for (const kept of [null, '', 'x', '{}', '[null]', '[{"at":1}]', JSON.stringify([{ ...draft('a'), fields: { title: 'x' } }])]) {
+    for (const kept of [null, '', 'x', '{}', '[null]', '[{"at":1}]', JSON.stringify([{ ...draft('a'), fields: { title: 'x' } }]), JSON.stringify([{ ...draft('a'), tried: 'x' }])]) {
       assert.deepEqual(readDrafts(kept, NOW), [], String(kept));
     }
   });
   test('each form keeps its own: two tabs do not write over each other', () => {
     const both = withDraft(withDraft([], draft('a')), draft('b', { title: 'Armbar' }));
     const typedOn = withDraft(both, draft('a', { title: 'Knee cut from half guard' }));
-    assert.deepEqual(typedOn.map((d) => [d.form, d.fields.title]), [['a', 'Knee cut from half guard'], ['b', 'Armbar']]);
-    assert.deepEqual(withoutDraft(typedOn, 'a').map((d) => d.form), ['b'], 'posting one leaves the other');
+    assert.deepEqual(typedOn.map((d) => [d.tab, d.fields.title]), [['a', 'Knee cut from half guard'], ['b', 'Armbar']]);
+    assert.deepEqual(withoutDraft(typedOn, 'a').map((d) => d.tab), ['b'], 'posting one leaves the other');
     assert.equal(['1', '2', '3', '4', '5', '6', '7'].reduce((list, form) => withDraft(list, draft(form)), [] as Draft[]).length, 5);
+  });
+  test('put back in another tab it is the same post, and still its own', () => {
+    const moved = withDraft(withoutDraft([draft('a')], 'a'), draft('b', {}, { form: 'a', tried: ['try-1'] }));
+    const typedOn = withDraft(moved, draft('a', { title: 'typed in the first tab since' }));
+    assert.deepEqual(readDrafts(JSON.stringify(typedOn), NOW).map((d) => [d.tab, d.form, d.tried]), [['a', 'a', []], ['b', 'a', ['try-1']]]);
   });
   test('the new post and each edited one have a place of their own', () => {
     assert.notEqual(draftKey(''), draftKey('3f2b8c1e'));

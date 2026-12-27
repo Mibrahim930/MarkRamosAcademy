@@ -9,8 +9,12 @@ export const DRAFT_FIELDS = ['kind', 'date', 'title', 'body', 'pin_until', 'posi
 export type DraftFields = Record<(typeof DRAFT_FIELDS)[number], string>;
 
 export interface Draft {
-  /** The form's own id. Two tabs each keep their own; and a post whose answer got lost is not made twice, because the id comes back with the text. */
+  /** The page it was typed in: two tabs each keep their own. */
+  tab: string;
+  /** The id a new post gets: it comes back with the text, so a post whose answer got lost is not made twice. */
   form: string;
+  /** The tries to save it that never had an answer (mayOverwrite in src/server/studentPosts.ts). */
+  tried: string[];
   /** When it was last typed in. */
   at: number;
   fields: DraftFields;
@@ -55,14 +59,16 @@ export function readDrafts(kept: string | null, now: number): Draft[] {
       (draft): draft is Draft =>
         typeof draft?.at === 'number' &&
         now - draft.at < DRAFT_DAYS * 24 * 60 * 60 * 1000 &&
-        [draft.form, draft.version, draft.videoSeen, draft.video].every(text) &&
+        [draft.tab, draft.form, draft.version, draft.videoSeen, draft.video].every(text) &&
+        Array.isArray(draft.tried) &&
+        draft.tried.every(text) &&
         DRAFT_FIELDS.every((name) => text(draft.fields?.[name])),
     )
     .sort((a, b) => b.at - a.at);
 }
 
-export const withoutDraft = (drafts: Draft[], form: string): Draft[] => drafts.filter((draft) => draft.form !== form);
-export const withDraft = (drafts: Draft[], draft: Draft): Draft[] => [draft, ...withoutDraft(drafts, draft.form)].slice(0, DRAFTS_MAX);
+export const withoutDraft = (drafts: Draft[], tab: string): Draft[] => drafts.filter((draft) => draft.tab !== tab);
+export const withDraft = (drafts: Draft[], draft: Draft): Draft[] => [draft, ...withoutDraft(drafts, draft.tab)].slice(0, DRAFTS_MAX);
 
 /** What the offer says. `when` is sentLabel (src/server/time.ts) of the moment; `changed`: somebody else has saved the post since; `arrived`: whether its video is there. */
 export function draftSaid(draft: Draft, { isNew, when, changed, arrived }: { isNew: boolean; when: string; changed: boolean; arrived: boolean }): string {

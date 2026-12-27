@@ -8,17 +8,25 @@ import { mayOverwrite, PostInput, type PostFields, type StudentPost } from '../s
 const TODAY = '2026-12-26';
 
 describe('who may save over a post', () => {
+  const form = { seen: 'v1', tried: [], save: 'mine' };
   test('a form filled in from the version the post still has', () => {
-    assert.equal(mayOverwrite('v1', { seen: 'v1', form: 'mine' }), true);
-    assert.equal(mayOverwrite('', { seen: '', form: 'mine' }), true, 'a post from before there were versions');
+    assert.equal(mayOverwrite('v1', form), true);
+    assert.equal(mayOverwrite('', { ...form, seen: '' }), true, 'a post from before there were versions');
   });
   test('not one that was filled in from an earlier version', () => {
-    assert.equal(mayOverwrite('theirs', { seen: 'v1', form: 'mine' }), false);
-    assert.equal(mayOverwrite('theirs', { seen: '', form: 'mine' }), false);
-    assert.equal(mayOverwrite('theirs', { seen: 'shown-before', form: 'mine' }), false, 'a third save after the coach was shown the second');
+    assert.equal(mayOverwrite('theirs', form), false);
+    assert.equal(mayOverwrite('theirs', { ...form, seen: '' }), false);
+    assert.equal(mayOverwrite('theirs', { ...form, seen: 'shown-before' }), false, 'a third save after the coach was shown the second');
   });
-  test('the form that saved it last may save it again: its first answer may have got lost', () => {
-    assert.equal(mayOverwrite('mine', { seen: 'v1', form: 'mine' }), true);
+  test('a try whose answer got lost may be made again, with corrections or by itself', () => {
+    assert.equal(mayOverwrite('lost', { ...form, tried: ['earlier', 'lost'] }), true);
+    assert.equal(mayOverwrite('mine', form), true, 'the browser sent the same one twice');
+  });
+  test('another tab with the same text is somebody else', () => {
+    // Tab 1 typed it and never sent it. Tab 2 put it back, wrote more, and posted it as "tab-2".
+    assert.equal(mayOverwrite('tab-2', { seen: '', tried: [], save: 'tab-1' }), false);
+    // Tab 1 sent it without an answer; tab 2 has that from the draft, and posted a better one since.
+    assert.equal(mayOverwrite('tab-2', { seen: '', tried: ['tab-1'], save: 'tab-1-again' }), false);
   });
 });
 

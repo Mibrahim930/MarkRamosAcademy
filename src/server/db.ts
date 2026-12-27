@@ -221,7 +221,7 @@ alter table student_posts add constraint student_posts_kind_check
 -- video from then on, and staff can restore it for a week; after that it is
 -- deleted for good. Whatever reads posts says so with standsSql() (studentPosts.ts).
 alter table student_posts add column if not exists deleted_at timestamptz;
--- The id of the form that saved the post last (mayOverwrite in studentPosts.ts):
+-- The id of the save that wrote the post last (mayOverwrite in studentPosts.ts):
 -- a form that was filled in from another version does not overwrite this one.
 alter table student_posts add column if not exists version uuid;
 -- The browser that sent the video (src/server/staffBrowser.ts): until it is posted, only that one is offered it.

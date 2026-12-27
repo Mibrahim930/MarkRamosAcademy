@@ -104,15 +104,21 @@ interface Conflict {
   said: string;
   differences: Difference[];
 }
-const conflictWith = (post: StudentPost, input: PostFields, video: FormVideo): Conflict => ({
-  version: post.version,
-  said: `Someone else changed this post while you had it open${post.updatedAt ? ` (${sentLabel(post.updatedAt)})` : ''}. Nothing of yours is saved yet: what you typed is still in the form.`,
-  differences: differences(post, input, video, today),
-});
+const conflictWith = (post: StudentPost, input: PostFields, video: FormVideo): Conflict => {
+  const when = sentLabel(post.updatedAt ?? post.createdAt);
+  const what = editing
+    ? `Someone else, or you in another tab, changed this post while you had it open (${when}).`
+    : `This post is up already (${when}) and does not say the same as your form: it was posted from another tab, or somebody has changed it since.`;
+  return {
+    version: post.version,
+    said: `${what} Nothing of yours is saved yet: what you typed is still in the form.`,
+    differences: differences(post, input, video, today),
+  };
+};
 
 const db = hasDb();
 const videoOn = mediaEnabled();
-const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', videoSeen: '', version: '', formId: randomUUID() as string };
+const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', videoSeen: '', version: '', formId: randomUUID() as string, saveId: '', tried: [] as string[] };
 let values = blank;
 let errorTitle = 'Not saved';
 /** Messages by the field they belong to; 'form' for the ones that belong to none. */
@@ -173,7 +179,7 @@ if (Astro.request.method === 'POST') {
   };
   /** What a coach has been asked and said yes to ("Save mine anyway"), as exactly what they were shown. */
   const agreedTo = (name: string, value: string) => form.getAll(name).includes(value);
-  const goTo = (params: string, version = values.formId) => {
+  const goTo = (params: string, version = values.saveId) => {
     const location = `${HERE}?${params}`;
     // The id for the next post, and the version this one has now: if staff come Back to this form, it must not
     // change the post just made, nor take what it saved itself for somebody else's change.
@@ -202,7 +208,11 @@ if (Astro.request.method === 'POST') {
           videoChange: text('video_change'),
           videoSeen: text('video_seen'),
           version: text('version'),
+          // The id a new post gets, however often its form is sent.
           formId: isUuid(text('form_id')) ? text('form_id') : blank.formId,
+          // The script gives every try an id of its own, and names the ones it never had an answer to.
+          saveId: isUuid(text('save_id')) ? text('save_id') : isUuid(text('form_id')) ? text('form_id') : blank.formId,
+          tried: text('tried').split(' ').filter(isUuid),
         };
         // The day at the top is only asked of an announcement; whatever the hidden field holds does not matter.
         const parsed = PostInput.safeParse(values.kind === 'announcement' ? values : { ...values, pinUntil: '' });
@@ -217,14 +227,14 @@ if (Astro.request.method === 'POST') {
           if (dateWrong) errors.date = dateWrong;
           if (pinWrong) errors.pinUntil = pinWrong;
 
-          const edition = { seen: values.version, form: values.formId };
+          const edition = { seen: editing ? values.version : '', tried: values.tried, save: values.saveId };
           // "Save mine anyway": over the version they were shown, and over no later one.
           const anyway = editing !== null && agreedTo('over', editing.version);
           if (anyway) edition.seen = editing!.version;
 
           const current = editing?.video?.id ?? null;
           // The form showed no video and the post has one by now: they were told that theirs takes its place, or put it there themselves a moment ago.
-          const known = anyway || editing?.version === values.formId;
+          const known = anyway || (editing !== null && values.tried.includes(editing.version));
           const change = !editing ? '' : known && values.videoChange === '' && values.videoId ? 'replace' : values.videoChange;
           const plan = videoPlan(change, values.videoId, current);
           const video = 'video' in plan ? plan.video : null;
@@ -258,17 +268,16 @@ if (Astro.request.method === 'POST') {
             } else if (editing) {
               result = await updatePost(editing.id, input, video, edition);
             } else {
-              const first = await createPost(input, video, values.formId);
+              const first = await createPost(input, video, values.formId, values.saveId);
               if (first !== 'exists') result = first;
               else if (await isSamePost(values.formId, input, video)) result = 'saved';
               // This form has made a post already, and says something else now. From the script, that is
               // a second try after a lost answer, with corrections: the same post is corrected. Without
               // the script it is Back and then a new post.
               else if (wantsJson) {
-                // The version it saved itself, unless they were shown a later one.
                 const madeNow = (await getPost(values.formId))?.version ?? '';
-                const seen = agreedTo('over', madeNow) ? madeNow : values.formId;
-                result = await updatePost(values.formId, input, video, { seen, form: values.formId }, { offerOld: true });
+                if (agreedTo('over', madeNow)) edition.seen = madeNow;
+                result = await updatePost(values.formId, input, video, edition, { offerOld: true });
               }
               else result = (await createPost(input, video)) as Exclude<Awaited<ReturnType<typeof createPost>>, 'exists'>;
             }
@@ -1212,6 +1221,10 @@ const kindHelp: Record<PostKind, string> = {
     const press = button.textContent!.trim(); // "Post" or "Save changes"
     const posting = press === 'Post';
     const LARGE_BYTES = 300 * 1024 ** 2;
+    /** This page's own place among what is kept, whatever the form is made to be: two tabs never share one. */
+    const tab = find<HTMLInputElement>('[name="form_id"]')!.value;
+    /** The tries to save that never had an answer: the server may have saved one of them. */
+    let tried: string[] = [];
     const [formId, version, videoSeen] = ['form_id', 'version', 'video_seen'].map((name) => find<HTMLInputElement>(`[name="${name}"]`)!);
     /** What the page came with, whatever the browser has filled in since. */
     const opened = eachField(openedWith);
@@ -1354,6 +1367,9 @@ const kindHelp: Record<PostKind, string> = {
     }
     /** Staff changed their mind about the video while something was waiting for it. */
     class Dropped extends Error {}
+    /** A random id. (crypto.randomUUID is only there on a secure address, which a phone on a test address is not on.) */
+    const newId = () =>
+      '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
     const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
     /** A small request, tried three times: they can all be repeated without harm. */
@@ -1805,13 +1821,15 @@ const kindHelp: Record<PostKind, string> = {
         // As above.
       }
     }
-    const dropDraft = (id: string) => writeDrafts(withoutDraft(drafts(), id));
+    const dropDraft = (tab: string) => writeDrafts(withoutDraft(drafts(), tab));
 
     /** With every change, so that there is no moment to miss: a phone throws a page away without a word. */
     function keepDraft() {
       if (made) return;
       const draft: Draft = {
+        tab,
         form: formId.value,
+        tried,
         at: Date.now(),
         fields: fieldsNow(),
         version: version.value,
@@ -1819,36 +1837,42 @@ const kindHelp: Record<PostKind, string> = {
         video: wantsVideo() ? upload?.id || idInput.value : '',
       };
       if (worthKeeping(draft, opened, isNew)) writeDrafts(withDraft(drafts(), draft));
-      else dropDraft(draft.form);
+      else dropDraft(tab);
     }
     form.addEventListener('input', keepDraft);
     form.addEventListener('change', keepDraft);
-    find('[data-cancel]')?.addEventListener('click', () => dropDraft(formId.value));
+    find('[data-cancel]')?.addEventListener('click', () => dropDraft(tab));
 
     /** Offers what is kept from another time this form was open, the newest if there are several. */
     function showOffer() {
       // One that says what the post says already is done with: it was saved, and only the answer got lost.
       const kept = drafts();
-      const open = kept.filter((draft) => draft.form === formId.value || worthKeeping(draft, opened, isNew));
+      const open = kept.filter((draft) => draft.tab === tab || worthKeeping(draft, opened, isNew));
       if (open.length < kept.length) writeDrafts(open);
       // A video that was sent and nothing typed with it: its own card says that, with a picture.
       const onlyVideo = ({ fields, video }: Draft) => isNew && !fields.title.trim() && !fields.body.trim() && cardFor(video) !== undefined;
-      offered = open.find((draft) => draft.form !== formId.value && !onlyVideo(draft)) ?? null;
+      offered = open.find((draft) => draft.tab !== tab && !onlyVideo(draft)) ?? null;
       offerBox.hidden = !offered;
       showCards();
       if (!offered) return;
       find('[data-draft-said]')!.textContent = draftSaid(offered, {
         isNew,
         when: sentLabel(new Date(offered.at)),
-        changed: openedVersion !== offered.version && openedVersion !== offered.form,
+        changed: openedVersion !== offered.version && !offered.tried.includes(openedVersion),
         arrived: cardFor(offered.video) !== undefined,
       });
       offerBox.querySelector('details')!.open = false;
     }
 
-    /** The form as it was, down to its id: so it makes one post however often it is sent, and never saves over a newer version unseen. */
+    /**
+     * The form as it was: with the id its post gets, so that it makes one post however often it is sent, and with
+     * the version it was typed over, so that it never saves over a newer one unseen. It moves here from the tab it
+     * was typed in. That tab may still be open: what it saves is somebody else's to this one, and the other way round.
+     */
     async function putBack(draft: Draft) {
       const { fields } = draft;
+      // What was typed here before this was put back is kept too, and offered next.
+      writeDrafts(drafts().map((one) => (one.tab === tab ? { ...one, tab: newId() } : one)));
       clearVideo();
       const set = (name: keyof DraftFields, value: string) =>
         form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`).forEach((field) => {
@@ -1861,7 +1885,9 @@ const kindHelp: Record<PostKind, string> = {
       // The post has a video by now that it did not have then: it stays, unless this form has one of its own.
       if (fields.video_change === '') set('video_change', draft.video ? 'replace' : 'keep');
       showKind();
-      [formId.value, version.value, videoSeen.value] = [draft.form, draft.version, draft.videoSeen];
+      if (isNew) formId.value = draft.form;
+      [version.value, videoSeen.value, tried] = [draft.version, draft.videoSeen, [...draft.tried]];
+      dropDraft(draft.tab);
       if (draft.video) await bringVideo(draft.video);
       keepDraft();
       showOffer();
@@ -1890,7 +1916,7 @@ const kindHelp: Record<PostKind, string> = {
       say('What you typed is back.');
     });
     find('[data-draft-drop]')!.addEventListener('click', () => {
-      if (offered) dropDraft(offered.form);
+      if (offered) dropDraft(offered.tab);
       showOffer();
       titleInput.focus();
     });
@@ -1977,22 +2003,31 @@ const kindHelp: Record<PostKind, string> = {
       // A video sent before staff chose to keep or remove the old one is not for this post.
       if (!wantsVideo()) fields.set('video_id', '');
       setLocked(true);
+      // Noted before it goes out: whether the answer comes is not known until it does, and the page may be closed by then.
+      const save = newId();
+      fields.set('save_id', save);
+      fields.set('tried', tried.join(' '));
+      tried = [...tried, save];
+      keepDraft();
       try {
         const { data } = await ask('POST', form.action, fields);
+        tried = tried.filter((id) => id !== save);
         if (data.ok) {
           saving = false;
-          dropDraft(formId.value);
+          tried = [];
+          dropDraft(tab);
           made = true;
           // For a browser that comes Back to this page as it was: a new post, with no video chosen.
           upload = null;
           idInput.value = '';
           if (fileInput) fileInput.value = '';
           formId.value = data.formId;
-          version.value = data.version;
+          version.value = isNew ? '' : data.version;
           window.location.assign(data.location);
           return;
         }
         setSaving(false);
+        keepDraft();
         const problems: Record<string, string> = data.fields ?? {};
         if (data.videoGone) {
           // It is on another post or cleaned up, so it is not offered again either.
