@@ -1,8 +1,116 @@
-# Start here (updated 2026-12-26, second session)
+# Start here (updated 2026-12-27)
 
 This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section 0 ("How the owner
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
+
+## Start here: where everything stands (2026-12-27, about 06:40 UTC)
+
+He asked: "update the handoff when you are done". This section is the whole picture; the sections
+under it are the same days told in order, kept for their detail and his exact words.
+
+**Branch and sites.** Working branch `claude/modest-carson-nybwh6`, pushed. The preview
+(`web-preview`) is pinned to it at **`d7f4b69`** (443 tests pass; type check and build clean). The
+live site is untouched: `main` at `414c3b0`, no student section there (`/students/` answers 404).
+Nothing goes live without "publish it" from him.
+
+**The preview's settings changed:** the student sign-in is ON (`STUDENT_AREA_OPEN=false`), at his
+word "add the login for the student section". A session from this side cannot sign in there (no
+staff password, no student account), so everything signed-in is tested locally; see "The lab" below.
+
+**What the student section has now, beyond the build of 12-25** (each asked for in his words):
+1. Pages change in place for the tabs, links, Back and Forward; other tabs fetched ahead and kept a
+   minute ("take on the next steps"). His iPhone: "Feels better", later "Feels good".
+2. "Student Login" in the top menu from 1024 px and in the phone menu ("Add the student login");
+   it reads "Students" for someone signed in.
+3. The page's own switches (`.sa-tabs`) look like the glass tab bar, with the red line and a lens
+   that slides ("Looks good", then "add the red line and the sliding lens", "Feels good").
+4. Pick up where you left off: table `student_progress`, "Continue watching" on Home, a watched
+   tick, "New" until opened, "N new in the library" / "N new announcements" as links.
+5. Notes with times ("Add time 0:12", "Go to" buttons, time links on Saved, `?t=`).
+6. Search that knows other names and slips: `src/data/searchNames.ts` (150 groups),
+   `docs/SEARCH-NAMES.md` for Mark to check (33 marked unsure), "Did you mean".
+7. Signing in: 90 days from the last visit; the academy's number on the sign-in page; a paused
+   student told so; common and name-based passwords refused; set-up links that say what happened.
+8. Staff side: a save refused when the post or student changed meanwhile ("Save mine anyway");
+   uploads tied to the browser that sent them; deleted posts kept 7 days with Restore; Promote,
+   "Promote several" for belt day, promotion history; search in the staff list; typed text kept if
+   a tab closes; siblings by `parent+sam@gmail.com` (his choice, "Go with yours").
+9. Class videos say "Class" on their cards; the section keeps its name "Move of the day" (his choice).
+
+**How 4 to 9 came about.** "Check on the full student section and see what is missing, have Opus
+agents look into similar products for inspiration first then examine our current product": the
+review is in `docs/audit/student-review-2026-12-27/` (`0-summary.md` first). He chose "The three
+additions" (4, 5, 6), "then fixes for all" (section A of the review: 7, 8, 9). Then "run the tester
+first": two independent Opus testers went over all of it at `8608dca`; their findings were fixed by
+the four builders and are in `d7f4b69`. The builders' own accounts, with every decision and proof:
+`PROGRESS-RESUME.md`, `PROGRESS-SEARCH.md`, `PROGRESS-FIX-ACCOUNTS.md`, `PROGRESS-FIX-STAFF.md`,
+and `PROGRESS.md` (the in-place page changes) at the repo root.
+
+**How far it is tested.** Three rounds of builder and independent tester today, all in Chromium at
+390x700 with touch and 1156x576, against a local database and a local folder for videos. **The
+fixes for the last testers' findings (the merges after `bf7d298`) have only their builders' proof.**
+Nothing at all in Safari, on a real iPhone or Android phone, with VoiceOver, or against the real
+video bucket. His own iPhone answers are the only real-device evidence, and they cover items 1 to 6
+as they stood before the last two rounds of fixes.
+
+**Open with him (ask; do not decide).**
+- He said "I dont see tit" of the additions and has not said which. Likely he looks around through
+  the staff sign-in: staff have no place, ticks, notes or "Add time". He needs a student account
+  (`/admin/students/`, "Send set-up link").
+- One real class clip from the filming phone, posted on the preview, to judge playback on mobile
+  data. Videos play as the full uploaded file; smaller copies are NOT built ("Go with yours":
+  measure first).
+- Whether `web` and `web-preview` share one `DATABASE_URL` (see "Before going live").
+- The privacy page's student section changed in every round today: he and Mark read it whole.
+- `docs/SEARCH-NAMES.md` for Mark (crude slang marked; children's half belts and black belt past 4
+  degrees are not in the belt list: what adding them takes is in `PROGRESS-FIX-STAFF.md`).
+- A video address already handed out plays for up to 6 hours after its post is deleted (the pages
+  now say so; "Delete now" stops it). Shortening the 6 hours is his decision, not asked yet.
+- "Sign out" on phones has no question and sits near Menu; a builder suggests moving it to the
+  Account page. Not built, not asked.
+- Kept from before: he chose "Keep the gap" (a kept page can open for up to a minute after a
+  session ends elsewhere); signed out he saw three tabs (moot now the sign-in is on); the
+  Competition section is empty on the preview until staff post one.
+
+**Before going live** (also in `docs/LAUNCH.md`, "The student area"):
+- Database backups, with one restore tried. None exist.
+- Confirm the live site and the preview use separate databases. The preview's scheduler now prunes
+  deleted posts and abandoned uploads in whatever database it is given.
+- Domain first or students first: moving the domain later signs every student out, and a set-up
+  text with an `up.railway.app` address looks like a scam.
+- `STUDENT_AREA_OPEN` never `true` on `web`.
+- The staff password: who holds it, and what happens when a coach leaves.
+- A second video bucket in the East for `web`; one real iPhone clip tried on Windows and Android;
+  Mark's decision on filming children.
+- **Before any rollback** to code older than `14a85d0`: press "Delete now" on every post under
+  "Recently deleted" that must not reappear. Older code does not know `deleted_at` and shows them
+  to students again (confirmed by a tester).
+
+**Next, if he says nothing else.** The review's list C still has: classes in the phone's calendar,
+"Not here in 30 days" for staff, "Played by N students" on a post, a home-screen icon and install
+guide, emailed set-up links and password reset (needs email set up), "This week in class", focus of
+the week, a name for each coach, one parent sign-in for several children. None is approved. A third
+independent tester on `d7f4b69` would close the gap named under "How far it is tested".
+
+**The lab** (gone with the container; rebuild from this). Postgres 16 binaries are in
+`/usr/lib/postgresql/16/bin`; a cluster owned by `postgres` under `/var/lib/postgresql/lab/data` on
+port 5546 worked (`/tmp` paths are refused to that user). `.env` in the repo root (ignored by git):
+`DATABASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD`, `VIDEO_DIR`, `SITE_URL`. A seed script that
+makes students (`ana@x.test` / `password1`) and about 65 posts with small mp4s was kept in the
+session's scratch folder as `seed-main.mjs`; write one again from `src/server/db.ts` if it is gone.
+Each agent gets a database and a port of its own. Playwright with Chromium is preinstalled.
+
+**How the day was run** (it suited him): for each piece of work a builder and then an independent
+tester, both `model: "opus", effort: "xhigh", isolation: "worktree"`; the tester's report goes back
+to the SAME builder (SendMessage to its id resumes it); builders working at once get separate file
+lists and are told of each other; the lead merges, runs `npm run check`, puts each finished piece on
+the preview with screenshots and says plainly what no tester has seen. Check-ins every 15 to 20
+minutes in a few lines. He answers a look with one line ("Looks good", "Feels good") and picks from
+short lists ("Go with yours"). **Watch for two builders naming things alike:** two staff cookies
+were both called `mra_staff_browser`; the lead renamed one (`mra_staff_known`) and a test guards it.
+A mod he asked for ("agent-watch", a band above the message box listing the agents at work) lives
+in the session's own mods folder, not in this repository, and goes with the container.
 
 ## 2026-12-26, later session: the approved next steps are built and on the preview
 

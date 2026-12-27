@@ -105,3 +105,20 @@ Send the developer any other old links people use (Instagram bio, flyers, QR cod
 - [ ] Then sign in at `/admin/`, find the test bookings, and mark them as cancelled.
 - [ ] Turn the announcement bar on from the admin, check it shows, then turn it off.
 - [ ] Click through every page on a phone and on a computer.
+
+## The student area (added 2026-12-27; not live yet)
+
+The student section runs on the preview only. Before it is switched on for real students:
+
+- [ ] **(developer)** Database backups are running, and one restore has been tried. There are none today.
+- [ ] **(developer)** The live site and the preview use separate databases. Check that `web` and `web-preview` do not have the same `DATABASE_URL` in Railway. The site's own clean-up removes deleted posts and abandoned uploads from whatever database it is given.
+- [ ] **(developer)** `STUDENT_AREA_OPEN` is not set to `true` on the live service. It opens every class video to anyone.
+- [ ] **(developer)** A second video bucket for the live service, in the East, with the four `VIDEO_BUCKET*` variables pointing at it.
+- [ ] Decide the order: move the domain first, then add students. If students are added first, moving the domain signs every one of them out, and their set-up text shows a `railway.app` address.
+- [ ] Decide who holds the staff password and what happens when a coach leaves. It also opens the trial bookings.
+- [ ] Mark has decided about filming children.
+- [ ] Mark and the developer have read the student section of the privacy page.
+- [ ] Mark has checked the list of move names the search treats as the same (`docs/SEARCH-NAMES.md`).
+- [ ] One real class clip from the phone used for filming has been played on an iPhone, an Android phone and a Windows PC, on mobile data.
+
+**Before going back to an older version of the site (developer).** Open Student posts, then "Recently deleted", and press **Delete now** on every post that must not come back. A version of the site from before deleted posts were kept for 7 days does not know they are deleted and shows them to students again.
