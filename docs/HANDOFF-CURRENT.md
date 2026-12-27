@@ -73,7 +73,7 @@ Then **"add the red line and the sliding lens"**: done in `src/lib/studentPages/
 of the content, set up and cleared with it) and `students.css` 6. Seen by the lead on a local copy
 at both sizes: the slide runs on across the in-place change of the library's and Saved's views, the
 speeds slide, 60 changes leave listeners and nodes flat, without scripts the chosen one still shows
-lens and line. No tester has seen it; nothing in Safari.
+lens and line. No tester has seen it; nothing in Safari. On the preview at `d7a0257`. His iPhone: **"Feels good"**.
 
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
