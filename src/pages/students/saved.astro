@@ -137,11 +137,11 @@ const tabs = [
     .sv-notes > :global(li + li:has(.sa-card-thumb)::before) { left: var(--sa-pad); }
     .sv-notes :global(.sa-card:not(.is-text)) {
       display: grid;
-      grid-template-columns: 6.25rem minmax(0, 1fr);
+      grid-template-columns: min(6.25rem, 40%) minmax(0, 1fr); /* as wide as the picture is in any row */
       grid-template-rows: auto auto auto;
       gap: 0 var(--sa-3);
     }
-    .sv-notes :global(.sa-card:not(.is-text) .sa-card-thumb) { grid-row: 1 / 3; align-self: start; }
+    .sv-notes :global(.sa-card:not(.is-text) .sa-card-thumb) { grid-row: 1 / 3; align-self: start; width: auto; }
     .sv-notes :global(.sa-card:not(.is-text) .sa-card-words) { display: contents; }
     .sv-notes :global(.sa-card:not(.is-text) .sa-card-title) { grid-column: 2; align-self: end; }
     .sv-notes :global(.sa-card:not(.is-text) .sa-meta) { grid-column: 2; align-self: start; }
