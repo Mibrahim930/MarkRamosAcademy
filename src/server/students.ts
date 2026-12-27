@@ -17,7 +17,8 @@ import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import { correctLast } from './promotions';
 import { ACADEMY_TZ } from './time';
-import { COMMON_PASSWORDS } from '../data/commonPasswords';
+import { coaches } from '../data/coaches';
+import { COMMON_PASSWORDS, COMMON_WORDS, OUR_SPORT } from '../data/commonPasswords';
 import { site } from '../data/site';
 import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
@@ -163,7 +164,6 @@ export function parseStudentLines(text: string): { lines: number; ready: Student
 
 // Small letters without accents: "Zoë O'Neil" is "zoe oneil".
 const plainLetters = (text: string) => text.normalize('NFKD').toLowerCase().replace(/[\p{M}'\u2019]/gu, '');
-const lettersOnly = (text: string) => plainLetters(text).replace(/\P{L}/gu, '');
 /** The words of a name or an email address, without single letters. */
 const wordsOf = (text: string) => plainLetters(text).split(/\P{L}+/u).filter((word) => word.length > 1);
 
@@ -176,21 +176,51 @@ function isMadeOf(text: string, words: string[]): boolean {
   return text !== '' && reached[text.length];
 }
 
+/** A common word, or one said twice or more. */
+const isCommon = (word: string) => COMMON_WORDS.has(word) || COMMON_WORDS.has(/^(.+?)\1*$/u.exec(word)?.[1] ?? '');
+
+// The letter that a digit or a sign in a word is typed for. A 1 is an i or an l.
+const LOOK_ALIKES: Record<string, string> = { '@': 'a', '4': 'a', '3': 'e', '!': 'i', '0': 'o', $: 's', '5': 's', '7': 't' };
+
+/**
+ * What a password can be read as, in letters alone. The digits and signs around it
+ * are taken off at both ends, at one of them or at neither, since one may stand for
+ * a letter ("$ummer26"); look-alikes in what is left are read as letters. A word of
+ * fewer than five letters must stand there in one piece: picked out from between
+ * the digits of "4b1j!7j9" it is chance.
+ */
+function readingsOf(password: string): string[] {
+  const text = plainLetters(password);
+  if (!/\p{L}/u.test(text)) return [];
+  const readings = [text];
+  for (const around of [/^\P{L}+|\P{L}+$/gu, /\P{L}+$/u, /^\P{L}+/u, /^$/]) {
+    for (const one of ['i', 'l']) {
+      readings.push(text.replace(around, '').replace(/[@43!0$571]/g, (sign) => LOOK_ALIKES[sign] ?? one));
+    }
+  }
+  const words = readings.map((reading) => [reading, reading.replace(/\P{L}/gu, '')]);
+  return [...new Set(words.filter(([reading, word]) => word.length > 4 || reading.includes(word)).map(([, word]) => word))];
+}
+
 /**
  * A new password, as the student types it twice. The first thing that is wrong
  * with it, or null. Digits and signs do not make a common word or a name hard to
- * guess: "Football 2027!" and "ana.silva1" are refused as "football" and "Ana Silva" are.
+ * guess: "Summer 2026!" and "ana.silva1" are refused as "summer" and "Ana Silva" are.
  */
 export function passwordProblem(password: string, again: string, student: Pick<Student, 'name' | 'email'>): string | null {
   if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
   if (password.length > PASSWORD_MAX) return `Keep the password to ${PASSWORD_MAX} characters or fewer.`;
-  const letters = lettersOnly(password);
-  if (isMadeOf(letters, [student.name, student.email, site.name].flatMap(wordsOf))) {
-    return "That is easy to guess: it is made of your name, your email or the academy's name. Choose another one.";
-  }
-  if (COMMON_PASSWORDS.has(password.normalize('NFKC').toLowerCase().trim()) || COMMON_PASSWORDS.has(letters)) {
+  const readings = readingsOf(password);
+  const names = [student.name, student.email, site.name, ...coaches.map((coach) => coach.name)].flatMap(wordsOf);
+  const ofNames = 'That is easy to guess: it is made of your name, your email, or the name of the academy or a coach. Choose another one.';
+  if (readings.some((word) => isMadeOf(word, names))) return ofNames;
+  if (
+    COMMON_PASSWORDS.has(password.normalize('NFKC').toLowerCase().replace(/\s/g, '')) ||
+    readings.some((word) => isCommon(word) || isMadeOf(word, OUR_SPORT))
+  ) {
     return 'That is easy to guess: many people use it. Choose another one.';
   }
+  if (readings.some((word) => isMadeOf(word, [...names, ...OUR_SPORT]))) return ofNames;
   if (password !== again) return 'The two passwords are not the same. Type them again.';
   return null;
 }

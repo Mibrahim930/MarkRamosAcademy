@@ -31,7 +31,7 @@ import {
   tokenHash,
   verifyPassword,
 } from '../src/server/students';
-import { COMMON_PASSWORDS } from '../src/data/commonPasswords';
+import { COMMON_PASSWORDS, COMMON_WORDS } from '../src/data/commonPasswords';
 import { posterFromDataUrl, PostInput, VideoInput } from '../src/server/studentPosts';
 
 const ID = '3f2b8c1e-4a5d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -70,33 +70,66 @@ describe('student passwords', () => {
     assert.match(problem('dragon1') ?? '', /at least 8/, 'the length comes first');
   });
 
+  const COMMON = /many people use it/;
+  const NAMES = /your name, your email, or the name of the academy or a coach/;
+  const refused = (passwords: string[], why: RegExp, who = ana) => {
+    for (const password of passwords) assert.match(problem(password, who) ?? '', why, password);
+  };
+
   test('the commonest passwords are refused, however they are dressed up', () => {
-    for (const password of ['password', 'PASSWORD', 'Password1', 'password 2027!', '12345678', 'qwerty123', '1q2w3e4r', 'P@ssw0rd', 'iloveyou', ' football ', 'Jiu-Jitsu', 'Black Belt 2030']) {
-      assert.match(problem(password) ?? '', /many people use it/, password);
-    }
-    for (const password of ['armbar from guard', 'passwords are hard', 'footballer77', 'tatami-lodi-7', '20270115x', 'ßtraße99x', '\u67d4\u8853\u67d4\u8853\u67d4\u8853\u67d4\u8853']) {
-      assert.equal(problem(password), null, password);
-    }
+    refused(['password', 'PASSWORD', 'Password1', 'password 2027!', '12345678', '123456 789', 'qwerty123', '1q2w3e4r', 'iloveyou', ' football '], COMMON);
   });
 
-  test('the list is short, and every line of it can matter', () => {
-    assert.ok(COMMON_PASSWORDS.size > 300 && COMMON_PASSWORDS.size < 600, String(COMMON_PASSWORDS.size));
-    for (const password of COMMON_PASSWORDS) {
-      assert.ok(password.length >= PASSWORD_MIN, password);
-      assert.equal(password, password.toLowerCase());
-    }
+  test('so is a common word of any length with only digits and signs around it', () => {
+    refused(['monkey123', 'batman123', 'abc12345', '!!dragon!!', '2027monkey', 'summer26!', 'Summer2026', 'december25', 'yankees27', 'giants2024', 'NYGiants1', 'hockey99'], COMMON);
   });
 
-  test("so are the student's own name and email and the academy's name", () => {
-    const refused = ['Ana Silva', 'silva-ana', 'ana12345', 'SILVA2010', 'ana.silva@example.com', 'anasilva!', 'example123', 'Mark Ramos', 'markramosacademy', 'academy1', 'Ramos-Ana-99', 'anaanaana'];
-    for (const password of refused) assert.match(problem(password) ?? '', /your name, your email or the academy's name/, password);
-    for (const password of ['bananas are good', 'ana loves armbars', 'silvana-1990', 'marksman22']) assert.equal(problem(password), null, password);
+  test('and what a student of this academy thinks of first', () => {
+    refused(['bjj12345', 'oss12345', 'armbar123', 'gracie123', 'Jiu-Jitsu', 'jiu jitsu 2027', 'Black Belt 2030', 'jiujitsubjj', 'newjersey1', 'lodi2026'], COMMON);
+  });
 
-    assert.match(problem('zoereis7', { name: 'Zo\u00eb Reis', email: 'z@example.com' }) ?? '', /your name/);
-    assert.match(problem('ZO\u00cb REIS', { name: 'Zoe Reis', email: 'z@example.com' }) ?? '', /your name/);
-    assert.match(problem('oneil2010', { name: 'Sean O\u2019Neil', email: 's@example.com' }) ?? '', /your name/);
+  test('a word said twice, and look-alikes for its letters', () => {
+    refused(['passwordpassword', 'monkeymonkey1', 'oss oss oss', 'bjjbjjbjj'], COMMON);
+    refused(['P@ssword1', 'P@ssw0rd', 'pa55word', '$ummer26', 'w1nter2026', 'f00tball', 'dragon!!', 'm0nkey!1'], COMMON);
+    refused(['m4rco1988', 'r0ssi2024'], NAMES, { name: 'Marco Rossi', email: 'mr@example.com' });
+  });
+
+  test("the student's own name and email, the academy and its coaches, with the sport beside them too", () => {
+    refused(['Ana Silva', 'silva-ana', 'ana12345', 'SILVA2010', 'ana.silva@example.com', 'anasilva!', 'example123', 'Ramos-Ana-99', 'anaanaana', 'silva88silva'], NAMES);
+    refused(['Mark Ramos', 'markramosacademy', 'academy1', 'ramos123', 'katherina1', 'Conti2026', 'darwin99', 'recalde-darwin'], NAMES);
+    refused(['markramosbjj', 'anajiujitsu', 'silvabjj1', 'oss-ana-oss', 'markramosacademybjj'], NAMES);
+    refused(['zoereis7'], NAMES, { name: 'Zo\u00eb Reis', email: 'z@example.com' });
+    refused(['ZO\u00cb REIS'], NAMES, { name: 'Zoe Reis', email: 'z@example.com' });
+    refused(['oneil2010'], NAMES, { name: 'Sean O\u2019Neil', email: 's@example.com' });
     assert.equal(problem('b1234567', { name: 'Ana B', email: 'b@example.com' }), null, 'a single letter is not a name');
     assert.equal(problem('ana12345', { name: 'Ben Cole', email: 'ben@example.com' }), null, "somebody else's name");
+  });
+
+  test('what a careful student chooses is taken', () => {
+    const careful = [
+      // Three words that have nothing to do with each other, common ones and those of the mats among them.
+      'correct horse battery', 'purple lamp seven', 'tatami-lodi-7', 'Tatame-roxo-47', 'monkey piano river', 'coffee.bridge.moon',
+      'winterpianotaxi', 'summer blue armbar', 'SoccerLemonTrain', 'dragon-milk-42-roof', 'mango kimono lake', 'orange guard soup',
+      // Two, with something of one's own in between.
+      'kimura from closed', 'armbar from guard', 'choke4breakfast', 'monkeydragon77', 'silvana-1990', 'footballer77', 'marksman22', 'rampage-lodi',
+      // A sentence.
+      'My first stripe was in May', 'ana loves armbars', 'I tap early and often', 'we drill on tuesdays!', 'bananas are good', 'passwords are hard',
+      'Oss is what we say', 'mark told me to breathe', 'the 7pm class is best', 'Jiu-jitsu changed my life', 'my dog sleeps at noon',
+      // Typed by a password manager, or at random.
+      'x7Kq!2mPzz', '4b1j!7j9', 'gT5$wq9L', 'mZ-41-kkQ-90', 'hf83hd02ls', 'Xy9#Lm2$Vb', '9a7n3a51', 'ukwydmbrtv', 'b6j9j2k1p0', '7hUe-dkR4-qqLs', '@4$xO5!3e0',
+      // A date with something to it, and other alphabets.
+      '20270115x', '\u00dftra\u00dfe99x', '\u67d4\u8853\u67d4\u8853\u67d4\u8853\u67d4\u8853', 'corra\u00e7\u00e3o forte 3',
+    ];
+    assert.ok(careful.length >= 40, String(careful.length));
+    for (const password of careful) assert.equal(problem(password), null, password);
+  });
+
+  test('the lists hold nothing that could never be used', () => {
+    for (const password of COMMON_PASSWORDS) assert.ok(password.length >= PASSWORD_MIN && password === password.toLowerCase(), password);
+    for (const word of COMMON_WORDS) assert.match(word, /^[a-z]{3,}$/, word);
+    // A word of the list is refused alone or, when it is short, with digits behind it.
+    for (const word of COMMON_WORDS) assert.match(problem(word.padEnd(PASSWORD_MIN, '7')) ?? '', /easy to guess/, word);
+    for (const password of COMMON_PASSWORDS) assert.match(problem(password) ?? '', /easy to guess/, password);
   });
 
   test('a password as long as can be, made of names, is read at once', () => {
