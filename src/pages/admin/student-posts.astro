@@ -79,6 +79,19 @@ const now = academyParts();
 const today = now.date;
 const query = Astro.url.searchParams;
 
+/* ---- What the list shows: ?q=<words>&kind=<kind>&page=<n>. Whatever is done from a list leads back to it. ---- */
+const search = cleanSearch(query.get('q'));
+const onlyKind = cleanKind(query.get('kind'));
+const pageParam = Number(query.get('page') ?? '1');
+const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
+/** Not the plain list from its start. */
+const inList = search !== '' || onlyKind !== null || page > 1;
+/** This page with `params`, on the list as it is, or at its page `n`. */
+const address = (params: Record<string, string> = {}, n = page) => {
+  const all = new URLSearchParams({ ...params, ...(search && { q: search }), ...(onlyKind && { kind: onlyKind }), ...(n > 1 && { page: String(n) }) });
+  return HERE + (all.size ? `?${all}` : '');
+};
+
 const goesUpOn = query.get('on') ?? '';
 const doneMessages: Record<string, string> = {
   posted: 'Posted. Students can see it now.',
@@ -182,7 +195,8 @@ if (Astro.request.method === 'POST') {
   /** What a coach has been asked and said yes to ("Save mine anyway"), as exactly what they were shown. */
   const agreedTo = (name: string, value: string) => form.getAll(name).includes(value);
   const goTo = (params: string, version = values.saveId) => {
-    const location = `${HERE}?${params}`;
+    // Back to the list that this was done from, open at the list.
+    const location = address(Object.fromEntries(new URLSearchParams(params))) + (inList ? '#list-heading' : '');
     // The id for the next post, and the version this one has now: if staff come Back to this form, it must not
     // change the post just made, nor take what it saved itself for somebody else's change.
     return wantsJson ? json(200, { ok: true, location, version, formId: randomUUID() }) : Astro.redirect(location, 303);
@@ -345,15 +359,6 @@ if (Astro.request.method === 'POST') {
 
 const browser = knownBrowser(Astro.cookies, isHttps(Astro.request, Astro.url));
 const PER_PAGE = 30;
-const pageParam = Number(query.get('page') ?? '1');
-const page = Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 500 ? pageParam : 1;
-/* ---- What the list shows: ?q=<words>&kind=<kind> ---- */
-const search = cleanSearch(query.get('q'));
-const onlyKind = cleanKind(query.get('kind'));
-const listHref = (n: number) => {
-  const params = new URLSearchParams({ ...(search && { q: search }), ...(onlyKind && { kind: onlyKind }), ...(n > 1 && { page: String(n) }) });
-  return `${HERE}${params.size ? `?${params}` : ''}#list-heading`;
-};
 /** What the search found; null without one. */
 let answer: Answer | null = null;
 let posts: StudentPost[] = [];
@@ -405,8 +410,8 @@ const kinds = POST_KINDS.filter((kind) => videoOn || !needsVideo(kind) || values
 const chosenVideo = waiting.find((video) => video.id === values.videoId);
 const maxLabel = sizeLabel(maxVideoBytes());
 const submitLabel = editing ? 'Save changes' : 'Post';
-const formAction = editing ? `${HERE}?edit=${editing.id}` : HERE;
-const useLink = (id: string) => `${HERE}?${editing ? `edit=${editing.id}&` : ''}use=${id}`;
+const formAction = editing ? address({ edit: editing.id }) : HERE;
+const useLink = (id: string) => address({ ...(editing && { edit: editing.id }), use: id });
 const kindHelp: Record<PostKind, string> = {
   move: 'The newest one is shown at the top of the student area, and all of them are in the library. Choose a later date and students see it from that day.',
   class: 'A video from a class. It goes in the library with the moves. Choose a later date and students see it from that day.',
@@ -422,7 +427,7 @@ const kindHelp: Record<PostKind, string> = {
     <a class="-my-2.5 inline-block py-2.5 underline" href="/students/">See the student area</a>.
   </p>
 
-  {done && <Notice kind="success" title={doneTitle}>{done}</Notice>}
+  {done && !inList && <Notice kind="success" title={doneTitle}>{done}</Notice>}
   {
     errorList.length > 0 && (
       <Notice kind="error" title={errorTitle}>
@@ -748,7 +753,7 @@ const kindHelp: Record<PostKind, string> = {
         <div class="form-end">
           <button type="submit" class="btn btn-primary btn-main" data-post-button>{submitLabel}</button>
           {editing && (
-            <a class="btn btn-outline btn-quiet" href={HERE} data-cancel>
+            <a class="btn btn-outline btn-quiet" href={address() + (inList ? '#list-heading' : '')} data-cancel>
               Cancel
             </a>
           )}
@@ -769,6 +774,7 @@ const kindHelp: Record<PostKind, string> = {
     !editing && (
       <section class="mt-10" aria-labelledby="list-heading">
         <h2 id="list-heading">Posted</h2>
+        {done && inList && <Notice kind="success" title={doneTitle}>{done}</Notice>}
         <form method="get" action={`${HERE}#list-heading`} role="search" class="find">
           <div class="field min-w-0 find-words">
             <label for="q">Find a post</label>
@@ -814,7 +820,7 @@ const kindHelp: Record<PostKind, string> = {
                   </PostedWhat>
                   {restorable(post.deletedAt) && (
                     <div class="trio is-duo">
-                      <form method="post" action={HERE}>
+                      <form method="post" action={address()}>
                         <input type="hidden" name="intent" value="restore" />
                         <input type="hidden" name="id" value={post.id} />
                         <button type="submit" class="btn btn-outline">
@@ -825,7 +831,7 @@ const kindHelp: Record<PostKind, string> = {
                         <summary class="btn btn-outline btn-quiet">
                           Delete now<span class="sr-only"> {post.title}</span>
                         </summary>
-                        <form method="post" action={HERE}>
+                        <form method="post" action={address()}>
                           <input type="hidden" name="intent" value="delete-for-good" />
                           <input type="hidden" name="id" value={post.id} />
                           <button type="submit" class="btn btn-outline btn-danger">
@@ -877,14 +883,14 @@ const kindHelp: Record<PostKind, string> = {
                   <a class="btn btn-outline btn-quiet" href={`/students/post/${post.id}/`}>
                     View<span class="sr-only"> {post.title}</span>
                   </a>
-                  <a class="btn btn-outline btn-quiet" href={`${HERE}?edit=${post.id}`}>
+                  <a class="btn btn-outline btn-quiet" href={address({ edit: post.id })}>
                     Edit<span class="sr-only"> {post.title}</span>
                   </a>
                   <details>
                     <summary class="btn btn-outline btn-quiet">
                       Delete<span class="sr-only"> {post.title}</span>
                     </summary>
-                    <form method="post" action={HERE}>
+                    <form method="post" action={address()}>
                       <input type="hidden" name="intent" value="delete" />
                       <input type="hidden" name="id" value={post.id} />
                       <button type="submit" class="btn btn-outline btn-danger">
@@ -903,12 +909,12 @@ const kindHelp: Record<PostKind, string> = {
         {(page > 1 || more) && (
           <nav class="form-end mt-4" aria-label="Pages">
             {page > 1 && (
-              <a class="btn btn-outline" href={listHref(page - 1)}>
+              <a class="btn btn-outline" href={`${address({}, page - 1)}#list-heading`}>
                 {search ? 'Previous' : 'Newer'}
               </a>
             )}
             {more && (
-              <a class="btn btn-outline" href={listHref(page + 1)}>
+              <a class="btn btn-outline" href={`${address({}, page + 1)}#list-heading`}>
                 {search ? 'Next' : 'Older'}
               </a>
             )}

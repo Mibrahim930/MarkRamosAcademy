@@ -28,7 +28,13 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 ## Not proven
 - Safari and any real phone: the drafts when iOS throws the page away, the date fields, the bar at the foot of belt day.
 - A real bucket: everything ran against a folder.
-- Going back to the version before this one: it does not know `deleted_at` and would show deleted posts again until they are gone.
+
+## Before any rollback, press Delete now on anything that must not reappear
+The version before this one does not know `student_posts.deleted_at`. Started on this database it shows students every post that
+was deleted in the last 7 days again, with its video (confirmed by the tester with `1bdea90`). So before going back: open
+`/admin/student-posts/`, "Recently deleted", and press "Delete now" on everything that must not be seen again (a video a parent asked
+to have taken down, above all). What was put away and is not deleted for good will be up again until this version runs. A belt that is
+set while the older version runs is put into the history at the next start of this one.
 
 # The tester's findings of 2026-12-27 (scripts in `test5/`, copies for this build in `fix-staff-2/`)
 - [x] 1, 3, 5. A student is locked, looked at and saved in one transaction (`editStudent`); only what the coach changed is written; where
@@ -41,4 +47,4 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - [x] 9. Sentences that were wrong (what has become of an upload, a post past its days, belts in a sentence, which move students see)
 - [x] 10. Belt day names everybody a date is too early for
 - [x] 11. What was typed goes at staff sign-out and sign-in
-- [ ] 12. Edit goes back to the search it was opened from
+- [x] 12. Edit, Delete and Restore go back to the search or page they were pressed in
