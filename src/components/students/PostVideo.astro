@@ -6,7 +6,7 @@
 // Its script is src/lib/studentPages/video.ts.
 //
 // For a student (`watch`) it also carries whose place is kept (watching.ts beside
-// it), and where the video opens if they left off in the middle of it.
+// it) and where they left off. It opens there, unless a moment of it was asked for.
 import { formatTime } from '../../lib/studyPlayer';
 import type { PostVideo } from '../../server/studentPosts';
 
@@ -15,10 +15,11 @@ interface Props {
   /** Said to screen readers: what the video shows. */
   label: string;
   /** The post it belongs to, for keeping this student's place in it. Not for staff, a visitor, or a post that is not up yet. */
-  watch?: { postId: string; from: number | null };
+  watch?: { postId: string; left: number | null; /** How long it is, once that is known. */ length?: number; /** The moment the address asks for. */ look?: number };
   class?: string;
 }
 const { video, label, watch, class: className } = Astro.props;
+const from = (watch?.look === undefined && watch?.left) || undefined;
 const sized = Boolean(video.width && video.height);
 const ratio = sized ? `${video.width} / ${video.height}` : '16 / 9';
 const src = `/api/students/video/${video.id}`;
@@ -44,8 +45,11 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
       data-student-video
       data-sized={sized ? '' : undefined}
       data-post={watch?.postId}
-      data-from={watch?.from ?? undefined}></video>
-    <button type="button" class:list={['sv-start', !still && 'is-plain']} aria-label={`Play${watch?.from ? ` from ${formatTime(watch.from)}` : ''}. ${label}`} data-student-video-start>
+      data-left={watch?.left ?? undefined}
+      data-length={watch?.length}
+      data-look={watch?.look}
+      data-from={from}></video>
+    <button type="button" class:list={['sv-start', !still && 'is-plain']} aria-label={`Play${from ? ` from ${formatTime(from)}` : ''}. ${label}`} data-student-video-start>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path>
       </svg>

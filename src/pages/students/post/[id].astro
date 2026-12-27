@@ -14,6 +14,7 @@ import { labelsIn, libraryHref, narrowedQuery, positionLabel, programLabel } fro
 import { timeAsked } from '../../../lib/noteTimes';
 import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
+import { isInVideo } from '../../../lib/watching';
 import { cleanSearch } from '../../../server/studentFeed';
 import { findPosts } from '../../../server/studentSearch';
 import { KIND_LABELS, sectionOf, type PostKind, type StudentPost } from '../../../server/studentPosts';
@@ -75,11 +76,11 @@ try {
 // (src/lib/studentPages/watching.ts). The page is whole without any of it.
 let watching: Watching | null = null;
 let firstTime: 'kept' | 'tell' | undefined;
+/** The moment of the video that the address asks for ("0:12" in a note): it opens there, and not where the student left off. */
+const wanted = timeAsked(Astro.url.search);
 if (student && post && visibleToStudents(post.kind, post.date, today)) {
   try {
     watching = await watchingOf(student.id, post);
-    // The address asks for a moment of the video ("0:12" in a note): that one, and not where the student left off.
-    if (timeAsked(Astro.url.search) !== null) watching = { ...watching, place: null, speed: null };
     if (!watching.opened) {
       firstTime = 'tell';
       if (opensAPage(Astro.request) && (await markOpened(student.id, post.id, today))) firstTime = 'kept';
@@ -164,7 +165,7 @@ const besides = [
             data-first-time={firstTime}
           >
             {video && (
-              <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" watch={watching ? { postId: post.id, ...watching } : undefined} />
+              <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" watch={watching ? { postId: post.id, ...watching, look: isInVideo(wanted, watching.place?.length) ? wanted : undefined } : undefined} />
             )}
             <div class="sa-surface pp-about">
               <div class="pp-head">

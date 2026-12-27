@@ -1,6 +1,8 @@
 // A video in the student area (PostVideo.astro).
-import { isAtEnd } from '../watching';
+import { timeAsked } from '../noteTimes';
+import { isAtEnd, isInVideo } from '../watching';
 import type { SetUp } from './content';
+import { readdress } from './places';
 
 /**
  * Where a video is, or will be once its file is here: until play is pressed
@@ -46,6 +48,13 @@ function showProblem(video: HTMLVideoElement) {
 export const setUpVideo: SetUp = (content, signal) => {
   const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video]')];
   if (videos.length === 0) return;
+  // The address asks for a moment that this video does not have: as if it asked for none (times.ts, set up after this).
+  const asked = timeAsked(location.search);
+  if (asked !== null && !isInVideo(asked, videos[0].dataset.length ? Number(videos[0].dataset.length) : undefined)) {
+    const url = new URL(location.href);
+    url.searchParams.delete('t');
+    readdress(url.href);
+  }
   // These listen on the whole area, so one copy serves every player on it.
   // Media events do not bubble, but they can be caught on the way down.
   const catching = { capture: true, signal };

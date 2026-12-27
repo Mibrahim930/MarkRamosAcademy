@@ -83,6 +83,19 @@ export const isPlayed = (run: Run): boolean => runs(run) >= 1;
 const END_SECONDS = 5;
 export const isPlace = (run: Run, length: number): boolean => !isAtEnd({ at: run.from, length }) || runs(run) >= END_SECONDS;
 
+/**
+ * A student who went to a moment that is named in a note ("0:12") is looking
+ * something up: where they left off stays as it was, and its speed. Until they
+ * watch on from there: so long without a jump (or half of a shorter video), or
+ * past the place where they had left off.
+ */
+export const LOOK_SECONDS = 30;
+export const watchesOn = (run: Run, length: number, left: number | null): boolean =>
+  runs(run) >= Math.min(LOOK_SECONDS, length / 2) || (left !== null && run.from < left && run.to >= left);
+/** Whether an address that asks for a moment (?t=72) is to be followed. One past the end was no moment of this video: "class at 6:30". */
+export const isInVideo = (asked: number | null, length: number | undefined): asked is number =>
+  asked !== null && !(length !== undefined && asked > length);
+
 /* ---------------------------------------------------------------
    When the player tells the server. Seldom, and never without a reason.
 ---------------------------------------------------------------- */

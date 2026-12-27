@@ -8,7 +8,7 @@
 // are not thrown away each time a place is told, or nothing could be fetched
 // ahead while a video plays; but once when it is told for the first time, and
 // once when the student goes on from the page: `settle` below.
-import { addPlayed, isDue, isNews, isPlace, isPlayed, NO_PARTS, type Run, type Told } from '../watching';
+import { addPlayed, isDue, isInVideo, isNews, isPlace, isPlayed, NO_PARTS, watchesOn, type Run, type Told } from '../watching';
 import type { SetUp } from './content';
 import { askAfter, changing, forgetEverywhere } from './pages';
 
@@ -47,10 +47,16 @@ export const setUpWatching: SetUp = (content, signal) => {
   else if (page) void changing(send({ post_id: page.dataset.postPage! }));
 
   const videos = [...content.querySelectorAll<HTMLVideoElement>('[data-student-video][data-post]')];
-  const mine = videos.map((video) => follow(video, signal));
-  if (mine.length === 0) return;
+  const followed = videos.map((video) => follow(video, signal));
+  if (followed.length === 0) return;
+  const mine = followed.map(({ tell }) => tell);
   for (const tell of mine) players.add(tell);
   const tellAll = () => mine.forEach((tell) => tell());
+  // A moment named in the notes, before the video goes there (notes.ts).
+  content.addEventListener('click', ({ target }) => target instanceof Element && target.closest('[data-note-go]') && followed.forEach(({ look }) => look()), {
+    signal,
+    capture: true,
+  });
   // Put aside, closed, or left for a page the browser loads in full: that one is
   // asked for with the click, before this one goes.
   document.addEventListener('visibilitychange', () => document.hidden && tellAll(), { signal });
@@ -67,8 +73,8 @@ export const setUpWatching: SetUp = (content, signal) => {
   );
 };
 
-/** Follows one video. Gives what tells its place now. */
-function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
+/** Follows one video. `tell`: its place, now. `look`: the student goes to a moment of it to look something up. */
+function follow(video: HTMLVideoElement, signal: AbortSignal): { tell: () => void; look: () => void } {
   const post = video.dataset.post!;
   const file = /[^/]+$/.exec(video.getAttribute('src') ?? '')?.[0] ?? '';
   /** Only the study player has speeds to choose from; elsewhere the one set there stands. */
@@ -81,6 +87,10 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
   let parts = NO_PARTS;
   /** The furthest moment that was played since it was last told. */
   let furthest = 0;
+  /** Where the student left off, as far as this page knows. */
+  let left = video.dataset.left ? Number(video.dataset.left) : null;
+  /** They are looking something up, and have not left off there: nothing is told of it. */
+  let looking = video.dataset.look !== undefined;
   let told: Told | undefined;
   /** Told at least once here. (`told` goes when an answer was not a good one.) */
   let toldBefore = false;
@@ -93,11 +103,12 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
   const tell = () => {
     clearTimeout(timer);
     const { currentTime: at, duration: length } = video;
-    if (!played || over || !(length > 0 && length < Infinity)) return;
+    if (!played || over || looking || !(length > 0 && length < Infinity)) return;
     const place = isPlace(run, length);
     const now: Told = { at: place ? at : null, speed: place && hasSpeeds ? video.playbackRate : null, parts, furthest };
     if (!isNews(told, now, length)) return;
     told = now;
+    left = now.at ?? left;
     furthest = 0;
     since = performance.now();
     if (!toldBefore) forgetEverywhere();
@@ -131,9 +142,19 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
     parts = addPlayed(parts, run.to, at, video.duration);
     run = { from: run.from, to: at };
     if (isPlayed(run)) furthest = Math.max(furthest, at);
+    if (looking && watchesOn(run, video.duration, left)) looking = false;
+  };
+  const look = () => {
+    if (played) add();
+    tell();
+    looking = true;
   };
 
   const on = (event: string, listener: () => void) => video.addEventListener(event, listener, { signal });
+  // There was no such moment in it after all: it plays from its start.
+  on('loadedmetadata', () => {
+    if (video.dataset.look && !isInVideo(Number(video.dataset.look), video.duration)) looking = false;
+  });
   on('play', () => (since = performance.now()));
   on('timeupdate', () => {
     if (video.paused || video.seeking || video.currentTime === 0) return;
@@ -152,5 +173,5 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
   on('seeked', tellSoon);
   on('ratechange', tellSoon);
   signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
-  return tell;
+  return { tell, look };
 }

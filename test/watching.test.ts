@@ -10,6 +10,7 @@ import {
   countPlayed,
   isAtEnd,
   isDue,
+  isInVideo,
   isNews,
   isPlace,
   isPlayed,
@@ -21,6 +22,7 @@ import {
   resumeFrom,
   resumeLine,
   WATCHED_PARTS,
+  watchesOn,
 } from '../src/lib/watching';
 import { POST } from '../src/pages/api/students/progress';
 import { parseProgress } from '../src/server/studentProgress';
@@ -115,6 +117,34 @@ describe('whether the student is where the video is', () => {
     assert.equal(isPlace({ from: 322, to: 323.6 }, 340), false);
     assert.equal(isPlace({ from: 322, to: 327 }, 340), true, 'they stay there');
     assert.equal(isPlace({ from: 19, to: 20 }, 20), false);
+  });
+});
+
+describe('looking something up', () => {
+  const on = (from: number, to: number, left: number | null, length = 340) => watchesOn({ from, to }, length, left);
+  test('a few seconds at a moment from a note do not move the place', () => {
+    assert.equal(on(325, 328, 121), false);
+    assert.equal(on(12, 15, 30, 60), false);
+    assert.equal(on(12, 12, 121), false);
+    assert.equal(on(325, 340, 121), false, 'nor do the last fifteen');
+  });
+  test('watching on from there does', () => {
+    assert.equal(on(12, 41.9, 121), false);
+    assert.equal(on(12, 42, 121), true, 'half a minute');
+    assert.equal(on(200, 230, null), true);
+    assert.equal(on(4, 14, null, 20), true, 'half of a short clip');
+    assert.equal(on(4, 13, null, 20), false);
+  });
+  test('and so does playing past the place itself, but not a jump beyond it', () => {
+    assert.equal(on(115, 121, 121), true);
+    assert.equal(on(115, 120, 121), false);
+    assert.equal(on(130, 135, 121), false);
+  });
+  test('a moment the video does not have is no moment of it', () => {
+    assert.equal(isInVideo(390, 60), false, 'class at 6:30');
+    assert.equal(isInVideo(60, 60), true);
+    assert.equal(isInVideo(390, undefined), true, 'nobody knows yet');
+    assert.equal(isInVideo(null, 60), false);
   });
 });
 

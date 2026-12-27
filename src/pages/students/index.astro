@@ -119,7 +119,7 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
           <!-- Move of the day -->
           <section class:list={['sa-surface hm-move', move?.video && 'has-video']} aria-labelledby="move-heading">
             {/* On a phone a tall video is kept short enough to be whole on the first screen. */}
-            {move?.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="hm-media" watch={student ? { postId: move.id, from: resumeFrom(move.place) } : undefined} />}
+            {move?.video?.hasPoster && <PostVideo video={move.video} label={`Video: ${move.title}`} class="hm-media" watch={student ? { postId: move.id, left: resumeFrom(move.place) } : undefined} />}
             {/* Without a still the player would have to load part of the
                 video to show anything, so the box opens the post instead.
                 The title below is the same link, in words. */}
