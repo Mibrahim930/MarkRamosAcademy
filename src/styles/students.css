@@ -541,7 +541,8 @@
   overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
 }
-.sa .sa-card-thumb { flex: none; width: 6.25rem; border-radius: var(--sa-r-thumb); }
+/* (Very large text: the picture leaves most of the row to the words.) */
+.sa .sa-card-thumb { flex: none; width: min(6.25rem, 40%); border-radius: var(--sa-r-thumb); }
 /* A short title and date stand in the middle of the picture's height. */
 .sa .sa-card-words { flex: 1; align-self: center; min-width: 0; }
 .sa .sa-card-words > .sa-meta { margin-top: var(--sa-1); }

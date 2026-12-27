@@ -140,8 +140,9 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                   <p class="sa-meta">
                     {move.isNew && <span class="sa-new">New</span>}
                     {move.watched && <Watched />}
-                    {fullDate(move.date, today)}
-                    {moveAt && <>· <span class="whitespace-nowrap"><span class="sr-only">You left off at </span>{placeWords(moveAt)}</span></>}
+                    {/* The dot ends the line before, when the place needs one of its own. */}
+                    {fullDate(move.date, today)}{moveAt && '\u00a0·'}
+                    {moveAt && <span class="inline-block"><span class="sr-only">You left off at </span>{placeWords(moveAt)}</span>}
                     {move.video && !move.video.hasPoster && <span class="sr-only">Video</span>}
                   </p>
                   {moveAt && <PlaceBar place={moveAt} />}

@@ -53,13 +53,14 @@ const facts = [shortDate(post.date, today), ...(place ? [] : sortedAs)].filter(B
     <p class="sa-meta">
       {post.isNew && <span class="sa-new">New</span>}
       {post.watched && <Watched />}
-      {/* Each with the dot after it, so a new line never starts with a dot. */}
+      {/* Each with the dot after it, so a new line never starts with a dot. In
+          one piece, unless even a line of its own is too short for it. */}
       {facts.map((fact, i) => (
         <>
-          <span class="whitespace-nowrap">{fact}{(place || i < facts.length - 1) && ' ·'}</span>{' '}
+          <span class="inline-block">{fact}{(place || i < facts.length - 1) && '\u00a0·'}</span>{' '}
         </>
       ))}
-      {place && <span class="whitespace-nowrap"><span class="sr-only">You left off at </span>{placeWords(place)}</span>}
+      {place && <span class="inline-block"><span class="sr-only">You left off at </span>{placeWords(place)}</span>}
       {post.video && !named && <span class="sr-only">Video</span>}
     </p>
     {place && <PlaceBar place={place} />}
