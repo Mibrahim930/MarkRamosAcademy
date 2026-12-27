@@ -68,6 +68,7 @@ look"** (2026-12-27): read as the page's own switches (`.sa-tabs`: the library's
 Competition videos, Saved / Your notes, the study player's three speeds) taking the tab bar's light
 frosted glass and white lens. CSS only (`students.css` 6); the red line under the word stays the
 bar's alone, and the switches do not move a lens as the bar does. He was shown before and after.
+His answer: **"Looks good"**. On the preview at `f335b91`.
 
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
