@@ -169,6 +169,9 @@ that large browser text does not blow the bar up.
   "not up yet": `<p class="sa-notice">`. They replace every `border-l-4 ...` paragraph. The icon comes with the class.
   Keep id, role, tabindex, autofocus and the words. Place 16px above what they are about.
 - A notice's content must be ONE element or plain text (it is a flex row): wrap mixed text and links in a `<span>`.
+- What is wrong with a new password stands under its field, in the place of the help line: 14px 600 in `--brand-text`
+  (`<PasswordField problem=...>`). On the account page, where that field can be below a phone's first screen, the notice says it too.
+- Where only a coach can help, the academy's number stands in the sentence, once a page: a `link` with a finger's room round it.
 - Empty: `<div class="sa-empty"><p class="sa-empty-title">No posts found for "zebra".</p><p>...</p><a class="btn
   btn-outline">Show everything</a></div>`. One plain sentence as today; a button only if a way on exists today.
 - A search that found nothing says so, then offers one thing: where the same search finds something, one sentence and "Show it" or
