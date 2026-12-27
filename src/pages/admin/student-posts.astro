@@ -21,6 +21,7 @@ import { getSchedule } from '../../server/content';
 import { hasDb } from '../../server/db';
 import { json } from '../../server/http';
 import { maxVideoBytes, mediaEnabled } from '../../server/media.mjs';
+import { differences, type Difference, type FormVideo } from '../../server/postConflict';
 import {
   classTitles,
   createPost,
@@ -55,6 +56,7 @@ import {
   videoPlan,
   waitingVideos,
   type DeletedPost,
+  type PostFields,
   type PostKind,
   type StudentPost,
   type WaitingVideo,
@@ -86,16 +88,27 @@ const doneMessages: Record<string, string> = {
     'The video is not offered any more, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
 };
 
-const CHANGED =
-  'This post was changed somewhere else and has another video now, so nothing was saved. Reload the page and edit it again. The video you sent is offered at the top of the form.';
+/** What a coach is told when somebody else saved the post while they had it open. */
+interface Conflict {
+  /** The version they are shown: "Save mine anyway" saves over this one, and over no later one. */
+  version: string;
+  said: string;
+  differences: Difference[];
+}
+const conflictWith = (post: StudentPost, input: PostFields, video: FormVideo): Conflict => ({
+  version: post.version,
+  said: `Someone else changed this post while you had it open${post.updatedAt ? ` (${sentLabel(post.updatedAt)})` : ''}. Nothing of yours is saved yet: what you typed is still in the form.`,
+  differences: differences(post, input, video, today),
+});
 
 const db = hasDb();
 const videoOn = mediaEnabled();
-const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', formId: randomUUID() as string };
+const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', videoSeen: '', version: '', formId: randomUUID() as string };
 let values = blank;
 let errorTitle = 'Not saved';
 /** Messages by the field they belong to; 'form' for the ones that belong to none. */
 let errors: Record<string, string> = {};
+let conflict: Conflict | null = null;
 /** The post being edited, or null for a new one. */
 let editing: StudentPost | null = null;
 let editMissing = false;
@@ -120,8 +133,18 @@ if (db && editId) {
       pinUntil: editing.pinUntil && editing.pinUntil >= today ? editing.pinUntil : '',
       position: editing.position ?? '',
       program: editing.program ?? '',
+      videoSeen: editing.video?.id ?? '',
+      version: editing.version,
     };
   }
+}
+
+/** Somebody deleted the post while a coach had it open. */
+async function deletedMeanwhile(id: string): Promise<string> {
+  const back = (await listDeleted()).some((post) => post.id === id && restorable(post.deletedAt));
+  return `Someone deleted this post in the meantime, so your change was not saved. What you typed is still in the form.${
+    back ? ' To bring the post back, open this page in another tab and look under "Recently deleted".' : ''
+  }`;
 }
 
 if (Astro.request.method === 'POST') {
@@ -135,10 +158,13 @@ if (Astro.request.method === 'POST') {
     const v = form.get(name);
     return typeof v === 'string' ? v : '';
   };
-  const goTo = (params: string) => {
+  /** What a coach has been asked and said yes to ("Save mine anyway"), as exactly what they were shown. */
+  const agreedTo = (name: string, value: string) => form.getAll(name).includes(value);
+  const goTo = (params: string, version = values.formId) => {
     const location = `${HERE}?${params}`;
-    // The id for the next post: if staff come Back to this form, it must not change the post just made.
-    return wantsJson ? json(200, { ok: true, location, formId: randomUUID() }) : Astro.redirect(location, 303);
+    // The id for the next post, and the version this one has now: if staff come Back to this form, it must not
+    // change the post just made, nor take what it saved itself for somebody else's change.
+    return wantsJson ? json(200, { ok: true, location, version, formId: randomUUID() }) : Astro.redirect(location, 303);
   };
   const intent = text('intent');
   let status = 400;
@@ -150,7 +176,7 @@ if (Astro.request.method === 'POST') {
     errors = { form: 'The database is not connected, so nothing was saved.' };
   } else {
     try {
-      if (intent === 'add' || (intent === 'save' && editing)) {
+      if (intent === 'add' || intent === 'save') {
         values = {
           kind: text('kind'),
           date: text('date'),
@@ -161,12 +187,16 @@ if (Astro.request.method === 'POST') {
           program: text('program'),
           videoId: text('video_id'),
           videoChange: text('video_change'),
+          videoSeen: text('video_seen'),
+          version: text('version'),
           formId: isUuid(text('form_id')) ? text('form_id') : blank.formId,
         };
         // The day at the top is only asked of an announcement; whatever the hidden field holds does not matter.
         const parsed = PostInput.safeParse(values.kind === 'announcement' ? values : { ...values, pinUntil: '' });
         if (!parsed.success) {
           for (const issue of parsed.error.issues) errors[String(issue.path[0] ?? 'form')] ??= issue.message;
+        } else if (intent === 'save' && !editing) {
+          errors.form ??= await deletedMeanwhile(editId);
         } else {
           const input = parsed.data;
           const dateWrong = postDateProblem(input.kind, input.date, today, editing ?? undefined);
@@ -174,17 +204,25 @@ if (Astro.request.method === 'POST') {
           if (dateWrong) errors.date = dateWrong;
           if (pinWrong) errors.pinUntil = pinWrong;
 
+          const edition = { seen: values.version, form: values.formId };
+          // "Save mine anyway": over the version they were shown, and over no later one.
+          const anyway = editing !== null && agreedTo('over', editing.version);
+          if (anyway) edition.seen = editing!.version;
+
           const current = editing?.video?.id ?? null;
-          const change = editing ? values.videoChange : '';
+          // The form showed no video and the post has one by now: they were told that theirs takes its place, or put it there themselves a moment ago.
+          const known = anyway || editing?.version === values.formId;
+          const change = !editing ? '' : known && values.videoChange === '' && values.videoId ? 'replace' : values.videoChange;
           const plan = videoPlan(change, values.videoId, current);
           const video = 'video' in plan ? plan.video : null;
+          const formVideo = { seen: values.videoSeen, goes: change === 'remove' || (change !== 'keep' && values.videoId !== '') };
           if (text('video_file') && !values.videoId && (change === '' || change === 'replace')) {
             // Only the script sends videos. Without this the post would go up as if none had been chosen.
             errors.video =
               'The video was not sent, so nothing was saved. Choose it again: the page says when it is sending. (Adding a video needs JavaScript.)';
           } else if ('problem' in plan) {
             if (plan.problem === 'choose') errors.video = 'Choose the new video, or keep the one that is there.';
-            else errors.form = CHANGED;
+            else conflict = conflictWith(editing!, input, formVideo);
           } else if (needsVideo(input.kind) && !video) {
             const what = `A ${KIND_LABELS[input.kind].toLowerCase()}`;
             errors.video = current
@@ -192,12 +230,12 @@ if (Astro.request.method === 'POST') {
               : `${what} post needs a video. Choose one.`;
           }
 
-          if (Object.keys(errors).length === 0) {
+          if (Object.keys(errors).length === 0 && !conflict) {
             let result: Awaited<ReturnType<typeof updatePost>>;
             if (video && video !== current && !isUuid(video)) {
               result = 'video-missing';
             } else if (editing) {
-              result = await updatePost(editing.id, input, video, { video: current });
+              result = await updatePost(editing.id, input, video, edition);
             } else {
               const first = await createPost(input, video, values.formId);
               if (first !== 'exists') result = first;
@@ -205,7 +243,12 @@ if (Astro.request.method === 'POST') {
               // This form has made a post already, and says something else now. From the script, that is
               // a second try after a lost answer, with corrections: the same post is corrected. Without
               // the script it is Back and then a new post.
-              else if (wantsJson) result = await updatePost(values.formId, input, video);
+              else if (wantsJson) {
+                // The version it saved itself, unless they were shown a later one.
+                const madeNow = (await getPost(values.formId))?.version ?? '';
+                const seen = agreedTo('over', madeNow) ? madeNow : values.formId;
+                result = await updatePost(values.formId, input, video, { seen, form: values.formId }, { offerOld: true });
+              }
               else result = (await createPost(input, video)) as Exclude<Awaited<ReturnType<typeof createPost>>, 'exists'>;
             }
             if (result === 'saved' || result === 'video-left') {
@@ -213,8 +256,14 @@ if (Astro.request.method === 'POST') {
               if (!visibleToStudents(input.kind, input.date, today)) return goTo(`done=scheduled&on=${input.date}`);
               return goTo(editing ? 'done=saved' : 'done=posted');
             }
-            if (result === 'changed') errors.form = CHANGED;
-            else if (result === 'gone') errors.form = 'That post was deleted in the meantime, so the change was not saved.';
+            if (result === 'changed') {
+              const id = editing?.id ?? values.formId;
+              const post = await getPost(id);
+              // Both wanted the same: there is nothing to choose between.
+              if (post && (await isSamePost(id, input, video))) return goTo('done=saved', post.version);
+              if (post) conflict = conflictWith(post, input, formVideo);
+              else errors.form = await deletedMeanwhile(id);
+            } else if (result === 'gone') errors.form = await deletedMeanwhile(editing?.id ?? values.formId);
             else {
               videoGone = true;
               values.videoId = '';
@@ -225,8 +274,6 @@ if (Astro.request.method === 'POST') {
             }
           }
         }
-      } else if (intent === 'save') {
-        errors.form ??= 'That post was deleted in the meantime, so the change was not saved.';
       } else if (intent === 'delete' && isUuid(text('id'))) {
         errorTitle = 'Not deleted';
         await deletePost(text('id'));
@@ -254,7 +301,12 @@ if (Astro.request.method === 'POST') {
       errors.form = 'The change could not be saved. Try again in a moment.';
     }
   }
-  if (wantsJson) return json(status, { ok: false, fields: errors, videoGone });
+  if (conflict) {
+    status = 409;
+    // The page offers the choice now that the post has a video: theirs still takes its place.
+    if (values.videoChange === '' && values.videoId) values.videoChange = 'replace';
+  }
+  if (wantsJson) return json(status, { ok: false, fields: errors, videoGone, conflict });
   Astro.response.status = status;
 }
 
@@ -286,7 +338,7 @@ if (db) {
 const { classes } = await getSchedule();
 const classNames = [...new Set(classes.map((c) => c.name))];
 const todaysTitles = classTitles(classes, now.weekday, now.time);
-const errorList = [...new Set(Object.values(errors))];
+const errorList = [...new Set([...Object.values(errors), ...(conflict ? [conflict.said] : [])])];
 const doneKey = query.get('done') ?? '';
 const done = errorList.length === 0 ? doneMessages[doneKey] : undefined;
 const doneTitle = ({ deleted: 'Deleted', restored: 'Restored', 'deleted-for-good': 'Deleted for good', 'delete-later': 'Deleted', discarded: 'Discarded', 'discard-later': 'Discarded', scheduled: 'Saved for later' } as Record<string, string>)[doneKey] ?? 'Saved';
@@ -322,6 +374,7 @@ const kindHelp: Record<PostKind, string> = {
             <li>{e}</li>
           ))}
         </ul>
+        {conflict && <p><a href="#conflict">See what the post says now</a></p>}
       </Notice>
     )
   }
@@ -352,11 +405,14 @@ const kindHelp: Record<PostKind, string> = {
         action={formAction}
         class="card post-form mt-6"
         id="post-form"
+        autocomplete={editing ? 'off' : undefined}
         data-max-bytes={maxVideoBytes()}
         data-max-label={maxLabel}
       >
         <input type="hidden" name="intent" value={editing ? 'save' : 'add'} />
-        {!editing && <input type="hidden" name="form_id" value={values.formId} />}
+        <input type="hidden" name="form_id" value={values.formId} />
+        <input type="hidden" name="version" value={values.version} />
+        <input type="hidden" name="video_seen" value={values.videoSeen} />
         <input type="hidden" name="video_id" value={values.videoId} data-video-id={values.videoId} />
         <h2>{editing ? 'Edit post' : 'New post'}</h2>
 
@@ -586,6 +642,22 @@ const kindHelp: Record<PostKind, string> = {
               Open the sign-in page in a new tab
             </a>
           </p>
+        </div>
+        {/* Somebody else saved the post meanwhile. The script fills this in and shows it; without it the page comes with it. */}
+        <div class="problem" id="conflict" role="alert" tabindex="-1" hidden={!conflict} data-conflict>
+          <p class="font-semibold" data-conflict-said>{conflict?.said}</p>
+          <p class="mt-2 font-semibold">What the post says now, where yours says something else:</p>
+          <dl class="conflict-list" data-conflict-list>
+            {conflict?.differences.map(({ label, now }) => (
+              <div>
+                <dt>{label}</dt>
+                <dd>{now}</dd>
+              </div>
+            ))}
+          </dl>
+          <button type="submit" class="btn btn-outline mt-3" name="over" value={conflict?.version} data-agree>
+            Save mine anyway
+          </button>
         </div>
         <div class="form-end">
           <button type="submit" class="btn btn-primary btn-main" data-post-button>{submitLabel}</button>
@@ -881,7 +953,11 @@ const kindHelp: Record<PostKind, string> = {
     .now-video { align-items: center; gap: 1rem; }
   }
 
-  .problem { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; }
+  .problem { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; outline: none; }
+  /* The post as somebody else saved it: long notes scroll, so that the button under them stays in reach. */
+  .conflict-list { display: grid; gap: 0.5rem; margin-top: 0.5rem; max-height: 18rem; overflow-y: auto; overflow-wrap: anywhere; }
+  .conflict-list :global(dt) { font-size: 0.875rem; color: var(--muted); }
+  .conflict-list :global(dd) { white-space: pre-wrap; }
 
   /* A finished video waiting for a post. */
   .waiting {
@@ -986,6 +1062,7 @@ const kindHelp: Record<PostKind, string> = {
     const problemBox = find('[data-form-problem]')!;
     const problemText = find('[data-form-problem-text]')!;
     const signIn = find('[data-sign-in]')!;
+    const conflictBox = find('[data-conflict]')!;
     const titleInput = find<HTMLInputElement>('#title')!;
     const press = button.textContent!.trim(); // "Post" or "Save changes"
     const posting = press === 'Post';
@@ -1062,8 +1139,25 @@ const kindHelp: Record<PostKind, string> = {
       return input;
     }
     const clearProblem = (field: string) => setProblem(field, '');
+    /** Somebody else saved the post meanwhile: what it says now, and the choice. What was typed stays. */
+    function showConflict({ version, said, differences }: { version: string; said: string; differences: { label: string; now: string }[] }) {
+      find('[data-conflict-said]')!.textContent = said;
+      find('[data-conflict-list]')!.replaceChildren(
+        ...differences.map(({ label, now }) => {
+          const row = document.createElement('div');
+          row.append(document.createElement('dt'), document.createElement('dd'));
+          row.children[0].textContent = label;
+          row.children[1].textContent = now;
+          return row;
+        }),
+      );
+      conflictBox.querySelector<HTMLButtonElement>('[data-agree]')!.value = version;
+      conflictBox.hidden = false;
+      conflictBox.focus();
+    }
     function clearProblems() {
       problemBox.hidden = true;
+      conflictBox.hidden = true;
       form.querySelectorAll<HTMLElement>('[data-problem]').forEach((p) => clearProblem(p.dataset.problem!));
     }
 
@@ -1518,6 +1612,9 @@ const kindHelp: Record<PostKind, string> = {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (saving) return; // a second tap
+      // "Save mine anyway" says what it saves over.
+      const agreed = event.submitter instanceof HTMLButtonElement && event.submitter.name ? event.submitter : null;
+      const [agreedTo, agreedOn] = [agreed?.name ?? '', agreed?.value ?? ''];
       const file = fileInput?.files?.[0];
       if (file && !upload && !idInput.value && wantsVideo()) takeFile(file);
       if (refused && wantsVideo()) {
@@ -1548,6 +1645,7 @@ const kindHelp: Record<PostKind, string> = {
       if (!form.reportValidity()) return setSaving(false);
       setSaving(true);
       const fields = new FormData(form);
+      if (agreedTo) fields.append(agreedTo, agreedOn);
       // The file itself went to the video store. Its name goes along, so that
       // the server can refuse a post whose video was chosen but never sent.
       fields.set('video_file', wantsVideo() ? (fileInput?.files?.[0]?.name ?? '') : '');
@@ -1562,8 +1660,8 @@ const kindHelp: Record<PostKind, string> = {
           upload = null;
           idInput.value = '';
           if (fileInput) fileInput.value = '';
-          const formId = find<HTMLInputElement>('[name="form_id"]');
-          if (formId) formId.value = data.formId;
+          find<HTMLInputElement>('[name="form_id"]')!.value = data.formId;
+          find<HTMLInputElement>('[name="version"]')!.value = data.version;
           window.location.assign(data.location);
           return;
         }
@@ -1584,6 +1682,7 @@ const kindHelp: Record<PostKind, string> = {
           if (field !== 'form') setProblem(field, text);
         }
         first?.focus();
+        if (data.conflict) showConflict(data.conflict);
       } catch (err) {
         setSaving(false);
         if (err instanceof Trouble && err.kind === 'signed-out') return explainSignedOut(withVideo);

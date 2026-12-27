@@ -67,6 +67,8 @@ export interface StudentPost {
   /** How the library sorts it (src/lib/library.ts): what it teaches and who it is for. Null for none. */
   position: string | null;
   program: string | null;
+  /** Another one with every save: the id of the form that saved it, '' for a post nobody has saved since there are versions. */
+  version: string;
 }
 
 /** Pasted text can carry null characters, which nobody sees and the database refuses. */
@@ -178,8 +180,21 @@ export function videoPlan(
   return current ? { problem: 'changed' } : { video: videoId };
 }
 
+/** A form that saves a post: the version it was filled in from, and its own id, which becomes the version it saves. */
+export interface Edition {
+  seen: string;
+  form: string;
+}
+
+/**
+ * Whether a form may save over what the post is now: only when nobody else has
+ * saved it since the form was filled in. What the form itself saved does not
+ * count: the answer to a first try may have got lost on the way.
+ */
+export const mayOverwrite = (version: string, { seen, form }: Edition): boolean => version === seen || version === form;
+
 /** The day to store: only an announcement is kept at the top. */
-const pinFor = (input: PostFields): string | null => (input.kind === 'announcement' && input.pinUntil ? input.pinUntil : null);
+export const pinFor = (input: PostFields): string | null => (input.kind === 'announcement' && input.pinUntil ? input.pinUntil : null);
 
 /** The library labels to store: those of the kind's section. An announcement is not in the library and has none. */
 export function labelsFor(input: Pick<PostFields, 'kind' | 'position' | 'program'>): { position: string | null; program: string | null } {
@@ -220,6 +235,7 @@ export interface PostRow {
   updated_at: Date | null;
   position: string | null;
   program: string | null;
+  version: string | null;
   video_id: string | null;
   has_poster: boolean | null;
   width: number | null;
@@ -242,7 +258,7 @@ export const standsSql = () => sql()`p.deleted_at is null`;
  */
 export const postColumns = () => sql()`
   p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
-  to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at, p.position, p.program,
+  to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at, p.position, p.program, p.version,
   v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height`;
 export const postsWithVideo = () => sql()`
   student_posts p
@@ -259,6 +275,7 @@ export const toPost = (row: PostRow): StudentPost => ({
   updatedAt: row.updated_at,
   position: row.position,
   program: row.program,
+  version: row.version ?? '',
   video: row.video_id
     ? { id: row.video_id, hasPoster: Boolean(row.has_poster), width: row.width, height: row.height }
     : null,
@@ -334,8 +351,8 @@ export async function createPost(
     }
     const labels = labelsFor(input);
     const rows = await tx`
-      insert into student_posts (id, kind, post_date, title, body, video_id, pin_until, position, program)
-      values (${id}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program})
+      insert into student_posts (id, version, kind, post_date, title, body, video_id, pin_until, position, program)
+      values (${id}, ${id}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program})
       on conflict (id) do nothing
       returning id`;
     return rows.length > 0 ? 'saved' : 'exists';
@@ -343,28 +360,29 @@ export async function createPost(
 }
 
 /**
- * Saves an edited post with `videoId` as its video (null for none). `seen` is
- * the video the decision was based on: if the post has another one by now, it
- * is left alone ('changed'). The old video is deleted only once the post is
+ * Saves an edited post with `videoId` as its video (null for none), unless
+ * somebody else has saved it since the form was filled in: then nothing is
+ * touched ('changed'). The old video is deleted only once the post is
  * saved without it; 'video-left' says the post is saved but the store refused
  * to delete the old file (pruneUnusedVideos tries again).
  *
- * Without `seen` the post is made exactly what the form says, and a video
- * taken off is not deleted but offered again (waitingVideos): this is a form
- * sent again after its first answer got lost, with corrections.
+ * With `offerOld` a video taken off is not deleted but offered again
+ * (waitingVideos): for a new post whose form is sent again after its first
+ * answer got lost, with corrections.
  */
 export async function updatePost(
   id: string,
   input: PostFields,
   videoId: string | null,
-  seen?: { video: string | null },
+  edition: Edition,
+  { offerOld = false } = {},
 ): Promise<'saved' | 'video-left' | 'gone' | 'changed' | VideoProblem> {
   await ensureSchema();
   const result = await sql().begin(async (tx) => {
-    const [row] = await tx<{ video_id: string | null }[]>`
-      select p.video_id from student_posts p where p.id = ${id} and ${standsSql()} for update`;
+    const [row] = await tx<{ video_id: string | null; version: string | null }[]>`
+      select p.video_id, p.version from student_posts p where p.id = ${id} and ${standsSql()} for update`;
     if (!row) return 'gone' as const;
-    if (seen && row.video_id !== seen.video && row.video_id !== videoId) return 'changed' as const;
+    if (!mayOverwrite(row.version ?? '', edition)) return 'changed' as const;
     if (videoId && videoId !== row.video_id) {
       const problem = await claimVideo(tx, videoId, id);
       if (problem) return problem;
@@ -373,12 +391,12 @@ export async function updatePost(
       update student_posts
       set kind = ${input.kind}, post_date = ${input.date}, title = ${input.title}, body = ${input.body},
           pin_until = ${pinFor(input)}, position = ${labelsFor(input).position}, program = ${labelsFor(input).program},
-          video_id = ${videoId}, updated_at = now()
+          video_id = ${videoId}, version = ${edition.form}, updated_at = now()
       where id = ${id}`;
     return row;
   });
   if (typeof result === 'string') return result;
-  if (!seen || !result.video_id || result.video_id === videoId) return 'saved';
+  if (offerOld || !result.video_id || result.video_id === videoId) return 'saved';
   return (await discardVideo(result.video_id)) === 'later' ? 'video-left' : 'saved';
 }
 
