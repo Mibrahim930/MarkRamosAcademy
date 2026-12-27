@@ -7,6 +7,7 @@ import {
   beltKey,
   beltsAfter,
   cleanStep,
+  leftOutByDate,
   nextBelt,
   parseRank,
   promotedProblem,
@@ -69,6 +70,11 @@ describe('a promotion', () => {
     assert.equal(promotionDateProblem('2026-12-19', TODAY, '2026-12-20'), 'An earlier promotion was on December 20, 2026. Choose that day or a later one.');
     assert.match(promotionDateProblem('2026-12-27', TODAY, null) ?? '', /future/);
     for (const date of ['', '2026-02-30', 'today']) assert.match(promotionDateProblem(date, TODAY, null) ?? '', /^Choose the date/, date);
+  });
+  test('on belt day, says of each student why the date leaves them out', () => {
+    assert.equal(leftOutByDate('2026-12-20', null), null);
+    assert.equal(leftOutByDate('2026-12-20', '2026-12-20'), null);
+    assert.equal(leftOutByDate('2026-12-19', '2026-12-20'), 'has a promotion of December 20, 2026, which is after the date you chose.');
   });
   test('put right later, it does not get older than the one before it', () => {
     assert.equal(promotedProblem('', TODAY, '2026-01-10'), null);

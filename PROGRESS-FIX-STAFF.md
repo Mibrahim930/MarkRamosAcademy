@@ -39,6 +39,6 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - [ ] 4. An older tab with the same text
 - [ ] 8. A video that is being played when its post is deleted
 - [ ] 9. Sentences that were wrong
-- [ ] 10. Belt day names everybody a date is too early for
+- [x] 10. Belt day names everybody a date is too early for
 - [ ] 11. What was typed goes at staff sign-out and sign-in
 - [ ] 12. Edit goes back to the search it was opened from

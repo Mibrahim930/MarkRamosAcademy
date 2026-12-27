@@ -106,6 +106,10 @@ export function promotionTo(from: Rank | null, step: Step): { to: Rank } | { pro
 /** 'December 20, 2026'. */
 const dayWords = (date: string) => `${formatDateLong(date).replace(/^\w+, /, '')}, ${date.slice(0, 4)}`;
 
+/** Why a student is left out of a belt day of that date, or null: words for staff that follow the student's name. */
+export const leftOutByDate = (date: string, last: string | null): string | null =>
+  last && date < last ? `has a promotion of ${dayWords(last)}, which is after the date you chose.` : null;
+
 const tooEarly = (date: string, last: string | null | undefined): string | null =>
   last && date < last ? `An earlier promotion was on ${dayWords(last)}. Choose that day or a later one.` : null;
 

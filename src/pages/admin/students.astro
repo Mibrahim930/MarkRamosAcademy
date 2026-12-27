@@ -22,6 +22,7 @@ import {
   cleanBelt,
   cleanStep,
   cleanStripes,
+  leftOutByDate,
   nextBelt,
   parseRank,
   promotionDateProblem,
@@ -34,7 +35,7 @@ import {
 } from '../../lib/belts';
 import { shownKey, type Part, type Shown } from '../../lib/studentEdit';
 import { formatPostDay } from '../../server/studentPosts';
-import { inStep, promote, promotionsOf, takeBack, type Promotion } from '../../server/promotions';
+import { inStep, lastDates, promote, promotionsOf, takeBack, type Promotion } from '../../server/promotions';
 import { academyParts } from '../../server/time';
 import DbMissing from '../../components/admin/DbMissing.astro';
 import Notice from '../../components/admin/Notice.astro';
@@ -132,7 +133,7 @@ let severalError: string | null = null;
 /** Belt day: who is ticked and what they get, and the check screen before it is done. */
 let ticked = new Set<string>();
 let give: { how: 'stripe' | 'belt'; belt: string } = { how: 'stripe', belt: '' };
-let promotions: { step: Step; date: string; ready: { student: Student; to: Rank }[]; left: { name: string; why: string }[] } | null = null;
+let promotions: { step: Step; date: string; ready: { student: Student; from: Rank | null; to: Rank }[]; left: { name: string; why: string }[]; /** Some are left out by the date alone. */ byDate: boolean; /** The date has changed who gets it since the coach checked. */ changed: boolean } | null = null;
 let check: { ready: StudentLine[]; known: (StudentLine & { owner: string })[]; problems: LineProblem[] } | null = null;
 
 if (Astro.request.method === 'POST') {
@@ -211,32 +212,41 @@ if (Astro.request.method === 'POST') {
           errors = ['Choose the belt they get.'];
           wrongField = 'belt';
         } else {
-          promotions = { step, date: text('promoted_on') || today, ready: [], left: [] };
+          // Each as the check screen showed them, so that a button pressed twice asks for the same thing twice.
+          const shown = new Map(
+            form.getAll('from').flatMap((line): [string, Rank | null][] => {
+              const [who, key] = String(line).split(' ');
+              const from = parseRank(key ?? '');
+              return ticked.has(who) && from !== undefined ? [[who, from]] : [];
+            }),
+          );
+          const date = text('promoted_on') || today;
+          const dates = await lastDates([...ticked]);
+          promotions = { step, date, ready: [], left: [], byDate: false, changed: false };
           for (const student of students) {
-            const next = promotionTo(rankOf(student), step);
-            if ('to' in next) promotions.ready.push({ student, to: next.to });
-            else promotions.left.push({ name: student.name, why: next.problem });
+            const from = shown.has(student.id) ? shown.get(student.id)! : rankOf(student);
+            const next = promotionTo(from, step);
+            const early = leftOutByDate(date, dates.get(student.id) ?? null);
+            if ('problem' in next) promotions.left.push({ name: student.name, why: next.problem });
+            else if (early) promotions.left.push({ name: student.name, why: early });
+            else promotions.ready.push({ student, from, to: next.to });
+            promotions.byDate ||= 'to' in next && early !== null;
           }
-        }
-        if (promotions && intent === 'promote-several') {
-          const { date, ready } = promotions;
-          const early = ready.find(({ student }) => student.promotedOn && date < student.promotedOn);
-          const wrong = promotionDateProblem(date, today, null) ?? (early && `${early.student.name}: ${promotionDateProblem(date, today, early.student.promotedOn)}`);
+          const wrong = promotionDateProblem(date, today, null);
           if (wrong) {
             errors = [wrong];
             wrongField = 'date';
-          } else {
-            // Each as the check screen showed them: whoever was changed since is left out, not promoted twice.
-            const seen = new Map(form.getAll('from').map((line) => String(line).split(' ') as [string, string]));
-            const candidates = [...seen].flatMap(([who, key]) => {
-              const from = parseRank(key ?? '');
-              return isUuid(who) && ticked.has(who) && from !== undefined ? [{ id: who, from }] : [];
-            });
-            const { promoted, left } = await promote(candidates, promotions.step, date);
-            return redirectDone(
-              { what: 'promoted-several', count: promoted, date, left: left.length, name: left.map((one) => one.name).join(', ').slice(0, 1000) },
-              `${HERE}#list-heading`,
-            );
+          } else if (intent === 'promote-several') {
+            // Another date can leave somebody out, or let somebody in: that list has not been checked yet.
+            promotions.changed = promotions.ready.length !== shown.size || promotions.ready.some(({ student }) => !shown.has(student.id));
+            if (!promotions.changed) {
+              const { promoted, left } = await promote(promotions.ready.map(({ student, from }) => ({ id: student.id, from })), step, date);
+              return redirectDone(
+                { what: 'promoted-several', count: promoted, date, left: left.length, name: left.map((one) => one.name).join(', ').slice(0, 1000) },
+                `${HERE}#list-heading`,
+              );
+            }
+            Astro.response.status = 409;
           }
         }
       } else if (!isUuid(id)) {
@@ -573,19 +583,24 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
           </p>
           <form method="post" action={`${HERE}?belts`} class="mt-3">
             {[...ticked].map((id) => <input type="hidden" name="who" value={id} />)}
-            {promotions.ready.map(({ student }) => (
-              <input type="hidden" name="from" value={`${student.id} ${rankKey(student.belt ? { belt: student.belt, stripes: student.stripes } : null)}`} />
+            {promotions.ready.map(({ student, from }) => (
+              <input type="hidden" name="from" value={`${student.id} ${rankKey(from)}`} />
             ))}
             <input type="hidden" name="how" value={give.how} />
             <input type="hidden" name="belt" value={give.belt} />
-            {promotions.ready.length > 0 && (
+            {(promotions.ready.length > 0 || promotions.byDate) && (
               <>
+                {promotions.changed && (
+                  <p class="row-message is-error mb-3" role="alert">
+                    The date changes who can be promoted, so nobody has been promoted yet. Check the list again.
+                  </p>
+                )}
                 <ul class="lines">
-                  {promotions.ready.map(({ student, to }) => (
+                  {promotions.ready.map(({ student, from, to }) => (
                     <li class="line-who">
                       <span class="font-semibold">{student.name}</span>
                       <span>
-                        {student.belt && <span class="text-muted">{beltWords(student.belt, student.stripes)} <span aria-hidden="true">→</span><span class="sr-only">to</span> </span>}{beltWords(to.belt, to.stripes)}
+                        {from && <span class="text-muted">{beltWords(from.belt, from.stripes)} <span aria-hidden="true">→</span><span class="sr-only">to</span> </span>}{beltWords(to.belt, to.stripes)}
                       </span>
                     </li>
                   ))}
@@ -609,8 +624,10 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               </>
             )}
             <div class="form-end">
-              {promotions.ready.length > 0 && (
-                <button type="submit" name="intent" value="promote-several" class="btn btn-primary btn-main">Promote {people(promotions.ready.length)}</button>
+              {(promotions.ready.length > 0 || promotions.byDate) && (
+                <button type="submit" name="intent" value="promote-several" class="btn btn-primary btn-main">
+                  {promotions.ready.length > 0 ? `Promote ${people(promotions.ready.length)}` : 'Check again'}
+                </button>
               )}
               <button type="submit" name="intent" value="tick-promotions" class="btn btn-outline btn-quiet" formnovalidate>Back</button>
             </div>
