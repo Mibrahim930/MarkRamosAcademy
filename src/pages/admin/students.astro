@@ -26,6 +26,7 @@ import {
   MAX_STUDENT_LINES,
   parseStudentLines,
   removeStudent,
+  SAME_EMAIL,
   setStudentActive,
   StudentInput,
   studentState,
@@ -39,6 +40,8 @@ import {
 const HERE = '/admin/students/';
 /** A line never ends inside a date ("January 1, 2027"). The script below does the same. */
 const wholeDates = (text: string) => text.replace(/[A-Z][a-z]+ \d{1,2}(?:, \d{4})?/g, (date) => date.replaceAll(' ', '\u00a0'));
+/** One email is one account. The site sends no email, so for a second child it need not be an address of its own. */
+const SIBLINGS = 'Brothers and sisters each need a sign-in of their own: an address like parent+sam@gmail.com works for that.';
 const db = hasDb();
 const ready = db && Boolean(config.sessionSecret);
 
@@ -197,7 +200,7 @@ if (Astro.request.method === 'POST') {
     } catch (err) {
       if (err instanceof DuplicateStudentError) {
         Astro.response.status = 400;
-        errors = [err.owner ? `This email already belongs to ${err.owner}'s account. Use a different email.` : 'That email address already has an account.'];
+        errors = [`${err.owner ? `This email already belongs to ${err.owner}'s account.` : 'That email address already has an account.'} Use a different email. ${SIBLINGS}`];
         wrongField = 'email';
       } else {
         console.error('[admin] students save failed:', err);
@@ -360,7 +363,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
             <h3>
               {check.known.length === 1 ? '1 student already has an account' : `${check.known.length} students already have an account`}
             </h3>
-            <p class="help">These are left out. Nothing changes for them.</p>
+            <p class="help">These are left out. Nothing changes for them. {SIBLINGS}</p>
             <ul class="lines mt-3">
               {check.known.map((k) => (
                 <li class="line">
@@ -379,7 +382,10 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
             <h3>
               {check.problems.length === 1 ? '1 line has a problem' : `${check.problems.length} lines have a problem`}
             </h3>
-            <p class="help">These are left out. Correct them below and check again, or add the rest now.</p>
+            <p class="help">
+              These are left out. Correct them below and check again, or add the rest now.
+              {check.problems.some((p) => p.problem.endsWith(SAME_EMAIL)) && SIBLINGS}
+            </p>
             <ul class="lines mt-3">
               {check.problems.map((p) => (
                 <li class="line">
@@ -450,7 +456,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 autofocus={addError && wrongField === 'email'}
               />
               <p id="email-help" class="help">
-                What they will sign in with. For a child, use a parent's email. One account can serve the whole family.
+                What they will sign in with. For a child, use a parent's email. {SIBLINGS}
               </p>
             </div>
           <button type="submit" class="btn btn-primary btn-main">Add student</button>
@@ -480,7 +486,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               <p id="several-help" class="help max-w-2xl">
                 Name, then email, like: Ana Silva, ana@example.com. You can paste two columns from a spreadsheet, or
                 names like Ana Silva &lt;ana@example.com&gt;. At most {MAX_STUDENT_LINES} lines at a time. You see what
-                will be added before anything is.
+                will be added before anything is. {SIBLINGS}
               </p>
             </div>
             <div class="form-end">

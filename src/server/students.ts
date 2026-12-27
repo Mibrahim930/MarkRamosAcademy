@@ -94,6 +94,9 @@ export const MAX_STUDENT_LINES = 300;
 /** Far longer than any name and email. Reading a line takes time that grows with the square of its length. */
 const MAX_LINE_LENGTH = 500;
 
+/** How the problem ends for a line whose email an earlier line has. */
+export const SAME_EMAIL = 'has the same email address.';
+
 export interface StudentLine {
   /** The line's number in the text box, counting from 1 and counting empty lines. */
   line: number;
@@ -148,7 +151,7 @@ export function parseStudentLines(text: string): { lines: number; ready: Student
       return refuse(issue?.path[0] === 'email' ? `"${tidy(typed)}" is not a full email address.` : (issue?.message ?? 'This line cannot be read.'));
     }
     const earlier = firstLineFor.get(parsed.data.email);
-    if (earlier) return refuse(`Line ${earlier} has the same email address.`);
+    if (earlier) return refuse(`Line ${earlier} ${SAME_EMAIL}`);
     firstLineFor.set(parsed.data.email, line);
     ready.push({ line, ...parsed.data });
   });
