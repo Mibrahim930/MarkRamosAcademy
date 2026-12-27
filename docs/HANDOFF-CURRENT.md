@@ -10,7 +10,7 @@ He asked: "update the handoff when you are done". This section is the whole pict
 under it are the same days told in order, kept for their detail and his exact words.
 
 **Branch and sites.** Working branch `claude/modest-carson-nybwh6`, pushed. The preview
-(`web-preview`) is pinned to it at the commit named in the last line of this section (443 tests pass; type
+(`web-preview`) is pinned to it at `8e9d9c1` (443 tests pass; type
 check and build clean). The
 live site is untouched: `main` at `414c3b0`, no student section there (`/students/` answers 404).
 Nothing goes live without "publish it" from him.
