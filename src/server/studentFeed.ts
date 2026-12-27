@@ -131,6 +131,8 @@ export interface Found {
 const matchSql = (found: Found | undefined) => (found ? sql()`p.id = any(${found.ids}::uuid[])` : sql()`true`);
 /** What has the search in its title comes before what has it only in the notes. */
 const titledFirst = (found: Found | undefined) => (found?.titled.length ? sql()`p.id = any(${found.titled}::uuid[]) desc,` : sql()``);
+/** The order of a list: newest first, and after a search those with it in their title before the rest. */
+export const orderSql = (found?: Found) => sql()`${titledFirst(found)} p.post_date desc, p.created_at desc, p.id`;
 
 /** One kind of post, or one section of the library (src/lib/library.ts). */
 export type Feed = PostKind | LibrarySection;
@@ -178,7 +180,7 @@ export async function listFeed(
   await ensureSchema();
   const rows = await sql()<Row[]>`
     ${selectSql(reader)} and ${feedSql(feed)} and ${filterSql(filter)}
-    order by ${titledFirst(filter.found)} p.post_date desc, p.created_at desc, p.id
+    order by ${orderSql(filter.found)}
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map((row) => toFeedPost(reader, row)), more: rows.length > limit };
 }

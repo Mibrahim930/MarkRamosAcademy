@@ -11,7 +11,7 @@ import { fullDate } from '../lib/studentCards';
 import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
-import { feedSql, filterSql, visibleSql, type FeedFilter } from './studentFeed';
+import { feedSql, filterSql, orderSql, visibleSql, type FeedFilter } from './studentFeed';
 import { postColumns, postsWithVideo, sectionOf, toPost, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
@@ -47,31 +47,31 @@ export interface Neighbour {
 }
 
 /**
- * The posts either side of this one that the viewer may see, in the order the
- * lists use and from the same list: the announcements, or the post's own
- * section of the library. Of a list that was searched or filtered, only what
- * that one shows.
+ * The posts either side of this one that the viewer may see, from the same list
+ * and in its order: the announcements, or the post's own section of the library.
+ * Of a list that was searched or filtered, only what that one shows; none when
+ * this post is not in it.
  */
 export async function neighboursOf(
   viewer: Viewer,
   { id, kind }: Pick<StudentPost, 'id' | 'kind'>,
   today: string,
   filter: FeedFilter = {},
-): Promise<{ newer: Neighbour | null; older: Neighbour | null }> {
+): Promise<{ before: Neighbour | null; after: Neighbour | null }> {
   await ensureSchema();
-  const sameList = () => sql()`${feedSql(sectionOf(kind) ?? 'announcement')} and ${filterSql(filter)}`;
-  // Compared in the database: its times are finer than a JavaScript Date.
-  const [[newer], [older]] = await Promise.all([
-    sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id}
-      where ${sameList()} and (p.post_date, p.created_at, p.id) > (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
-      order by p.post_date, p.created_at, p.id limit 1`,
-    sql()<Neighbour[]>`
-      select p.id, p.title, to_char(p.post_date, 'YYYY-MM-DD') as date from student_posts p join student_posts here on here.id = ${id}
-      where ${sameList()} and (p.post_date, p.created_at, p.id) < (here.post_date, here.created_at, here.id) and ${visible(viewer, today)}
-      order by p.post_date desc, p.created_at desc, p.id desc limit 1`,
-  ]);
-  return { newer: newer ?? null, older: older ?? null };
+  const rows = await sql()<(Neighbour & { is_before: boolean })[]>`
+    with list as (
+      select p.id, p.title, p.post_date, row_number() over (order by ${orderSql(filter.found)}) as place
+      from student_posts p
+      where ${feedSql(sectionOf(kind) ?? 'announcement')} and ${filterSql(filter)} and ${visible(viewer, today)}
+    )
+    select list.id, list.title, to_char(list.post_date, 'YYYY-MM-DD') as date, list.place < here.place as is_before
+    from list join list here on here.id = ${id} and abs(list.place - here.place) = 1`;
+  const at = (before: boolean): Neighbour | null => {
+    const row = rows.find(({ is_before }) => is_before === before);
+    return row ? { id: row.id, title: row.title, date: row.date } : null;
+  };
+  return { before: at(true), after: at(false) };
 }
 
 /**
