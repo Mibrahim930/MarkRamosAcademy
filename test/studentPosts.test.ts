@@ -19,11 +19,11 @@ import {
   POST_KINDS,
   postDateProblem,
   PostInput,
-  sentLabel,
   sizeLabel,
   tooLargeMessage,
   videoPlan,
 } from '../src/server/studentPosts';
+import { sentLabel } from '../src/server/time';
 
 const TODAY = '2026-12-25';
 

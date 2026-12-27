@@ -72,3 +72,11 @@ export function isIsoDate(value: string): boolean {
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
+
+/** When something happened, for "Your video from ...": '7:42pm' as the public pages write times, or 'Friday, 7:42pm' when that was not today. */
+export function sentLabel(sentAt: Date, now: Date = new Date()): string {
+  const sent = academyParts(sentAt);
+  const [hours, minutes] = sent.time.split(':');
+  const time = `${Number(hours) % 12 || 12}:${minutes}${Number(hours) >= 12 ? 'pm' : 'am'}`;
+  return sent.date === academyParts(now).date ? time : `${formatDateLong(sent.date).split(',')[0]}, ${time}`;
+}

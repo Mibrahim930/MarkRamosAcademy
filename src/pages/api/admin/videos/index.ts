@@ -8,7 +8,8 @@ import { fail, json, readText } from '../../../../server/http';
 import { config } from '../../../../server/config';
 import { allowUploadsFrom, maxVideoBytes, mediaEnabled } from '../../../../server/media.mjs';
 import { knownBrowser } from '../../../../server/staffBrowser';
-import { prepareVideo, sentLabel, tooLargeMessage, VideoInput, VideoTooLargeError } from '../../../../server/studentPosts';
+import { prepareVideo, tooLargeMessage, VideoInput, VideoTooLargeError } from '../../../../server/studentPosts';
+import { sentLabel } from '../../../../server/time';
 
 export const POST: APIRoute = async ({ request, url, cookies }) => {
   if (!isSameOrigin(request, url)) return fail(403, 'Cross-site request refused');

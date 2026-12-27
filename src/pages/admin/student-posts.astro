@@ -8,7 +8,8 @@
 // chosen (the script at the bottom); the post is saved once it has arrived.
 // The script sends the form itself and asks for the answer as JSON, so a
 // dropped connection never costs what was typed; without JavaScript the form
-// is sent as usual and everything but adding a video works.
+// is sent as usual and everything but adding a video works. What was typed and
+// not posted is kept in the browser and offered again (src/lib/postDraft.ts).
 import { randomUUID } from 'node:crypto';
 import Admin from '../../layouts/Admin.astro';
 import DbMissing from '../../components/admin/DbMissing.astro';
@@ -49,7 +50,6 @@ import {
   restorable,
   RESTORE_DAYS,
   restorePost,
-  sentLabel,
   sizeLabel,
   updatePost,
   VIDEO_IN_USE,
@@ -64,7 +64,7 @@ import {
 } from '../../server/studentPosts';
 import { browserOf, knownBrowser } from '../../server/staffBrowser';
 import { isUuid } from '../../server/students';
-import { academyParts, isIsoDate } from '../../server/time';
+import { academyParts, isIsoDate, sentLabel } from '../../server/time';
 
 const HERE = '/admin/student-posts/';
 const now = academyParts();
@@ -408,6 +408,7 @@ const kindHelp: Record<PostKind, string> = {
         action={formAction}
         class="card post-form mt-6"
         id="post-form"
+        data-post={editing?.id ?? ''}
         autocomplete={editing ? 'off' : undefined}
         data-max-bytes={maxVideoBytes()}
         data-max-label={maxLabel}
@@ -418,6 +419,18 @@ const kindHelp: Record<PostKind, string> = {
         <input type="hidden" name="video_seen" value={values.videoSeen} />
         <input type="hidden" name="video_id" value={values.videoId} data-video-id={values.videoId} />
         <h2>{editing ? 'Edit post' : 'New post'}</h2>
+
+        {/* What was typed here before and is not posted: the script fills it in and shows it. */}
+        <div class="waiting is-text" hidden data-draft>
+          <p class="font-semibold" data-draft-said></p>
+          <div class="trio is-duo">
+            <button type="button" class="btn btn-outline" data-draft-back>Put it back</button>
+            <details>
+              <summary class="btn btn-outline btn-quiet">Discard</summary>
+              <button type="button" class="btn btn-outline btn-danger" data-draft-drop>Yes, discard it</button>
+            </details>
+          </div>
+        </div>
 
         {/* The last one is empty: the script fills in a copy when staff take a finished upload off the form. */}
         {[...waiting, null].map((video) => (
@@ -665,7 +678,7 @@ const kindHelp: Record<PostKind, string> = {
         <div class="form-end">
           <button type="submit" class="btn btn-primary btn-main" data-post-button>{submitLabel}</button>
           {editing && (
-            <a class="btn btn-outline btn-quiet" href={HERE}>
+            <a class="btn btn-outline btn-quiet" href={HERE} data-cancel>
               Cancel
             </a>
           )}
@@ -973,6 +986,7 @@ const kindHelp: Record<PostKind, string> = {
     padding: 0.75rem;
   }
   .waiting > .trio { grid-column: 1 / -1; }
+  .waiting.is-text > p { grid-column: 1 / 3; overflow-wrap: anywhere; }
 
   /* A few buttons in a row, the last of which opens the second press that
      deletes. The fold lies under the whole row, so opening it moves nothing. */
@@ -1005,6 +1019,8 @@ const kindHelp: Record<PostKind, string> = {
     .waiting { grid-template-columns: auto minmax(0, 1fr) 16rem; gap: 1rem; align-items: start; }
     .waiting > p { margin-top: 1.05rem; line-height: 1.5rem; }
     .waiting > .trio { grid-column: auto; margin-top: 0.45rem; }
+    .waiting.is-text > p { margin-block: 0.6rem; }
+    .waiting.is-text > .trio { margin-top: 0; }
     .posted { grid-template-columns: minmax(0, 1fr) 16rem; gap: 1rem; }
   }
 
@@ -1038,6 +1054,21 @@ const kindHelp: Record<PostKind, string> = {
   // an upload remembers how far it got, and trying again goes on from there,
   // so a file that has arrived is never sent twice. Then the form is sent with
   // the video's id. Without JavaScript the form posts text only.
+  import {
+    DRAFT_FIELDS,
+    draftKey,
+    draftSaid,
+    isDraftKey,
+    readDrafts,
+    sameFields,
+    withDraft,
+    withoutDraft,
+    worthKeeping,
+    type Draft,
+    type DraftFields,
+  } from '../../lib/postDraft';
+  import { sentLabel } from '../../server/time';
+
   const form = document.getElementById('post-form') as HTMLFormElement | null;
   if (form) start(form);
 
@@ -1070,10 +1101,29 @@ const kindHelp: Record<PostKind, string> = {
     const press = button.textContent!.trim(); // "Post" or "Save changes"
     const posting = press === 'Post';
     const LARGE_BYTES = 300 * 1024 ** 2;
+    const [formId, version, videoSeen] = ['form_id', 'version', 'video_seen'].map((name) => find<HTMLInputElement>(`[name="${name}"]`)!);
+    /** What the page came with, whatever the browser has filled in since. */
+    const opened = eachField(openedWith);
+    const openedVersion = version.value;
 
     /* ----- What the choices in the form show ----- */
     const picked = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`);
     const chosen = (name: string) => picked(name)?.value;
+    function eachField(read: (name: string) => string) {
+      return Object.fromEntries(DRAFT_FIELDS.map((name) => [name, read(name)])) as DraftFields;
+    }
+    const fieldsNow = () => {
+      const now = new FormData(form);
+      return eachField((name) => String(now.get(name) ?? ''));
+    };
+    function openedWith(name: string): string {
+      for (const field of form.querySelectorAll(`[name="${name}"]`)) {
+        if (field instanceof HTMLSelectElement) return [...field.options].find((option) => option.defaultSelected)?.value ?? '';
+        if (field instanceof HTMLTextAreaElement) return field.defaultValue;
+        if (field instanceof HTMLInputElement && (field.type !== 'radio' || field.defaultChecked)) return field.defaultValue;
+      }
+      return '';
+    }
     const programs = find<HTMLSelectElement>('#program');
     const notForMatches = find<HTMLOptionElement>('#program [data-not-for-matches]');
     let wasChosen = false;
@@ -1108,6 +1158,7 @@ const kindHelp: Record<PostKind, string> = {
         titleInput.value = b.dataset.classTitle ?? '';
         clearProblem('title');
         say(`Title: ${titleInput.value}`);
+        keepDraft();
       }),
     );
 
@@ -1268,6 +1319,7 @@ const kindHelp: Record<PostKind, string> = {
           triedToSend: false,
           step: 'send',
         });
+        keepDraft();
       }
 
       if (u.step === 'send') {
@@ -1436,8 +1488,8 @@ const kindHelp: Record<PostKind, string> = {
         }
         u.letGo();
       }
-      cards().forEach((card) => (card.hidden = false));
       idInput.value = '';
+      showCards();
       refused = '';
       if (fileInput && clearInput) fileInput.value = '';
       if (box) box.hidden = true;
@@ -1445,6 +1497,7 @@ const kindHelp: Record<PostKind, string> = {
       problemBox.hidden = true;
       clearProblem('video');
       stayAwake();
+      keepDraft();
     }
 
     /**
@@ -1531,6 +1584,8 @@ const kindHelp: Record<PostKind, string> = {
     /* ----- Finished uploads waiting for a post, at the top of the form ----- */
     const cards = () => [...form.querySelectorAll<HTMLElement>('[data-waiting]')].filter((card) => card.dataset.waiting !== '');
     const cardFor = (id: string) => cards().find((card) => card.dataset.waiting === id);
+    /** All but the one on the form, and the one that comes back with what was typed. */
+    const showCards = () => cards().forEach((card) => (card.hidden = [idInput.value, offered?.video].includes(card.dataset.waiting)));
 
     /** Offers an upload that staff took off the form after it had arrived. */
     function offer(u: Upload) {
@@ -1551,25 +1606,33 @@ const kindHelp: Record<PostKind, string> = {
       wireCard(card);
     }
 
+    /** Puts a video that is there on the form. */
+    function takeVideo(id: string, said: string, picture = '') {
+      clearVideo();
+      const replace = find<HTMLInputElement>('input[name="video_change"][value="replace"]');
+      if (replace) replace.checked = true;
+      showKind();
+      idInput.value = id;
+      if (fileInfo) fileInfo.hidden = true;
+      if (bar) bar.hidden = true;
+      if (box) box.hidden = false;
+      if (takeOff) takeOff.hidden = false;
+      if (picture) showStill(picture);
+      showUpload(`${said} Press ${press} when the rest is ready.`);
+      say(said);
+      keepDraft();
+    }
+    function takeCard(card: HTMLElement) {
+      const sent = card.querySelector('[data-waiting-sent]')?.textContent?.trim();
+      takeVideo(card.dataset.waiting!, `Your video from ${sent} is chosen.`, card.querySelector<HTMLImageElement>('[data-waiting-still] img')?.src);
+      card.hidden = true;
+    }
+
     function wireCard(card: HTMLElement) {
       const id = card.dataset.waiting!;
       card.querySelector('[data-use]')?.addEventListener('click', (event) => {
         event.preventDefault();
-        clearVideo();
-        const replace = find<HTMLInputElement>('input[name="video_change"][value="replace"]');
-        if (replace) replace.checked = true;
-        showKind();
-        idInput.value = id;
-        card.hidden = true;
-        if (fileInfo) fileInfo.hidden = true;
-        if (bar) bar.hidden = true;
-        if (box) box.hidden = false;
-        if (takeOff) takeOff.hidden = false;
-        const picture = card.querySelector<HTMLImageElement>('[data-waiting-still] img');
-        if (picture) showStill(picture.src);
-        const label = `Your video from ${card.querySelector('[data-waiting-sent]')?.textContent?.trim()}`;
-        showUpload(`${label} is chosen. Press ${press} when the rest is ready.`);
-        say(`${label} is chosen.`);
+        takeCard(card);
         titleInput.focus();
       });
       card.querySelector('[data-discard]')?.addEventListener('click', async (event) => {
@@ -1580,6 +1643,7 @@ const kindHelp: Record<PostKind, string> = {
           const { data } = await ask('DELETE', `/api/admin/videos/${id}`);
           if (!data.ok) throw new Trouble('said', data.error);
           card.remove();
+          showOffer();
           if (data.deleted) say('The video was discarded.');
           else showProblem('The video is not offered any more, but it could not be deleted from the video store yet. The site tries again each time this page is opened.');
         } catch (err) {
@@ -1592,6 +1656,135 @@ const kindHelp: Record<PostKind, string> = {
       });
     }
     cards().forEach(wireCard);
+
+    /* ----- What was typed, kept in this browser until it is posted (src/lib/postDraft.ts) ----- */
+    const isNew = form.dataset.post === '';
+    const key = draftKey(form.dataset.post ?? '');
+    const offerBox = find('[data-draft]')!;
+    /** The one that is offered at the top of the form. */
+    let offered: Draft | null = null;
+    /** True once the post is made: the page is on its way out and has nothing left to keep. */
+    let made = false;
+
+    // A browser that keeps nothing (its storage is full or switched off) works as if there were no drafts.
+    function drafts(): Draft[] {
+      try {
+        return readDrafts(localStorage.getItem(key), Date.now());
+      } catch {
+        return [];
+      }
+    }
+    function writeDrafts(list: Draft[]) {
+      try {
+        if (list.length > 0) localStorage.setItem(key, JSON.stringify(list));
+        else localStorage.removeItem(key);
+      } catch {
+        // As above.
+      }
+    }
+    const dropDraft = (id: string) => writeDrafts(withoutDraft(drafts(), id));
+
+    /** With every change, so that there is no moment to miss: a phone throws a page away without a word. */
+    function keepDraft() {
+      if (made) return;
+      const draft: Draft = {
+        form: formId.value,
+        at: Date.now(),
+        fields: fieldsNow(),
+        version: version.value,
+        videoSeen: videoSeen.value,
+        video: wantsVideo() ? upload?.id || idInput.value : '',
+      };
+      if (worthKeeping(draft, opened, isNew)) writeDrafts(withDraft(drafts(), draft));
+      else dropDraft(draft.form);
+    }
+    form.addEventListener('input', keepDraft);
+    form.addEventListener('change', keepDraft);
+    find('[data-cancel]')?.addEventListener('click', () => dropDraft(formId.value));
+
+    /** Offers what is kept from another time this form was open, the newest if there are several. */
+    function showOffer() {
+      // One that says what the post says already is done with: it was saved, and only the answer got lost.
+      const kept = drafts();
+      const open = kept.filter((draft) => draft.form === formId.value || worthKeeping(draft, opened, isNew));
+      if (open.length < kept.length) writeDrafts(open);
+      offered = open.find((draft) => draft.form !== formId.value) ?? null;
+      offerBox.hidden = !offered;
+      showCards();
+      if (!offered) return;
+      find('[data-draft-said]')!.textContent = draftSaid(offered, {
+        isNew,
+        when: sentLabel(new Date(offered.at)),
+        changed: openedVersion !== offered.version && openedVersion !== offered.form,
+        arrived: cardFor(offered.video) !== undefined,
+      });
+      offerBox.querySelector('details')!.open = false;
+    }
+
+    /** The form as it was, down to its id: so it makes one post however often it is sent, and never saves over a newer version unseen. */
+    async function putBack(draft: Draft) {
+      const { fields } = draft;
+      clearVideo();
+      const set = (name: keyof DraftFields, value: string) =>
+        form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`).forEach((field) => {
+          if (field instanceof HTMLInputElement && field.type === 'radio') field.checked = field.value === value;
+          else field.value = value;
+        });
+      set('kind', fields.kind);
+      showKind(); // which programs there are to choose from
+      for (const name of DRAFT_FIELDS) set(name, fields[name]);
+      // The post has a video by now that it did not have then: it stays, unless this form has one of its own.
+      if (fields.video_change === '') set('video_change', draft.video ? 'replace' : 'keep');
+      showKind();
+      [formId.value, version.value, videoSeen.value] = [draft.form, draft.version, draft.videoSeen];
+      if (draft.video) await bringVideo(draft.video);
+      keepDraft();
+      showOffer();
+    }
+    async function bringVideo(id: string) {
+      const card = cardFor(id);
+      if (card) return takeCard(card);
+      try {
+        const { data } = await ask('GET', `/api/admin/videos/${id}`);
+        const there = data.state === 'ready' || (data.state === 'arrived' && (await askJson(`/api/admin/videos/${id}/complete`, {})).data.ok);
+        if (there) return takeVideo(id, 'Your video is here.');
+      } catch {
+        // The same as not there: choosing it again is safe.
+      }
+      // As with any video that cannot be used, the post does not go out without it unseen.
+      refuse('The video had not finished sending when the page was closed. Choose it again.');
+      showUpload('The video is not sent yet.');
+      keepDraft();
+    }
+    find('[data-draft-back]')!.addEventListener('click', async () => {
+      if (!offered) return;
+      const draft = offered;
+      offerBox.hidden = true;
+      titleInput.focus();
+      await putBack(draft);
+      say('What you typed is back.');
+    });
+    find('[data-draft-drop]')!.addEventListener('click', () => {
+      if (offered) dropDraft(offered.form);
+      showOffer();
+      titleInput.focus();
+    });
+
+    /** When the page opens: the browser may have filled the form in again by itself; otherwise the coach is asked. */
+    function lookForDrafts() {
+      try {
+        // What is too old goes, also what was typed about posts that are never opened again.
+        for (const old of Object.keys(localStorage).filter(isDraftKey)) {
+          if (readDrafts(localStorage.getItem(old), Date.now()).length === 0) localStorage.removeItem(old);
+        }
+      } catch {
+        // As above.
+      }
+      const now = fieldsNow();
+      const same = sameFields(now, opened) ? undefined : drafts().find((draft) => sameFields(draft.fields, now));
+      if (same) void putBack(same);
+      else showOffer();
+    }
 
     /* ----- Posting ----- */
     function setSaving(on: boolean) {
@@ -1659,12 +1852,14 @@ const kindHelp: Record<PostKind, string> = {
         const { data } = await ask('POST', form.action, fields);
         if (data.ok) {
           saving = false;
+          dropDraft(formId.value);
+          made = true;
           // For a browser that comes Back to this page as it was: a new post, with no video chosen.
           upload = null;
           idInput.value = '';
           if (fileInput) fileInput.value = '';
-          find<HTMLInputElement>('[name="form_id"]')!.value = data.formId;
-          find<HTMLInputElement>('[name="version"]')!.value = data.version;
+          formId.value = data.formId;
+          version.value = data.version;
           window.location.assign(data.location);
           return;
         }
@@ -1700,6 +1895,7 @@ const kindHelp: Record<PostKind, string> = {
       if (event.persisted) {
         // Back to a page the browser kept as it was: the button may still say "Saving…".
         if (button.disabled && !upload?.running) setSaving(false);
+        made = false;
         return;
       }
       showKind(); // the browser may have put an earlier choice back
@@ -1714,6 +1910,7 @@ const kindHelp: Record<PostKind, string> = {
       } else if (file && !upload && !idInput.value) {
         takeFile(file); // chosen before this script was ready
       }
+      lookForDrafts();
     });
     window.addEventListener('beforeunload', (event) => {
       if (upload?.running || saving) event.preventDefault();
