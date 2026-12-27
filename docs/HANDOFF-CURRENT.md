@@ -75,8 +75,8 @@ it"**. He has answered none of them yet; bring them up again when he next asks w
    student has seen", 90 days signed in, promotions kept with their dates, deleted posts and the 6
    hours); and `docs/SEARCH-NAMES.md`, the 150 groups of move names the search treats as the same,
    33 marked unsure, "Meia nove" and "De quatro" marked as crude slang for him to keep or drop.
-4. **Answered 2026-12-27, from his Windows PC: "Build both".** Built locally on this branch, **not
-   committed, not pushed, not on the preview** when this was written:
+4. **Answered 2026-12-27, from his Windows PC: "Build both", then "Put it on preview".** In `f3dbbc5`,
+   which the preview runs (the GitHub check passed on Linux first). He has not yet said how it feels:
    - A video address works for **1 hour** (was 6): `PLAYBACK_TTL_SECONDS` in `media.mjs`; the staff
      page and the privacy page say "1 hour" through `PLAYS_ON_WORDS` (`studentPosts.ts`). A student
      who leaves a video paused for longer gets the "Reload the page" message. The privacy page's
@@ -129,7 +129,11 @@ makes students (`ana@x.test` / `password1`) and about 65 posts with small mp4s w
 session's scratch folder as `seed-main.mjs`; write one again from `src/server/db.ts` if it is gone.
 Each agent gets a database and a port of its own. Playwright with Chromium is preinstalled.
 
-**The preview runs `8e9d9c1`** (set 2026-12-27 about 06:50 UTC; a later handoff-only commit does not need a new build).
+**The preview runs `f3dbbc5`** (set 2026-12-27 from his Windows PC; before that `8e9d9c1`, which is the one to
+pin again to undo it; a later handoff-only commit does not need a new build). Where this file says
+the preview is at `8e9d9c1` further up, that was true until then. **Pushing from his PC:** his secret-scan
+hook reads more than the new commits when `git push` is chained with other commands, and then stops at
+Amazon's example key in `test/media.test.ts`; `git push` run by itself went through.
 
 **How the day was run** (it suited him): for each piece of work a builder and then an independent
 tester, both `model: "opus", effort: "xhigh", isolation: "worktree"`; the tester's report goes back
