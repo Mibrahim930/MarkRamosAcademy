@@ -47,7 +47,7 @@ import {
   needsVideo,
   PIN_DAYS_MAX,
   pinProblem,
-  PLAYS_ON_HOURS,
+  PLAYS_ON_WORDS,
   POST_BODY_MAX,
   POST_KINDS,
   POST_TITLE_MAX,
@@ -102,7 +102,7 @@ const doneMessages: Record<string, string> = {
   'video-left':
     'The old video is off the post, but it could not be deleted from the video store yet. The site tries again each time this page is opened.',
   deleted: `Students no longer find it. You can bring it back for ${RESTORE_DAYS} days: see "Recently deleted" above the list.`,
-  'deleted-video': `Students no longer find it. Someone who is already playing its video can go on for up to ${PLAYS_ON_HOURS} hours, unless you press "Delete now". You can bring it back for ${RESTORE_DAYS} days. Both are under "Recently deleted" above the list.`,
+  'deleted-video': `Students no longer find it. Someone who is already playing its video can go on for up to ${PLAYS_ON_WORDS}, unless you press "Delete now". You can bring it back for ${RESTORE_DAYS} days. Both are under "Recently deleted" above the list.`,
   restored: 'The post is back as it was, with the saves and notes students had under it.',
   'deleted-for-good': 'The post is gone, with its video and the saves and notes students had under it.',
   'delete-later':
@@ -803,7 +803,7 @@ const kindHelp: Record<PostKind, string> = {
             <summary class="disclose flex items-center font-semibold">Recently deleted ({deleted.length})</summary>
             <p class="help">
               Students do not find these any more. Someone who was playing a video when its post was deleted can go on for up
-              to {PLAYS_ON_HOURS} hours; "Delete now" removes the video itself at once. {RESTORE_DAYS} days after a post was deleted it is
+              to {PLAYS_ON_WORDS}; "Delete now" removes the video itself at once. {RESTORE_DAYS} days after a post was deleted it is
               gone for good, with its video and the saves and notes students had under it.
             </p>
             <ul>
@@ -897,7 +897,7 @@ const kindHelp: Record<PostKind, string> = {
                         Yes, delete it
                       </button>
                       <p class="help">
-                        Students stop finding it at once.{post.video && ` Someone already playing its video can go on for up to ${PLAYS_ON_HOURS} hours.`} You can restore it for {RESTORE_DAYS} days.
+                        Students stop finding it at once.{post.video && ` Someone already playing its video can go on for up to ${PLAYS_ON_WORDS}.`} You can restore it for {RESTORE_DAYS} days.
                       </p>
                     </form>
                   </details>

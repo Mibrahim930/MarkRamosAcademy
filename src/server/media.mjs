@@ -21,8 +21,13 @@ import path from 'node:path';
 
 /** How long an upload address works. A phone on a slow connection needs a while. */
 export const UPLOAD_TTL_SECONDS = 3 * 60 * 60;
-/** How long a playback address works: longer than any class video. */
-export const PLAYBACK_TTL_SECONDS = 6 * 60 * 60;
+/**
+ * How long a playback address works. It is also how long a video can go on
+ * playing for someone who has it open after its post was deleted, so it is kept
+ * short: an hour (it was six). A student who leaves a video paused for longer
+ * opens the page again.
+ */
+export const PLAYBACK_TTL_SECONDS = 60 * 60;
 
 /** The video types accepted, and the file ending each is stored under. */
 export const VIDEO_TYPES = {

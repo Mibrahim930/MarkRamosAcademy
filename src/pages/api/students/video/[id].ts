@@ -1,7 +1,7 @@
 // Plays a student-area video. The middleware has already checked that a
 // student (or staff) is signed in; this checks that the student may see the
 // post the video belongs to. The answer is a redirect to an address in the
-// video store that works for a few hours, so the file itself never passes
+// video store that works for an hour, so the file itself never passes
 // through this server and the address is useless to pass on for long.
 import type { APIRoute } from 'astro';
 import { hasDb } from '../../../../server/db';

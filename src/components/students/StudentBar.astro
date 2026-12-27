@@ -143,6 +143,12 @@ const openVisitor = config.studentAreaOpen && !student && !staff;
   @media (width < 244px) {
     .sb { padding-bottom: 0.625rem; }
   }
+  /* On a phone the way out is on the account page instead (account.astro): here
+     it sat just under the site's Menu, and a slip of the finger signed a student
+     out. The area's name keeps the line's height. */
+  @media (width < 48rem) {
+    .sb-way-out { display: none; }
+  }
   /* On a phone the belt has the place beside the title. */
   .sb-note.is-under { flex-basis: 100%; }
   /* A full finger high; what shows is a small quiet pill. */

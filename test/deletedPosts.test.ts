@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PLAYBACK_TTL_SECONDS } from '../src/server/media.mjs';
-import { goneOn, PLAYS_ON_HOURS, restorable, RESTORE_DAYS } from '../src/server/studentPosts';
+import { goneOn, PLAYS_ON_HOURS, PLAYS_ON_WORDS, restorable, RESTORE_DAYS } from '../src/server/studentPosts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -67,7 +67,13 @@ test('every query on posts asks whether the post stands', () => {
 });
 
 test('what the pages say of a video that is being played is what its address does', () => {
+  // One hour (it was six): what a parent is told when a video has to come down.
+  assert.equal(PLAYBACK_TTL_SECONDS, 60 * 60);
   assert.equal(PLAYS_ON_HOURS, PLAYBACK_TTL_SECONDS / 3600);
+  assert.equal(PLAYS_ON_WORDS, '1 hour');
   const privacy = readFileSync(new URL('../src/pages/privacy.astro', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(privacy.includes(`can go on for up to ${PLAYS_ON_HOURS} hours. Both are deleted for good ${RESTORE_DAYS} days later`), 'the privacy page says other numbers');
+  assert.ok(privacy.includes(`can go on for up to ${PLAYS_ON_WORDS}. Both are deleted for good ${RESTORE_DAYS} days later`), 'the privacy page says other numbers');
+  const staff = readFileSync(new URL('../src/pages/admin/student-posts.astro', import.meta.url), 'utf8');
+  assert.equal(staff.match(/PLAYS_ON_WORDS\}/g)?.length, 3, 'the staff page says how long in three places, in the same words');
+  assert.doesNotMatch(staff, /PLAYS_ON_HOURS/);
 });

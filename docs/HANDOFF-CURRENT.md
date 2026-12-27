@@ -75,11 +75,20 @@ it"**. He has answered none of them yet; bring them up again when he next asks w
    student has seen", 90 days signed in, promotions kept with their dates, deleted posts and the 6
    hours); and `docs/SEARCH-NAMES.md`, the 150 groups of move names the search treats as the same,
    33 marked unsure, "Meia nove" and "De quatro" marked as crude slang for him to keep or drop.
-4. **Two decisions not yet put as a choice:** shorten the 6 hours for which a video address already
-   handed out keeps playing after its post is deleted (the pages say so now; "Delete now" stops it
-   at once; it matters if a parent asks for a video to come down); and move "Sign out" to the
-   Account page on phones (it sits just under Menu with no question, and a slip means asking a
-   coach for a new link). Neither is built.
+4. **Answered 2026-12-27, from his Windows PC: "Build both".** Built locally on this branch, **not
+   committed, not pushed, not on the preview** when this was written:
+   - A video address works for **1 hour** (was 6): `PLAYBACK_TTL_SECONDS` in `media.mjs`; the staff
+     page and the privacy page say "1 hour" through `PLAYS_ON_WORDS` (`studentPosts.ts`). A student
+     who leaves a video paused for longer gets the "Reload the page" message. The privacy page's
+     sentence changed again: one more thing for him and Mark to read.
+   - Under 48rem wide "Sign out" is gone from the band and is the last thing on the Account page
+     (`.ac-out` in `account.astro`, `.sb-way-out` hidden in `StudentBar.astro`); wider screens are
+     as they were. Seen by the lead in Chromium at 375x812 and 1156x576 against a local database,
+     and the button signs out. Nothing on an iPhone.
+   - A test that failed only on Windows (line ends in `docs/SEARCH-NAMES.md`) passes there now. One
+     still fails on Windows only: `test/media.test.ts` expects `/tmp/videos` and gets a drive letter.
+     Its fix was left out at his word, because his secret-scan hook stops any push that touches
+     that file (it holds Amazon's documented example key).
 
 Also open, not on that list:
 - He said "I dont see tit" of the additions once and never said which; later answers were "Feels

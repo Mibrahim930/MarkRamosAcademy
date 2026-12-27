@@ -218,7 +218,8 @@ describe('the names for the same thing', () => {
   });
 
   test('the table for the head coach says the same', () => {
-    assert.equal(readFileSync(TABLE, 'utf8'), table(), 'run: node --import tsx test/searchNames.table.ts');
+    // Git on Windows may check the file out with CRLF line ends; the words are what is compared.
+    assert.equal(readFileSync(TABLE, 'utf8').replaceAll('\r\n', '\n'), table(), 'run: node --import tsx test/searchNames.table.ts');
   });
 });
 

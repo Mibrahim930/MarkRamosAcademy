@@ -462,6 +462,8 @@ const restorableSql = () => sql()`p.deleted_at > now() - make_interval(days => $
  * the file is still there. Deleting for good takes the file, and that ends it.
  */
 export const PLAYS_ON_HOURS = PLAYBACK_TTL_SECONDS / 3600;
+/** The same in words for the pages: "1 hour", "6 hours". */
+export const PLAYS_ON_WORDS = `${PLAYS_ON_HOURS} hour${PLAYS_ON_HOURS === 1 ? '' : 's'}`;
 
 /** Puts a post away; one that is put away already keeps its day. Says whether it has a video; null when it is not there. */
 export async function deletePost(id: string): Promise<{ hasVideo: boolean } | null> {

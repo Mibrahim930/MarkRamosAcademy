@@ -197,6 +197,10 @@ if (Astro.request.method === 'POST') {
         <p class="sa-help">Forgot your current password? Ask a coach for a new set-up link.</p>
       </section>
     </div>
+    {/* The way out on a phone, where the band has none (StudentBar.astro). */}
+    <form method="post" action="/api/students/logout" class="ac-out">
+      <button type="submit" class="btn btn-outline">Sign out</button>
+    </form>
   </div>
 </StudentLayout>
 
@@ -238,6 +242,12 @@ if (Astro.request.method === 'POST') {
   .ac-password .sa-notice { margin-top: var(--sa-4); }
   .ac-password .btn { margin-top: var(--sa-1); }
   .ac-password > .sa-help { margin-top: var(--sa-4); }
+
+  /* Last on the page and as wide as the panels above it. */
+  .ac-out { display: grid; max-width: 36rem; margin-top: var(--sa-6); }
+  @media (width >= 48rem) {
+    .ac-out { display: none; }
+  }
 
   @media (width >= 40rem) {
     .ac-pair { --sa-pad: var(--sa-5); } /* the rows as far in as the password panel */
