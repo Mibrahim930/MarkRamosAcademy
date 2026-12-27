@@ -86,7 +86,7 @@ two Opus builders, merged, and on the preview at `1bac7ea` (324 tests): pick up 
 (table `student_progress`, `PROGRESS-RESUME.md`), notes tied to a moment and search that knows other
 names and slips (`PROGRESS-SEARCH.md`, `docs/SEARCH-NAMES.md` for Mark to check: 147 groups, 30
 marked unsure). An independent tester was started on all three; its findings were not in when this
-was written. He has not yet said how it feels. The privacy page has new words about what is
+was written. His iPhone on `1bac7ea`: **"Feels good"**. The privacy page has new words about what is
 recorded of watching: he and Mark must read them. After this: fixes for all of the review's
 section A (A2, A3, A4 and part of A10 are done by these additions; A5 smaller copies of videos and
 A9 siblings on one email are large and need his choices first).
