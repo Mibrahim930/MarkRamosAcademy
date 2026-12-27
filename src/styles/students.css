@@ -386,14 +386,62 @@
   color: var(--ink);
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 4px rgb(0 0 0 / 0.16);
 }
+/* The one red, as in the tab bar: a short line under the word of the one shown. */
+.sa .sa-tabs > :is([aria-current='page'], [aria-pressed='true']) { position: relative; }
+.sa .sa-tabs > :is([aria-current='page'], [aria-pressed='true'])::after,
+.sa .sa-tabs[data-lens]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 2.5px;
+  border-radius: 9px;
+  background: var(--brand);
+}
+/* With the script (switches.ts) the lens and its line are the switch's own and
+   slide to the one chosen: --st-x, -y, -w, -h say where that one stands. */
+.sa .sa-tabs[data-lens] { position: relative; isolation: isolate; }
+.sa .sa-tabs[data-lens] > * { position: relative; z-index: 1; }
+.sa .sa-tabs[data-lens] > :is([aria-current='page'], [aria-pressed='true']) { background: none; box-shadow: none; }
+.sa .sa-tabs[data-lens] > :is([aria-current='page'], [aria-pressed='true'])::after { content: none; }
+.sa .sa-tabs[data-lens]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--st-w);
+  height: var(--st-h);
+  translate: var(--st-x) var(--st-y);
+  border-radius: var(--sa-r-pill);
+  background: linear-gradient(rgb(255 255 255 / 0.96), rgb(255 255 255 / 0.86));
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 4px rgb(0 0 0 / 0.16);
+}
+.sa .sa-tabs[data-lens]::after {
+  top: 0;
+  bottom: auto;
+  left: 0;
+  z-index: 1;
+  translate: calc(var(--st-x) + var(--st-w) / 2 - 8px) calc(var(--st-y) + var(--st-h) - 6.5px);
+}
+.sa .sa-tabs[data-lens-none]::before,
+.sa .sa-tabs[data-lens-none]::after { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sa .sa-tabs[data-lens-live]::before { transition: translate 260ms var(--ease-out), width 260ms var(--ease-out); }
+  .sa .sa-tabs[data-lens-live]::after { transition: translate 260ms var(--ease-out); }
+}
 @media (hover: hover) {
   .sa .sa-tabs > :hover { color: var(--ink); }
 }
 .sa .sa-tabs > a:not([aria-current='page']):is(:active, [data-held]) { background: var(--sa-tint-press); color: var(--ink); }
+/* The lens is on its way to it: nothing grey over the white. */
+.sa .sa-tabs[data-lens] > a:not([aria-current='page'])[data-held] { background: none; }
 /* Windows high contrast takes the white and the shadow away: the one shown in its own colours. */
 @media (forced-colors: active) {
   .sa .sa-tabs { padding: 2px; border: 1px solid CanvasText; }
   .sa .sa-tabs > :is([aria-current='page'], [aria-pressed='true']) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .sa .sa-tabs[data-lens]::before, .sa .sa-tabs[data-lens]::after, .sa .sa-tabs > ::after { content: none; }
+  .sa .sa-tabs[data-lens] > :is([aria-current='page'], [aria-pressed='true']) { background: Highlight; }
 }
 /* What something is sorted as. A link chip looks 2.25rem high and takes a 2.75rem finger. */
 .sa .sa-chip {

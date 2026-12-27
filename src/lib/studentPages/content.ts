@@ -11,11 +11,12 @@ import { setUpNotes } from './notes';
 import { setUpPassword } from './password';
 import { setUpSave } from './save';
 import { setUpStudy } from './study';
+import { setUpSwitches } from './switches';
 import { setUpVideo } from './video';
 
 export type SetUp = (content: HTMLElement, signal: AbortSignal) => void;
 
-const PARTS: SetUp[] = [setUpVideo, setUpStudy, setUpFind, setUpNotes, setUpSave, setUpPassword];
+const PARTS: SetUp[] = [setUpVideo, setUpStudy, setUpFind, setUpNotes, setUpSave, setUpPassword, setUpSwitches];
 
 let current: AbortController | undefined;
 

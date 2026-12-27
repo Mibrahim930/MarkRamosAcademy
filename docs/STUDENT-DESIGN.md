@@ -123,7 +123,10 @@ that large browser text does not blow the bar up.
     `StudentBar.astro`. It says `screen`: paper is narrower than 768px too.
 - Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
   They look like the tab bar over the page: its light glass and its lens, copied in `students.css` 6 (change both together);
-  no red line, which is the bar's alone. Also the three speeds of the study player.
+  with its short red line under the chosen word. Also the three speeds of the study player. The lens slides to the one
+  chosen (`src/lib/studentPages/switches.ts`: one lens and one line for the whole switch, 260 ms, not the bar's spring; none with
+  reduced motion); a switch of links carries the slide on into the page that comes in place. Without scripts the chosen one
+  shows the lens and the line where it stands.
   Plain links with the view in the address (`?show=notes`, `?show=competition`); the first view has the plain address. On
   a phone the full width, one half each. The library's switch comes first, then the search and its lists, 12px apart. From
   70rem the three stand in one row over the three columns of cards, so the switch costs the laptop no height.

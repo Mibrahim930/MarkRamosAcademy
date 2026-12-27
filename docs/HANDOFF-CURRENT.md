@@ -69,6 +69,11 @@ Competition videos, Saved / Your notes, the study player's three speeds) taking 
 frosted glass and white lens. CSS only (`students.css` 6); the red line under the word stays the
 bar's alone, and the switches do not move a lens as the bar does. He was shown before and after.
 His answer: **"Looks good"**. On the preview at `f335b91`.
+Then **"add the red line and the sliding lens"**: done in `src/lib/studentPages/switches.ts` (a part
+of the content, set up and cleared with it) and `students.css` 6. Seen by the lead on a local copy
+at both sizes: the slide runs on across the in-place change of the library's and Saved's views, the
+speeds slide, 60 changes leave listeners and nodes flat, without scripts the chosen one still shows
+lens and line. No tester has seen it; nothing in Safari.
 
 **Next.** Ask him how Back feels on his iPhone (scroll the Library, open a post, Back); a third tester on `0e8f5e9` if he wants one before publishing; then
 items 5 to 9 of the list in the section below, which still stand. Publishing needs "publish it".
