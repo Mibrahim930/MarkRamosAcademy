@@ -33,7 +33,7 @@ export const SEARCH_NAMES: readonly { title: string; groups: readonly NameGroup[
       { names: ['Choke', 'Strangle', 'Estrangulamento', 'Shime waza'], anywhere: true },
       { names: ['Rear naked choke', 'RNC', 'Naked choke', 'Mata leão', 'Mataleón', 'Lion killer', 'Hadaka jime', 'Sleeper hold', 'Sleeper choke'], kindOf: 'Choke' },
       { names: ['Triangle', 'Triangle choke', 'Triângulo', 'Sankaku', 'Sankaku jime'], kindOf: 'Choke' },
-      { names: ['Arm triangle', 'Arm triangle choke', 'Head and arm choke', 'Head and arm triangle', 'Kata gatame', 'Triângulo de braço'], kindOf: 'Choke' },
+      { names: ['Arm triangle', 'Arm triangle choke', 'Head and arm choke', 'Head and arm triangle', 'Head and arm', 'Kata gatame', 'Triângulo de braço'], kindOf: 'Choke', check: '"Head and arm" by itself is taken to mean this choke, not the pin or the throw.' },
       { names: ["D'Arce", "D'Arce choke", 'Brabo', 'Brabo choke', 'Brabão'], kindOf: 'Choke', check: 'Some keep "Brabo" for the gi choke that uses the lapel, and "D\'Arce" for no-gi.' },
       { names: ['Anaconda', 'Anaconda choke'], kindOf: 'Choke' },
       { names: ['Guillotine', 'Guillotine choke', 'Guilhotina', 'Front naked choke', 'Mae hadaka jime'], kindOf: 'Choke', check: 'Is "mae hadaka jime" a name anyone here would use?' },

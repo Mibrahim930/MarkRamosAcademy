@@ -5,6 +5,7 @@
 // database, no Astro. The posts come from src/server/studentSearch.ts.
 import { REAL_WORDS } from '../data/realWords';
 import { SEARCH_NAMES, type NameGroup } from '../data/searchNames';
+import { POSITIONS } from './library';
 
 /* ---------------------------------------------------------------
    Words made alike.
@@ -35,13 +36,14 @@ export function single(word: string): string {
 }
 
 /**
- * What one word is compared by: "pass", "passes" and "passing" are the same
- * word, and so are "choke" and "choking". Not a word to show.
+ * What one word is compared by: "pass", "passes", "passed" and "passing" are the
+ * same word, and so are "control" and "controlling". Not a word to show.
  */
 export function stem(word: string): string {
   let one = single(word);
-  if (/[aeiouy].*ing$/.test(one) && one.length > 5) one = one.slice(0, -3).replace(/([bdgmnprt])\1$/, '$1');
-  return one.length > 3 ? one.replace(/e$/, '') : one;
+  if (/[aeiouy].*ing$/.test(one) && one.length > 5) one = one.slice(0, -3);
+  else if (/[aeiouy].*[^e]ed$/.test(one) && one.length > 4) one = one.slice(0, -2);
+  return one.length > 3 ? one.replace(/e$/, '').replace(/([b-df-hj-np-tv-z])\1$/, '$1') : one;
 }
 
 /** Plain words written as one, each without its plural ending: how names are compared, so that spaces and hyphens do not count. */
@@ -98,6 +100,21 @@ function called(group: NameGroup, names = new Set<string>()): Set<string> {
   return names;
 }
 
+/** The groups with a longer name that a name sits in, and that are something else: a single leg X for "single leg". */
+const longerThan = new Map<string, string[]>();
+for (const group of GROUPS) {
+  const wider = called(group);
+  for (const name of group.names) {
+    const words = wordsOf(name);
+    for (let from = 0; from < words.length; from++) {
+      for (let to = from; to < words.length; to++) {
+        const inside = byName.get(joined(words.slice(from, to + 1)))?.names[0];
+        if (inside && !wider.has(inside)) longerThan.set(inside, [...(longerThan.get(inside) ?? []), group.names[0]]);
+      }
+    }
+  }
+}
+
 /* ---------------------------------------------------------------
    What is searched.
 ---------------------------------------------------------------- */
@@ -148,36 +165,45 @@ export interface Wanted {
   words: string[];
   /** The word written as several: "crossface" for "cross face". */
   apart?: RegExp;
+  /** Not in a post that names one of these. */
+  not?: string[];
 }
 
-/** The things in a search. Empty for one that has no letters or digits in it. */
-export function readSearch(search: string): Wanted[] {
+/** Whole words, with or without a space between any two letters, and one or many. */
+const apartIn = (word: string) => (word.length > 3 ? new RegExp(` ${[...single(word)].join(' ?')}(?:e?s)? `) : undefined);
+
+/**
+ * The things in a search. Empty for one that has no letters or digits in it.
+ * `loosely`: a name of several words is taken word by word, for when nobody
+ * wrote it that way ("butterfly sweep" for "Butterfly guard sweep").
+ */
+export function readSearch(search: string, loosely = false): Wanted[] {
   const words = wordsOf(search);
   const wanted: Wanted[] = [];
-  const names = namesIn(words);
+  const whole = namesIn(words);
+  const names = loosely ? words.flatMap((_, i) => namesIn([words[i]]).map(({ group }) => ({ from: i, to: i, group }))) : whole;
   for (let i = 0; i < words.length; i++) {
     const named = names.find(({ from }) => from === i);
     if (named) {
       const { from, to, group } = named;
-      wanted.push({ from, to, name: group.names[0], words: group.anywhere && from === to ? [stem(words[i])] : [] });
+      const asOne = words.slice(from, to + 1).join('');
+      wanted.push({ from, to, name: group.names[0], words: group.anywhere ? [stem(asOne)] : [], apart: group.anywhere ? apartIn(asOne) : undefined });
       i = to;
       continue;
     }
-    const isPlain = (at: number) => words[at] !== undefined && !names.some(({ from, to }) => from <= at && at <= to);
+    const isFree = (at: number) => words[at] !== undefined && (loosely || !names.some(({ from, to }) => from <= at && at <= to));
     // Written as one with the word before or after it: "cross face" for "crossface".
-    const pairs = [i - 1, i].filter((at) => isPlain(at) && isPlain(at + 1)).map((at) => stem(words[at] + words[at + 1]));
-    wanted.push({
-      from: i,
-      to: i,
-      words: [stem(words[i]), ...pairs.filter((pair) => pair.length > 3)],
-      apart: words[i].length > 3 ? new RegExp(` ${[...single(words[i])].join(' ?')}(?:e?s)? `) : undefined,
-    });
+    const pairs = [i - 1, i].filter((at) => isFree(at) && isFree(at + 1)).map((at) => stem(words[at] + words[at + 1]));
+    wanted.push({ from: i, to: i, words: [stem(words[i]), ...pairs.filter((pair) => pair.length > 3)], apart: apartIn(words[i]) });
   }
-  return wanted;
+  // Its words also stand in the longer name of something else, which is still not what is searched for.
+  const not = loosely ? whole.flatMap(({ group }) => longerThan.get(group.names[0]) ?? []) : [];
+  return not.length > 0 ? wanted.map((one) => ({ ...one, not })) : wanted;
 }
 
-const holds = ({ name, words, apart }: Wanted, read: Read): boolean =>
-  (name !== undefined && read.names.has(name)) || words.some((word) => read.words.has(word)) || (apart?.test(read.text) ?? false);
+const holds = ({ name, words, apart, not }: Wanted, read: Read): boolean =>
+  !not?.some((other) => read.names.has(other)) &&
+  ((name !== undefined && read.names.has(name)) || words.some((word) => read.words.has(word)) || (apart?.test(read.text) ?? false));
 
 /** Whether a post has everything that is searched for: in its title, or in its title, notes and labels together. */
 export function finds(wanted: Wanted[], text: SearchText): 'title' | 'text' | null {
@@ -227,6 +253,13 @@ function addWords(known: Map<string, string>, text: string) {
 const NAMES: Known = new Map(GROUPS.flatMap(({ names }) => names.map((name) => [joined(wordsOf(name)), name.toLowerCase()] as const)));
 const LISTED = new Map(NAMES);
 for (const { names } of GROUPS) for (const name of names) addWords(LISTED, name);
+/** What a technique is called, or where it is filed. */
+const isTechnique = (key: string): boolean => NAMES.has(key) || FILED.has(key);
+const FILED = new Set(POSITIONS.map(({ label }) => joined(wordsOf(label))));
+/** Words that nobody searches for. */
+const SMALL = new Set(
+  'the and for from with into onto your you yours his her him she they them then than that this these those there here not but are was were has had have can will when what which who how why all any one two its our out off over very just more most some such only also com para das dos'.split(' '),
+);
 
 /** The names on the list and the words in them, with those of the titles. */
 export function knownWords(titles: string[]): Known {
@@ -280,6 +313,9 @@ const TRIES_MOST = 60;
  * it ("heal hook"). A real word alone ("count") may be meant: "mount" is only
  * offered then, and so is any other word, one that the typed one begins, and
  * one name in place of another ("kosoto gari" is no slip of "osoto gari").
+ *
+ * Offered is a name on the list, or what a position is called; for what is no
+ * word at all ("chrismas") also another word of the posts.
  */
 export function meantBy(search: string, texts: SearchText[], known: Known): Guess | null {
   const typed = wordsOf(search);
@@ -293,29 +329,30 @@ export function meantBy(search: string, texts: SearchText[], known: Known): Gues
   if (typed.length === 0 || missing.filter(Boolean).length > MISSING_MOST) return null;
 
   const changes: Change[] = [];
-  const consider = (from: number, to: number, close: Omit<Change, 'from' | 'to'>[]) => {
-    const there = close.filter(({ shown }) => count(shown) > 0).slice(0, CHANGES_MOST);
-    changes.push(...there.map((one) => ({ from, to, ...one })));
-  };
   const anyMissing = missing.includes(true);
   for (let from = 0; from < typed.length; from++) {
-    const word = single(typed[from]);
-    if (missing[from]) {
-      const close = closeTo(word, known);
-      const begun = close.length === 0 && word.length > 3 ? [...known].filter(([key, shown]) => key.startsWith(word) && !shown.includes(' ')) : [];
-      consider(from, from, [...close, ...begun.map(([, shown]) => ({ shown, slips: 3, begun: true }))]);
-    }
-    // Words together, as one name. When each of them stands somewhere, only for one slip; and a letter or
-    // two that are nowhere are not a slip of something else ("t guard").
-    for (let to = from + 1; to < Math.min(typed.length, from + 4); to++) {
+    for (let to = from; to < Math.min(typed.length, from + 4); to++) {
       const run = typed.slice(from, to + 1);
-      if (anyMissing && !missing.slice(from, to + 1).includes(true)) continue;
-      if (run.some((one, i) => missing[from + i] && one.length < 3)) continue;
+      const isAll = run.length === typed.length;
+      if (!(anyMissing ? missing.slice(from, to + 1).includes(true) : to > from)) continue;
       const key = joined(run);
-      consider(from, to, closeTo(key, NAMES, Math.min(slips(key.length), anyMissing ? 2 : 1)));
+      // A word by itself, or several as one name: when each of them stands somewhere, only for one slip.
+      const close = closeTo(key, to > from ? NAMES : known, Math.min(slips(key.length), anyMissing ? 2 : 1)).filter(({ shown }) => {
+        // A letter or two that are nowhere are not a slip of something else ("t guard").
+        const own = wordsOf(shown);
+        return run.every((word, i) => !missing[from + i] || word.length > 2 || own.includes(word));
+      });
+      // Only half typed: "armb", "heel ho".
+      const begun =
+        key.length > 3 && !close.some(({ shown }) => isTechnique(joined(wordsOf(shown))))
+          ? [...(to > from ? NAMES : known)].filter(([whole, shown]) => whole.length > key.length && whole.startsWith(key) && (isAll || !shown.includes(' ')))
+          : [];
+      const there = [...begun.map(([whole, shown]) => ({ shown, slips: isTechnique(whole) ? 0.5 : 1.5, begun: true })), ...close].filter(({ shown }) => count(shown) > 0);
+      changes.push(...there.slice(0, CHANGES_MOST).map((one) => ({ from, to, ...one })));
     }
   }
 
+  const inPosts = (word: string) => texts.some(({ all }) => all.text.includes(` ${word} `));
   const tries: (Guess & { score: number })[] = [];
   const attempt = (chosen: Change[]) => {
     const said: string[] = [];
@@ -330,24 +367,29 @@ export function meantBy(search: string, texts: SearchText[], known: Known): Gues
         i = change.to;
       }
     }
+    const isOtherForm = said.map(stem).join() === typed.map(stem).join();
     // The names of several words that the search now has.
     const long = namesIn(said).filter(({ from, to }) => to > from);
     let score = 0;
     let sure = true;
     let allNamed = true;
+    let isShort = false;
     for (const { change, at, own } of put) {
       const whole = joined(own);
+      const written = joined(typed.slice(change.from, change.to + 1));
       const inName = long.some(({ from, to }) => from < at + own.length && at <= to);
-      allNamed &&= inName;
       // Of several words, one that stays as it is ("arn bar") says nothing against it.
       const gone = typed.slice(change.from, change.to + 1).filter((word, i) => missing[change.from + i] && !(change.to > change.from && whole.includes(single(word))));
       const wasReal = gone.some((word) => REAL_WORDS.has(single(word)) || LISTED.has(single(word)));
       const wasName = names.some(({ from, to }) => change.from <= from && to <= change.to && !whole.includes(joined(typed.slice(from, to + 1))));
+      if (!inName && !isTechnique(whole) && (isOtherForm || wasReal || SMALL.has(whole) || !own.every(inPosts))) return;
       // Between two that are as close: a first letter is seldom the wrong one, and a letter is more often left out than changed.
-      const written = joined(typed.slice(change.from, change.to + 1));
       score += change.slips + (whole[0] === written[0] ? 0 : 0.25) + (whole.length > written.length ? 0 : 0.125);
       sure &&= !change.begun && !wasName && (inName || (NAMES.has(whole) && !wasReal)) && (!wasReal || change.slips < 2);
+      allNamed &&= inName || NAMES.has(whole);
+      isShort ||= whole.length < written.length - 1;
     }
+    if (isShort && !sure) return;
     const shown = typed.flatMap((word, i) => {
       const change = chosen.find(({ from, to }) => from <= i && i <= to);
       return change ? (change.from === i ? change.shown : []) : word;
