@@ -29,6 +29,13 @@ if (area) {
       // No storage, nothing in it.
     }
   }
+  // Signing out with notes that were typed and not saved, once the student has said
+  // that they may be lost: or Back would put them in the box again, whoever is
+  // signed in by then.
+  addEventListener('submit', ({ target }) => {
+    if (!(target instanceof HTMLFormElement) || !target.action.endsWith('/api/students/logout')) return;
+    addEventListener('pagehide', () => area.querySelectorAll<HTMLFormElement>('[data-note-form]').forEach((form) => form.reset()), { once: true });
+  });
   // These belong to the document, and stay.
   const bar = nav && setUpBar(nav);
   let swap: ReturnType<typeof setUpSwap> | undefined;
