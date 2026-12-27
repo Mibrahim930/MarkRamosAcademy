@@ -266,6 +266,30 @@ create table if not exists student_progress (
   played_at timestamptz,  -- when it was last played
   primary key (student_id, post_id)
 );
+
+
+
+-- [promotions] src/server/promotions.ts
+-- Every rank a student was given, one row each, in the order they were
+-- recorded. The newest is the rank on the student's own row (students.belt,
+-- stripes, promoted_on): the two are only ever changed together.
+create table if not exists student_promotions (
+  id bigint generated always as identity primary key,
+  student_id uuid not null references students(id) on delete cascade,
+  belt text not null,
+  stripes smallint not null default 0,
+  promoted_on date, -- null when the coach did not say
+  recorded_at timestamptz not null default now()
+);
+create index if not exists student_promotions_student_idx on student_promotions (student_id, id desc);
+-- A rank from before there was a history, or one that an older version of the
+-- site set without it: it becomes the newest row.
+insert into student_promotions (student_id, belt, stripes, promoted_on)
+select s.id, s.belt, s.stripes, s.promoted_on from students s
+where s.belt is not null and not exists (
+  select 1 from (select p.belt, p.stripes from student_promotions p where p.student_id = s.id order by p.id desc limit 1) newest
+  where newest.belt = s.belt and newest.stripes = s.stripes
+);
 `;
 
 /** Create tables if they do not exist. Safe to call on every request; runs once. */

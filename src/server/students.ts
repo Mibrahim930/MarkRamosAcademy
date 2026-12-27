@@ -14,6 +14,7 @@ import type { AstroCookies } from 'astro';
 import { z } from 'zod';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
+import { correctLast } from './promotions';
 import { ACADEMY_TZ } from './time';
 import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
@@ -528,8 +529,9 @@ export async function createStudents(list: { name: string; email: string }[]): P
 }
 
 /**
- * Corrects a student's name or email, and sets their belt when `belt` is
- * given (without it the belt is left as it is). The email is what they sign in with;
+ * Corrects a student's name or email, and puts their belt right when `belt` is
+ * given (without it the belt is left as it is; for a promotion there is
+ * promote in promotions.ts). The email is what they sign in with;
  * their password and sessions stay. A new email cancels a set-up link that has
  * not been used: the usual reason for the correction is that the link went to
  * the wrong person. `linkCancelled` says whether there was one.
@@ -548,17 +550,22 @@ export async function updateStudent(
       : sql()`belt = null, stripes = 0, promoted_on = null,`;
   const row = await savingEmail(
     input.email,
-    () => sql()<(Row & { link_cancelled: boolean })[]>`
-      update students
-      set name = ${input.name}, email = ${input.email}, ${beltSql}
-          setup_token_hash = case when same_email then setup_token_hash end,
-          setup_expires_at = case when same_email then setup_expires_at end
-      from (
-        select id as old_id, lower(email) = lower(${input.email}) as same_email, coalesce(setup_expires_at > now(), false) as had_link
-        from students where id = ${id} for update
-      ) as old
-      where id = old_id
-      returning ${sql()(COLUMNS)}, had_link and not same_email as link_cancelled`,
+    () =>
+      sql().begin(async (tx) => {
+        const rows = await tx<(Row & { link_cancelled: boolean })[]>`
+          update students
+          set name = ${input.name}, email = ${input.email}, ${beltSql}
+              setup_token_hash = case when same_email then setup_token_hash end,
+              setup_expires_at = case when same_email then setup_expires_at end
+          from (
+            select id as old_id, lower(email) = lower(${input.email}) as same_email, coalesce(setup_expires_at > now(), false) as had_link
+            from students where id = ${id} for update
+          ) as old
+          where id = old_id
+          returning ${sql()(COLUMNS)}, had_link and not same_email as link_cancelled`;
+        if (belt && rows.length > 0) await correctLast(tx, id, belt);
+        return [...rows];
+      }),
   );
   return row ? { student: toStudent(row), linkCancelled: row.link_cancelled } : null;
 }
