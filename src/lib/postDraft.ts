@@ -2,15 +2,20 @@
 // browser they typed it in: a tab that is closed, or a phone that throws the
 // page away in the middle of an upload, costs nothing. The page's script keeps
 // it with every change, takes it away once the post is made, and offers it the
-// next time the form is opened. Pure rules here: no document, no storage.
+// next time the form is opened. It is for whoever is signed in: signing out of
+// the staff pages, or in, takes it away. Pure rules here: no document.
 
 /** The fields of the form that are kept, by their names. */
 export const DRAFT_FIELDS = ['kind', 'date', 'title', 'body', 'pin_until', 'position', 'program', 'video_change'] as const;
 export type DraftFields = Record<(typeof DRAFT_FIELDS)[number], string>;
 
 export interface Draft {
-  /** The form's own id. Two tabs each keep their own; and a post whose answer got lost is not made twice, because the id comes back with the text. */
+  /** The page it was typed in: two tabs each keep their own. */
+  tab: string;
+  /** The id a new post gets: it comes back with the text, so a post whose answer got lost is not made twice. */
   form: string;
+  /** The tries to save it that never had an answer (mayOverwrite in src/server/studentPosts.ts). */
+  tried: string[];
   /** When it was last typed in. */
   at: number;
   fields: DraftFields;
@@ -30,6 +35,11 @@ const PREFIX = 'mra-draft:';
 /** Where a form's drafts are kept: the new post's in one place, those of each edited post in another. */
 export const draftKey = (postId: string): string => PREFIX + (postId || 'new');
 export const isDraftKey = (key: string): boolean => key.startsWith(PREFIX);
+/** Takes all of them out of a browser, and nothing else: when staff sign out, and before anybody signs in. */
+export function forgetDrafts(storage: Pick<Storage, 'length' | 'key' | 'removeItem'>): void {
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? '');
+  for (const key of keys.filter(isDraftKey)) storage.removeItem(key);
+}
 
 export const sameFields = (a: DraftFields, b: DraftFields): boolean => DRAFT_FIELDS.every((name) => a[name] === b[name]);
 
@@ -55,21 +65,31 @@ export function readDrafts(kept: string | null, now: number): Draft[] {
       (draft): draft is Draft =>
         typeof draft?.at === 'number' &&
         now - draft.at < DRAFT_DAYS * 24 * 60 * 60 * 1000 &&
-        [draft.form, draft.version, draft.videoSeen, draft.video].every(text) &&
+        [draft.tab, draft.form, draft.version, draft.videoSeen, draft.video].every(text) &&
+        Array.isArray(draft.tried) &&
+        draft.tried.every(text) &&
         DRAFT_FIELDS.every((name) => text(draft.fields?.[name])),
     )
     .sort((a, b) => b.at - a.at);
 }
 
-export const withoutDraft = (drafts: Draft[], form: string): Draft[] => drafts.filter((draft) => draft.form !== form);
-export const withDraft = (drafts: Draft[], draft: Draft): Draft[] => [draft, ...withoutDraft(drafts, draft.form)].slice(0, DRAFTS_MAX);
+export const withoutDraft = (drafts: Draft[], tab: string): Draft[] => drafts.filter((draft) => draft.tab !== tab);
+export const withDraft = (drafts: Draft[], draft: Draft): Draft[] => [draft, ...withoutDraft(drafts, draft.tab)].slice(0, DRAFTS_MAX);
 
-/** What the offer says. `when` is sentLabel (src/server/time.ts) of the moment; `changed`: somebody else has saved the post since; `arrived`: whether its video is there. */
-export function draftSaid(draft: Draft, { isNew, when, changed, arrived }: { isNew: boolean; when: string; changed: boolean; arrived: boolean }): string {
+/** What has become of the video that was chosen: '' when there was none, or while it is not known. */
+export type DraftVideo = '' | 'arrived' | 'waiting' | 'gone';
+const VIDEO_SAID: Record<DraftVideo, string> = {
+  '': '',
+  arrived: ' Its video has arrived.',
+  waiting: ' Its video had not finished sending: you will need to choose it again.',
+  gone: ' Its video is not here any more, because one that is not posted is kept for a day: you will need to choose it again.',
+};
+
+/** What the offer says. `when` is sentLabel (src/server/time.ts) of the moment; `changed`: somebody else has saved the post since. */
+export function draftSaid(draft: Draft, { isNew, when, changed, video }: { isNew: boolean; when: string; changed: boolean; video: DraftVideo }): string {
   const title = draft.fields.title.trim();
   const what = isNew
     ? `You were writing a post and did not post it${title ? `: "${title}"` : ''} (${when}).`
     : `You were changing this post and did not save it (${when}).${changed ? ' Someone else has changed the post since.' : ''}`;
-  const video = !draft.video ? '' : arrived ? ' Its video has arrived.' : ' Its video had not finished sending: you will need to choose it again.';
-  return what + video;
+  return what + VIDEO_SAID[video];
 }

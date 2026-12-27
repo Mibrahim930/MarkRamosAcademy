@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { defaultClasses, type ClassSlot } from '../src/data/schedule';
-import { sameDaySaid } from '../src/lib/studentText';
+import { sameDayFirst, sameDaySaid } from '../src/lib/studentText';
 import {
   asksAboutDay,
   classTitles,
@@ -139,6 +139,14 @@ describe('a second move on one day', () => {
   test('names what is there', () => {
     assert.equal(sameDaySaid(['Knee cut']), 'There is already a move for this day: "Knee cut".');
     assert.equal(sameDaySaid(['Knee cut', 'Armbar']), 'There are already 2 moves for this day: "Knee cut", "Armbar".');
+  });
+  test('and says by its title which one students will see first', () => {
+    assert.equal(sameDayFirst({ titles: ['Knee cut'], first: null }, 'Kimura'), 'Students will see yours, "Kimura", first on that day, and the other in the library.');
+    assert.equal(sameDayFirst({ titles: ['Knee cut', 'Armbar'], first: null }, ' '), 'Students will see yours first on that day, and the others in the library.');
+    assert.equal(
+      sameDayFirst({ titles: ['Knee cut'], first: 'Knee cut' }, 'An old move, moved here'),
+      'Students will see "Knee cut" first on that day, because it was posted later than this one. This one will be in the library.',
+    );
   });
 });
 

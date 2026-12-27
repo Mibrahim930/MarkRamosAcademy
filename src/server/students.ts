@@ -15,11 +15,13 @@ import { z } from 'zod';
 import { safeReturnPath } from './auth';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
-import { correctLast } from './promotions';
+import { bringInStep, correctionFor, promotionsOf, rankOf, writeCorrection } from './promotions';
 import { ACADEMY_TZ } from './time';
 import { coaches } from '../data/coaches';
 import { COMMON_PASSWORDS, COMMON_WORDS, OUR_SPORT } from '../data/commonPasswords';
 import { site } from '../data/site';
+import { beltKey, type BeltFields } from '../lib/belts';
+import { editOf, shownKey, type Part, type Shown } from '../lib/studentEdit';
 import { AHEAD_HEADER } from '../lib/studentPages/rules';
 
 export const STUDENT_COOKIE = 'mra_student';
@@ -61,13 +63,6 @@ export interface Student {
   /** The stripes on that belt, 0 to 4. */
   stripes: number;
   /** The day of the last promotion ('YYYY-MM-DD'); null when the coach did not say. */
-  promotedOn: string | null;
-}
-
-/** A student's belt as staff set it on the edit form: '' and null for none. */
-export interface BeltFields {
-  belt: string;
-  stripes: number;
   promotedOn: string | null;
 }
 
@@ -542,10 +537,10 @@ export class DuplicateStudentError extends Error {
   }
 }
 
-/** Runs an insert or update of one student, turning a taken email into a DuplicateStudentError. */
-async function savingEmail<T extends Row>(email: string, save: () => Promise<T[]>): Promise<T | undefined> {
+/** Does something that saves a student's email, turning one that is taken into a DuplicateStudentError. */
+async function savingEmail<T>(email: string, save: () => Promise<T>): Promise<T> {
   try {
-    return (await save())[0];
+    return await save();
   } catch (err) {
     if ((err as { code?: string }).code !== '23505') throw err;
     const [owner] = await sql()<{ name: string }[]>`select name from students where lower(email) = ${email.toLowerCase()}`;
@@ -556,13 +551,13 @@ async function savingEmail<T extends Row>(email: string, save: () => Promise<T[]
 /** Adds a student. They cannot sign in until staff send them a set-up link (newSetupLink). */
 export async function createStudent(input: { name: string; email: string }): Promise<Student> {
   await ensureSchema();
-  const row = await savingEmail(
+  const [row] = await savingEmail(
     input.email,
     () => sql()<Row[]>`
       insert into students (name, email, session_key) values (${input.name}, ${input.email}, ${newSessionKey()})
       returning ${sql()(COLUMNS)}`,
   );
-  return toStudent(row!);
+  return toStudent(row);
 }
 
 /** Adds many students in one statement: all of them, or none if it fails. Emails that already have an account are left out. Returns how many were added. */
@@ -577,46 +572,74 @@ export async function createStudents(list: { name: string; email: string }[]): P
   return added.length;
 }
 
+/** What the edit form sends. */
+export interface StudentEdit {
+  /** What it showed when it was opened. */
+  was: Shown;
+  typed: { name: string; email: string; belt: BeltFields };
+  /** The student the coach was shown when they chose "Save mine anyway" (shownKey); '' when they were not asked. */
+  over: string;
+  /** The rank that goes back, or repeats, and that they said yes to (correctionFor); '' when they were not asked. */
+  agreed: string;
+}
+export type EditOutcome =
+  /** `others`: what somebody else changed since the form was opened, and which stays. */
+  | { is: 'saved'; student: Student; linkCancelled: boolean; others: Part[] }
+  /** Somebody else has changed the same things meanwhile: nothing was saved. */
+  | { is: 'clash'; student: Student; clashes: Part[] }
+  | { is: 'problem'; problem: string }
+  /** The rank goes back behind the one before it, or repeats it: nothing was saved yet. */
+  | { is: 'question'; question: string; agree: string }
+  | { is: 'missing' };
+
+const shownOf = (s: Student): Shown => ({ name: s.name, email: s.email, belt: beltKey(s) });
+
 /**
- * Corrects a student's name or email, and puts their belt right when `belt` is
- * given (without it the belt is left as it is; for a promotion there is
- * promote in promotions.ts). The email is what they sign in with;
- * their password and sessions stay. A new email cancels a set-up link that has
- * not been used: the usual reason for the correction is that the link went to
- * the wrong person. `linkCancelled` says whether there was one.
+ * Puts right what a coach changed on the edit form, and nothing else (editOf).
+ * The student is locked first and everything is decided on what is read then, so
+ * a promotion, an undo or another edit at the same moment waits, and sees the
+ * outcome. For a promotion there is promote in promotions.ts.
+ *
+ * The email is what they sign in with; their password and sessions stay. A new
+ * email cancels a set-up link that has not been used: the usual reason for the
+ * correction is that the link went to the wrong person.
  */
-export async function updateStudent(
-  id: string,
-  input: { name: string; email: string },
-  belt?: BeltFields,
-): Promise<{ student: Student; linkCancelled: boolean } | null> {
+export async function editStudent(id: string, { was, typed, over, agreed }: StudentEdit, today: string): Promise<EditOutcome> {
   await ensureSchema();
-  // No belt, no stripes and no promotion: the three go together.
-  const beltSql = !belt
-    ? sql()``
-    : belt.belt
-      ? sql()`belt = ${belt.belt}, stripes = ${belt.stripes}, promoted_on = ${belt.promotedOn},`
-      : sql()`belt = null, stripes = 0, promoted_on = null,`;
-  const row = await savingEmail(
-    input.email,
-    () =>
-      sql().begin(async (tx) => {
-        const rows = await tx<(Row & { link_cancelled: boolean })[]>`
-          update students
-          set name = ${input.name}, email = ${input.email}, ${beltSql}
-              setup_token_hash = case when same_email then setup_token_hash end,
-              setup_expires_at = case when same_email then setup_expires_at end
-          from (
-            select id as old_id, lower(email) = lower(${input.email}) as same_email, coalesce(setup_expires_at > now(), false) as had_link
-            from students where id = ${id} for update
-          ) as old
-          where id = old_id
-          returning ${sql()(COLUMNS)}, had_link and not same_email as link_cancelled`;
-        if (belt && rows.length > 0) await correctLast(tx, id, belt);
-        return [...rows];
-      }),
+  // "Not set" takes a belt off. On a student who has none it means the belt was
+  // forgotten: stripes or a date without one would be dropped without a word.
+  if (!typed.belt.belt && was.belt === beltKey({ belt: null, stripes: 0, promotedOn: null }) && (typed.belt.stripes > 0 || typed.belt.promotedOn)) {
+    return { is: 'problem', problem: 'Choose a belt first. Stripes and a promotion date are kept with a belt.' };
+  }
+  return savingEmail(typed.email, () =>
+    sql().begin(async (tx): Promise<EditOutcome> => {
+      const [row] = await tx<Row[]>`select ${sql()(COLUMNS)} from students where id = ${id} for update`;
+      if (!row) return { is: 'missing' };
+      const student = toStudent(row);
+      const now = shownOf(student);
+      const { changed, clashes, others } = editOf(was, { ...typed, belt: beltKey(typed.belt) }, now);
+      if (clashes.length > 0 && over !== shownKey(now)) return { is: 'clash', student, clashes };
+
+      if (changed.includes('belt')) {
+        const history = await promotionsOf(id, tx);
+        const correction = correctionFor(typed.belt, rankOf(student), history, today, agreed);
+        if ('problem' in correction) return { is: 'problem', ...correction };
+        if ('question' in correction) return { is: 'question', ...correction };
+        // No belt, no stripes and no promotion: the three go together.
+        const { belt, stripes, promotedOn } = typed.belt.belt ? typed.belt : { belt: null, stripes: 0, promotedOn: null };
+        await tx`update students set belt = ${belt}, stripes = ${stripes}, promoted_on = ${promotedOn} where id = ${id}`;
+        await writeCorrection(tx, id, typed.belt, correction.replaces);
+      } else {
+        await bringInStep(tx, [id]);
+      }
+      if (changed.includes('name')) await tx`update students set name = ${typed.name} where id = ${id}`;
+      const newEmail = changed.includes('email') && typed.email.toLowerCase() !== student.email.toLowerCase();
+      if (changed.includes('email')) await tx`update students set email = ${typed.email} where id = ${id}`;
+      if (newEmail) await tx`update students set setup_token_hash = null, setup_expires_at = null where id = ${id}`;
+      const [saved] = await tx<Row[]>`select ${sql()(COLUMNS)} from students where id = ${id}`;
+      return { is: 'saved', student: toStudent(saved), linkCancelled: newEmail && student.setupExpiresAt !== null, others };
+    }),
   );
-  return row ? { student: toStudent(row), linkCancelled: row.link_cancelled } : null;
 }
 
 export type SetupLink =
@@ -748,15 +771,18 @@ export async function changePassword(id: string, current: string, next: string):
   return updated ? { student: toStudent(updated), sessionKey: updated.session_key } : null;
 }
 
-/** Pauses or resumes a student. Pausing signs them out at once. Either way an unused set-up link stops working. */
+/**
+ * Pauses or resumes a student. Pausing signs them out at once. Either way an unused set-up link stops working.
+ * One who is that already is left alone: the button was pressed on a page from before, and somebody may have sent a link since.
+ */
 export async function setStudentActive(id: string, active: boolean): Promise<Student | null> {
   await ensureSchema();
   const [row] = active
     ? await sql()<Row[]>`
-        update students set active = true, setup_expires_at = null
+        update students set active = true, setup_expires_at = case when active then setup_expires_at end
         where id = ${id} returning ${sql()(COLUMNS)}`
     : await sql()<Row[]>`
-        update students set active = false, session_key = ${newSessionKey()}, setup_expires_at = null
+        update students set active = false, session_key = case when active then ${newSessionKey()} else session_key end, setup_expires_at = null
         where id = ${id} returning ${sql()(COLUMNS)}`;
   return row ? toStudent(row) : null;
 }

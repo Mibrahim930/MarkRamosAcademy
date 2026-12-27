@@ -2,23 +2,31 @@
 // who may save over what, and what the other one is told. Nothing here touches the database.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { differences } from '../src/server/postConflict';
+import { differences, type FormVideo } from '../src/server/postConflict';
 import { mayOverwrite, PostInput, type PostFields, type StudentPost } from '../src/server/studentPosts';
 
 const TODAY = '2026-12-26';
 
 describe('who may save over a post', () => {
+  const form = { seen: 'v1', tried: [], save: 'mine' };
   test('a form filled in from the version the post still has', () => {
-    assert.equal(mayOverwrite('v1', { seen: 'v1', form: 'mine' }), true);
-    assert.equal(mayOverwrite('', { seen: '', form: 'mine' }), true, 'a post from before there were versions');
+    assert.equal(mayOverwrite('v1', form), true);
+    assert.equal(mayOverwrite('', { ...form, seen: '' }), true, 'a post from before there were versions');
   });
   test('not one that was filled in from an earlier version', () => {
-    assert.equal(mayOverwrite('theirs', { seen: 'v1', form: 'mine' }), false);
-    assert.equal(mayOverwrite('theirs', { seen: '', form: 'mine' }), false);
-    assert.equal(mayOverwrite('theirs', { seen: 'shown-before', form: 'mine' }), false, 'a third save after the coach was shown the second');
+    assert.equal(mayOverwrite('theirs', form), false);
+    assert.equal(mayOverwrite('theirs', { ...form, seen: '' }), false);
+    assert.equal(mayOverwrite('theirs', { ...form, seen: 'shown-before' }), false, 'a third save after the coach was shown the second');
   });
-  test('the form that saved it last may save it again: its first answer may have got lost', () => {
-    assert.equal(mayOverwrite('mine', { seen: 'v1', form: 'mine' }), true);
+  test('a try whose answer got lost may be made again, with corrections or by itself', () => {
+    assert.equal(mayOverwrite('lost', { ...form, tried: ['earlier', 'lost'] }), true);
+    assert.equal(mayOverwrite('mine', form), true, 'the browser sent the same one twice');
+  });
+  test('another tab with the same text is somebody else', () => {
+    // Tab 1 typed it and never sent it. Tab 2 put it back, wrote more, and posted it as "tab-2".
+    assert.equal(mayOverwrite('tab-2', { seen: '', tried: [], save: 'tab-1' }), false);
+    // Tab 1 sent it without an answer; tab 2 has that from the draft, and posted a better one since.
+    assert.equal(mayOverwrite('tab-2', { seen: '', tried: ['tab-1'], save: 'tab-1-again' }), false);
   });
 });
 
@@ -39,7 +47,7 @@ describe('what the post says now, where the form says something else', () => {
   };
   const typed = (changes: Partial<Record<keyof PostFields, string>> = {}) =>
     PostInput.parse({ kind: 'move', date: post.date, title: post.title, body: post.body, position: 'passing', program: '', ...changes });
-  const same = { seen: 'video-1', goes: false };
+  const same = { seen: 'video-1', mine: '', goes: false };
 
   test('nothing where both say the same', () => {
     assert.deepEqual(differences(post, typed(), same, TODAY), []);
@@ -59,7 +67,7 @@ describe('what the post says now, where the form says something else', () => {
   test('a day at the top, unless it has passed', () => {
     const news: StudentPost = { ...post, kind: 'announcement', position: null, video: null, pinUntil: '2027-01-02' };
     const form = typed({ kind: 'announcement', position: '', pinUntil: '' });
-    const none = { seen: '', goes: false };
+    const none = { seen: '', mine: '', goes: false };
     assert.deepEqual(differences(news, form, none, TODAY), [{ label: 'At the top until', now: 'Saturday, January 2, 2027' }]);
     assert.deepEqual(differences({ ...news, pinUntil: '2026-12-25' }, form, none, TODAY), []);
     assert.deepEqual(differences({ ...news, pinUntil: null }, typed({ kind: 'announcement', position: '', pinUntil: '2027-01-02' }), none, TODAY), [
@@ -68,11 +76,12 @@ describe('what the post says now, where the form says something else', () => {
   });
 
   test('a video that somebody else put there is named, with what saving does to it', () => {
-    const said = (video: StudentPost['video'], form: { seen: string; goes: boolean }) => differences({ ...post, video }, typed(), form, TODAY).map((d) => d.now);
+    const said = (video: StudentPost['video'], form: FormVideo) => differences({ ...post, video }, typed(), form, TODAY).map((d) => d.now);
     const other = { ...post.video!, id: 'video-2' };
-    assert.deepEqual(said(other, { seen: 'video-1', goes: false }), ['Another video was put on it. It stays if you save yours.']);
-    assert.deepEqual(said(other, { seen: 'video-1', goes: true }), ['Another video was put on it. Saving yours deletes that one.']);
-    assert.deepEqual(said(other, { seen: '', goes: true }), ['A video was put on it. Saving yours deletes that one.']);
-    assert.deepEqual(said(null, { seen: 'video-1', goes: false }), ['The video was taken off. Saving yours does not bring it back.']);
+    assert.deepEqual(said(other, { seen: 'video-1', mine: '', goes: false }), ['Another video was put on it. It stays if you save yours.']);
+    assert.deepEqual(said(other, { seen: 'video-1', mine: 'upload', goes: true }), ['Another video was put on it. Saving yours deletes that one.']);
+    assert.deepEqual(said(other, { seen: '', mine: 'upload', goes: true }), ['A video was put on it. Saving yours deletes that one.']);
+    assert.deepEqual(said(other, { seen: '', mine: 'video-2', goes: true }), [], 'their own upload, posted from another tab');
+    assert.deepEqual(said(null, { seen: 'video-1', mine: '', goes: false }), ['The video was taken off. Saving yours does not bring it back.']);
   });
 });
