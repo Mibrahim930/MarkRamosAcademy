@@ -136,6 +136,9 @@ const watchJoin = (reader: Reader) => sql()`left join student_progress w on w.po
 export const startedSql = () =>
   sql()`(w.stopped_s >= ${STARTED_SECONDS}::real and w.length_s - w.stopped_s > least(w.length_s * ${LEFT_SHARE}::real, ${LEFT_MAX_SECONDS}::real))`;
 
+/** The order of a list: newest first, and after a search those with it in their title before the rest. */
+export const orderSql = (found?: Found) => sql()`${titledFirst(found)} p.post_date desc, p.created_at desc, p.id`;
+
 /** One kind of post, or one section of the library (src/lib/library.ts). */
 export type Feed = PostKind | LibrarySection;
 
@@ -182,7 +185,7 @@ export async function listFeed(
   await ensureSchema();
   const rows = await sql()<Row[]>`
     ${selectSql(reader)} and ${feedSql(feed)} and ${filterSql(filter)}
-    order by ${titledFirst(filter.found)} p.post_date desc, p.created_at desc, p.id
+    order by ${orderSql(filter.found)}
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map((row) => toFeedPost(reader, row)), more: rows.length > limit };
 }

@@ -4,11 +4,14 @@ For the head coach to read through once. A student who searches for any name in 
 posts that use another name in that row: "rnc" finds "Rear naked choke". Capitals, accents, hyphens, spaces and a
 plural "s" make no difference, so those spellings are not listed.
 
-There are 147 rows. The 30 with something in the last column are the ones we are not sure of: please look at those first.
+There are 150 rows. The 33 with something in the last column are the ones we are not sure of: please look at those first.
 For the rest, tell us about any name that is wrong, missing, or in the wrong row.
 
 "Also found by" is a wider thing: a search for "leg lock" also finds a heel hook, but a search for "heel hook" does not
 find every leg lock.
+
+The plain words "choke", "guard", "sweep", "mount", "escape", "takedown", "throw", and "submission" are found wherever they stand: "mount" also finds "Side mount escape". Every other name counts
+only on its own: "triangle" does not find a post about the arm triangle.
 
 This table is made from `src/data/searchNames.ts`. Change the names there, then run
 `node --import tsx test/searchNames.table.ts`.
@@ -33,13 +36,13 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Loop choke** | Gola rodada, Estrangulamento rodado | Choke |  |
 | **Baseball bat choke** | Baseball choke | Choke |  |
 | **Paper cutter choke** | Paper cutter, Bread cutter choke, Bread cutter | Choke | Do you use "paper cutter" and "bread cutter" for the same choke? |
-| **North-south choke** | NS choke | Choke |  |
+| **North-south choke** | NS choke | Choke, North-south |  |
 | **Peruvian necktie** | Gravata peruviana | Choke |  |
 | **Japanese necktie** | Gravata japonesa | Choke |  |
 | **Von Flue choke** | Von Flue, Von Preux | Choke |  |
 | **Gogoplata** | Kakato jime | Choke | Is "kakato jime" right for the gogoplata? |
 | **Kata ha jime** | Single wing choke | Choke |  |
-| **Crucifix** | Crucifix choke, Crucifixo, Jigoku jime, Hell strangle |  | "Jigoku jime" is the choke from the crucifix; here it also finds the position. |
+| **Crucifix** | Crucifix choke, Crucifixo, Jigoku jime, Hell strangle | Choke | "Jigoku jime" is the choke from the crucifix; here it also finds the position. |
 | **Neck crank** | Cervical, Cervical lock |  |  |
 
 ## Arm locks
@@ -66,10 +69,10 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Kneebar** | Leg bar, Hiza juji gatame, Chave de joelho, Chave de perna reta | Leg lock |  |
 | **Toe hold** | Figure four toe hold, Mata leão no pé, Ashi dori garami | Leg lock | Is "ashi dori garami" the toe hold? |
 | **Calf slicer** | Calf crusher, Calf crush, Calf cutter, Chave de panturrilha | Leg lock |  |
-| **Single leg X** | Single leg X guard, SLX, Ashi garami, Standard ashi, Straight ashi |  | "Ashi garami" can also mean any entanglement of the legs. |
+| **Single leg X** | Single leg X guard, SLX, Ashi garami, Standard ashi, Straight ashi | Guard | "Ashi garami" can also mean any entanglement of the legs. |
 | **Outside ashi** | Outside ashi garami |  |  |
 | **Saddle** | Honey hole, Inside sankaku, Inside senkaku, 4/11, Cross ashi, Cross ashi garami |  |  |
-| **50/50** | Fifty-fifty, 50/50 guard, Fifty-fifty guard |  |  |
+| **50/50** | Fifty-fifty, 50/50 guard, Fifty-fifty guard | Guard |  |
 | **Knee reap** | Knee reaping, Reaping the knee |  |  |
 
 ## Guards
@@ -82,9 +85,11 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Half guard** | Meia guarda, Niju garami | Guard | Is "niju garami" right for half guard? |
 | **Deep half guard** | Deep half, Meia guarda profunda | Half guard |  |
 | **Z guard** | Knee shield, Knee shield half guard | Half guard |  |
-| **Half butterfly** | Half butterfly guard, Butterfly half guard, Butterfly half | Half guard |  |
+| **93 guard** |  | Half guard | Is the 93 guard its own guard for you, or the Z guard under another name? |
+| **Half butterfly** | Half butterfly guard, Butterfly half guard, Butterfly half | Half guard, Butterfly guard |  |
 | **Butterfly guard** | Butterfly, Guarda borboleta, Guarda de ganchos | Guard |  |
 | **X-guard** | Guarda X | Guard |  |
+| **K-guard** |  | Guard |  |
 | **De la Riva** | De la Riva guard, DLR, DLR guard | Guard |  |
 | **Reverse de la Riva** | Reverse de la Riva guard, Reverse DLR, RDLR, De la Riva invertida | De la Riva |  |
 | **Spider guard** | Guarda aranha | Guard |  |
@@ -96,8 +101,8 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Worm guard** |  | Lapel guard |  |
 | **Rubber guard** | Mission control | Guard | "Mission control" is one position in rubber guard, not all of it. |
 | **Inverted guard** | Upside-down guard, Guarda invertida | Guard |  |
-| **Guard pull** | Pull guard, Pulling guard, Puxada de guarda, Puxar para a guarda, Hikikomi |  | Is "hikikomi" right for pulling guard? |
-| **Guard retention** | Guard recovery, Recovering guard, Reguard, Retenção de guarda, Reposição de guarda |  | Do you teach keeping the guard and getting it back as one thing or two? |
+| **Guard pull** | Pull guard, Pulling guard, Puxada de guarda, Puxar para a guarda, Hikikomi | Guard | Is "hikikomi" right for pulling guard? |
+| **Guard retention** | Guard recovery, Recovering guard, Reguard, Retenção de guarda, Reposição de guarda | Guard | Do you teach keeping the guard and getting it back as one thing or two? |
 
 ## Sweeps and guard passes
 
@@ -107,14 +112,14 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Scissor sweep** | Raspagem de tesoura, Raspagem tesoura | Sweep |  |
 | **Hip bump sweep** | Hip bump, Sit-up sweep, Raspagem de quadril | Sweep |  |
 | **Flower sweep** | Pendulum sweep, Raspagem de pêndulo | Sweep | Some teach the flower sweep and the pendulum sweep as two. |
-| **Butterfly sweep** | Butterfly hook sweep, Hook sweep, Elevator sweep, Raspagem de gancho | Sweep | Does "elevator sweep" mean the butterfly sweep to you? |
+| **Butterfly sweep** | Butterfly hook sweep, Hook sweep, Elevator sweep, Raspagem de gancho | Sweep, Butterfly guard | Does "elevator sweep" mean the butterfly sweep to you? |
 | **Lumberjack sweep** | Double ankle sweep, Double ankle grab sweep | Sweep |  |
 | **Balloon sweep** | Overhead sweep, Raspagem de balão | Sweep | Is the overhead sweep the same sweep for you? |
 | **Berimbolo** | Bolo |  |  |
 | **Guard pass** | Guard passing, Passing the guard, Pass the guard, Passagem, Passagem de guarda |  |  |
 | **Knee slice** | Knee cut, Knee slide, Knee slice pass, Knee cut pass, Knee slide pass | Guard pass |  |
 | **Toreando** | Toreando pass, Torreando, Toureando, Bullfighter pass, Bullfighter, Matador pass | Guard pass |  |
-| **Stack pass** | Stacking pass, Double under pass, Double unders, Emborcada, Passagem de bandeja | Guard pass | Some keep "stack" and "double under" apart. |
+| **Stack pass** | Stacking pass, Double under pass, Double unders, Emborcada, Passagem de bandeja | Guard pass | Some keep "stack" and "double under" apart. And is "passagem de bandeja" the stack pass? |
 | **Headquarters** | Headquarters position, HQ, HQ position |  |  |
 | **Combat base** | Base de combate |  |  |
 
@@ -128,12 +133,12 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Scarf hold** | Kesa gatame, Hon kesa gatame, Kuzure kesa gatame, Head and arm pin | Side control |  |
 | **Reverse scarf hold** | Reverse kesa gatame, Ushiro kesa gatame | Scarf hold |  |
 | **Knee on belly** | Knee on stomach, Knee ride, Knee mount, KOB, Joelho na barriga, Uki gatame |  |  |
-| **North-south** | Norte sul, Meia nove, Kami shiho gatame |  |  |
+| **North-south** | Norte sul, Meia nove, Kami shiho gatame |  | "Meia nove" is crude slang in Brazil. Keep it or drop it? |
 | **Back control** | Back mount, Rear mount, Controle das costas |  |  |
 | **Back take** | Taking the back, Take the back, Pegada de costas, Pegar as costas |  |  |
 | **Seat belt** | Seat belt grip, Seat belt control, Harness |  | Does anyone here say "harness"? |
 | **Body triangle** | Figure four body lock |  |  |
-| **Turtle** | Tartaruga, All fours, De quatro, Quatro apoios |  |  |
+| **Turtle** | Tartaruga, All fours, De quatro, Quatro apoios |  | "De quatro" is crude slang in Brazil. Keep it or drop it? |
 
 ## Escapes and movement
 
@@ -185,7 +190,8 @@ This table is made from `src/data/searchNames.ts`. Change the names there, then 
 | **Drop seoi nage** | Drop seoi, Seoi otoshi | Seoi nage | Is "seoi otoshi" the drop seoi nage for you? |
 | **Osoto gari** | Osoto, Major outer reap, Outer reap | Throw |  |
 | **Ouchi gari** | Ouchi, Major inner reap, Inside trip | Throw | Inside trip taken as ouchi gari. |
-| **Kosoto gari** | Kosoto, Kosoto gake, Minor outer reap, Outside trip | Throw | Outside trip taken as kosoto gari. |
+| **Kosoto gari** | Kosoto, Minor outer reap, Outside trip | Throw | Outside trip taken as kosoto gari. |
+| **Kosoto gake** | Minor outer hook | Throw |  |
 | **Kouchi gari** | Kouchi, Minor inner reap | Throw |  |
 | **Uchi mata** | Inner thigh throw | Throw |  |
 | **Tai otoshi** | Body drop | Throw |  |

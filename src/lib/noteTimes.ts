@@ -11,13 +11,16 @@ export interface NotePart {
 }
 
 // "0:12", "12:05", "1:02:03". Not a piece of a longer number, nor the time of
-// day ("6:30 pm"; without the "pm" nobody can tell).
+// day ("6:30 pm").
 const TIME = /(?<![\d:.])(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)(?![\d:]|\s?[ap]\.?m\b)/gi;
+
+/** "Class at 6:30": as the clock says it. "at 0:12" it never does. */
+const ON_THE_CLOCK = /\bat\s+$/i;
 
 /**
  * Splits a note into words and moments, in order. Nothing is ever dropped. A
- * time past the video's length is only words; the length is not known (NaN or
- * undefined) until the video has loaded.
+ * time at the video's end or past it is only words. Where the length is not
+ * known (NaN or undefined), so is one that reads like the time of day.
  */
 export function noteParts(note: string, length = NaN): NotePart[] {
   const parts: NotePart[] = [];
@@ -26,7 +29,8 @@ export function noteParts(note: string, length = NaN): NotePart[] {
     const [text, hours, minutes, seconds] = match;
     if (hours && !/^[0-5]\d$/.test(minutes)) continue; // "1:2:03" is no time
     const time = Number(hours ?? 0) * 3600 + Number(minutes) * 60 + Number(seconds);
-    if (time > length) continue;
+    if (time >= length) continue;
+    if (Number.isNaN(length) && !hours && Number(minutes) >= 1 && Number(minutes) <= 12 && ON_THE_CLOCK.test(note.slice(0, match.index))) continue;
     if (match.index > at) parts.push({ text: note.slice(at, match.index) });
     parts.push({ text, time });
     at = match.index + text.length;

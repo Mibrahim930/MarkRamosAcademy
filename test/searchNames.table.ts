@@ -6,6 +6,9 @@ import { SEARCH_NAMES } from '../src/data/searchNames';
 
 export const TABLE = new URL('../docs/SEARCH-NAMES.md', import.meta.url);
 
+const ANYWHERE = new Intl.ListFormat('en-US').format(
+  SEARCH_NAMES.flatMap(({ groups }) => groups.filter((group) => group.anywhere).map((group) => `"${group.names[0].toLowerCase()}"`)),
+);
 const cell = (text: string) => text.replaceAll('|', '\\|');
 
 export function table(): string {
@@ -24,6 +27,9 @@ export function table(): string {
     '"Also found by" is a wider thing: a search for "leg lock" also finds a heel hook, but a search for "heel hook" does not',
     'find every leg lock.',
     '',
+    `The plain words ${ANYWHERE} are found wherever they stand: "mount" also finds "Side mount escape". Every other name counts`,
+    'only on its own: "triangle" does not find a post about the arm triangle.',
+    '',
     'This table is made from `src/data/searchNames.ts`. Change the names there, then run',
     '`node --import tsx test/searchNames.table.ts`.',
     ...SEARCH_NAMES.flatMap(({ title, groups }) => [
@@ -32,7 +38,7 @@ export function table(): string {
       '',
       '| Called | Other names for it | Also found by | Please check |',
       '|---|---|---|---|',
-      ...groups.map(({ names: [first, ...others], kindOf = '', check = '' }) => `| **${cell(first)}** | ${cell(others.join(', '))} | ${cell(kindOf)} | ${cell(check)} |`),
+      ...groups.map(({ names: [first, ...others], kindOf = '', check = '' }) => `| **${cell(first)}** | ${cell(others.join(', '))} | ${cell([kindOf].flat().join(', '))} | ${cell(check)} |`),
     ]),
   ].join('\n')}\n`;
 }

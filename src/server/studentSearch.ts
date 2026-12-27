@@ -58,6 +58,8 @@ async function allPosts(): Promise<Searched[]> {
 export interface Answer extends Found {
   /** What was searched for in place of a mistyped word; null when the search was taken as typed. */
   meant: string | null;
+  /** Nothing was found, but this may have been meant: to be offered, not shown. */
+  maybe: string | null;
 }
 
 /**
@@ -78,12 +80,13 @@ export async function findForStaff(kinds: readonly PostKind[], search: string): 
 /**
  * Those of these posts that have every word of the search in the title, the
  * notes or the name of the position or program they are filed under, by the
- * word itself or another name for it. A word that is in none of them and is
- * close to a known one is taken for that, unless the search is taken `asTyped`.
+ * word itself or another name for it. When there are none, a slip of the
+ * keyboard is put right if it is clear what was meant (meantBy), unless the
+ * search is taken `asTyped`.
  */
 function findAmong(posts: Searched[], search: string, asTyped: boolean): Answer {
   const look = (words: string, meant: string | null): Answer => {
-    const answer: Answer = { ids: [], titled: [], meant };
+    const answer: Answer = { ids: [], titled: [], meant, maybe: null };
     const wanted = readSearch(words);
     for (const post of posts) {
       const where = finds(wanted, post);
@@ -94,6 +97,6 @@ function findAmong(posts: Searched[], search: string, asTyped: boolean): Answer 
   };
   const answer = look(search, null);
   if (asTyped || answer.ids.length > 0) return answer;
-  const meant = meantBy(search, posts, knownWords(posts.map(({ written }) => written)));
-  return meant ? look(meant, meant) : answer;
+  const guess = meantBy(search, posts, knownWords(posts.map(({ written }) => written)));
+  return guess?.sure ? look(guess.words, guess.words) : { ...answer, maybe: guess?.words ?? null };
 }

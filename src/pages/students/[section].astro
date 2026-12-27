@@ -114,11 +114,13 @@ let found = 0;
 let failed = false;
 /** What was searched for in place of a mistyped word. */
 let meant: string | null = null;
-/** After a search that found nothing: where the same one finds something. */
+/** After a search that found nothing: what may have been meant, and where the same search finds something. */
+let maybe: string | null = null;
 let elsewhere: { found: number; nouns: [string, string]; words: string; href: string } | undefined;
 try {
   const answer = search ? await findPosts(list.feed, reader, search, { asTyped: exact }) : undefined;
   meant = answer?.meant ?? null;
+  maybe = answer?.maybe ?? null;
   const filter = { found: answer, position, program };
   [{ posts, more }, found] = await Promise.all([
     listFeed(list.feed, reader, { limit: PER_PAGE, offset: (page - 1) * PER_PAGE, ...filter }),
@@ -132,6 +134,7 @@ try {
     } else if (exact) {
       const guess = await findPosts(list.feed, reader, search);
       const href = isLibrary ? libraryHref({ section, search }) : base + narrowedQuery({ search });
+      maybe = guess.maybe;
       if (guess.meant) elsewhere = { found: guess.ids.length, nouns: list.nouns, words: inPlaceOf(guess.meant), href };
     }
     for (const { id } of LIBRARY_SECTIONS) {
@@ -240,6 +243,11 @@ const [back, on] = search ? ['Previous', 'Next'] : ['Newer', 'Older'];
         noneFound && (
           <div class="sa-empty">
             <p class="sa-empty-title" role="status">{`No ${list.nouns[1]} found for ${narrowedTo}.`}</p>
+            {maybe && (
+              <p>
+                Did you mean <a class="link lb-maybe" href={isLibrary ? libraryHref({ section, search: maybe, position, program }) : `${base}${narrowedQuery({ search: maybe })}`}>{maybe}</a>?
+              </p>
+            )}
             {elsewhere && <p>{`${count(elsewhere.found, elsewhere.nouns)} ${elsewhere.found === 1 ? 'was' : 'were'} found for ${elsewhere.words}.`}</p>}
             {isLibrary && !elsewhere && (
               <>
@@ -347,6 +355,7 @@ const [back, on] = search ? ['Previous', 'Next'] : ['Newer', 'Older'];
   .lb-count strong { font-weight: 600; color: var(--ink); }
 
   /* Nothing found: what else there is to open, and the way back to everything. */
+  .lb-maybe { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; color: var(--ink); }
   .sa-empty:has(.lb-positions) { padding-block: var(--sa-5); }
   .lb-positions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); max-width: 28rem; margin-block: var(--sa-1); color: var(--ink); }
   .lb-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sa-2); margin-top: var(--sa-3); }
