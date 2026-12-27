@@ -65,6 +65,35 @@ export function startSession(cookies: AstroCookies, secure: boolean): void {
   });
 }
 
+/**
+ * A page to go to after signing in, if it is one of the pages under `home` on
+ * this site; `home` itself for anything else and for the pages in `never`.
+ */
+export function safeReturnPath(next: unknown, home: '/students/' | '/admin/', never: RegExp): string {
+  if (typeof next !== 'string' || next.length > 300 || !next.startsWith(home)) return home;
+  // A double slash or a backslash can turn a path into another site's address; browsers drop control characters.
+  if (next.includes('//') || /[\\\u0000-\u001f\u007f]/.test(next)) return home;
+  let url: URL;
+  try {
+    url = new URL(next, 'http://site.invalid');
+  } catch {
+    return home;
+  }
+  // Read again after "/../" (also written %2e%2e) has been resolved.
+  if (url.host !== 'site.invalid' || !url.pathname.startsWith(home) || url.pathname.includes('//')) return home;
+  if (never.test(url.pathname)) return home;
+  return url.pathname + url.search + url.hash;
+}
+
+/** Where staff go after signing in: the staff page they asked for, or the first one. */
+export const adminReturnPath = (next: unknown): string => safeReturnPath(next, '/admin/', /^\/admin\/login(\/|$)/);
+
+/** The sign-in page for staff, which leads back to the staff page that was asked for. */
+export function adminLoginPath(asked: string): string {
+  const wanted = adminReturnPath(asked);
+  return `/admin/login/${wanted === '/admin/' ? '' : `?next=${encodeURIComponent(wanted)}`}`;
+}
+
 export function endSession(cookies: AstroCookies, secure: boolean): void {
   cookies.delete(ADMIN_COOKIE, { path: '/', httpOnly: true, sameSite: 'strict', secure });
 }
@@ -105,6 +134,17 @@ const attempts = new Map<string, { count: number; since: number }>();
 export interface LoginLimit {
   key: string;
   max: number;
+}
+
+/** The limits on a staff sign-in, over the same 15 minutes. */
+export function staffLoginLimits(ip: string): { ip: LoginLimit; all: LoginLimit } {
+  return {
+    ip: { key: ip, max: MAX_ATTEMPTS },
+    // Guesses at the one staff password from many connections. While it is reached
+    // no coach can sign in either (who is signed in stays so), so it takes five
+    // connections at the least to get there.
+    all: { key: 'staff-all', max: 40 },
+  };
 }
 
 /** The limits on a student sign-in, all over the same 15 minutes. */

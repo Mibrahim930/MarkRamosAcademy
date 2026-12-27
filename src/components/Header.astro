@@ -7,11 +7,14 @@
 import { site, nav, cta } from '../data/site';
 import Logo from './Logo.astro';
 import Icon from './ui/Icon.astro';
+import { looksSignedIn } from '../server/students';
 
 const path = Astro.url.pathname;
 const isCurrent = (href: string) => path === href || path.startsWith(href);
 // The way in for students: in the menu here, and at the bottom of every page (Footer.astro).
-const studentLogin = { href: '/students/', label: 'Student Login' };
+// On a student page the middleware knows who is signed in; elsewhere the cookie has to do.
+const signedIn = path.startsWith('/students/') ? Boolean(Astro.locals.student) : looksSignedIn(Astro.cookies);
+const studentLogin = { href: '/students/', label: signedIn ? 'Students' : 'Student Login' };
 ---
 
 <header class="site-header sticky top-0 z-(--z-header) border-b-2 border-ink bg-bg" data-site-header>

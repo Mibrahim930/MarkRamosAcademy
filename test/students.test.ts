@@ -9,6 +9,7 @@ import {
   isSetupToken,
   limitConcurrency,
   limitPerSource,
+  looksSignedIn,
   parseSession,
   parseStudentLines,
   PASSWORD_MIN,
@@ -238,6 +239,18 @@ describe('how long a session lasts', () => {
     assert.equal(phone.visit(5.001, 'key-two'), false);
     assert.equal(phone.visit(40, 'key-two'), false);
     assert.equal(phone.made(), made);
+  });
+
+  test('the word in the menu goes by the cookie alone', () => {
+    process.env.DATABASE_URL = 'postgres://nowhere.test/none';
+    const holding = (value?: string) => ({ get: () => (value === undefined ? value : { value }) }) as unknown as AstroCookies;
+    const value = sessionValue(ID, 'key-one', start + DAY);
+    assert.equal(looksSignedIn(holding(value), start), true);
+    assert.equal(looksSignedIn(holding(value), start + DAY), false, 'run out');
+    assert.equal(looksSignedIn(holding('anything'), start), false);
+    assert.equal(looksSignedIn(holding(), start), false);
+    process.env.DATABASE_URL = '';
+    assert.equal(looksSignedIn(holding(value), start), false, 'a site without the student area');
   });
 
   test('the cookie: out of reach of scripts, https only, not sent along by other sites, for the whole site', () => {

@@ -6,6 +6,7 @@ import {
   clearLoginAttempts,
   giveBackLoginAttempt,
   MAX_ATTEMPTS,
+  staffLoginLimits,
   studentLoginLimits,
   takeLoginAttempt,
 } from '../src/server/auth';
@@ -56,6 +57,27 @@ describe('counting attempts', () => {
     assert.equal(takeLoginAttempt([limit], start), 0);
     assert.equal(takeLoginAttempt([limit], start), 0);
     giveBackLoginAttempt({ key: 'test-never-counted', max: 2 });
+  });
+});
+
+describe('the staff sign-in', () => {
+  test('8 wrong attempts from one connection, 40 over all of them; a right one uses up none', () => {
+    const attempt = (ip: string, right = false) => {
+      const limits = staffLoginLimits(ip);
+      const wait = takeLoginAttempt([limits.ip, limits.all], start);
+      if (!wait && right) {
+        clearLoginAttempts(limits.ip);
+        giveBackLoginAttempt(limits.all);
+      }
+      return wait;
+    };
+    for (let i = 0; i < 100; i++) assert.equal(attempt('5.5.5.5', true), 0);
+    for (let connection = 0; connection < 5; connection++) {
+      for (let i = 0; i < 8; i++) assert.equal(attempt(`6.6.6.${connection}`), 0, `${connection}.${i}`);
+      assert.ok(attempt(`6.6.6.${connection}`) > 0, 'its own 8 are used up');
+    }
+    assert.ok(attempt('7.7.7.7') > 0, 'the 41st guess, from a connection that has made none');
+    assert.equal(takeLoginAttempt([studentLoginLimits('ana@example.com', '7.7.7.7').ip], start), 0, 'students sign in all the same');
   });
 });
 

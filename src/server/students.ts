@@ -12,6 +12,7 @@
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { z } from 'zod';
+import { safeReturnPath } from './auth';
 import { config } from './config';
 import { ensureSchema, hasDb, sql } from './db';
 import { ACADEMY_TZ } from './time';
@@ -368,22 +369,17 @@ export const sessionNeedsRenewal = (expires: number, now = Date.now()): boolean 
  * Where to go after signing in: the page the student asked for, if it is a page
  * of the student area on this site, and the student home for anything else.
  */
-export function studentReturnPath(next: unknown): string {
-  const home = '/students/';
-  if (typeof next !== 'string' || next.length > 300 || !next.startsWith(home)) return home;
-  // A double slash or a backslash can turn a path into another site's address; browsers drop control characters.
-  if (next.includes('//') || /[\\\u0000-\u001f\u007f]/.test(next)) return home;
-  let url: URL;
-  try {
-    url = new URL(next, 'http://site.invalid');
-  } catch {
-    return home;
-  }
-  // Read again after "/../" (also written %2e%2e) has been resolved.
-  if (url.host !== 'site.invalid' || !url.pathname.startsWith(home) || url.pathname.includes('//')) return home;
-  if (/^\/students\/(login|welcome)(\/|$)/.test(url.pathname)) return home;
-  return url.pathname + url.search + url.hash;
-}
+export const studentReturnPath = (next: unknown): string =>
+  safeReturnPath(next, '/students/', /^\/students\/(login|welcome)(\/|$)/);
+
+/**
+ * Whether a student is signed in, as far as the cookie alone can tell: no query,
+ * so the public pages can ask too. A session that a coach has ended still
+ * counts here until its cookie runs out, so use it for the wording of a link and
+ * for nothing that needs a signed-in student (currentStudent).
+ */
+export const looksSignedIn = (cookies: AstroCookies, now = Date.now()): boolean =>
+  studentsEnabled() && parseSession(cookies.get(STUDENT_COOKIE)?.value, now) !== null;
 
 const cookieOptions = (secure: boolean) => ({ httpOnly: true, sameSite: 'lax' as const, secure, path: '/' });
 

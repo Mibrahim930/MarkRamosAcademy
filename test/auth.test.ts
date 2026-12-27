@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, mock, test } from 'node:test';
 import type { AstroCookies } from 'astro';
-import { ADMIN_COOKIE, isAdminSession, isSameOrigin, passwordMatches, startSession } from '../src/server/auth';
+import { ADMIN_COOKIE, adminLoginPath, adminReturnPath, isAdminSession, isSameOrigin, passwordMatches, startSession } from '../src/server/auth';
 
 function jar() {
   const values = new Map<string, string>();
@@ -70,6 +70,53 @@ describe('admin sessions', () => {
   test('password check', () => {
     assert.ok(passwordMatches('correct horse'));
     assert.equal(passwordMatches('correct horse '), false);
+  });
+});
+
+describe('the staff page to return to after signing in', () => {
+  test('a staff page is kept, with its query', () => {
+    for (const path of ['/admin/', '/admin/student-posts/', '/admin/students/?show=paused&q=ana%20silva', '/admin/closed/#add']) {
+      assert.equal(adminReturnPath(path), path);
+    }
+  });
+
+  test('anything else goes to the first staff page', () => {
+    const refused = [
+      undefined,
+      null,
+      '',
+      7,
+      '/',
+      '/students/',
+      '/adminfoo/',
+      '/api/admin/logout',
+      'admin/',
+      'https://evil.example/admin/',
+      'javascript:alert(1)',
+      '//evil.example/admin/',
+      '/admin//evil.example',
+      '/admin/\\evil.example',
+      '\\\\evil.example',
+      '/admin/../students/',
+      '/admin/%2e%2e/api/admin/logout',
+      '/admin/..//evil.example',
+      '/admin/\n/',
+      '/admin/\t//evil.example',
+      '/admin/login/',
+      '/admin/login/?next=/admin/login/',
+      `/admin/${'x'.repeat(300)}`,
+    ];
+    for (const next of refused) assert.equal(adminReturnPath(next), '/admin/', String(next));
+  });
+
+  test('the sign-in page is told which page that was, and reads the same one back', () => {
+    assert.equal(adminLoginPath('/admin/'), '/admin/login/');
+    assert.equal(adminLoginPath('/adminfoo/'), '/admin/login/');
+    const asked = '/admin/students/?show=paused&q=ana%20silva';
+    const login = new URL(adminLoginPath(asked), 'https://academy.test');
+    assert.equal(login.pathname, '/admin/login/');
+    assert.deepEqual([...login.searchParams.keys()], ['next'], 'the page asked for keeps its own query to itself');
+    assert.equal(adminReturnPath(login.searchParams.get('next')), asked);
   });
 });
 
