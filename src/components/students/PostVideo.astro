@@ -7,6 +7,7 @@
 //
 // For a student (`watch`) it also carries whose place is kept (watching.ts beside
 // it), and where the video opens if they left off in the middle of it.
+import { formatTime } from '../../lib/studyPlayer';
 import type { PostVideo } from '../../server/studentPosts';
 
 interface Props {
@@ -44,7 +45,7 @@ const tall = Boolean(video.width && video.height && video.width / video.height <
       data-sized={sized ? '' : undefined}
       data-post={watch?.postId}
       data-from={watch?.from ?? undefined}></video>
-    <button type="button" class:list={['sv-start', !still && 'is-plain']} aria-label={`Play. ${label}`} data-student-video-start>
+    <button type="button" class:list={['sv-start', !still && 'is-plain']} aria-label={`Play${watch?.from ? ` from ${formatTime(watch.from)}` : ''}. ${label}`} data-student-video-start>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M8.5 5.6v12.8a.6.6 0 0 0 .92.5l9.9-6.4a.6.6 0 0 0 0-1l-9.9-6.4a.6.6 0 0 0-.92.5z"></path>
       </svg>

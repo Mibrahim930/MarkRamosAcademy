@@ -47,8 +47,8 @@ export const isPlayed = (landed: number, at: number): boolean => at - landed >= 
    When the player tells the server. Seldom, and never without a reason.
 ---------------------------------------------------------------- */
 
-/** The first time so long after play began, and then at most this often while it plays. */
-export const FIRST_MS = 5_000;
+/** The first time so long after play began (when a video played from its start counts as started), and then at most this often while it plays. */
+export const FIRST_MS = 6_000;
 export const EVERY_MS = 10_000;
 /** Whether a playing video is to be told of now. */
 export const isDue = (sinceLast: number, toldBefore: boolean): boolean => sinceLast >= (toldBefore ? EVERY_MS : FIRST_MS);

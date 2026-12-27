@@ -66,9 +66,9 @@ describe('where a video opens', () => {
 });
 
 describe('when the player tells the server', () => {
-  test('five seconds after play began, then every ten', () => {
-    assert.equal(isDue(4999, false), false);
-    assert.equal(isDue(5000, false), true);
+  test('six seconds after play began, when it counts as started, then every ten', () => {
+    assert.equal(isDue(5999, false), false);
+    assert.equal(isDue(6000, false), true);
     assert.equal(isDue(9999, true), false);
     assert.equal(isDue(10_000, true), true);
   });

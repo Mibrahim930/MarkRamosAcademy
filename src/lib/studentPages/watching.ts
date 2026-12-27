@@ -76,7 +76,7 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
   /** The student has played it on this page. Until then there is nothing to tell. */
   let played = false;
   let furthest = 0;
-  /** Where the last jump ended. */
+  /** Where the last jump went. */
   let landed = 0;
   let told: Told | undefined;
   /** Told at least once here. (`told` goes when an answer was not a good one.) */
@@ -137,10 +137,8 @@ function follow(video: HTMLVideoElement, signal: AbortSignal): () => void {
       tell();
     });
   }
-  on('seeked', () => {
-    landed = video.currentTime;
-    tellSoon();
-  });
+  on('seeking', () => (landed = video.currentTime));
+  on('seeked', tellSoon);
   on('ratechange', tellSoon);
   signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   return tell;

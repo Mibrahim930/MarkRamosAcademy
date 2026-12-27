@@ -154,8 +154,9 @@ function setUp(root: HTMLElement, signal: AbortSignal) {
     goTo(video, 0);
     play();
     show('Playing from the beginning.');
-    // The button just pressed is gone, as the play mark is after a press.
-    video.focus();
+    // The button just pressed is gone, as the play mark is after a press. (Only with its controls does a video take the focus.)
+    video.controls = true;
+    video.focus({ preventScroll: true });
   }, { signal });
 
   function repeat() {

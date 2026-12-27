@@ -485,7 +485,7 @@
   display: inline-block;
   width: 1.125rem;
   height: 1.125rem;
-  margin: -0.125rem 0.25rem 0 0;
+  margin: -0.125rem 0 0 -0.125rem; /* the circle, not its box, on the line's edge */
   vertical-align: middle;
   fill: none;
   stroke: currentColor;
