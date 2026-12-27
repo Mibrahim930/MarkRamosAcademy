@@ -1,7 +1,7 @@
 // What a coach typed and did not post (src/lib/postDraft.ts): when it is kept, how long, and what is offered.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { DRAFT_DAYS, DRAFT_FIELDS, draftKey, draftSaid, isDraftKey, readDrafts, sameFields, withDraft, withoutDraft, worthKeeping, type Draft, type DraftFields } from '../src/lib/postDraft';
+import { DRAFT_DAYS, DRAFT_FIELDS, draftKey, draftSaid, forgetDrafts, isDraftKey, readDrafts, sameFields, withDraft, withoutDraft, worthKeeping, type Draft, type DraftFields } from '../src/lib/postDraft';
 
 const NOW = Date.parse('2026-12-27T01:00:00Z');
 const start: DraftFields = { kind: 'move', date: '2026-12-26', title: '', body: '', pin_until: '', position: '', program: '', video_change: '' };
@@ -70,6 +70,18 @@ describe('what the browser kept', () => {
     for (const name of DRAFT_FIELDS) assert.equal(sameFields(start, { ...start, [name]: 'other' }), false, name);
     assert.equal(sameFields(start, { ...start }), true);
   });
+});
+
+test('signing out takes everything that was typed, and leaves what else the browser keeps', () => {
+  const kept = new Map([[draftKey(''), '[]'], ['theme', 'dark'], [draftKey('3f2b8c1e'), '[]'], ['sa-loops', 'x'], [draftKey('4f2b8c1e'), '[]']]);
+  forgetDrafts({
+    get length() {
+      return kept.size;
+    },
+    key: (i: number) => [...kept.keys()][i] ?? null,
+    removeItem: (key: string) => void kept.delete(key),
+  });
+  assert.deepEqual([...kept.keys()], ['theme', 'sa-loops']);
 });
 
 test('the offer says what it was, when, and what has become of it', () => {

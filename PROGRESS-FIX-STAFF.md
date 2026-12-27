@@ -40,5 +40,5 @@ Lab: database `mra_fix_staff` on 127.0.0.1:5546, port 4770; scripts, seed and fi
 - [x] 8. The words about a video that is being played when its post is deleted
 - [x] 9. Sentences that were wrong (what has become of an upload, a post past its days, belts in a sentence, which move students see)
 - [x] 10. Belt day names everybody a date is too early for
-- [ ] 11. What was typed goes at staff sign-out and sign-in
+- [x] 11. What was typed goes at staff sign-out and sign-in
 - [ ] 12. Edit goes back to the search it was opened from

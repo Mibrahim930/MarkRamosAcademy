@@ -108,3 +108,16 @@ if (Astro.request.method === 'POST') {
     <p class="mt-8"><a class="link" href="/">Back to the website</a></p>
   </div>
 </Admin>
+
+<script>
+  // Signing out leads here, and nobody signs in without passing: what was typed
+  // on the posts page and not posted is not for the next coach on this computer.
+  // (Closing a tab keeps it: src/lib/postDraft.ts.)
+  import { forgetDrafts } from '../../lib/postDraft';
+
+  try {
+    forgetDrafts(localStorage);
+  } catch {
+    // A browser that keeps nothing has nothing to forget.
+  }
+</script>

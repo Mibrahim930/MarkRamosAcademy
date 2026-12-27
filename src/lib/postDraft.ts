@@ -2,7 +2,8 @@
 // browser they typed it in: a tab that is closed, or a phone that throws the
 // page away in the middle of an upload, costs nothing. The page's script keeps
 // it with every change, takes it away once the post is made, and offers it the
-// next time the form is opened. Pure rules here: no document, no storage.
+// next time the form is opened. It is for whoever is signed in: signing out of
+// the staff pages, or in, takes it away. Pure rules here: no document.
 
 /** The fields of the form that are kept, by their names. */
 export const DRAFT_FIELDS = ['kind', 'date', 'title', 'body', 'pin_until', 'position', 'program', 'video_change'] as const;
@@ -34,6 +35,11 @@ const PREFIX = 'mra-draft:';
 /** Where a form's drafts are kept: the new post's in one place, those of each edited post in another. */
 export const draftKey = (postId: string): string => PREFIX + (postId || 'new');
 export const isDraftKey = (key: string): boolean => key.startsWith(PREFIX);
+/** Takes all of them out of a browser, and nothing else: when staff sign out, and before anybody signs in. */
+export function forgetDrafts(storage: Pick<Storage, 'length' | 'key' | 'removeItem'>): void {
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? '');
+  for (const key of keys.filter(isDraftKey)) storage.removeItem(key);
+}
 
 export const sameFields = (a: DraftFields, b: DraftFields): boolean => DRAFT_FIELDS.every((name) => a[name] === b[name]);
 
