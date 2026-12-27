@@ -55,7 +55,7 @@ and `PROGRESS.md` (the in-place page changes) at the repo root.
 fixes for the last testers' findings (the merges after `bf7d298`) have only their builders' proof.**
 Nothing at all in Safari, on a real iPhone or Android phone, with VoiceOver, or against the real
 video bucket. His own iPhone answers are the only real-device evidence, and they cover items 1 to 6
-as they stood before the last two rounds of fixes.
+as they stood before the last two rounds of fixes. On the finished build `8e9d9c1` he said **"Feels good"** (2026-12-27).
 
 **Open with him (ask; do not decide).**
 - He said "I dont see tit" of the additions and has not said which. Likely he looks around through
