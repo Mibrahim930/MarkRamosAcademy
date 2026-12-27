@@ -1,0 +1,75 @@
+// What a coach typed on /admin/student-posts/ and has not posted, kept in the
+// browser they typed it in: a tab that is closed, or a phone that throws the
+// page away in the middle of an upload, costs nothing. The page's script keeps
+// it with every change, takes it away once the post is made, and offers it the
+// next time the form is opened. Pure rules here: no document, no storage.
+
+/** The fields of the form that are kept, by their names. */
+export const DRAFT_FIELDS = ['kind', 'date', 'title', 'body', 'pin_until', 'position', 'program', 'video_change'] as const;
+export type DraftFields = Record<(typeof DRAFT_FIELDS)[number], string>;
+
+export interface Draft {
+  /** The form's own id. Two tabs each keep their own; and a post whose answer got lost is not made twice, because the id comes back with the text. */
+  form: string;
+  /** When it was last typed in. */
+  at: number;
+  fields: DraftFields;
+  /** The version of the post that the text was written over, and the video it had: so that somebody else's change since is not saved over. */
+  version: string;
+  videoSeen: string;
+  /** The upload that was chosen for it, '' for none. */
+  video: string;
+}
+
+/** Older than this it is not offered any more. */
+export const DRAFT_DAYS = 7;
+/** More than a coach has open at once. */
+const DRAFTS_MAX = 5;
+
+const PREFIX = 'mra-draft:';
+/** Where a form's drafts are kept: the new post's in one place, those of each edited post in another. */
+export const draftKey = (postId: string): string => PREFIX + (postId || 'new');
+export const isDraftKey = (key: string): boolean => key.startsWith(PREFIX);
+
+export const sameFields = (a: DraftFields, b: DraftFields): boolean => DRAFT_FIELDS.every((name) => a[name] === b[name]);
+
+/**
+ * Whether there is anything to lose. Of a new post only what was typed or sent
+ * counts, not a kind or a date that was only tried; of one that is being edited, any change.
+ */
+export const worthKeeping = ({ fields, video }: Pick<Draft, 'fields' | 'video'>, start: DraftFields, isNew: boolean): boolean =>
+  video !== '' || (isNew ? fields.title.trim() !== start.title.trim() || fields.body.trim() !== start.body.trim() : !sameFields(fields, start));
+
+/** What the browser kept under a key, the newest first: only what is whole and not too old. */
+export function readDrafts(kept: string | null, now: number): Draft[] {
+  let list: unknown;
+  try {
+    list = JSON.parse(kept ?? '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  const text = (value: unknown): value is string => typeof value === 'string';
+  return (list as Partial<Draft>[])
+    .filter(
+      (draft): draft is Draft =>
+        typeof draft?.at === 'number' &&
+        now - draft.at < DRAFT_DAYS * 24 * 60 * 60 * 1000 &&
+        [draft.form, draft.version, draft.videoSeen, draft.video].every(text) &&
+        DRAFT_FIELDS.every((name) => text(draft.fields?.[name])),
+    )
+    .sort((a, b) => b.at - a.at);
+}
+
+export const withoutDraft = (drafts: Draft[], form: string): Draft[] => drafts.filter((draft) => draft.form !== form);
+export const withDraft = (drafts: Draft[], draft: Draft): Draft[] => [draft, ...withoutDraft(drafts, draft.form)].slice(0, DRAFTS_MAX);
+
+/** What the offer says. `when` is sentLabel (src/server/time.ts) of the moment; `changed`: somebody else has saved the post since; `arrived`: whether its video is there. */
+export function draftSaid(draft: Draft, { isNew, when, changed, arrived }: { isNew: boolean; when: string; changed: boolean; arrived: boolean }): string {
+  const title = draft.fields.title.trim();
+  const what = isNew
+    ? `You were writing a post and did not post it${title ? `: "${title}"` : ''} (${when}).`
+    : `You were changing this post and did not save it (${when}).${changed ? ' Someone else has changed the post since.' : ''}`;
+  const video = !draft.video ? '' : arrived ? ' Its video has arrived.' : ' Its video had not finished sending: you will need to choose it again.';
+  return what + video;
+}

@@ -5,6 +5,7 @@ import StudentLayout from '../../layouts/Student.astro';
 import Belt from '../../components/students/Belt.astro';
 import PasswordField from '../../components/students/PasswordField.astro';
 import { beltWords } from '../../lib/belts';
+import { promotionsOf, type Promotion } from '../../server/promotions';
 import { formatPostDay } from '../../server/studentPosts';
 import { academyParts } from '../../server/time';
 import StudentBar from '../../components/students/StudentBar.astro';
@@ -39,6 +40,13 @@ let error: string | null = null;
 let wrong: 'current' | 'new' | null = null;
 const words = beltWords(student.belt, student.stripes);
 const saved = Astro.url.searchParams.has('saved');
+// Every promotion a coach has entered, the newest first. The page is whole without them.
+let promotions: Promotion[] = [];
+try {
+  if (words) promotions = await promotionsOf(student.id);
+} catch (err) {
+  console.error('[students] could not load promotions:', err instanceof Error ? err.message : err);
+}
 
 if (Astro.request.method === 'POST') {
   if (!isSameOrigin(Astro.request, Astro.url)) {
@@ -122,6 +130,22 @@ if (Astro.request.method === 'POST') {
               <dd class="text-muted">Your coach has not set your belt here yet.</dd>
             )}
           </div>
+          {/* The first promotion says no more than the belt above it. */}
+          {promotions.length > 1 && (
+            <div class="sa-row ac-row">
+              <dt class="text-muted">History</dt>
+              <dd>
+                <ul class="ac-history" role="list">
+                  {promotions.map((one) => (
+                    <li>
+                      <p class="font-semibold">{beltWords(one.belt, one.stripes)}</p>
+                      <p class="sa-meta">{one.promotedOn ? formatPostDay(one.promotedOn, academyParts().date) : 'No date'}</p>
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
         </dl>
         <p class="sa-help ac-help">To change your name, email or belt, ask a coach.</p>
       </div>
@@ -206,6 +230,7 @@ if (Astro.request.method === 'POST') {
     .ac-row { grid-template-columns: minmax(0, 1fr); }
     .ac-row :global(.ac-belt) { width: 100%; margin-left: 0; }
   }
+  .ac-history { display: grid; gap: var(--sa-3); }
   .ac-help { margin-top: var(--sa-3); }
 
   .ac-password { padding: var(--sa-5) var(--sa-4); }
