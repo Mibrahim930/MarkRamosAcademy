@@ -99,7 +99,8 @@ that large browser text does not blow the bar up.
   under the field as `<p class="sa-help">`. Fields 16 to 20px apart. A field and a button side by side are both 48px.
 - A button inside a field (Show on a password): 14px 600 words, no underline, muted, ink on hover, at least 44px wide
   and as high as the field, ring inside the field's corners.
-- **The tab bar** (`StudentNav.astro`): the one piece of glass; nothing else gets a blurred, see-through background. A
+- **The tab bar** (`StudentNav.astro`): glass. Since 2026-12-27 the page's own switches (`.sa-tabs`, below) are the same light
+  frosted glass with the same white lens, at the owner's word; nothing else gets a blurred, see-through background. A
   capsule with a brighter lens on the open page's tab. On black it is clear glass with white words; over the page it is
   light frosted glass with black words and a white lens, like the switch below. One number, `--sn-tone` (0 on black, 1 over
   the page), follows the scroll position and every colour follows from it, so there is no second set of rules to keep.
@@ -121,6 +122,8 @@ that large browser text does not blow the bar up.
   - The query for the phone's bar is the same in `students.css` 9, `StudentNav.astro` (style and script) and
     `StudentBar.astro`. It says `screen`: paper is narrower than 768px too.
 - Tabs (two or three views of one page): `<nav class="sa-tabs"><a aria-current="page">Saved</a><a>Your notes</a></nav>`.
+  They look like the tab bar over the page: its light glass and its lens, copied in `students.css` 6 (change both together);
+  no red line, which is the bar's alone. Also the three speeds of the study player.
   Plain links with the view in the address (`?show=notes`, `?show=competition`); the first view has the plain address. On
   a phone the full width, one half each. The library's switch comes first, then the search and its lists, 12px apart. From
   70rem the three stand in one row over the three columns of cards, so the switch costs the laptop no height.
