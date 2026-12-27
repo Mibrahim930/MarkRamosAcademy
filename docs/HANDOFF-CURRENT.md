@@ -40,7 +40,16 @@ is his later word and wins.
 - **The privacy page** has a new line in the student section (what is kept of an order; no payment
   details) and "its shop orders" in the sentence on removing an account. For him and Mark to read.
 
-**How far it is tested.** 468 tests (22 new) and the type check pass on Windows. Every database
+**On the preview at `4aaf163`** (set 2026-12-27 from his Windows PC, after the GitHub check passed on Linux;
+`f3dbbc5` is the one to pin again to undo it, and the four tables then stay behind and harm nothing).
+The tables were made on the preview's Postgres 18 at the first request (its index space grew by the
+seven new indexes; health answers ok). Nobody has signed in there since: he has the staff password,
+so the shop is empty until he or Mark adds an item at `/admin/shop-items/`. Two reviewers (code,
+security) and a gate read it before it went: no critical or high finding; a limit of 10 orders a day,
+NUL characters, the way in for a student with an order when every item is hidden, and a form sent
+twice were fixed from their lists.
+
+**How far it is tested.** 473 tests (27 new) and the type check pass on Windows. Every database
 function was run against a local Postgres (sold out while gathered, a form sent twice makes one order,
 limits, each status move, cancel, a removed student). The lead clicked through all of it in Chromium
 at 375x812 and 1156x576: add an item with a photo as staff, order as a student, mark it ready, see it
