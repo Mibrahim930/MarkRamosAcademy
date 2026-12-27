@@ -12,7 +12,7 @@ tester's scripts, pointed at a database of my own (`mra_search3`) and port 4741,
 
 ## The tester's findings, all fixed
 1. **"heal hook", "sack pass".** Mistyped words are put right together, so that posts have all of them, and what makes a name on the
-   list comes first (`meantBy`). Two random slips in a hundred found nothing or something else before; now under one in a hundred.
+   list comes first (`meantBy`). Of random slips, 167 in 2,900 found nothing or something else before; now 25 in 2,960.
 2. **"gi" and no-gi** are apart, in every spelling.
 3. **A clock time on Saved:** `listNoted` gives the video's length from `student_progress` once the student has played that video; a time
    at its end or past it is no link. Before that, "at 6:30" is not linked (1 to 12 o'clock after the word "at"); "end 9:59" still is.
