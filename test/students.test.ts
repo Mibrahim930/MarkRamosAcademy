@@ -17,6 +17,7 @@ import {
   sessionNeedsRenewal,
   sessionValue,
   setupMessage,
+  signInOutcome,
   startStudentSession,
   type Student,
   STUDENT_COOKIE,
@@ -59,6 +60,17 @@ describe('student passwords', () => {
     assert.match(passwordProblem('short', 'short') ?? '', /at least 8/);
     assert.match(passwordProblem('longenough', 'different1') ?? '', /not the same/);
     assert.match(passwordProblem('x'.repeat(201), 'x'.repeat(201)) ?? '', /200 characters/);
+  });
+});
+
+describe('a sign-in', () => {
+  test('that an account is paused is said only to whoever knows its password', () => {
+    assert.equal(signInOutcome({ active: true }, true), 'in');
+    assert.equal(signInOutcome({ active: false }, true), 'paused');
+    assert.equal(signInOutcome({ active: false }, false), 'wrong');
+    assert.equal(signInOutcome({ active: true }, false), 'wrong');
+    assert.equal(signInOutcome(undefined, false), 'wrong');
+    assert.equal(signInOutcome(undefined, true), 'wrong');
   });
 });
 

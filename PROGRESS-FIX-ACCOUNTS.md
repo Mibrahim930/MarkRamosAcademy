@@ -4,8 +4,8 @@ Builder's log for the lead. Branch: this worktree's. Lab: database `mra_fix_acco
 `/tmp/claude-0/s/015569492912/scratchpad/fix-accounts/`, pictures in `.../fix-accounts-shots/`.
 
 - [x] 1. Staying signed in: 90 days from the last visit, a new cookie once a day at most, no end from the last typed password
-- [ ] 2. The academy's phone number on the sign-in page
-- [ ] 3. A paused student is told so, after the right password only
+- [x] 2. The academy's phone number on the sign-in page
+- [x] 3. A paused student is told so, after the right password only
 - [ ] 4. The commonest passwords, one's own name and email, and the academy's name are refused
 - [ ] 5. A set-up link that is tapped again
 - [ ] 6. The menu while signed in; the welcome note

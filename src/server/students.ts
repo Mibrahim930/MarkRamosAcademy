@@ -621,8 +621,15 @@ export interface SignedIn {
   sessionKey: string;
 }
 
-/** Checks an email and password. The same answer (null) for every way of failing. */
-export async function signIn(email: string, password: string): Promise<SignedIn | null> {
+/** What a sign-in comes to. That an account is there and paused is told to nobody who does not know its password. */
+export const signInOutcome = (account: { active: boolean } | undefined, passwordRight: boolean): 'in' | 'paused' | 'wrong' =>
+  !account || !passwordRight ? 'wrong' : account.active ? 'in' : 'paused';
+
+/**
+ * Checks an email and password. 'paused' when they are right but a coach has
+ * paused the account; the same answer (null) for every other way of failing.
+ */
+export async function signIn(email: string, password: string): Promise<SignedIn | 'paused' | null> {
   await ensureSchema();
   const address = email.trim().toLowerCase();
   // Postgres refuses a null character with an error. No account has one, so it
@@ -630,8 +637,8 @@ export async function signIn(email: string, password: string): Promise<SignedIn 
   const [row] = address.includes('\0')
     ? []
     : await sql()<Row[]>`select ${sql()(COLUMNS)} from students where lower(email) = ${address}`;
-  const ok = await verifyPassword(password, row?.active ? row.password_hash : null);
-  if (!row || !ok) return null;
+  const outcome = signInOutcome(row, await verifyPassword(password, row?.password_hash ?? null));
+  if (outcome !== 'in') return outcome === 'paused' ? outcome : null;
   await sql()`update students set last_login_at = now() where id = ${row.id}`;
   return { student: toStudent(row), sessionKey: row.session_key };
 }

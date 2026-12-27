@@ -63,21 +63,27 @@ if (Astro.request.method === 'POST') {
       error = `Too many attempts. Try again in ${wait} minute${wait === 1 ? '' : 's'}.`;
     } else {
       try {
-        const signedIn =
+        const answer =
           email && typeof password === 'string' && password.length <= 500
             ? await passwordWorkFor([`ip:${ip}`], () => signIn(email, password))
             : null;
-        if (signedIn) {
+        if (answer) {
           // The two shared counts lose only this attempt: they may hold other people's wrong guesses.
           clearLoginAttempts(limits.pair);
           giveBackLoginAttempt(limits.ip);
           giveBackLoginAttempt(limits.email);
-          startStudentSession(Astro.cookies, signedIn, isHttps(Astro.request, Astro.url));
-          return Astro.redirect(returnTo, 303);
         }
-        Astro.response.status = 401;
-        error = 'That email or password is not right. Try again, or ask a coach for a new link.';
-        badDetails = true;
+        if (answer === 'paused') {
+          Astro.response.status = 403;
+          error = 'Your account is paused, so you cannot sign in right now. Speak to a coach at the academy.';
+        } else if (answer) {
+          startStudentSession(Astro.cookies, answer, isHttps(Astro.request, Astro.url));
+          return Astro.redirect(returnTo, 303);
+        } else {
+          Astro.response.status = 401;
+          error = 'That email or password is not right. Try again, or ask a coach for a new link.';
+          badDetails = true;
+        }
       } catch (err) {
         // Nothing was checked, so it was not an attempt.
         all.forEach(giveBackLoginAttempt);
@@ -160,7 +166,9 @@ const staff = isAdminSession(Astro.cookies);
         {
           enabled && (
             <p class="sa-help lg-under">
-              No account yet, or forgot your password? Ask a coach at the academy. They will give you a link to set one.
+              No account yet, or forgot your password? Ask a coach at the academy, or call{' '}
+              <a class="link whitespace-nowrap" href={site.phone.href}>{site.phone.display}</a>. They will give you a link to
+              set one.
             </p>
           )
         }
