@@ -258,7 +258,7 @@ const isTechnique = (key: string): boolean => NAMES.has(key) || FILED.has(key);
 const FILED = new Set(POSITIONS.map(({ label }) => joined(wordsOf(label))));
 /** Words that nobody searches for. */
 const SMALL = new Set(
-  'the and for from with into onto your you yours his her him she they them then than that this these those there here not but are was were has had have can will when what which who how why all any one two its our out off over very just more most some such only also com para das dos'.split(' '),
+  'the and for from with into onto your you yours his her him she they them then than that this these those there here not but are was were has had have can will when what which who how why all any one two its our out off over very just more most some such only also take taking get getting make making com para das dos'.split(' '),
 );
 
 /** The names on the list and the words in them, with those of the titles. */

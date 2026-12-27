@@ -12,7 +12,7 @@ tester's scripts, pointed at a database of my own (`mra_search3`) and port 4741,
 
 ## The tester's findings, all fixed
 1. **"heal hook", "sack pass".** Mistyped words are put right together, so that posts have all of them, and what makes a name on the
-   list comes first (`meantBy`). Of random slips, 167 in 2,900 found nothing or something else before; now 25 in 2,960.
+   list comes first (`meantBy`). Of random slips, 167 in 2,900 found nothing or something else at first; now 25 in 2,960.
 2. **"gi" and no-gi** are apart, in every spelling.
 3. **A clock time on Saved:** `listNoted` gives the video's length from `student_progress` once the student has played that video; a time
    at its end or past it is no link. Before that, "at 6:30" is not linked (1 to 12 o'clock after the word "at"); "end 9:59" still is.
@@ -23,9 +23,18 @@ tester's scripts, pointed at a database of my own (`mra_search3`) and port 4741,
    words. Anything else is asked: "Did you mean mount?". The real words are in `src/data/realWords.ts` (from SCOWL).
 7. **The names:** kosoto gake apart; "meia nove", "de quatro" and "passagem de bandeja" marked for the head coach; K guard and 93 guard added.
 
+## The second tester's findings, all fixed
+1. **Every offer leads to posts.** What was meant is looked for among the posts under the chosen position and program first; if it is
+   only elsewhere, the link leaves them out and the words say so. 356 offers followed in all lists and the staff list: none empty.
+2. **A name nobody wrote** ("butterfly sweep") is taken word by word when it finds nothing; "mounted" is "mount", "take down" is
+   "takedown"; "head and arm" is on the list; posts filed under Back are found by "back control".
+3. **Offers** are names on the list or what a position is called, first of all one that begins as typed ("armb": armbar). Another word
+   of the posts is offered only for what is no word at all ("chrismas").
+
 ## What was said here or in the first report and was not true
 - "Newer and Older stay in the search" was true, but not in the order of its list.
 - "An arm triangle is not taken for a triangle" held for the other names of the triangle only, not for the word itself.
+- "The tester's findings, all fixed" was said while an offer could still lead to an empty page when a list was chosen.
 - The clean-up of near words was called safe because the page says what it shows; it showed "guard" for "k guard".
 
 ## For the merge with "pick up where you left off"

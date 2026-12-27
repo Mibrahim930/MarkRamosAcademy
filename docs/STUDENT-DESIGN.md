@@ -187,7 +187,8 @@ that large browser text does not blow the bar up.
   through a position instead:" and the positions as chips, "Clear search" under them.
 - A typing mistake that was put right: "Showing results for **"kimura"**. 2 posts found.", then the links `Search for "kimora"
   instead` and "Clear search". The box keeps what was typed. Where it is not that clear, nothing is shown in its place: "No posts found
-  for "count"." and "Did you mean **mount**?", the word a link. After a search it is "Previous" and "Next", not "Newer" and "Older",
+  for "count"." and "Did you mean **mount**?", the word a link; ", in all positions and programs?" when the lists that are chosen have to go
+  for it. Whatever is offered leads to posts. After a search it is "Previous" and "Next", not "Newer" and "Older",
   for the pages and under a post: posts with the words in their title come first.
 - A small empty place in a column: `<p class="sa-surface sa-row text-muted">No announcements yet.</p>`.
 - Result of a small action (saved, notes kept): a line of 14px 600 beside the button in space that is already there;
