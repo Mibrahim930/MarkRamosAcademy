@@ -2,6 +2,7 @@
 // on first use so a fresh database needs no manual setup.
 import postgres from 'postgres';
 import { config } from './config';
+import { addMissingRanks, putDatesRight } from './ranksInStep';
 
 let client: postgres.Sql | undefined;
 let schemaReady: Promise<void> | undefined;
@@ -220,7 +221,7 @@ alter table student_posts add constraint student_posts_kind_check
 -- video from then on, and staff can restore it for a week; after that it is
 -- deleted for good. Whatever reads posts says so with standsSql() (studentPosts.ts).
 alter table student_posts add column if not exists deleted_at timestamptz;
--- The id of the form that saved the post last (mayOverwrite in studentPosts.ts):
+-- The id of the save that wrote the post last (mayOverwrite in studentPosts.ts):
 -- a form that was filled in from another version does not overwrite this one.
 alter table student_posts add column if not exists version uuid;
 -- The browser that sent the video (src/server/staffBrowser.ts): until it is posted, only that one is offered it.
@@ -288,14 +289,9 @@ create table if not exists student_promotions (
   recorded_at timestamptz not null default now()
 );
 create index if not exists student_promotions_student_idx on student_promotions (student_id, id desc);
--- A rank from before there was a history, or one that an older version of the
--- site set without it: it becomes the newest row.
-insert into student_promotions (student_id, belt, stripes, promoted_on)
-select s.id, s.belt, s.stripes, s.promoted_on from students s
-where s.belt is not null and not exists (
-  select 1 from (select p.belt, p.stripes from student_promotions p where p.student_id = s.id order by p.id desc limit 1) newest
-  where newest.belt = s.belt and newest.stripes = s.stripes
-);
+-- Whatever an older version of the site set meanwhile (ranksInStep.ts).
+${addMissingRanks()};
+${putDatesRight()};
 `;
 
 /** Create tables if they do not exist. Safe to call on every request; runs once. */

@@ -3,16 +3,17 @@
 // only then can a post use the video. The browser may add a still picture of
 // the video and its size on screen.
 import type { APIRoute } from 'astro';
-import { isSameOrigin } from '../../../../../server/auth';
+import { isHttps, isSameOrigin } from '../../../../../server/auth';
 import { hasDb } from '../../../../../server/db';
 import { fail, json, readText } from '../../../../../server/http';
+import { knownBrowser } from '../../../../../server/staffBrowser';
 import { completeVideo, posterFromDataUrl } from '../../../../../server/studentPosts';
 import { isUuid } from '../../../../../server/students';
 
 const dimension = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 16384 ? value : null;
 
-export const POST: APIRoute = async ({ request, url, params }) => {
+export const POST: APIRoute = async ({ request, url, params, cookies }) => {
   if (!isSameOrigin(request, url)) return fail(403, 'Cross-site request refused');
   if (!hasDb()) return fail(503, 'The database is not connected.');
   const id = params.id ?? '';
@@ -29,11 +30,12 @@ export const POST: APIRoute = async ({ request, url, params }) => {
   try {
     const width = dimension(body.width);
     const height = dimension(body.height);
-    const ok = await completeVideo(id, {
+    const details = {
       poster: posterFromDataUrl(body.poster),
       width: width && height ? width : null,
       height: width && height ? height : null,
-    });
+    };
+    const ok = await completeVideo(id, details, knownBrowser(cookies, isHttps(request, url)));
     if (!ok) return fail(409, 'The video did not arrive in full. Choose the file and upload it again.');
     return json(200, { ok: true, id });
   } catch (err) {

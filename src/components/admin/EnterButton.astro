@@ -1,0 +1,13 @@
+---
+// What the Enter key presses in a form that has several submit buttons. A
+// browser takes the first one it finds, whatever that one is for ("Add a
+// stripe", "Save mine anyway"). This stands first, does the plain thing, and is
+// there for the key alone: out of sight, but drawn, because Safari passes over a
+// button that is not.
+interface Props {
+  name?: string;
+  value?: string;
+}
+---
+
+<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" {...Astro.props}></button>
