@@ -6,11 +6,11 @@ import {
   cleanPosition,
   cleanProgram,
   cleanSection,
-  labelMatches,
   labelsIn,
   LIBRARY_PROGRAMS,
   LIBRARY_SECTIONS,
   libraryHref,
+  narrowedQuery,
   POSITIONS,
   positionLabel,
   positionsIn,
@@ -62,6 +62,12 @@ describe('how the library is sorted', () => {
       libraryHref({ section: 'competition', search: 'final', program: 'no-gi', page: 3 }),
       '/students/library/?show=competition&q=final&program=no-gi&page=3',
     );
+  });
+
+  test('a search as it was typed, and what a post is told of its list', () => {
+    assert.equal(libraryHref({ search: 'kimora', exact: true }), '/students/library/?q=kimora&exact=1');
+    assert.equal(narrowedQuery({ search: 'arm bar', position: 'mount', program: '' }), '?q=arm+bar&position=mount');
+    assert.equal(narrowedQuery({}), '');
   });
 
   test('the staff form keeps the two for a move or a class video, and drops what is not on the lists', () => {
@@ -171,22 +177,5 @@ describe("a student's own notes", () => {
     assert.equal(parseNote(form({ post_id: ID, note: 'x'.repeat(NOTE_MAX + 1) })), null);
     // Line breaks arrive as two characters and count as one.
     assert.notEqual(parseNote(form({ post_id: ID, note: 'ab\r\n'.repeat(NOTE_MAX / 4).trimEnd() })), null);
-  });
-});
-
-describe('a search also finds a post by what it is filed under', () => {
-  test('a word in the name of a position or a program', () => {
-    assert.deepEqual(labelMatches('takedown'), { positions: ['takedowns'], programs: [] });
-    assert.deepEqual(labelMatches('GUARD').positions, ['guard', 'passing']);
-    assert.deepEqual(labelMatches('gi').programs, ['adults', 'no-gi']);
-    assert.deepEqual(labelMatches('xyz'), { positions: [], programs: [] });
-    assert.deepEqual(labelMatches(''), { positions: [], programs: [] });
-  });
-
-  test('what kind of post it is finds nothing: only the title, the notes and those two names count', () => {
-    assert.deepEqual(labelMatches('competition'), { positions: [], programs: ['competition'] });
-    for (const word of ['video', 'videos', 'move', 'class', 'match', 'tournament']) {
-      assert.deepEqual(labelMatches(word), { positions: [], programs: [] }, word);
-    }
   });
 });

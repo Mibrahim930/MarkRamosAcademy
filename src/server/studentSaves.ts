@@ -11,7 +11,7 @@ import { fullDate } from '../lib/studentCards';
 import { visibleToStudents } from '../lib/studentText';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
-import { feedSql, visibleSql } from './studentFeed';
+import { feedSql, filterSql, visibleSql, type FeedFilter } from './studentFeed';
 import { postColumns, postsWithVideo, sectionOf, toPost, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
@@ -49,15 +49,17 @@ export interface Neighbour {
 /**
  * The posts either side of this one that the viewer may see, in the order the
  * lists use and from the same list: the announcements, or the post's own
- * section of the library.
+ * section of the library. Of a list that was searched or filtered, only what
+ * that one shows.
  */
 export async function neighboursOf(
   viewer: Viewer,
   { id, kind }: Pick<StudentPost, 'id' | 'kind'>,
   today: string,
+  filter: FeedFilter = {},
 ): Promise<{ newer: Neighbour | null; older: Neighbour | null }> {
   await ensureSchema();
-  const sameList = () => feedSql(sectionOf(kind) ?? 'announcement');
+  const sameList = () => sql()`${feedSql(sectionOf(kind) ?? 'announcement')} and ${filterSql(filter)}`;
   // Compared in the database: its times are finer than a JavaScript Date.
   const [[newer], [older]] = await Promise.all([
     sql()<Neighbour[]>`

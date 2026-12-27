@@ -3,16 +3,23 @@
 // their words. Private: no page shows them to anyone else. A small form:
 // without JavaScript the page reloads with the notes kept; with it they are
 // kept in place (src/lib/studentPages/notes.ts). Not shown to staff or visitors, who have no notes.
+// Under a video the script also adds the moment that is playing to the notes
+// ("0:12", plain text), and makes a button of each one that is in them.
+import { noteTimes } from '../../lib/noteTimes';
+import { formatTime } from '../../lib/studyPlayer';
 import { NOTE_MAX } from '../../server/studentSaves';
 
 interface Props {
   postId: string;
   /** What the student wrote before; '' for nothing yet. */
   note: string;
+  /** The post has a video: times in the notes are moments of it. */
+  hasVideo?: boolean;
   /** What the last press did, when the page was reloaded for it (no JavaScript). */
   outcome?: 'saved' | 'cleared' | 'failed';
 }
-const { postId, note, outcome } = Astro.props;
+const { postId, note, hasVideo = false, outcome } = Astro.props;
+const times = hasVideo ? noteTimes(note) : [];
 // Only a page without JavaScript is reloaded for a failure, and the box then shows the notes as they were.
 const said =
   outcome === 'saved'
@@ -27,13 +34,28 @@ const said =
 <form method="post" action="/api/students/note" class="nb sa-surface" id="your-notes" data-note-form>
   <input type="hidden" name="post_id" value={postId} />
   <div class="field">
-    <label for="note">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z"></path><path d="M14 6.8l3.2 3.2"></path></svg>
-      Your notes
-    </label>
+    <div class="nb-head">
+      <label for="note">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 19.5l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z"></path><path d="M14 6.8l3.2 3.2"></path></svg>
+        Your notes
+      </label>
+      {/* Shown once the video is loaded. */}
+      {hasVideo && <button type="button" class="btn btn-outline btn-sm nb-add" data-note-add hidden>Add time <span data-note-add-time>0:00</span></button>}
+    </div>
     <p id="note-help" class="sa-help nb-help">Only you see these. Write what you want to remember from this one, up to {NOTE_MAX.toLocaleString('en-US')} characters.</p>
     <textarea id="note" name="note" rows="4" maxlength={NOTE_MAX} aria-describedby="note-help note-status">{note}</textarea>
   </div>
+  {
+    hasVideo && (
+      <div class="nb-times" role="group" aria-label="Times in your notes" data-note-times hidden={times.length === 0}>
+        <span aria-hidden="true">Go to</span>
+        <ul role="list">
+          {times.map((time) => <li><button type="button" class="sa-chip" aria-label={`Go to ${formatTime(time)}`} data-note-go={time}>{formatTime(time)}</button></li>)}
+        </ul>
+        <template data-note-time><li><button type="button" class="sa-chip" data-note-go></button></li></template>
+      </div>
+    )
+  }
   <div class="nb-foot">
     <button type="submit" class="btn btn-outline">Save notes</button>
     <div class="nb-say">
@@ -50,11 +72,18 @@ const said =
     /* The jump link stops clear of the site's header (global.css), a little above the box. */
     scroll-margin-top: 0;
   }
+  .nb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sa-3);
+    margin-bottom: var(--sa-1);
+  }
   .nb .field label {
     display: flex;
     align-items: center;
     gap: var(--sa-2);
-    margin-bottom: var(--sa-1);
+    margin-bottom: 0;
     font-size: var(--sa-t-card);
     line-height: 1.3;
   }
@@ -76,6 +105,48 @@ const said =
     display: block;
     field-sizing: content;
     max-height: 60svh;
+  }
+  /* In room that is there already, so that nothing moves when it comes. */
+  .nb .nb-add {
+    flex: none;
+    margin-block: -0.625rem;
+    white-space: nowrap;
+  }
+  .nb-add > span {
+    min-width: 2.25em;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  /* The moments of the video in the notes, each a button that goes there. */
+  .nb-times {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sa-2);
+    margin-top: var(--sa-3);
+    font-size: var(--sa-t-small);
+    font-weight: 600;
+  }
+  .nb-times[hidden] {
+    display: none;
+  }
+  .nb-times > span {
+    flex: none;
+    color: var(--muted);
+  }
+  .nb-times ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sa-2);
+  }
+  .nb-times .sa-chip {
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  /* Without a script there is nothing they could do. */
+  @media (scripting: none) {
+    .nb-times {
+      display: none;
+    }
   }
   .nb-foot {
     display: flex;

@@ -3,7 +3,7 @@
 // student's page makes for a list or a count is here, so that the rule for
 // what they may see yet is applied in one place (visibleSql below).
 import { ensureSchema, sql } from './db';
-import { labelMatches, type LibrarySection } from '../lib/library';
+import type { LibrarySection } from '../lib/library';
 import { POST_KINDS, postColumns, postsWithVideo, sectionOf, toPost, type PostKind, type PostRow, type StudentPost } from './studentPosts';
 import { academyParts } from './time';
 
@@ -30,16 +30,6 @@ export const SEARCH_MAX = 80;
 export const cleanSearch = (typed: string | null): string =>
   [...(typed ?? '').replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, SEARCH_MAX).join('').trim();
 
-/**
- * One ilike pattern per word, so "mount armbar" finds "Armbar from mount".
- * The characters ilike treats specially stand for themselves.
- */
-export const searchPatterns = (search: string): string[] =>
-  search
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => `%${word.replace(/[\\%_]/g, '\\$&')}%`);
-
 interface Row extends PostRow {
   is_new: boolean;
 }
@@ -63,20 +53,16 @@ const newSql = (reader: Reader) =>
     ? sql()`(p.created_at > ${reader.newSince} or (p.kind <> 'announcement' and p.post_date > ${academyParts(reader.newSince).date}::date))`
     : sql()`false`;
 
-/**
- * Every word of the search must be in the title or the notes, or in the name
- * of the post's position or program: "takedown" finds what is filed under
- * Takedowns, whatever its title.
- */
-const matchSql = (search: string) => {
-  const words = search.split(' ').filter(Boolean);
-  const patterns = searchPatterns(search);
-  return patterns.reduce((all, pattern, i) => {
-    const labelled = labelMatches(words[i]);
-    return sql()`${all} and ((p.title || ' ' || p.body) ilike ${pattern}
-      or p.position = any(${labelled.positions}::text[]) or p.program = any(${labelled.programs}::text[]))`;
-  }, sql()`true`);
-};
+/** The posts that a search found (src/server/studentSearch.ts). */
+export interface Found {
+  ids: string[];
+  /** Those that have all of it in their title. */
+  titled: string[];
+}
+
+const matchSql = (found: Found | undefined) => (found ? sql()`p.id = any(${found.ids}::uuid[])` : sql()`true`);
+/** What has the search in its title comes before what has it only in the notes. */
+const titledFirst = (found: Found | undefined) => (found?.titled.length ? sql()`p.id = any(${found.titled}::uuid[]) desc,` : sql()``);
 
 /** One kind of post, or one section of the library (src/lib/library.ts). */
 export type Feed = PostKind | LibrarySection;
@@ -90,7 +76,8 @@ export const HOME_FEEDS = ['technique', 'announcement'] as const satisfies reado
 
 /** Which posts of a feed to list or count: a search, and the library's filters (src/lib/library.ts). */
 export interface FeedFilter {
-  search?: string;
+  /** What a search found; without a search every post counts. */
+  found?: Found;
   position?: string;
   program?: string;
 }
@@ -101,8 +88,8 @@ export const kindsIn = (feed: Feed): PostKind[] => POST_KINDS.filter((kind) => k
 /** The posts of one feed or several, as a condition on a post `p`. */
 export const feedSql = (...feeds: Feed[]) => sql()`p.kind in ${sql()(feeds.flatMap(kindsIn))}`;
 
-const filterSql = ({ search = '', position = '', program = '' }: FeedFilter) => sql()`
-  ${matchSql(search)}
+export const filterSql = ({ found, position = '', program = '' }: FeedFilter) => sql()`
+  ${matchSql(found)}
   and ${position ? sql()`p.position = ${position}` : sql()`true`}
   and ${program ? sql()`p.program = ${program}` : sql()`true`}`;
 
@@ -112,7 +99,7 @@ const selectSql = (reader: Reader) => sql()`
   where ${visibleSql(reader)}`;
 
 /**
- * The posts of a feed, newest first, that match the search and the filters if
+ * The posts of a feed, newest first (after a search those with it in the title before the rest), that match the search and the filters if
  * there are any. Asks for one more than `limit` to tell whether there are older ones.
  */
 export async function listFeed(
@@ -123,7 +110,7 @@ export async function listFeed(
   await ensureSchema();
   const rows = await sql()<Row[]>`
     ${selectSql(reader)} and ${feedSql(feed)} and ${filterSql(filter)}
-    order by p.post_date desc, p.created_at desc, p.id
+    order by ${titledFirst(filter.found)} p.post_date desc, p.created_at desc, p.id
     limit ${limit + 1} offset ${offset}`;
   return { posts: rows.slice(0, limit).map(toFeedPost), more: rows.length > limit };
 }

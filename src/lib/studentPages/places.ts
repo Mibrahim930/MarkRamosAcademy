@@ -84,6 +84,14 @@ export function comeBack(): Promise<void> {
 /** Whether this is the page that is shown. */
 export const isShown = (url: string) => address(new URL(url)) === shown;
 
+/** The page that is shown goes by another address from here on: a part of the old one counted only once. */
+export function readdress(url: string) {
+  history.replaceState(history.state, '', url);
+  if (!shown) return; // not set up yet: it will find the new one
+  shown = address();
+  href = location.href;
+}
+
 /** The next page is in: its address, and a place of its own unless it is the same page again, as with any link. */
 export function moveOn(url: string) {
   keep();
