@@ -588,8 +588,7 @@ that held work of their own):
 `claude/trusting-cray-yrh8pr` (`498266c`), `claude/live-site-comments` (`1c59e61`); `feat/phase-1-site`
 was gone already. **Deleted with work found nowhere else, after he was told what each held:**
 - `claude/hopeful-shannon-5wfuuf` (tip `5660ad0`, 19 commits): the belt rebuild (GSAP ring-knot untie).
-  The Railway service `web-interactive` was pinned to its `4f6868a` and was left running; it cannot be
-  built again from GitHub. He was told. Do not offer the belt rebuild again; if he asks for it, say it
+  The Railway service `web-interactive`, which ran its `4f6868a`, was deleted too, at his word the same day ("delete the web-interactive service on Railway"): the project now has `web`, `web-preview` and `Postgres`. Where this file lists three places a version of the site runs, there are two. Do not offer the belt rebuild again; if he asks for it, say it
   was deleted on his word and would be rebuilt from nothing.
 - `hold/shop-order-email` (`f272055`): the email to the owner for each new order (see the shop section
   above). Gone from GitHub and from the branch list on his PC.
