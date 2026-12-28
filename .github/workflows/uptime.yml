@@ -1,0 +1,78 @@
+# Watches the live site. Every half hour it asks the site's own health check,
+# in its strict form, which answers 503 when the database cannot be reached
+# (bookings are failing then, though the pages still open). On 2026-12-27 that
+# went on for a day and nobody was told.
+#
+# When the site is down it opens ONE issue in this repository, "The live site
+# is down", and leaves it alone while it stays down; when the site answers
+# again it closes the issue. GitHub emails the repository's owner about an
+# issue, so that is the alert: one when it breaks, one when it is back. The
+# job itself always passes, so there is no failed-run email every half hour.
+#
+# GitHub runs a timer only from the default branch (main): on any other branch
+# this file does nothing. It can be started by hand under Actions, "uptime".
+# Timers on GitHub can run late by some minutes, and stop after 60 days without
+# a commit to the repository.
+name: uptime
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+env:
+  SITE: https://web-production-9284c9e4.up.railway.app
+  TITLE: The live site is down
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  # The issue is assigned to the repository's owner, so GitHub tells them whatever they watch.
+  OWNER: ${{ github.repository_owner }}
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the health check, three times before believing a failure
+        id: ask
+        run: |
+          answer=000
+          for attempt in 1 2 3; do
+            answer=$(curl --silent --output /dev/null --max-time 20 --write-out '%{http_code}' "$SITE/api/health/?strict=1" || true)
+            if [ "$answer" = "200" ]; then break; fi
+            sleep 20
+          done
+          echo "answer=$answer" >> "$GITHUB_OUTPUT"
+          echo "The health check answered $answer."
+
+      - name: Open or close the issue
+        env:
+          ANSWER: ${{ steps.ask.outputs.answer }}
+        run: |
+          # Only an issue this check opened itself: the repository is public, and
+          # anybody's issue of the same name must neither hide an outage nor be closed.
+          open=$(gh issue list --state open --author "app/github-actions" --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          now=$(date -u '+%Y-%m-%d %H:%M UTC')
+          if [ "$ANSWER" = "200" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "The site answers again ($now)."
+            fi
+            exit 0
+          fi
+          # Down, and an issue says so already: nothing more, or every check would be another email.
+          if [ -n "$open" ]; then
+            echo "Still down; issue $open is open."
+            exit 0
+          fi
+          gh issue create --title "$TITLE" --assignee "$OWNER" --body "$SITE/api/health/?strict=1 answered $ANSWER at $now.
+
+          503 means the site cannot reach its database: bookings and the staff pages are failing, though the public pages still open. 000 means the site did not answer at all. Look at the service \`web\` in Railway (its logs say why), and at the database provider's own page.
+
+          This issue is closed by the same check once the site answers again."

@@ -17,6 +17,7 @@ import { config, warnEmailSetupOnce } from './server/config';
 import { withTimeout } from './server/db';
 import { fail, json } from './server/http';
 import { cachedImage, refusal } from './server/images';
+import { cacheablePage, cachedPage, clearPageCache } from './server/pageCache';
 import { contentSecurityPolicy, MAX_REQUEST_BODY_BYTES, securityHeaders } from './server/policy.mjs';
 import { startScheduler } from './server/scheduler';
 import { keepTold } from './server/studentProgress';
@@ -60,6 +61,11 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
     if (import.meta.env.DEV) return next();
     return cachedImage(url.search, () => next());
   }
+
+  // A public page for a visitor nobody knows is made once in half a minute and
+  // handed to everyone who asks meanwhile (src/server/pageCache.ts). Not in dev,
+  // where a page must show an edit at once.
+  if (!import.meta.env.DEV && cacheablePage(request, url)) return cachedPage(path, () => next());
 
   // Staff area: everything under /admin and /api/admin needs a session,
   // except the login page and its form handler.
@@ -125,7 +131,21 @@ const route = async (...[context, next]: Parameters<MiddlewareHandler>): Promise
     }
   }
 
-  return next();
+  // Whatever staff save (the timetable, the announcement, a closed day) may
+  // stand on a public page: those are made anew for the next visitor.
+  // Only for staff who are signed in: a stranger posting to the sign-in page must
+  // not be able to keep the cache empty.
+  const changes =
+    request.method !== 'GET' &&
+    request.method !== 'HEAD' &&
+    (path.startsWith('/admin') || path.startsWith('/api/admin')) &&
+    isAdminSession(context.cookies);
+  if (!changes) return next();
+  try {
+    return await next();
+  } finally {
+    clearPageCache();
+  }
 };
 
 const studentAreaDown = 'The student area is not working right now. Try again in a minute.';
