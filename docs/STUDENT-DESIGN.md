@@ -117,7 +117,7 @@ that large browser text does not blow the bar up.
   - **On a computer** (from 768px) it rests in the black band, clear, and turns light as the page takes the band's place.
     Tabs 8rem wide.
   - **On a phone** (under 768px) it is fixed at the foot of the screen, 12px clear of it and of the browser's own bar, and
-    as wide as the cards, with five tabs and with three (a visitor on the preview): a shorter capsule would leave the ends of
+    as wide as the cards, with six tabs (five until the shop became one, 2026-12-28) and with four (a visitor on the preview): a shorter capsule would leave the ends of
     the lines behind it sticking out. From 640px a tab is never wider than 8rem, and the bar stands in the middle.
   - **There it has two states and no scale between them**: light, and dark over the site's black footer (`data-dark`). An
     observer on the footer tells it, never a scroll listener. While the footer's edge is behind the bar the glass is closed

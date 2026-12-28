@@ -112,7 +112,7 @@ const day = (at: Date) => shortDate(academyParts(at).date, today);
 ---
 
 <StudentLayout title={`${error ? 'Error: ' : ''}Your order | Students | ${site.name}`}>
-  <StudentBar title="Your order" student={student} current="archive" />
+  <StudentBar title="Your order" student={student} current="shop" />
   <div class="wrap sa-main">
     <p class="so-back"><a class="link" href="/students/shop/">Back to the shop</a></p>
     {done && <p class="sa-notice is-done so-notice" role="status">{done}</p>}

@@ -243,3 +243,28 @@ describe('small things the pages say and ask', () => {
     }
   });
 });
+
+describe('the way into the shop', () => {
+  const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+
+  test('is a tab of the student area, for a student and for whoever looks around', () => {
+    const nav = read('components/students/StudentNav.astro');
+    const pages = [...nav.matchAll(/\{ page: '([a-z]+)', href: '([^']+)'/g)].map(([, page, href]) => [page, href]);
+    assert.deepEqual(pages, [
+      ['home', '/students/'],
+      ['library', '/students/library/'],
+      ['announcements', '/students/announcements/'],
+      ['shop', '/students/shop/'],
+      ['saved', '/students/saved/'],
+      ['account', '/students/account/'],
+    ]);
+    // Saved and Account are a student's own: the shop is not among those.
+    assert.ok(nav.indexOf("page: 'shop'") < nav.indexOf('if (student)'));
+  });
+
+  test('and every page of the shop marks it', () => {
+    for (const page of ['index', '[id]', 'order']) {
+      assert.match(read(`pages/students/shop/${page}.astro`), /<StudentBar title="[^"]+" student=\{student\} current="shop" \/>/, page);
+    }
+  });
+});

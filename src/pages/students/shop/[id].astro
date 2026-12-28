@@ -68,7 +68,7 @@ const paragraphs = (text: string) => text.trim().split(/\n\s*\n/);
 ---
 
 <StudentLayout title={`${error ? 'Error: ' : ''}${item ? item.name : 'Shop'} | Students | ${site.name}`}>
-  <StudentBar title="Shop" student={student} current="archive" />
+  <StudentBar title="Shop" student={student} current="shop" />
   <div class="wrap sa-main">
     <p class="si-back"><a class="link" href="/students/shop/">Back to the shop</a></p>
     {failed && <p class="sa-notice is-error" role="alert">This item could not be loaded. Reload the page in a minute.</p>}

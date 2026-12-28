@@ -738,7 +738,7 @@ html:has(.sn[data-live]) { scroll-padding-top: calc(var(--header-h) + 80px); }
     transition: opacity 160ms, translate 220ms ease-in;
   }
 }
-/* A page zoomed in so far that five tabs in a row would be too narrow for a
+/* A page zoomed in so far that the tabs in a row would be too narrow for a
    finger: they stand under the band in rows of three, and stay there. */
 @media (width < 244px) {
   .sa.sa .sn { position: static; }

@@ -25,7 +25,7 @@
 // Its script is src/lib/studentPages/bar.ts (and aside.ts beside it).
 import type { Student } from '../../server/students';
 
-export type StudentPage = 'home' | 'library' | 'announcements' | 'saved' | 'account';
+export type StudentPage = 'home' | 'library' | 'announcements' | 'shop' | 'saved' | 'account';
 
 interface Props {
   /** Null when staff are looking around: they have nothing saved and no account here. */
@@ -39,6 +39,8 @@ const links: { page: StudentPage; href: string; label: string; short?: string }[
   { page: 'home', href: '/students/', label: 'Home' },
   { page: 'library', href: '/students/library/', label: 'Library' },
   { page: 'announcements', href: '/students/announcements/', label: 'Announcements', short: 'News' },
+  // The academy shop (src/pages/students/shop): the owner's word, "make it a tab".
+  { page: 'shop', href: '/students/shop/', label: 'Shop' },
 ];
 if (student) {
   links.push({ page: 'saved', href: '/students/saved/', label: 'Saved' }, { page: 'account', href: '/students/account/', label: 'Account' });
@@ -391,15 +393,17 @@ const here = links.findIndex(({ page }) => page === current);
     .sn { --sn-gutter: 12px; }
   }
   @media (width < 264px) {
-    .sn { --sn-gutter: 8px; } /* five tabs, each 44px wide */
+    .sn { --sn-gutter: 8px; } /* as much of a narrow window as can be had for the tabs */
   }
+  /* A tab is 7rem wide, 8rem from 48rem: as wide as that when the row has the
+     room, as it has for five. Six do not fit a window just over 40rem or 48rem
+     wide: there the tabs share what there is. */
   @media (width >= 40rem) {
     .sn { --sn-gutter: 2rem; }
-    .sn-glass { flex: none; }
-    .sn-row { grid-template-columns: repeat(var(--sn-tabs), 7rem); }
+    .sn-glass { flex: 0 1 calc(var(--sn-tabs) * 7rem + 2 * var(--sn-edge)); }
   }
   @media (width >= 48rem) {
-    .sn-row { grid-template-columns: repeat(var(--sn-tabs), 8rem); }
+    .sn-glass { flex-basis: calc(var(--sn-tabs) * 8rem + 2 * var(--sn-edge)); }
   }
   /* A finger's screen: no easing that swings past its end, which a phone does not
      run by itself (Safari before 27.3). */

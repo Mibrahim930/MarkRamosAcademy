@@ -82,20 +82,6 @@ export async function getItem(id: string, viewer: ShopViewer): Promise<ShopItem 
   return row ? toItem(row) : null;
 }
 
-/**
- * Whether Home shows the way into the shop: when there is something to buy,
- * and for a student who has gathered something or has an order waiting (the
- * way to it must not go when staff hide the last item).
- */
-export async function shopIsOpen(studentId?: string): Promise<boolean> {
-  await ensureSchema();
-  const [row] = await sql()<{ open: boolean }[]>`
-    select exists (select 1 from shop_items i where i.active)
-      or exists (select 1 from shop_orders where student_id = ${studentId ?? null}::uuid and status in ('new', 'ready'))
-      or exists (select 1 from shop_cart_lines where student_id = ${studentId ?? null}::uuid) as open`;
-  return Boolean(row?.open);
-}
-
 /** An item's photo, or null when it has none or this viewer may not see the item. */
 export async function photoOf(id: string, viewer: ShopViewer): Promise<Buffer | null> {
   if (!isItemId(id)) return null;

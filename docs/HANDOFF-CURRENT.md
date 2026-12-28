@@ -17,10 +17,16 @@ is his later word and wins.
   price, size and "How many", "Add to order"), `/students/shop/order/` ("Your order": what is gathered,
   a note for the coach, "Send order", and under it "Your orders" with where each stands and "Cancel
   order" while it is new). No script on any of them: links and forms, so the in-place page change
-  needs nothing new. The band says "Shop" / "Your order" and marks no tab.
-- **The way in is one section at the foot of Home** ("Shop", "Open the shop"), shown only once the
-  shop has an item that is shown. **Not a sixth tab:** the glass bar is built for five (and three). He
-  was told; a tab is his call.
+  needs nothing new. The band says "Shop" / "Your order" and all three mark the Shop tab.
+- **The way in is a tab, "Shop"**, between News and Saved (his word after seeing the first version,
+  which had a section at the foot of Home: **"make it a tab"**; that section is gone). The bar now has
+  six tabs for a student and four for staff or a visitor looking around. On a 375 px phone a tab is
+  55 px wide and its word 12.2 px (it was 15 px with five): the size follows from the bar's own sum.
+  From 40rem the tabs are 7rem and 8rem wide as before where the row has the room, and share it where
+  six do not fit (windows of about 640 to 700 px and 768 to 840 px); five look as they did. Seen by the
+  lead in Chromium at 375, 700, 800 and 1156 px wide, with the lens on Shop after a tap. Under 290 px
+  wide (a phone zoomed in very far) six tabs in one row are under 44 px each: the rows of three start
+  at 244 px as before, in three files, and were left alone.
 - **Staff:** two new tabs. "Shop items" (`/admin/shop-items/`): name, price in dollars, sizes with
   commas, description, photo, "Sold out right now" per size, Hide/Show, "Delete for good" (only once
   hidden). "Shop orders" (`/admin/shop/`): To get ready, Ready, and done in the last 30 days;
