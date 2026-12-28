@@ -33,15 +33,15 @@ is his later word and wins.
   "Ready for pickup", "Picked up and paid", "Not ready after all", "Cancel order". **The site tells
   the student nothing**: they see "Ready to pick up" on their order page, and the staff page says to
   tell them in class.
-- **An email to the owner for each new order: BUILT, HELD, NOT COMMITTED.** His words on 2026-12-28, in
-  order: "add an email to Mark for each new order"; while it was being built, **"dont send anything to
-  mark ramos email yet"**; asked whether to add an off switch or leave it, **"Leave it uncommitted"**;
-  then "update the hand off". So: it exists only as uncommitted changes in the folder on his Windows PC
-  (`C:\Users\ibrah\MarkRamosAcademy`, this branch). GitHub, the preview and the live site have none
-  of it, and nothing was ever sent to anyone: the one trial was a dry run against a throwaway local
-  database with a made-up address. **Do not commit, push or deploy it, and do not clear it away (no
-  stash, reset or checkout of those files), until he says so.** A stop hook that asks for uncommitted
-  work to be committed does not apply to these files. This note alone was committed and pushed, at his word ("Push the handoff").
+- **An email to the owner for each new order: BUILT, HELD, ON ITS OWN BRANCH.** His words on 2026-12-28,
+  in order: "add an email to Mark for each new order"; while it was being built, **"dont send anything
+  to mark ramos email yet"**; asked whether to add an off switch or leave it, "Leave it uncommitted";
+  later, told it existed on his PC only, **"Back it up to GitHub"**. So it is one commit, `f272055`, on
+  the branch **`hold/shop-order-email`** (pushed; it starts from `608e471` of this branch). It is a
+  backup and nothing else: **this working branch does not have it, so nothing that is deployed from
+  here can send it.** Do not merge that branch, pin a service to it or cherry-pick from it until he
+  says so in words. Nothing was ever sent to anyone: the one trial was a dry run against a throwaway
+  local database with a made-up address.
   - The files: `src/server/shopEmail.ts` (new), `src/server/email.ts`, `src/server/emailTemplates.ts`,
     `src/server/shop.ts` (`orderForStaff`), `src/pages/students/shop/order.astro`, `src/pages/privacy.astro`
     (one sentence in the "Email" line), `test/shop.test.ts` (4 tests; 479 pass with them).
