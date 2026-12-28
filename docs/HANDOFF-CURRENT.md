@@ -33,6 +33,27 @@ is his later word and wins.
   "Ready for pickup", "Picked up and paid", "Not ready after all", "Cancel order". **The site tells
   the student nothing**: they see "Ready to pick up" on their order page, and the staff page says to
   tell them in class.
+- **An email to the owner for each new order: BUILT, HELD, NOT COMMITTED.** His words on 2026-12-28, in
+  order: "add an email to Mark for each new order"; while it was being built, **"dont send anything to
+  mark ramos email yet"**; asked whether to add an off switch or leave it, **"Leave it uncommitted"**;
+  then "update the hand off". So: it exists only as uncommitted changes in the folder on his Windows PC
+  (`C:\Users\ibrah\MarkRamosAcademy`, this branch). GitHub, the preview and the live site have none
+  of it, and nothing was ever sent to anyone: the one trial was a dry run against a throwaway local
+  database with a made-up address. **Do not commit, push or deploy it, and do not clear it away (no
+  stash, reset or checkout of those files), until he says so.** A stop hook that asks for uncommitted
+  work to be committed does not apply to these files. This note alone was committed and pushed, at his word ("Push the handoff").
+  - The files: `src/server/shopEmail.ts` (new), `src/server/email.ts`, `src/server/emailTemplates.ts`,
+    `src/server/shop.ts` (`orderForStaff`), `src/pages/students/shop/order.astro`, `src/pages/privacy.astro`
+    (one sentence in the "Email" line), `test/shop.test.ts` (4 tests; 479 pass with them).
+  - What it does: once an order is placed, `order.astro` calls `tellOwnerOfOrder` and does not wait
+    for it. It is an owner alert (`sendOwnerAlert`, now with a `link` so its button says "Open shop
+    orders"), once per order through the `jobs` table (`shop-order:<n>`), to `OWNER_EMAIL`: who, what,
+    the total, the note, what to do next. The student is sent nothing.
+  - Where it would go if deployed: the preview has no `OWNER_EMAIL` and no mail key, so nothing is
+    sent there. `web` has both, and `EMAIL_TEST_RECIPIENT` (test mode: every email goes to that one
+    address instead). **Whose address that is could not be read.** Find out before this goes near `web`.
+  - Offered and not chosen yet: an off switch, so order emails go only when a setting in Railway is
+    turned on. Offer it again when he gives the go-ahead.
 - **Rules** (`src/lib/shop.ts`, all tested in `test/shop.test.ts`): up to 5 of one thing in one size,
   20 different things in an order, 5 orders waiting per student and 10 sent in a day (cancelled ones
   counted), a note of 300 characters, prices up to $1,000 kept in cents. An order keeps each thing's name and price as they were that day. Removing a
@@ -61,8 +82,7 @@ limits, each status move, cancel, a removed student). The lead clicked through a
 at 375x812 and 1156x576: add an item with a photo as staff, order as a student, mark it ready, see it
 on the student's page. **Nothing in Safari or on a phone; no VoiceOver; no independent tester.**
 
-**Open with him.** Whether the shop should be a tab; whether Mark wants an email for each new order
-(the site can email the owner); sales tax (New Jersey does not tax clothing, but patches, bags and
+**Open with him.** Sales tax (New Jersey does not tax clothing, but patches, bags and
 gear are taxed: the site shows the price staff type and says nothing of tax); who keeps the shop
 current. The local way to run it on his PC: Docker has a Postgres image
 (`public.ecr.aws/supabase/postgres`), a container on port 55446 with a database `mra` worked; the
