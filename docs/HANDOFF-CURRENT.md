@@ -33,27 +33,14 @@ is his later word and wins.
   "Ready for pickup", "Picked up and paid", "Not ready after all", "Cancel order". **The site tells
   the student nothing**: they see "Ready to pick up" on their order page, and the staff page says to
   tell them in class.
-- **An email to the owner for each new order: BUILT, HELD, ON ITS OWN BRANCH.** His words on 2026-12-28,
-  in order: "add an email to Mark for each new order"; while it was being built, **"dont send anything
-  to mark ramos email yet"**; asked whether to add an off switch or leave it, "Leave it uncommitted";
-  later, told it existed on his PC only, **"Back it up to GitHub"**. So it is one commit, `f272055`, on
-  the branch **`hold/shop-order-email`** (pushed; it starts from `608e471` of this branch). It is a
-  backup and nothing else: **this working branch does not have it, so nothing that is deployed from
-  here can send it.** Do not merge that branch, pin a service to it or cherry-pick from it until he
-  says so in words. Nothing was ever sent to anyone: the one trial was a dry run against a throwaway
-  local database with a made-up address.
-  - The files: `src/server/shopEmail.ts` (new), `src/server/email.ts`, `src/server/emailTemplates.ts`,
-    `src/server/shop.ts` (`orderForStaff`), `src/pages/students/shop/order.astro`, `src/pages/privacy.astro`
-    (one sentence in the "Email" line), `test/shop.test.ts` (4 tests; 479 pass with them).
-  - What it does: once an order is placed, `order.astro` calls `tellOwnerOfOrder` and does not wait
-    for it. It is an owner alert (`sendOwnerAlert`, now with a `link` so its button says "Open shop
-    orders"), once per order through the `jobs` table (`shop-order:<n>`), to `OWNER_EMAIL`: who, what,
-    the total, the note, what to do next. The student is sent nothing.
-  - Where it would go if deployed: the preview has no `OWNER_EMAIL` and no mail key, so nothing is
-    sent there. `web` has both, and `EMAIL_TEST_RECIPIENT` (test mode: every email goes to that one
-    address instead). **Whose address that is could not be read.** Find out before this goes near `web`.
-  - Offered and not chosen yet: an off switch, so order emails go only when a setting in Railway is
-    turned on. Offer it again when he gives the go-ahead.
+- **There is no email to the owner for a new order.** It was built on 2026-12-28 at his word ("add an
+  email to Mark for each new order"), held when he said **"dont send anything to mark ramos email
+  yet"**, backed up on a branch of its own, and that branch was deleted the same day when he had every
+  branch but two removed ("Delete both"). Nothing was ever sent to anyone. So an order still waits
+  until somebody opens "Shop orders". If he asks for the email again it is built anew: an owner alert
+  (`sendOwnerAlert` in `email.ts`) sent once per order from `order.astro` after `placeOrder`, with who,
+  what, the total and the note; and before it goes near `web`, find out whose address
+  `EMAIL_TEST_RECIPIENT` is there, and offer a switch that keeps it off until he turns it on.
 - **Rules** (`src/lib/shop.ts`, all tested in `test/shop.test.ts`): up to 5 of one thing in one size,
   20 different things in an order, 5 orders waiting per student and 10 sent in a day (cancelled ones
   counted), a note of 300 characters, prices up to $1,000 kept in cents. An order keeps each thing's name and price as they were that day. Removing a
@@ -589,15 +576,27 @@ string from the new version appears (some strings are in the linked CSS, not the
 
 ## Branches
 
-- `main`: the live site's code. `claude/dazzling-hopper-wiufwb`: the working branch since late 12-25,
-  ahead of `main` (student section, belt options removed); the preview runs it. It continues
-  `claude/vibrant-galileo-32whf9` (the branch of earlier on 12-25, now behind it). `claude/trusting-cray-yrh8pr`:
-  the working branch of 12-22 to 12-24, equal to `main` apart from handoff commits. `claude/live-site-comments`: the working branch before
-  that, now behind `main`. Start new work from `main` and show it on `web-preview`.
-- `claude/hopeful-shannon-5wfuuf`: the belt rebuild (GSAP ring-knot untie). Not merged, not
-  approved, far behind `main`. Leave it alone unless he brings it up.
-- `worktree-agent-*` local branches and `.claude/worktrees/` are finished agents' copies; all merged
-  (they exist only in the container of the session that made them, never on GitHub).
+**Two branches since 2026-12-28, at his word** ("Save what we have for now that is on preview and isn't
+live on one branch, then delete all the other ones other than live one", then "Delete both" for the two
+that held work of their own):
+- `main`: the live site's code (`web` is pinned to `414c3b0`).
+- `claude/modest-carson-nybwh6`: everything that is on the preview and not live (the student section,
+  the shop, the Shop tab) and this handoff. `web-preview` is pinned to its `75b26fb`.
+
+**Deleted on GitHub that day.** Fully inside the branch above, so nothing went with them:
+`claude/dazzling-hopper-wiufwb` (`ddba4ac`), `claude/vibrant-galileo-32whf9` (`657957d`),
+`claude/trusting-cray-yrh8pr` (`498266c`), `claude/live-site-comments` (`1c59e61`); `feat/phase-1-site`
+was gone already. **Deleted with work found nowhere else, after he was told what each held:**
+- `claude/hopeful-shannon-5wfuuf` (tip `5660ad0`, 19 commits): the belt rebuild (GSAP ring-knot untie).
+  The Railway service `web-interactive` was pinned to its `4f6868a` and was left running; it cannot be
+  built again from GitHub. He was told. Do not offer the belt rebuild again; if he asks for it, say it
+  was deleted on his word and would be rebuilt from nothing.
+- `hold/shop-order-email` (`f272055`): the email to the owner for each new order (see the shop section
+  above). Gone from GitHub and from the branch list on his PC.
+A deleted commit may still be found for a while by its number in the git store of his Windows PC
+(`C:\Users\ibrah\MarkRamosAcademy`), until git clears it out; do not count on it.
+
+Other sections of this file that name the deleted branches describe how things were.
 
 ## What the live site has (newest first)
 
