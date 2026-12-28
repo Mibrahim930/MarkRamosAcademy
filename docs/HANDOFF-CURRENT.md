@@ -4,6 +4,22 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
+## URGENT, found 2026-12-28 about 04:50 UTC: the LIVE site cannot reach its database
+
+`https://web-production-9284c9e4.up.railway.app/api/health/` answers `{"ok":false,"database":"unreachable"}`.
+The log of `web` says, on every query since about 23:00 UTC on 12-27: **"Your account or project has
+exceeded the quota. Upgrade your plan to increase limits."** That is the wording of a hosted database
+provider (it reads like Neon's), not of Railway's Postgres. Public pages still open (the timetable is
+built in); booking, the staff pages, reminders and the daily digest do not work until it is back.
+- **Nothing done in this session caused it**: `web` has not been deployed since 12-25, and it started
+  hours before the branch clean-up and the deleting of `web-interactive`. Nothing was changed to fix it.
+- **It settles open question 2**: the live site's `DATABASE_URL` is NOT the project's Railway Postgres, so
+  live and preview do not share a database. The preview's is fine.
+- **Only he can fix it**: sign in to that database provider (the address is the `DATABASE_URL` of `web` in
+  Railway), see which limit was reached, and raise the plan or wait for the limit to reset. A guess, not
+  checked: the site's scheduler asks the database something every five minutes, which keeps a
+  sleep-when-idle database awake all month. He was told on 12-28. Ask him first thing whether it is back.
+
 ## 2026-12-27, later, from his Windows PC: the shop in the student section
 
 His words: "My goal is to add a shop section to the website in the student section, where students can
