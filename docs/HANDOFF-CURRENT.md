@@ -46,7 +46,7 @@ is his later word and wins.
 - **The privacy page** has a new line in the student section (what is kept of an order; no payment
   details) and "its shop orders" in the sentence on removing an account. For him and Mark to read.
 
-**On the preview at `4aaf163`** (set 2026-12-27 from his Windows PC, after the GitHub check passed on Linux;
+**On the preview at `75b26fb`** (the shop went up as `4aaf163` on 2026-12-27 and the tab as `75b26fb` on 12-28, each from his Windows PC after the GitHub check passed on Linux;
 `f3dbbc5` is the one to pin again to undo it, and the four tables then stay behind and harm nothing).
 The tables were made on the preview's Postgres 18 at the first request (its index space grew by the
 seven new indexes; health answers ok). Nobody has signed in there since: he has the staff password,
