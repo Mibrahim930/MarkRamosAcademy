@@ -20,6 +20,59 @@ built in); booking, the staff pages, reminders and the daily digest do not work 
   checked: the site's scheduler asks the database something every five minutes, which keeps a
   sleep-when-idle database awake all month. He was told on 12-28. Ask him first thing whether it is back.
 
+## 2026-12-28: what breaks under a crowd, measured, and what was done about it
+
+His questions: "What are the biggest signs that this whole website was vibe coded? What are issues we can
+run into when it's live and 1000 people visit the site at once?" Then "Yes" to a real load test of the
+preview, "so from your findings what do we need to implement", and **"go through them all in the order
+you recommend"**. The list he was given, and where each stands:
+
+| # | What | State |
+|---|---|---|
+| 1 | The live database back, on a plan that does not run out | **Waiting on him** (the section above) |
+| 2 | Told when the live site is down | Built: `.github/workflows/uptime.yml`. **Inert until it is on `main`**: GitHub runs timers from the default branch only. Needs his word to put that one file on `main` (no deploy follows: `web` is pinned). It opens one issue, assigned to the owner, and closes it when the site is back. Never run for real. The day it reaches `main` it opens an issue at once if the database is still down. |
+| 3 | Database backups, one restore tried | **Waiting on him**: a plan that has them, at whichever provider the live database is with. |
+| 4 | Bot check on the booking form | The code is there (Turnstile); **waiting on him** for the two free Cloudflare keys, set as `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Without it about 50 fake bookings close booking for a day (`SITE_BOOKING_LIMIT`). |
+| 5 | Real email to customers | **Waiting on him or Mark**: a sending domain verified at Resend, `EMAIL_FROM`, and `EMAIL_TEST_RECIPIENT` taken off `web`. |
+| 6 | Public pages kept for half a minute | **Done, on the preview at `7b18180`**: `src/server/pageCache.ts`, used by `src/middleware.ts`. Numbers below. |
+| 7 | A caching service in front (Cloudflare) | Not started: needs his account and goes with the domain move in `docs/LAUNCH.md`. |
+| 8 | Is the memory a leak? | **Checked: no.** Locally with forced collection, 75,000 home pages left the heap at 21 MB. The 2.4 GB seen on Railway is Node keeping what it was given. Only page rendering was covered, without a database. |
+| 9 | The cap of 50 bookings a day | His decision; not asked yet as a choice. |
+| 10 | Limits that survive a restart or a second server | Left out on purpose: not worth it at this size. |
+
+**The page cache (6).** A public page asked for with GET, no cookie and no query is made once in 30 s
+and handed to everyone who asks meanwhile; requests that arrive while it is being made wait for that one.
+Never the staff area, the student area, a booking or an API; never with a cookie (the menu says "Students"
+to whoever is signed in; comment mode has one) or a query (`?intro=0`, `?review=`, `?lineage=teaser`). A
+save by signed-in staff empties it. An answer says `x-page-cache: hit` or `miss`. Not in `astro dev`.
+A public page that ever answers two cookie-less visitors differently must send `Cache-Control: private`.
+What a visitor could notice: "Today" and a class past its cut-off are up to 30 s old (booking checks again
+on the server); if the first read of the timetable after a deploy takes over 2 s, the built-in timetable
+stands for 30 s. Two reviewers (security; a gate) read it: nothing critical or high, their lists fixed.
+
+**The numbers** (home page of the preview, from his PC, one address, pages only, no pictures or video):
+
+| | before (`75b26fb`) | after (`7b18180`) |
+|---|---|---|
+| 50 at a time | 142 a second, half within 0.34 s | 537 a second, half within 0.09 s |
+| 200 at a time | 145 a second, half within 1.0 s | 633 a second, half within 0.24 s |
+| 500 at a time | 82 a second, half within 5.7 s | 708 a second, half within 0.30 s |
+| 1000 at a time | 55 of 3,057 failed, half within 3.4 s, slowest 5% 33 s | none of 13,401 failed, half within 0.37 s, slowest 5% 11 s |
+| 1000 in one instant | half within 17.6 s | half within 2.5 s (2.4 s of that is the PC opening 1000 connections) |
+
+After the change the PC and its line were likely the limit (about 15 MB a second came down), so the
+real ceiling is higher than the right-hand column. The script was in the session's scratch folder
+(`mra-load.mjs`: plain Node, GET only, "burst N" and "steady C SECONDS") and is gone with it. The
+booking lookup `/api/slots/` answers 429 after about 30 requests from one address, so one PC cannot load it.
+
+**Signs he was given of how the site was built**, for what they are worth to the next session: nobody
+watches it (the outage above); launch basics open (items 3 to 5, the report-only security policy, the
+`railway.app` address); 142 commits in under three weeks on `main`; more handoff than tests, and no test
+touches a database; one file of 2,935 lines (`ChatWidget.astro`); live components in a folder called
+`examples`; comment mode still deployed; everything hand-built. Clean-up offered and NOT done, each for
+a reason: comment mode is his tool for leaving notes (ask first); enforcing the security policy would
+break the inline scripts; the `SHOW_THEME_SWITCHER` variable is harmless and removing it redeploys `web`.
+
 ## 2026-12-27, later, from his Windows PC: the shop in the student section
 
 His words: "My goal is to add a shop section to the website in the student section, where students can
@@ -70,7 +123,7 @@ is his later word and wins.
 - **The privacy page** has a new line in the student section (what is kept of an order; no payment
   details) and "its shop orders" in the sentence on removing an account. For him and Mark to read.
 
-**On the preview at `75b26fb`** (the shop went up as `4aaf163` on 2026-12-27 and the tab as `75b26fb` on 12-28, each from his Windows PC after the GitHub check passed on Linux;
+**On the preview at `7b18180`** (the shop went up as `4aaf163` on 2026-12-27, the tab as `75b26fb` and the page cache as `7b18180` on 12-28, each from his Windows PC after the GitHub check passed on Linux;
 `f3dbbc5` is the one to pin again to undo it, and the four tables then stay behind and harm nothing).
 The tables were made on the preview's Postgres 18 at the first request (its index space grew by the
 seven new indexes; health answers ok). Nobody has signed in there since: he has the staff password,
