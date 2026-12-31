@@ -154,8 +154,8 @@ that large browser text does not blow the bar up.
   This replaces `grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3`.
 - **Text posts (announcements), or a narrow column:** `sa-cards is-list`: rows at every width, chevron at the end. On a
   full page keep it to about 46rem wide.
-- **Facts (account, timetable):** `<ul class="sa-list" role="list"><li class="sa-row">`; label or time in a first column
-  of 7rem, value in the second. See `NextClasses.astro`. For a `<dl>` use the same look with `<div>`s as rows.
+- **Facts (account):** `<ul class="sa-list" role="list"><li class="sa-row">`; label in a first column
+  of 7rem, value in the second. See `account.astro` (`.ac-row`). For a `<dl>` use the same look with `<div>`s as rows.
 - **Promotions** (`account.astro`, `.ac-history`): a row "History" under the belt, once there is more than one: the rank in 600, its
   date as a meta line under it, newest first, 12px apart. No belt is drawn there: the one above it is the student's belt.
 - The whole card is the link: `stretched-link` on the title's `<a>`; the ring goes round the card.
@@ -172,8 +172,11 @@ that large browser text does not blow the bar up.
   the student has not opened it, whatever it is and however often they come. An announcement is read in its list: the marks show
   there once, and the next time they are gone. The numbers in Home's band are of the same rule, and each leads to the list that marks
   exactly those.
-- **Home's order:** the pinned announcement, the move of the day, "Continue watching" (up to three, the one played last
-  first; no section when there is nothing), "Latest in the library", classes, announcements. A post stands on the page once.
+- **Home's order:** the announcements banner, the move of the day, "Continue watching" (up to three, the one played last
+  first; no section when there is nothing), "Latest in the library". A post stands on the page once.
+- **The announcements banner** (`.hm-news` in `index.astro`): one surface with one megaphone and one title, then a row to each
+  announcement, the pinned one first and then the newest. Three rows at the most (`BANNER_ROWS`), so that the move of the day
+  still begins on a phone's first screen; the link beside the title says how many more there are. No announcements, no banner.
 - Pictures always have their box (16:9) before they load. Tall videos sit on a blurred copy of themselves (PostThumb).
 - Newer / Older posts under a post: two rows of one `sa-surface` or `sa-cards is-list` look, not big grey boxes. Opened from a search
   or a filter they stay in it, and their heading says so: More for "kimura", with "All results" at its end.

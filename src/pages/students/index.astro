@@ -1,9 +1,9 @@
 ---
 // The student area's home. The move of the day comes first: it is what a
-// student opens the page for. A pinned announcement is one short strip above
-// it; under it the videos the student has begun and not finished, if there are
-// any, then the newest of the library (the other moves and the videos
-// from class), the next classes and the other announcements. Nothing here
+// student opens the page for. Above it stands only the announcements banner, a
+// few short rows, and nothing when there are none; under it the videos the
+// student has begun and not finished, if there are any, then the newest of the
+// library (the other moves and the videos from class). Nothing here
 // shows or counts the competition videos: those are in the library only.
 // Signed-in students only (src/middleware.ts); staff may look
 // too. Staff post all of it on /admin/student-posts/. Only the move of the day
@@ -11,7 +11,6 @@
 // nothing else is loaded.
 import StudentLayout from '../../layouts/Student.astro';
 import LinkedText from '../../components/students/LinkedText.astro';
-import NextClasses from '../../components/students/NextClasses.astro';
 import PlaceBar from '../../components/students/PlaceBar.astro';
 import PostCard from '../../components/students/PostCard.astro';
 import PostThumb from '../../components/students/PostThumb.astro';
@@ -20,7 +19,7 @@ import StudentBar from '../../components/students/StudentBar.astro';
 import Watched from '../../components/students/Watched.astro';
 import { firstLines, fullDate, shortDate } from '../../lib/studentCards';
 import { placeWords, resumeFrom } from '../../lib/watching';
-import { countNew, HOME_FEEDS, listFeed, listUnfinished, pinnedAnnouncement, readerFor, type FeedPost } from '../../server/studentFeed';
+import { bannerRows, countMatches, countNew, HOME_FEEDS, listFeed, listUnfinished, pinnedAnnouncement, readerFor, type FeedPost } from '../../server/studentFeed';
 import { academyParts } from '../../server/time';
 import { site } from '../../data/site';
 
@@ -29,6 +28,8 @@ const today = academyParts().date;
 const reader = readerFor(student, today);
 /** The videos to go on with: one row of cards on a computer. */
 const UNFINISHED = 3;
+/** The rows of the announcements banner: more would push the move of the day off a phone's first screen. */
+const BANNER_ROWS = 3;
 const justSetUp = Astro.url.searchParams.has('welcome');
 /** Somebody else's set-up link that no longer works was opened here (deadLinkLeadsTo in students.ts). */
 const link = student && Astro.url.searchParams.get('link');
@@ -39,17 +40,19 @@ let unfinished: FeedPost[] = [];
 let latest: FeedPost[] = [];
 let announcements: FeedPost[] = [];
 let pinned: FeedPost | null = null;
+let allAnnouncements = 0;
 let news = { technique: 0, announcement: 0 };
 let failed = false;
 try {
-  [{ posts: [move] }, unfinished, { posts: latest }, { posts: announcements }, pinned, news] = await Promise.all([
+  [{ posts: [move] }, unfinished, { posts: latest }, { posts: announcements }, pinned, allAnnouncements, news] = await Promise.all([
     listFeed('move', reader, { limit: 1 }),
     // One more than is shown: the move of the day may be among them.
     listUnfinished(HOME_FEEDS, reader, UNFINISHED + 1),
     // More than are shown: the move of the day and those to go on with are among them and stand above.
     listFeed('technique', reader, { limit: 7 + UNFINISHED }),
-    listFeed('announcement', reader, { limit: 4 }),
+    listFeed('announcement', reader, { limit: BANNER_ROWS }),
     pinnedAnnouncement(reader),
+    countMatches('announcement', reader, {}),
     countNew(HOME_FEEDS, reader),
   ]);
 } catch (err) {
@@ -57,8 +60,9 @@ try {
   failed = true;
   Astro.response.status = 503;
 }
-// The pinned announcement stands at the top of the page already.
-announcements = announcements.filter((post) => post.id !== pinned?.id).slice(0, 3);
+const banner = bannerRows(pinned, announcements, BANNER_ROWS);
+/** The announcements that the banner has no room for. */
+const moreAnnouncements = allAnnouncements - banner.length;
 unfinished = unfinished.filter((post) => post.id !== move?.id).slice(0, UNFINISHED);
 latest = latest.filter((post) => post.id !== move?.id && !unfinished.some(({ id }) => id === post.id)).slice(0, 6);
 /** Where the student left off in the move of the day, which has its player here. */
@@ -107,25 +111,38 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
       )
     }
     {
-      /* One short line: the title, and a line of the notes where there is room.
-         The move of the day's video must still be whole on the first screen under it. */
-      pinned && (
-        <section class="hm-pin" aria-labelledby="pinned-heading">
-          <svg class="hm-pin-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M4 10v4h3l8 4.5v-13L7 10z"></path><path d="M18.5 9.5a4 4 0 0 1 0 5M8 14.5l1.2 4.5"></path>
-          </svg>
-          <div class="hm-pin-words">
-            <p class="sa-meta">
-              {pinned.isNew && <span class="sa-new">New</span>}
-              <span class="whitespace-nowrap">Announcement ·</span>{' '}
-              <span class="whitespace-nowrap">{shortDate(pinned.date, today)}{pinned.video && ' ·'}</span>
-              {pinned.video && <span>Video</span>}
-            </p>
-            <h2 class="sa-card-title" id="pinned-heading">
-              <a class="stretched-link" href={postPage(pinned)}>{pinned.title}</a>
-            </h2>
+      /* Short rows: the title, and a line of the notes where there is room.
+         The move of the day must still begin on the first screen under them. */
+      banner.length > 0 && (
+        <section class="sa-surface hm-news" aria-labelledby="news-heading">
+          <div class="hm-news-head">
+            <svg class="hm-news-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 10v4h3l8 4.5v-13L7 10z"></path><path d="M18.5 9.5a4 4 0 0 1 0 5M8 14.5l1.2 4.5"></path>
+            </svg>
+            <h2 class="sa-title" id="news-heading">Announcements</h2>
+            <a class="sa-more" href="/students/announcements/">
+              {/* A phone has room for the number only; the link's whole name is still there for screen readers. */}
+              <span class="sm:hidden" aria-hidden="true">{moreAnnouncements > 0 ? `${moreAnnouncements} more` : 'See all'}</span>{' '}
+              <span class="max-sm:sr-only">All announcements{moreAnnouncements > 0 && ` (${moreAnnouncements} more)`}</span>
+            </a>
           </div>
-          {pinned.body && <p class="hm-pin-text text-muted">{firstLines(pinned.body).split('\n')[0]}</p>}
+          <ul role="list">
+            {banner.map((post) => (
+              <li class="hm-news-row">
+                <div class="hm-news-words">
+                  <h3 class="sa-card-title">
+                    <a class="stretched-link" href={postPage(post)}>{post.title}</a>
+                  </h3>
+                  <p class="sa-meta">
+                    {post.isNew && <span class="sa-new">New</span>}
+                    <span class="whitespace-nowrap">{shortDate(post.date, today)}{post.video && ' ·'}</span>
+                    {post.video && <span>Video</span>}
+                  </p>
+                </div>
+                {post.body && <p class="hm-news-text text-muted">{firstLines(post.body).split('\n')[0]}</p>}
+              </li>
+            ))}
+          </ul>
         </section>
       )
     }
@@ -205,31 +222,6 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
               )}
             </section>
           )}
-
-          <div class="sa-section hm-pair">
-            <NextClasses />
-
-            <!-- Announcements -->
-            <section aria-labelledby="news-heading">
-              <div class="sa-head">
-                <h2 class="sa-title" id="news-heading">Announcements</h2>
-                {(announcements.length > 0 || pinned) && (
-                  <a class="sa-more" href="/students/announcements/"><span class="hm-see">See all</span> <span class="hm-all">All announcements</span></a>
-                )}
-              </div>
-              {announcements.length === 0 ? (
-                <p class="sa-surface sa-row text-muted">{pinned ? 'Nothing else right now.' : 'No announcements yet.'}</p>
-              ) : (
-                <ul class="sa-cards is-list" role="list">
-                  {announcements.map((post) => (
-                    <li>
-                      <PostCard post={post} today={today} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
         </>
       )
     }
@@ -244,21 +236,38 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     .hm-notice { align-items: center; }
   }
 
-  /* The pinned announcement: one line that opens it. */
-  .hm-pin {
+  /* The announcements banner: its name, then a row to each that opens it. */
+  .hm-news { margin-bottom: var(--sa-3); }
+  .hm-news-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--sa-2);
+    min-height: 2.75rem;
+    padding-inline: var(--sa-pad);
+  }
+  .hm-news-head > .sa-title { padding-block: var(--sa-2); }
+  .hm-news-head > .sa-more { margin-left: auto; }
+  .hm-news-row {
     position: relative;
     display: flex;
     align-items: center;
     gap: var(--sa-3);
-    margin-bottom: var(--sa-3);
-    padding: 0.625rem var(--sa-pad);
-    border-radius: var(--sa-r-card);
-    background: var(--sa-card);
-    box-shadow: var(--sa-rest);
+    padding: var(--sa-2) var(--sa-pad);
     overflow-wrap: anywhere;
     -webkit-tap-highlight-color: transparent;
   }
-  .hm-pin::after {
+  .hm-news-row:last-child { border-radius: 0 0 var(--sa-r-card) var(--sa-r-card); }
+  .hm-news-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: var(--sa-pad);
+    height: 1px;
+    background: var(--sa-hair);
+  }
+  .hm-news-row::after {
     content: '';
     flex: none;
     width: 1rem;
@@ -268,16 +277,16 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     mask: var(--sa-i-chevron) center / contain no-repeat;
     transition: translate var(--dur) var(--ease-out);
   }
-  .hm-pin .stretched-link::after { border-radius: var(--sa-r-card); }
-  .hm-pin:has(.stretched-link:focus-visible) { outline: 3px solid var(--brand-text); outline-offset: 3px; }
-  .hm-pin:is(:has(.stretched-link:active), [data-held]) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
+  /* The ring stays inside the surface: the next row would cover a part of it. */
+  .hm-news-row:has(.stretched-link:focus-visible) { outline: 3px solid var(--brand-text); outline-offset: -3px; }
+  .hm-news-row:is(:has(.stretched-link:active), [data-held]) { background: color-mix(in oklab, var(--ink) 5%, var(--bg)); }
   @media (hover: hover) {
-    .hm-pin:hover::after { translate: 2px 0; }
+    .hm-news-row:hover::after { translate: 2px 0; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .hm-pin:hover::after { translate: none; }
+    .hm-news-row:hover::after { translate: none; }
   }
-  .hm-pin-mark {
+  .hm-news-mark {
     flex: none;
     width: 1.5rem;
     height: 1.5rem;
@@ -287,8 +296,8 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .hm-pin-words { min-width: 0; }
-  .hm-pin-text { display: none; }
+  .hm-news-words { min-width: 0; }
+  .hm-news-text { display: none; }
 
   /* The move of the day: the one large thing on the page. */
   .hm-move {
@@ -332,13 +341,11 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     }
   }
 
-  .hm-pair { display: grid; gap: var(--sa-section) var(--sa-6); }
-  .hm-pair > :global(*) { min-width: 0; }
-
   @media (width >= 40rem) {
-    .hm-pin { margin-bottom: var(--sa-4); }
-    .hm-pin-words { flex: none; max-width: 55%; }
-    .hm-pin-text {
+    .hm-news { margin-bottom: var(--sa-4); }
+    /* One width for all, so that the lines of the notes begin under each other. */
+    .hm-news-words:not(:last-child) { flex: none; width: 45%; }
+    .hm-news-text {
       display: block;
       flex: 1;
       min-width: 0;
@@ -361,7 +368,6 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
     }
     .hm-move > :global(.hm-media) { --r-card: var(--sa-r-inner); border-radius: var(--sa-r-inner); overflow: hidden; }
     .hm-move.has-video .hm-words { align-self: center; padding: var(--sa-4) var(--sa-6); }
-    .hm-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   /* A short laptop window: a smaller picture, so that all of it, its controls
      included, is on the first screen. */

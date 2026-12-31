@@ -627,7 +627,7 @@ const kindHelp: Record<PostKind, string> = {
           </p>
         </div>
         <div class="field pin-field">
-          <label for="pin-until">Show at the top of the student home until (optional)</label>
+          <label for="pin-until">Keep first in the announcements on the student home until (optional)</label>
           <input
             id="pin-until"
             name="pin_until"
@@ -639,8 +639,8 @@ const kindHelp: Record<PostKind, string> = {
           />
           <p class="field-problem" id="pin-problem" data-problem="pinUntil" hidden={!errors.pinUntil}>{errors.pinUntil}</p>
           <p id="pin-help" class="help">
-            For an announcement: the last day it stays above everything else, up to {PIN_DAYS_MAX} days ahead. Leave it empty for none.
-            If there are two, students see only the newer one there.
+            For an announcement: the last day it stays first in the announcements banner, up to {PIN_DAYS_MAX} days ahead. Leave it empty for none.
+            If there are two, only the newer one is kept first.
           </p>
         </div>
         <div class="field">

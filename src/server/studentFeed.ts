@@ -227,3 +227,7 @@ export async function pinnedAnnouncement(reader: Reader): Promise<FeedPost | nul
     limit 1`;
   return row ? toFeedPost(reader, row) : null;
 }
+
+/** The announcements in the banner on the home, `max` at the most: the pinned one, then the others in the order they come. Each stands there once. */
+export const bannerRows = <P extends Pick<StudentPost, 'id'>>(pinned: P | null, newest: readonly P[], max: number): P[] =>
+  [...(pinned ? [pinned] : []), ...newest.filter(({ id }) => id !== pinned?.id)].slice(0, max);

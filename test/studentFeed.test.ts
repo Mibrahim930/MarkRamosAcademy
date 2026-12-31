@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { firstLines, fullDate, shortDate } from '../src/lib/studentCards';
 import { visibleToStudents } from '../src/lib/studentText';
 import { resumeFrom } from '../src/lib/watching';
-import { cameAfter, cleanSearch, HOME_FEEDS, isNewSql, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, startedSql, visibleSql } from '../src/server/studentFeed';
+import { bannerRows, cameAfter, cleanSearch, HOME_FEEDS, isNewSql, isNewTo, kindsIn, NEW_DAYS, readerFor, SEARCH_MAX, startedSql, visibleSql } from '../src/server/studentFeed';
 import { POST_KINDS } from '../src/server/studentPosts';
 
 describe('the search box', () => {
@@ -35,6 +35,22 @@ describe('which posts a list holds', () => {
   test('the student home shows and counts everything but the competition videos', () => {
     assert.deepEqual(HOME_FEEDS.flatMap(kindsIn), POST_KINDS.filter((kind) => kind !== 'competition'));
     assert.deepEqual(kindsIn('move'), ['move'], 'the move of the day is never a match');
+  });
+});
+
+describe('the announcements banner on the home', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+
+  test('the pinned one comes first, then the newest, and none stands there twice', () => {
+    assert.deepEqual(bannerRows(c, [a, b, c], 3), [c, a, b]);
+    assert.deepEqual(bannerRows(d, [a, b, c], 3), [d, a, b], 'pinned, and older than the newest three');
+    assert.deepEqual(bannerRows(null, [a, b], 3), [a, b]);
+  });
+
+  test('never more than there is room for, and nothing without announcements', () => {
+    assert.deepEqual(bannerRows(null, [a, b, c, d], 3), [a, b, c]);
+    assert.deepEqual(bannerRows(a, [a], 3), [a]);
+    assert.deepEqual(bannerRows(null, [], 3), []);
   });
 });
 

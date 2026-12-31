@@ -4,7 +4,7 @@
 // The look is `[data-held]` in students.css, the same as while it is pressed.
 
 /** A card is pressed as a whole: the link on its title covers it. */
-const WHOLE = '.sa-card, .hm-pin';
+const WHOLE = '.sa-card, .hm-news-row';
 /** Further than this and the finger is not tapping. */
 const SLOP = 12;
 

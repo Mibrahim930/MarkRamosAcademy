@@ -246,7 +246,7 @@ export function setUpBar(nav: HTMLElement): Bar | undefined {
   // card that is the link on its title; the ring goes round the whole card.
   addEventListener('focusin', ({ target }) => {
     if (!low.matches || !(target instanceof Element) || !target.matches('.stretched-link:focus-visible')) return;
-    const card = target.closest('.sa-card, .hm-pin');
+    const card = target.closest('.sa-card, .hm-news-row');
     requestAnimationFrame(() => {
       const box = card?.getBoundingClientRect();
       if (!box) return;
