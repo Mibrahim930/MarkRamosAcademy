@@ -64,10 +64,7 @@ const recent = byDay(
 );
 ---
 
-<Admin title="Trials" section="trials">
-  <h1>Free-week trials</h1>
-  <p class="mt-1 text-muted">{formatDateLong(today)}</p>
-
+<Admin title="Trials" section="trials" heading="Free-week trials" intro={formatDateLong(today)}>
   {errorMessage && <Notice kind="error">{errorMessage}</Notice>}
   {justDeleted && <Notice kind="success" title="Record deleted">The booking and the person's details have been permanently removed.</Notice>}
 
@@ -80,45 +77,47 @@ const recent = byDay(
       </Notice>
     ) : (
       <>
-        <dl id="stats" class="mt-5 grid grid-cols-3 gap-2 text-center">
-          <div class="card p-3">
-            <dt class="text-sm text-muted">Today</dt>
-            <dd class="text-2xl font-semibold">{todayCount}</dd>
+        <dl id="stats" class="admin-stats trial-stats">
+          <div class="card">
+            <dt>Today</dt>
+            <dd class="admin-figure">{todayCount}</dd>
           </div>
-          <div class="card p-3">
-            <dt class="text-sm text-muted">Next 7 days</dt>
-            <dd class="text-2xl font-semibold">{weekCount}</dd>
+          <div class="card">
+            <dt>Next 7 days</dt>
+            <dd class="admin-figure">{weekCount}</dd>
           </div>
-          <div class="card p-3">
-            <dt class="text-sm text-muted">Attended, last 30 days</dt>
-            <dd class="text-2xl font-semibold">{attendedRate === null ? '–' : `${attendedRate}%`}</dd>
-            <dd class="text-xs text-muted">
+          <div class="card">
+            <dt>Attended, last 30 days</dt>
+            <dd class="admin-figure">{attendedRate === null ? '–' : `${attendedRate}%`}</dd>
+            <dd class="meta">
               {marked.length ? `${attended} of ${marked.length} marked` : 'None marked yet'}
             </dd>
           </div>
         </dl>
 
-        <section class="mt-8" aria-labelledby="today-heading">
-          <h2 id="today-heading">Today</h2>
+        <section class="admin-section" aria-labelledby="today-heading">
+          <div class="admin-head">
+            <h2 id="today-heading">Today</h2>
+          </div>
           {todays.length ? (
-            <div class="mt-3 space-y-3">
+            <div class="admin-cards">
               {todays.map((b) => (
                 <BookingCard booking={b} justSaved={b.id === updatedId} />
               ))}
             </div>
           ) : (
-            <p class="mt-2 text-muted">No trial classes booked for today. Bookings made on the website appear here on the day.</p>
+            <p class="card empty">No trial classes booked for today. Bookings made on the website appear here on the day.</p>
           )}
         </section>
 
-        <section class="mt-10" aria-labelledby="upcoming-heading">
+        <section class="admin-section" aria-labelledby="upcoming-heading">
           <h2 id="upcoming-heading">Coming up</h2>
-          <p class="text-sm text-muted">The next 14 days</p>
+          <p class="meta mt-1">The next 14 days</p>
           {upcoming.length ? (
             upcoming.map(([date, list]) => (
               <div class="mt-5">
-                <h3 class="border-b border-line pb-1">{formatDateLong(date)}</h3>
-                <div class="mt-3 space-y-3">
+                <h3>{formatDateLong(date)}</h3>
+                <div class="admin-cards mt-2">
                   {list.map((b) => (
                     <BookingCard booking={b} justSaved={b.id === updatedId} />
                   ))}
@@ -126,18 +125,18 @@ const recent = byDay(
               </div>
             ))
           ) : (
-            <p class="mt-2 text-muted">Nothing booked yet. When someone books a free week on the website, it appears here.</p>
+            <p class="card empty mt-3">Nothing booked yet. When someone books a free week on the website, it appears here.</p>
           )}
         </section>
 
-        <section class="mt-10" aria-labelledby="recent-heading">
+        <section class="admin-section" aria-labelledby="recent-heading">
           <h2 id="recent-heading">Recent</h2>
-          <p class="text-sm text-muted">The past 14 days. Mark who came so the follow-up emails and numbers stay accurate.</p>
+          <p class="meta mt-1">The past 14 days. Mark who came so the follow-up emails and numbers stay accurate.</p>
           {recent.length ? (
             recent.map(([date, list]) => (
               <div class="mt-5">
-                <h3 class="border-b border-line pb-1">{formatDateLong(date)}</h3>
-                <div class="mt-3 space-y-3">
+                <h3>{formatDateLong(date)}</h3>
+                <div class="admin-cards mt-2">
                   {list.map((b) => (
                     <BookingCard booking={b} justSaved={b.id === updatedId} />
                   ))}
@@ -145,7 +144,7 @@ const recent = byDay(
               </div>
             ))
           ) : (
-            <p class="mt-2 text-muted">No trial classes in the past two weeks. Past bookings show here so you can mark who came.</p>
+            <p class="card empty mt-3">No trial classes in the past two weeks. Past bookings show here so you can mark who came.</p>
           )}
         </section>
       </>
@@ -153,6 +152,11 @@ const recent = byDay(
   }
   <p id="admin-live" class="sr-only" aria-live="polite"></p>
 </Admin>
+
+<style>
+  /* The three figures stand on one line, however many lines their labels take. */
+  .trial-stats > .card { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
+</style>
 
 <script>
   // Progressive enhancement: send booking changes in the background and

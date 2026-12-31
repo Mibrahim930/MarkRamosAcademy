@@ -120,10 +120,12 @@ const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
 const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
 ---
 
-<Admin title="Schedule" section="schedule">
-  <h1>Class schedule</h1>
-  <p class="mt-1 text-muted">Changes show on the public schedule as soon as you save.</p>
-
+<Admin
+  title="Schedule"
+  section="schedule"
+  heading="Class schedule"
+  intro="Changes show on the public schedule as soon as you save."
+>
   {done && <Notice kind="success" title="Saved">{done}</Notice>}
   {
     errors.length > 0 && (
@@ -141,14 +143,14 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
 
   {
     db && (
-      <>
-        <form method="post" class="card mt-6 p-4">
+      <div class="admin-cards">
+        <form method="post" class="card admin-pad">
           <input type="hidden" name="intent" value="real" />
           <label class="admin-check">
             <input type="checkbox" name="isReal" checked={!schedule.isSample} />
-            This is the real timetable
+            <span>This is the real timetable</span>
           </label>
-          <p class="mt-1 text-sm text-muted">
+          <p class="help">
             {schedule.isSample
               ? 'Right now the public schedule shows a note saying it is a sample. Tick this once the classes below match the real timetable.'
               : 'The public schedule is shown as the real timetable.'}
@@ -158,17 +160,17 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
           </button>
         </form>
 
-        <details class="card mt-6 p-4" open={openForm === 'add'}>
-          <summary class="disclose flex items-center font-semibold">Add a class</summary>
-          <form method="post" class="mt-4">
+        <details class="card" open={openForm === 'add'}>
+          <summary class="disclose admin-pad flex items-center py-3 font-semibold">Add a class</summary>
+          <form method="post" class="admin-pad pt-2">
             <input type="hidden" name="intent" value="add" />
             <ClassFields prefix="add" values={openForm === 'add' ? formValues : undefined} />
-            <button type="submit" class="btn btn-primary mt-4">
+            <button type="submit" class="btn btn-primary btn-main mt-4">
               Add class
             </button>
           </form>
         </details>
-      </>
+      </div>
     )
   }
 
@@ -176,66 +178,69 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
     days.map((day) => {
       const list = classesOn(schedule.classes, day);
       return (
-        <section class="mt-8" aria-labelledby={`day-${day}`}>
-          <h2 id={`day-${day}`} class="border-b border-line pb-1">
-            {dayNames[day]}
-          </h2>
-          {list.length === 0 && <p class="mt-2 text-muted">No classes.</p>}
-          <ul class="mt-3 space-y-2">
-            {list.map((c) => {
-              const key = classKey(c);
-              const prefix = `c-${day}-${c.start.replace(':', '')}-${c.end.replace(':', '')}-${schedule.classes.indexOf(c)}`;
-              const summary = (
-                <span class="flex flex-1 flex-wrap items-baseline gap-x-3">
-                  <span class="font-semibold">
-                    {formatTimeRange(c.start, c.end)}
+        <section class="admin-section" aria-labelledby={`day-${day}`}>
+          <div class="admin-head">
+            <h2 id={`day-${day}`}>{dayNames[day]}</h2>
+          </div>
+          {list.length === 0 ? (
+            <p class="card empty">No classes.</p>
+          ) : (
+            <ul class="rows">
+              {list.map((c) => {
+                const key = classKey(c);
+                const prefix = `c-${day}-${c.start.replace(':', '')}-${c.end.replace(':', '')}-${schedule.classes.indexOf(c)}`;
+                const summary = (
+                  <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 [overflow-wrap:anywhere]">
+                    <span class="font-semibold tabular-nums">
+                      {formatTimeRange(c.start, c.end)}
+                    </span>
+                    <span>{c.name}</span>
+                    <span class="meta">
+                      {programName[c.program]} · {c.style} · {c.trial ? 'Open to new students' : 'Not for trial bookings'}
+                    </span>
                   </span>
-                  <span>{c.name}</span>
-                  <span class="text-sm text-muted">
-                    {programName[c.program]} · {c.style} · {c.trial ? 'Open to new students' : 'Not for trial bookings'}
-                  </span>
-                </span>
-              );
-              return (
-                <li class="card">
-                  {db ? (
-                    <details open={openForm === key}>
-                      <summary class="flex items-center gap-3 p-3">
-                        {summary}
-                        <span class="text-sm font-semibold underline">Edit</span>
-                      </summary>
-                      <div class="border-t border-line p-4">
-                        <form method="post">
-                          <input type="hidden" name="intent" value="update" />
-                          <input type="hidden" name="key" value={key} />
-                          <ClassFields prefix={prefix} values={openForm === key ? formValues : c} />
-                          <button type="submit" class="btn btn-primary mt-4">
-                            Save changes
-                          </button>
-                        </form>
-                        <details class="mt-5">
-                          <summary class="disclose flex items-center text-sm font-semibold underline">Delete this class</summary>
-                          <form method="post" class="mt-2">
-                            <input type="hidden" name="intent" value="delete" />
+                );
+                return (
+                  <li class="card">
+                    {db ? (
+                      <details open={openForm === key}>
+                        <summary class="admin-pad flex items-center gap-3 py-3">
+                          {summary}
+                          <span class="link text-sm font-semibold">Edit</span>
+                        </summary>
+                        <div class="admin-pad border-t border-line">
+                          <form method="post" class="max-w-2xl">
+                            <input type="hidden" name="intent" value="update" />
                             <input type="hidden" name="key" value={key} />
-                            <p class="text-sm">
-                              Remove {c.name} on {dayNames[c.day]} at {formatTime(c.start)} from the schedule? Existing bookings
-                              for this class are kept.
-                            </p>
-                            <button type="submit" class="btn btn-outline mt-2">
-                              Yes, delete this class
+                            <ClassFields prefix={prefix} values={openForm === key ? formValues : c} />
+                            <button type="submit" class="btn btn-primary btn-main mt-4">
+                              Save changes
                             </button>
                           </form>
-                        </details>
-                      </div>
-                    </details>
-                  ) : (
-                    <div class="p-3">{summary}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                          <details class="mt-4 max-w-2xl border-t border-line pt-2">
+                            <summary class="disclose flex items-center text-sm font-semibold text-muted">Delete this class</summary>
+                            <form method="post" class="mt-2">
+                              <input type="hidden" name="intent" value="delete" />
+                              <input type="hidden" name="key" value={key} />
+                              <p class="text-sm">
+                                Remove {c.name} on {dayNames[c.day]} at {formatTime(c.start)} from the schedule? Existing bookings
+                                for this class are kept.
+                              </p>
+                              <button type="submit" class="btn btn-outline btn-danger mt-3">
+                                Yes, delete this class
+                              </button>
+                            </form>
+                          </details>
+                        </div>
+                      </details>
+                    ) : (
+                      <div class="admin-pad py-3">{summary}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       );
     })
@@ -243,9 +248,9 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
 
   {
     db && (
-      <details class="card mt-10 p-4">
-        <summary class="disclose flex items-center font-semibold">Restore the built-in timetable</summary>
-        <form method="post" class="mt-3">
+      <details class="card admin-section max-w-2xl">
+        <summary class="disclose admin-pad flex items-center py-3 font-semibold">Restore the built-in timetable</summary>
+        <form method="post" class="admin-pad pt-1">
           <input type="hidden" name="intent" value="reset" />
           <p class="text-sm">
             This replaces every class above with the built-in timetable the website started with. Your changes cannot be
@@ -253,9 +258,9 @@ const programName = Object.fromEntries(programs.map((p) => [p.slug, p.name]));
           </p>
           <label class="admin-check mt-2">
             <input type="checkbox" name="confirm" value="yes" required />
-            Yes, I want to replace the schedule with the built-in timetable
+            <span>Yes, I want to replace the schedule with the built-in timetable</span>
           </label>
-          <button type="submit" class="btn btn-outline mt-3">
+          <button type="submit" class="btn btn-outline btn-danger mt-3">
             Restore the built-in timetable
           </button>
         </form>

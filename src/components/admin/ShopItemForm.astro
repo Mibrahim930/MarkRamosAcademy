@@ -53,7 +53,7 @@ const value = {
       placeholder="S, M, L, XL"
       aria-describedby={`sizes-help-${key}`}
     />
-    <p id={`sizes-help-${key}`} class="mt-1 text-sm text-muted">
+    <p id={`sizes-help-${key}`} class="help">
       With commas between them, in the order students should see them. Up to {SIZES_MAX}, each up to {SIZE_LENGTH_MAX} characters.
       Leave it empty for something that comes in one size.
     </p>
@@ -70,7 +70,7 @@ const value = {
             </label>
           ))}
         </div>
-        <p class="mt-1 text-sm text-muted">Students see a ticked size and cannot order it. Untick it when more come in.</p>
+        <p class="help">Students see a ticked size and cannot order it. Untick it when more come in.</p>
       </fieldset>
     )
   }
@@ -85,10 +85,10 @@ const value = {
       <div class="min-w-0 flex-1">
         {/* No name: the file itself is never sent, only the small copy made of it. */}
         <input id={`file-${key}`} type="file" accept="image/*" data-photo-file aria-describedby={`file-help-${key}`} />
-        <p id={`file-help-${key}`} class="mt-1 text-sm text-muted" data-photo-status role="status">
+        <p id={`file-help-${key}`} class="help" data-photo-status role="status">
           A picture from your phone or computer. A small copy of it is kept.
         </p>
-        <noscript><p class="mt-1 text-sm text-muted">A photo can only be added with JavaScript switched on.</p></noscript>
+        <noscript><p class="help">A photo can only be added with JavaScript switched on.</p></noscript>
         {item?.hasPhoto && (
           <label class="admin-check mt-1">
             <input type="checkbox" name="photo-remove" value="1" />
@@ -102,9 +102,9 @@ const value = {
     <input type="checkbox" name="hidden" value="1" checked={value.hidden} />
     <span>Hide it from students for now</span>
   </label>
-  <button type="submit" class="btn btn-primary mt-4">{item ? 'Save changes' : 'Add to the shop'}</button>
+  <button type="submit" class="btn btn-primary btn-main mt-4">{item ? 'Save changes' : 'Add to the shop'}</button>
 </form>
 
 <style>
-  .item-form :global(.item-photo) { flex: none; width: 6rem; border-radius: 6px; }
+  .item-form :global(.item-photo) { flex: none; width: 6rem; border-radius: 0.5rem; }
 </style>

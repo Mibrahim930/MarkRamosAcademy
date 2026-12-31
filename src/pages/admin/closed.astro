@@ -96,13 +96,12 @@ const done = doneMessages[Astro.url.searchParams.get('done') ?? ''];
 const people = (n: number) => (n === 1 ? '1 person is' : `${n} people are`);
 ---
 
-<Admin title="Closed days" section="closed">
-  <h1>Closed days</h1>
-  <p class="mt-1 text-muted">
-    Close the academy for a holiday. Nobody can book a class on a closed day, and the booking form and the schedule page
-    show it as closed.
-  </p>
-
+<Admin
+  title="Closed days"
+  section="closed"
+  heading="Closed days"
+  intro="Close the academy for a holiday. Nobody can book a class on a closed day, and the booking form and the schedule page show it as closed."
+>
   {done && <Notice kind="success" title="Saved">{done}</Notice>}
   {
     errors.length > 0 && (
@@ -124,91 +123,99 @@ const people = (n: number) => (n === 1 ? '1 person is' : `${n} people are`);
     )
   }
 
-  {
-    db && (
-      <form method="post" class="card mt-6 p-4" id="closed-form">
-        <input type="hidden" name="intent" value="add" />
-        <h2>Close a day</h2>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
-          <div class="field">
-            <label for="from">Day</label>
-            <input id="from" name="from" type="date" min={today} value={formValues.from} required />
-          </div>
-          <div class="field">
-            <label for="to">Last day (optional)</label>
-            <input id="to" name="to" type="date" min={today} value={formValues.to} aria-describedby="to-help" />
-            <p id="to-help" class="mt-1 text-sm text-muted">
-              For a few days in a row, such as a holiday week. Up to {CLOSED_RANGE_MAX_DAYS} days.
-            </p>
-          </div>
-        </div>
-        <div class="field mt-4">
-          <label for="reason">Reason (optional)</label>
-          <input
-            id="reason"
-            name="reason"
-            type="text"
-            maxlength={CLOSED_REASON_MAX}
-            value={formValues.reason}
-            placeholder="Christmas Day"
-            aria-describedby="reason-help"
-            autocomplete="off"
-          />
-          <p id="reason-help" class="mt-1 text-sm text-muted">Shown to visitors next to the date.</p>
-        </div>
-        <button type="submit" class="btn btn-primary mt-4">Close</button>
-      </form>
-    )
-  }
-
-  <section class="mt-10" aria-labelledby="list-heading">
-    <h2 id="list-heading">Coming up</h2>
+  <div class:list={[db && 'admin-cols']}>
     {
-      closed.length === 0 ? (
-        <p class="mt-2 text-muted">No closed days. The academy is open as the schedule shows.</p>
-      ) : (
-        <ul class="mt-3 space-y-3">
-          {closed.map((c) => {
-            const list = bookedOn(c.date);
-            return (
-              <li class="card p-4" id={`closed-${c.date}`}>
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <p>
-                    <span class="font-semibold">{formatDateLong(c.date)}</span>
-                    {c.reason && <span class="text-muted"> · {c.reason}</span>}
-                  </p>
-                  {isBuiltInClosure(c.date) ? (
-                    <p class="text-sm text-muted">Set in the website. Ask the developer to open it again.</p>
-                  ) : (
-                    <form method="post">
-                      <input type="hidden" name="intent" value="remove" />
-                      <input type="hidden" name="date" value={c.date} />
-                      <button type="submit" class="btn btn-outline">
-                        Open again<span class="sr-only"> on {formatDateLong(c.date)}</span>
-                      </button>
-                    </form>
-                  )}
-                </div>
-                {list.length > 0 && (
-                  <div class="mt-3">
-                    <Notice kind="error" title={`${people(list.length)} booked on this day: call them`}>
-                      <p>
-                        Their bookings were not cancelled. Call each person to move their first class, then mark the
-                        booking cancelled on the Trials page. They will not get a reminder email for this day.
-                      </p>
-                    </Notice>
-                    <div class="space-y-3">
-                      {list.map((b) => (
-                        <BookingCard booking={b} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+      db && (
+        <div class="min-w-0">
+          <div class="admin-head">
+            <h2>Close a day</h2>
+          </div>
+          <form method="post" class="card admin-pad admin-form max-w-2xl" id="closed-form">
+            <input type="hidden" name="intent" value="add" />
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
+              <div class="field">
+                <label for="from">Day</label>
+                <input id="from" name="from" type="date" min={today} value={formValues.from} required />
+              </div>
+              <div class="field">
+                <label for="to">Last day (optional)</label>
+                <input id="to" name="to" type="date" min={today} value={formValues.to} aria-describedby="to-help" />
+                <p id="to-help" class="help">
+                  For a few days in a row, such as a holiday week. Up to {CLOSED_RANGE_MAX_DAYS} days.
+                </p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="reason">Reason (optional)</label>
+              <input
+                id="reason"
+                name="reason"
+                type="text"
+                maxlength={CLOSED_REASON_MAX}
+                value={formValues.reason}
+                placeholder="Christmas Day"
+                aria-describedby="reason-help"
+                autocomplete="off"
+              />
+              <p id="reason-help" class="help">Shown to visitors next to the date.</p>
+            </div>
+            <button type="submit" class="btn btn-primary btn-main">Close</button>
+          </form>
+        </div>
       )
     }
-  </section>
+
+    <section class="min-w-0" aria-labelledby="list-heading">
+      <div class="admin-head">
+        <h2 id="list-heading">Coming up</h2>
+      </div>
+      {
+        closed.length === 0 ? (
+          <p class="card empty">No closed days. The academy is open as the schedule shows.</p>
+        ) : (
+          <ul class="rows">
+            {closed.map((c) => {
+              const list = bookedOn(c.date);
+              return (
+                <li class="card admin-pad" id={`closed-${c.date}`}>
+                  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <p class="min-w-0 [overflow-wrap:anywhere]">
+                      <span class="font-semibold">{formatDateLong(c.date)}</span>
+                      {c.reason && <span class="text-muted"> · {c.reason}</span>}
+                    </p>
+                    {isBuiltInClosure(c.date) ? (
+                      <p class="meta">Set in the website. Ask the developer to open it again.</p>
+                    ) : (
+                      <form method="post">
+                        <input type="hidden" name="intent" value="remove" />
+                        <input type="hidden" name="date" value={c.date} />
+                        <button type="submit" class="btn btn-outline btn-quiet">
+                          Open again<span class="sr-only"> on {formatDateLong(c.date)}</span>
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                  {list.length > 0 && (
+                    <div class="mt-3">
+                      <Notice kind="error" title={`${people(list.length)} booked on this day: call them`}>
+                        <p>
+                          Their bookings were not cancelled. Call each person to move their first class, then mark the
+                          booking cancelled on the Trials page. They will not get a reminder email for this day.
+                        </p>
+                      </Notice>
+                      <div class="space-y-3">
+                        {list.map((b) => (
+                          <BookingCard booking={b} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      }
+    </section>
+  </div>
 </Admin>

@@ -101,12 +101,11 @@ const groups: { id: string; title: string; none: string; orders: StaffOrder[]; m
 ];
 ---
 
-<Admin title="Shop orders" section="shop">
-  <h1>Shop orders</h1>
-  <p class="mt-1 text-muted">
+<Admin title="Shop orders" section="shop" heading="Shop orders">
+  <Fragment slot="intro">
     What students ordered in the shop of the student area. Nothing is paid on the website: they pay at the academy when
-    they pick it up. What is for sale is under <a class="underline" href="/admin/shop-items/">Shop items</a>.
-  </p>
+    they pick it up. What is for sale is under <a class="link" href="/admin/shop-items/">Shop items</a>.
+  </Fragment>
 
   {doneMessage && errors.length === 0 && <Notice kind="success" title="Saved">{doneMessage}</Notice>}
   {
@@ -131,20 +130,22 @@ const groups: { id: string; title: string; none: string; orders: StaffOrder[]; m
 
   {
     groups.map((group) => (
-      <section class="mt-8" aria-labelledby={`${group.id}-heading`}>
-        <h2 id={`${group.id}-heading`}>
-          {group.title} ({group.orders.length})
-        </h2>
+      <section class="admin-section first:mt-0" aria-labelledby={`${group.id}-heading`}>
+        <div class="admin-head">
+          <h2 id={`${group.id}-heading`}>
+            {group.title} ({group.orders.length})
+          </h2>
+        </div>
         {group.orders.length === 0 ? (
-          <p class="mt-2 text-muted">{group.none}</p>
+          <p class="card empty">{group.none}</p>
         ) : (
-          <ul class="mt-3 space-y-3">
+          <ul class="admin-cards">
             {group.orders.map((order) => (
-              <li class="card p-4" id={`order-${order.id}`}>
-                <p class="font-semibold [overflow-wrap:anywhere]">
+              <li class="card admin-pad" id={`order-${order.id}`}>
+                <p class="admin-card-title [overflow-wrap:anywhere]">
                   Order {order.id} · {order.studentName}
                 </p>
-                <p class="text-sm text-muted [overflow-wrap:anywhere]">
+                <p class="meta mt-1 [overflow-wrap:anywhere]">
                   {order.studentEmail} · sent {when(order.createdAt)}
                 </p>
                 <ul class="order-lines mt-3">
@@ -161,14 +162,20 @@ const groups: { id: string; title: string; none: string; orders: StaffOrder[]; m
                     <span>{formatPrice(orderTotal(order.lines))}</span>
                   </li>
                 </ul>
-                {order.note && <p class="mt-3 [overflow-wrap:anywhere]">Their note: {order.note}</p>}
+                {order.note && <p class="admin-inset mt-3 px-4 py-3 [overflow-wrap:anywhere]">Their note: {order.note}</p>}
                 <div class="mt-4 flex flex-wrap gap-2">
                   {group.moves.map((move) => (
                     <form method="post">
                       <input type="hidden" name="intent" value="move" />
                       <input type="hidden" name="order" value={order.id} />
                       <input type="hidden" name="to" value={move.to} />
-                      <button type="submit" class:list={['btn', move.main ? 'btn-primary' : 'btn-outline']}>
+                      <button
+                        type="submit"
+                        class:list={[
+                          'btn',
+                          move.main ? 'btn-primary' : ['btn-outline', move.to === 'cancelled' ? 'btn-danger' : 'btn-quiet'],
+                        ]}
+                      >
                         {move.label}
                         <span class="sr-only">: order {order.id}</span>
                       </button>
@@ -185,20 +192,20 @@ const groups: { id: string; title: string; none: string; orders: StaffOrder[]; m
 
   {
     done.length > 0 && (
-      <details class="card mt-8 p-4">
-        <summary class="disclose flex items-center font-semibold">
+      <details class="card admin-section">
+        <summary class="disclose admin-pad flex items-center py-3 font-semibold">
           Done in the last {DONE_ORDER_DAYS} days ({done.length})
         </summary>
-        <ul class="mt-3 space-y-3">
+        <ul class="admin-pad py-0">
           {done.map((order) => (
-            <li class="border-t border-line pt-3">
+            <li class="border-t border-line py-3">
               <p class="[overflow-wrap:anywhere]">
                 <span class="font-semibold">
                   Order {order.id} · {order.studentName}
                 </span>
                 <span class="text-muted"> · {order.status === 'picked_up' ? 'Picked up and paid' : 'Cancelled'}, {when(order.updatedAt)}</span>
               </p>
-              <p class="text-sm text-muted [overflow-wrap:anywhere]">
+              <p class="meta mt-1 [overflow-wrap:anywhere]">
                 {order.lines.map((line) => `${line.quantity} × ${lineName(line)}`).join(', ')} · {formatPrice(orderTotal(order.lines))}
               </p>
             </li>
@@ -213,4 +220,6 @@ const groups: { id: string; title: string; none: string; orders: StaffOrder[]; m
   .order-lines { display: grid; gap: 0.25rem; max-width: 32rem; font-variant-numeric: tabular-nums; }
   .order-lines > li { display: flex; justify-content: space-between; gap: 1rem; overflow-wrap: anywhere; }
   .order-lines > li > :last-child { flex: none; }
+  /* The sum, under a line as on a receipt. */
+  .order-lines > li:last-child { margin-top: 0.25rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
 </style>

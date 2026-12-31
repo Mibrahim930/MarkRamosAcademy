@@ -49,12 +49,12 @@ if (Astro.request.method === 'POST') {
 const saved = Astro.url.searchParams.has('saved');
 ---
 
-<Admin title="Announcement" section="announcement">
-  <h1>Announcement bar</h1>
-  <p class="mt-1 text-muted">
-    A short message across the top of every page of the website, for things like holiday closures or an upcoming seminar.
-  </p>
-
+<Admin
+  title="Announcement"
+  section="announcement"
+  heading="Announcement bar"
+  intro="A short message across the top of every page of the website, for things like holiday closures or an upcoming seminar."
+>
   {
     saved && (
       <Notice kind="success" title="Saved">
@@ -75,17 +75,17 @@ const saved = Astro.url.searchParams.has('saved');
   }
   {!db && <DbMissing what="The announcement cannot be changed right now." />}
 
-  <form method="post" class="mt-6 space-y-5" id="announcement-form">
+  <form method="post" class="card admin-pad admin-form max-w-2xl" id="announcement-form">
     <label class="admin-check">
       <input type="checkbox" name="enabled" checked={values.enabled} disabled={!db} />
-      Show the announcement bar on the website
+      <span>Show the announcement bar on the website</span>
     </label>
     <div class="field">
       <label for="text">Message</label>
       <textarea id="text" name="text" maxlength={MAX} rows="2" aria-describedby="text-help" disabled={!db}
         >{values.text}</textarea
       >
-      <p id="text-help" class="mt-1 text-sm text-muted">
+      <p id="text-help" class="help">
         Up to {MAX} characters. <span id="text-count"></span>
       </p>
     </div>
@@ -102,20 +102,20 @@ const saved = Astro.url.searchParams.has('saved');
         aria-describedby="href-help"
         disabled={!db}
       />
-      <p id="href-help" class="mt-1 text-sm text-muted">
+      <p id="href-help" class="help">
         Makes the whole bar a link. Use a page on this site such as <code>/schedule/</code>, or a full address starting
         with <code>https://</code>.
       </p>
     </div>
-    <button type="submit" class="btn btn-primary" disabled={!db}>Save announcement</button>
+    <button type="submit" class="btn btn-primary btn-main sm:justify-self-start" disabled={!db}>Save announcement</button>
   </form>
 
-  <section class="mt-10" aria-labelledby="preview-heading">
+  <section class="admin-section" aria-labelledby="preview-heading">
     <h2 id="preview-heading">Preview</h2>
-    <p class="text-sm text-muted" id="preview-state">
+    <p class="meta mt-1" id="preview-state">
       {values.enabled && values.text ? 'This is how the bar looks on the website.' : 'The bar is switched off, so visitors do not see it.'}
     </p>
-    <div class="mt-3 border border-line">
+    <div class="mt-3 overflow-hidden rounded-(--r-inner) [overflow-wrap:anywhere]">
       <div
         id="preview-bar"
         class:list={[

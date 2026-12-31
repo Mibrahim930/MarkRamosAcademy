@@ -18,6 +18,12 @@ const statusLabel: Record<BookingStatus, string> = {
   no_show: 'No-show',
   cancelled: 'Cancelled',
 };
+const statusBadge: Record<BookingStatus, string | undefined> = {
+  booked: undefined,
+  attended: 'is-done',
+  no_show: 'is-alert',
+  cancelled: 'is-off',
+};
 const actions: { status: BookingStatus; label: string }[] = [
   { status: 'attended', label: 'Attended' },
   { status: 'no_show', label: 'No-show' },
@@ -34,13 +40,13 @@ const notesId = `notes-${b.id}`;
 
 <article
   id={`booking-${b.id}`}
-  class="booking card scroll-mt-4 p-4"
+  class="booking card admin-pad scroll-mt-4"
   data-status={b.status}
   aria-labelledby={`booking-${b.id}-title`}
 >
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div>
-      <p class="text-sm font-semibold text-muted">
+      <p class="meta font-semibold">
         {showDate && <>{showDate} · </>}
         {formatTimeRange(b.classStart, b.classEnd)} · {b.className}
       </p>
@@ -57,27 +63,27 @@ const notesId = `notes-${b.id}`;
       </h3>
       {b.who === 'both' && child && <p class="text-sm">With child: {child}</p>}
     </div>
-    <p class="status-chip" data-status={b.status}>
+    <p class:list={['status-chip badge', statusBadge[b.status]]} data-status={b.status}>
       <span class="sr-only">Status: </span>{statusLabel[b.status]}
     </p>
   </div>
 
-  <p class="mt-2 text-sm text-muted">{who} · {experience}</p>
+  <p class="meta mt-1">{who} · {experience}</p>
   {/* The confirmation email failed (the owner was emailed about it): they may
       not know their booking went through, so someone should call. */}
   {
     b.confirmationFailedAt && b.status === 'booked' && (
-      <p class="mt-2 border-l-4 border-brand pl-3 text-sm font-semibold" data-confirmation-failed>
-        Confirmation email not sent. Call them to confirm.
+      <p class="notice notice-error mt-2 text-sm font-semibold" data-confirmation-failed>
+        <span>Confirmation email not sent. Call them to confirm.</span>
       </p>
     )
   }
-  <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-    <a class="contact-link link" href={`tel:${tel}`}>Call {b.phone}</a>
-    <a class="contact-link link break-all" href={`mailto:${b.email}`}>{b.email}</a>
+  <p class="mt-1 flex flex-wrap gap-x-5">
+    <a class="admin-link link" href={`tel:${tel}`}>Call {b.phone}</a>
+    <a class="admin-link link break-all" href={`mailto:${b.email}`}>{b.email}</a>
   </p>
 
-  <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Change status for ${adultName}`}>
+  <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label={`Change status for ${adultName}`}>
     {
       actions
         .filter((a) => a.status !== b.status)
@@ -120,7 +126,7 @@ const notesId = `notes-${b.id}`;
         <span>I understand that {adultName}'s booking will be permanently deleted</span>
       </label>
       <div class="mt-2 flex flex-wrap items-center gap-3">
-        <button type="submit" class="btn btn-outline delete-btn">Delete permanently</button>
+        <button type="submit" class="btn btn-outline btn-danger">Delete permanently</button>
         <span class="saved-msg text-sm font-semibold" aria-live="polite"></span>
       </div>
     </form>
@@ -128,23 +134,5 @@ const notesId = `notes-${b.id}`;
 </article>
 
 <style>
-  .status-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.2rem 0.7rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    border: 2px solid var(--ink);
-    white-space: nowrap;
-  }
-  .status-chip[data-status='attended'] { background: var(--ink); color: var(--bg); }
-  .status-chip[data-status='no_show'] { border-color: var(--brand); }
-  .status-chip[data-status='cancelled'] { border-style: dashed; color: var(--muted); border-color: var(--muted); }
   .booking[data-status='cancelled'] h3 { text-decoration: line-through; }
-  .delete-btn { border-color: var(--brand); }
-  .contact-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
 </style>

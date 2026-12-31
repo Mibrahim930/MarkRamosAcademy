@@ -446,13 +446,12 @@ const countText = (n: number) => (n === students.length ? people(n) : `${n} of $
 const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) => r.state === id).length);
 ---
 
-<Admin title={`${errors.length || severalError ? 'Error: ' : ''}Students`} section="students">
-  <h1>Students</h1>
-  <p class="mt-1 max-w-2xl text-muted">
-    Who can sign in to the student area. Add students, then send each one a set-up link. They choose their own
-    password; you never see it.
-  </p>
-
+<Admin
+  title={`${errors.length || severalError ? 'Error: ' : ''}Students`}
+  section="students"
+  heading="Students"
+  intro="Who can sign in to the student area. Add students, then send each one a set-up link. They choose their own password; you never see it."
+>
   {
     topErrors && (
       <Notice kind="error" title="Not saved">
@@ -489,9 +488,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 
   {
     check && (
-      <section class="card check mt-6 scroll-mt-4" id="several" aria-labelledby="check-heading">
+      <section class="card max-w-2xl scroll-mt-4" id="several" aria-labelledby="check-heading">
         <div class="check-part">
-          <h2 id="check-heading">Check the list. Nobody has been added yet</h2>
+          <h2 id="check-heading" class="admin-card-title">Check the list. Nobody has been added yet</h2>
           <p class="mt-2 font-semibold">
             {check.ready.length === 0
               ? 'Nobody on this list can be added.'
@@ -514,7 +513,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               <form method="post" action={HERE} class="mt-3">
                 <input type="hidden" name="intent" value="add-several" />
                 <input type="hidden" name="ready" value={check.ready.map((r) => `${r.name}\t${r.email}`).join('\n')} />
-                <button type="submit" class="btn btn-primary btn-main">Add {people(check.ready.length)}</button>
+                <button type="submit" class="btn btn-primary btn-main w-full sm:w-auto">Add {people(check.ready.length)}</button>
               </form>
             </>
           )}
@@ -576,9 +575,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 
   {
     promotions && (
-      <section class="card check mt-6 scroll-mt-4" aria-labelledby="promotions-heading">
+      <section class="card max-w-2xl scroll-mt-4" aria-labelledby="promotions-heading">
         <div class="check-part">
-          <h2 id="promotions-heading">Check the promotions. Nobody has been promoted yet</h2>
+          <h2 id="promotions-heading" class="admin-card-title">Check the promotions. Nobody has been promoted yet</h2>
           <p class="mt-2 font-semibold">
             {promotions.ready.length === 0
               ? 'Nobody you ticked can be promoted this way.'
@@ -594,8 +593,8 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
             {(promotions.ready.length > 0 || promotions.byDate) && (
               <>
                 {promotions.changed && (
-                  <p class="row-message is-error mb-3" role="alert">
-                    The date changes who can be promoted, so nobody has been promoted yet. Check the list again.
+                  <p class="notice notice-error mb-3 font-semibold" role="alert">
+                    <span>The date changes who can be promoted, so nobody has been promoted yet. Check the list again.</span>
                   </p>
                 )}
                 <ul class="lines">
@@ -656,11 +655,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
       <>
         {/* Folded away once there are more than a few students: finding one in the list is
             the daily job, and it should start on the first screen. */}
-        <div class="mt-6">
+        <div class="admin-cards">
         <details class="card adder" open={students.length < 6 || Boolean(addError)}>
           <summary class="disclose flex items-center font-semibold">Add a student</summary>
-          <form method="post" action={HERE} class="add-one">
-          <input type="hidden" name="intent" value="add" />
+          <form method="post" action={HERE} class="admin-form max-w-2xl">
+            <input type="hidden" name="intent" value="add" />
             <div class="field min-w-0">
               <label for="name">Name</label>
               <input
@@ -697,13 +696,13 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 What they will sign in with. For a child, use a parent's email. {SIBLINGS}
               </p>
             </div>
-          <button type="submit" class="btn btn-primary btn-main">Add student</button>
+            <button type="submit" class="btn btn-primary btn-main sm:justify-self-start">Add student</button>
           </form>
         </details>
 
         <details class="card adder scroll-mt-4" id="several" open={severalError !== null}>
           <summary class="disclose flex items-center font-semibold">Add several students</summary>
-          <form method="post" action={`${HERE}#several`}>
+          <form method="post" action={`${HERE}#several`} class="max-w-2xl">
             <input type="hidden" name="intent" value="check-several" />
             <div class="field">
               <label for="several-text">One student per line</label>
@@ -721,7 +720,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               {severalError && (
                 <p id="several-error" class="field-problem" role="alert">{severalError}</p>
               )}
-              <p id="several-help" class="help max-w-2xl">
+              <p id="several-help" class="help">
                 Name, then email, like: Ana Silva, ana@example.com. You can paste two columns from a spreadsheet, or
                 names like Ana Silva &lt;ana@example.com&gt;. At most {MAX_STUDENT_LINES} lines at a time. You see what
                 will be added before anything is. {SIBLINGS}
@@ -734,8 +733,13 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
         </details>
         </div>
 
-        <section class="mt-10" aria-labelledby="list-heading">
-          <h2 id="list-heading" class="scroll-mt-4" data-count data-total={students.length}>{countText(shown)}</h2>
+        <section class="admin-section" aria-labelledby="list-heading">
+          <div class="admin-head">
+            <h2 id="list-heading" class="scroll-mt-4" data-count data-total={students.length}>{countText(shown)}</h2>
+            {students.length > 0 && !ticking && (
+              <a class="btn btn-outline btn-quiet" href={address({ belts: '1' }, '#list-heading')} data-belts>Promote several</a>
+            )}
+          </div>
           {addedSeveral && <Notice kind="success" title="Saved">{addedSeveral}</Notice>}
           {promotedSeveral && <Notice kind="success" title="Promoted">{promotedSeveral}</Notice>}
           {students.length === 0 && !loadFailed && !removedMessage && <p class="card empty mt-3">Nobody has been added yet.</p>}
@@ -751,11 +755,11 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                 </div>
                 <button type="submit" class="btn btn-outline">Find</button>
               </form>
-              <ul class="filters" aria-label="Show">
+              <ul class="admin-chips" aria-label="Show">
                 {filters.map((f) => (
                   <li>
                     <a
-                      class="filter tap"
+                      class="chip"
                       href={address({ show: f.id }, '#list-heading')}
                       data-filter={f.id}
                       aria-current={f.id === show ? 'true' : undefined}
@@ -767,13 +771,8 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               </ul>
             </div>
           )}
-          {students.length > 0 && !ticking && (
-            <p class="mt-3">
-              <a class="btn btn-outline btn-quiet w-full sm:w-auto" href={address({ belts: '1' }, '#list-heading')} data-belts>Promote several</a>
-            </p>
-          )}
           <noscript>
-            <p class="mt-3 font-semibold">Set-up links need JavaScript, which is off in this browser. Turn it on to send one.</p>
+            <p class="notice mt-3 font-semibold"><span>Set-up links need JavaScript, which is off in this browser. Turn it on to send one.</span></p>
           </noscript>
           <p class="card empty mt-3" data-nobody hidden={shown > 0 || students.length === 0}>
             No student matches. <a class="link" href={HERE}>Show everyone</a>
@@ -782,7 +781,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 
           {ticking && students.length > 0 && (
             <form method="post" action={`${HERE}?belts`} class="mt-3" data-ticking>
-              <fieldset class="field card give">
+              <fieldset class="field card admin-pad give">
                 <legend class="sr-only">Promote several students</legend>
                 <p class="font-semibold">Tick the students, and choose what each of them gets</p>
                 <div class="give-choices">
@@ -805,10 +804,10 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                   </select>
                 </div>
               </fieldset>
-              <ul class="rows mt-3">
+              <ul class="rows student-rows is-ticking mt-3">
                 {rows.map(({ s, state, search, belt, visible }) => (
-                  <li class="card student is-tick" data-student={s.id} data-state={state} data-search={search} hidden={!visible}>
-                    <label class="tick">
+                  <li class="card admin-pad student is-tick" data-student={s.id} data-state={state} data-search={search} hidden={!visible}>
+                    <label class="admin-check font-normal">
                       <input type="checkbox" name="who" value={s.id} checked={ticked.has(s.id)} />
                       <span class="min-w-0">
                         <span class="block font-semibold">{s.name}{!s.active && <span class="font-normal text-muted"> (paused)</span>}</span>
@@ -821,30 +820,32 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                   </li>
                 ))}
               </ul>
-              <div class="tick-bar">
+              <div class="card tick-bar">
                 <p class="font-semibold" role="status" data-ticked>Tick who is promoted</p>
                 <a class="btn btn-outline btn-quiet" href={HERE}>Cancel</a>
                 <button type="submit" name="intent" value="check-promotions" class="btn btn-primary btn-main">Check</button>
               </div>
             </form>
           )}
-          {!ticking && <ul class="rows mt-3">
+          {!ticking && <ul class="rows student-rows mt-3">
             {rows.map(({ s, state, search, belt, stripe, next, message, visible, following }) => (
               <>
                 {removedMessage && removedBefore === s.id && (
-                  <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
+                  <li id="removed" class="card admin-pad scroll-mt-4 outline-none" tabindex="-1" data-row-message>
+                    <p class="notice notice-success font-semibold"><span>{removedMessage}</span></p>
+                  </li>
                 )}
                 <li
                   id={`student-${s.id}`}
-                  class:list={['card student', message?.kind === 'success' && 'is-changed', (editing?.id === s.id || promoting?.id === s.id) && 'is-editing']}
+                  class:list={['card admin-pad student', (editing?.id === s.id || promoting?.id === s.id) && 'is-editing']}
                   data-student={s.id}
                   data-state={state}
                   data-search={search}
                   hidden={!visible}
                 >
                   {message && (
-                    <p class:list={['row-message', message.kind === 'error' && 'is-error']} id={`message-${s.id}`} role={message.kind === 'error' ? 'alert' : undefined} tabindex="-1" data-row-message>
-                      {message.text}
+                    <p class={`notice notice-${message.kind} mb-3 font-semibold outline-none`} id={`message-${s.id}`} role={message.kind === 'error' ? 'alert' : undefined} tabindex="-1" data-row-message>
+                      <span>{message.text}</span>
                     </p>
                   )}
                   {done?.what === 'promoted' && done.id === s.id && history[0] && (
@@ -856,7 +857,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                     </form>
                   )}
                   {promoting?.id === s.id && stripe ? (
-                    <form method="post" action={address({}, `#student-${s.id}`)} class="edit promote">
+                    <form method="post" action={address({}, `#student-${s.id}`)} class="admin-form edit promote max-w-2xl">
                       {/* Enter gives the belt that is chosen in the list, and nothing while none is. */}
                       <EnterButton name="to" value="other" />
                       <input type="hidden" name="intent" value="promote" />
@@ -919,7 +920,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                     </form>
                   ) : editing?.id === s.id ? (
                     <>
-                    <form method="post" action={address({}, `#student-${s.id}`)} class="edit">
+                    <form method="post" action={address({}, `#student-${s.id}`)} class="admin-form edit max-w-2xl">
                       <EnterButton />
                       <input type="hidden" name="intent" value="edit" />
                       <input type="hidden" name="id" value={s.id} />
@@ -927,7 +928,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       <input type="hidden" name="was_email" value={shownIn(s).email} />
                       <input type="hidden" name="belt_was" value={shownIn(s).belt} />
                       {question && (
-                        <div>
+                        <div class="sm:col-span-2">
                           {/* What they have said yes to already stays said. */}
                           <input type="hidden" name="over" value={editing.over} />
                           <button type="submit" class="btn btn-outline" name="agreed" value={question.agree}>Yes, save it as a correction</button>
@@ -935,7 +936,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       )}
                       {/* A version of the site from before there was a history set this belt. */}
                       {!errors.length && !inStep(s, history[0]) && (
-                        <p class="choice-box">
+                        <p class="admin-inset choice-box">
                           {!s.belt
                             ? 'No belt is set, but there are promotions in the list below. Choose the belt they have and press Save, or take the promotions back.'
                             : history[0]
@@ -944,7 +945,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                         </p>
                       )}
                       {clash && (
-                        <div class="choice-box">
+                        <div class="admin-inset choice-box">
                           <input type="hidden" name="agreed" value={editing.agreed} />
                           <p class="font-semibold">What it says now, where yours says something else:</p>
                           <dl>
@@ -1041,7 +1042,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                       </div>
                     </form>
                     {history.length > 0 && (
-                      <section class="history" aria-labelledby="history-heading">
+                      <section class="mt-6 max-w-2xl" aria-labelledby="history-heading">
                         <h3 id="history-heading">Promotions</h3>
                         <ul class="lines mt-2">
                           {history.map((one, i) => (
@@ -1075,7 +1076,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
                             <p class="font-semibold">{s.name}</p>
                             <p class="text-muted">{s.email}</p>
                           </div>
-                          <div class="student-facts">
+                          <div class="student-facts meta">
                             <p data-status>{wholeDates(studentStatus(s))}</p>
                             {belt && (
                               <div class="student-belt">
@@ -1137,7 +1138,9 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
               </>
             ))}
             {removedMessage && removedBefore === 'end' && (
-              <li id="removed" class="row-message scroll-mt-4" tabindex="-1" data-row-message>{removedMessage}</li>
+              <li id="removed" class="card admin-pad scroll-mt-4 outline-none" tabindex="-1" data-row-message>
+                <p class="notice notice-success font-semibold"><span>{removedMessage}</span></p>
+              </li>
             )}
           </ul>}
           <p class="help mt-4 max-w-2xl">
@@ -1161,7 +1164,7 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
     </div>
   </template>
   <template id="error-panel">
-    <div class="panel" role="alert"><p class="row-message is-error"></p></div>
+    <div class="panel" role="alert"><div class="notice notice-error font-semibold"><p></p></div></div>
   </template>
   <template id="link-panel">
     <div class="panel">
@@ -1181,70 +1184,16 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
 </Admin>
 
 <style>
-  /* Shared with the Student posts page (student-posts.astro has the same names):
-     .help, .field-problem, .btn-main, .btn-quiet, .btn-danger, .form-end, .trio, .rows, .empty.
+  /* Only what this page alone needs: the buttons, fields, notices and surfaces
+     are the staff area's own (src/styles/admin.css, docs/STAFF-DESIGN.md). */
 
-     Buttons, from loud to quiet: red (the one job of a form), black outline (the
-     next step), grey outline (tools that repeat in every row), red outline (the
-     second press that deletes something). */
-  .btn-outline { background-color: var(--bg); }
-  .btn-main { min-height: 3rem; }
-  .btn-quiet { --_up: 0px; border-color: var(--line); }
-  .btn-quiet:active { background-color: var(--line); }
-  @media (hover: hover) {
-    .btn-quiet:hover { --_up: 0px; border-color: var(--ink); }
-  }
-  .btn-quiet:focus-visible { --_up: 0px; border-color: var(--ink); }
-  details[open] > .btn-quiet { border-color: var(--ink); background-color: var(--ink); color: var(--bg); }
-  .btn-danger { border-color: var(--brand-text); color: var(--brand-text); }
-  .btn[aria-busy='true'],
-  .btn:disabled { opacity: 0.55; cursor: progress; transition: opacity var(--dur) 120ms; }
-
-  .help { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
-  .help.mt-4 { margin-top: 1rem; }
-  .field-problem { margin-top: 0.5rem; font-size: 0.875rem; font-weight: 600; line-height: 1.45; color: var(--brand-text); }
-  .empty { padding: 1rem; color: var(--muted); }
-
-  /* The end of a form: on a phone the buttons share the row, so nothing is a small target at the edge. */
-  .form-end { display: flex; gap: 0.5rem; margin-top: 1.25rem; }
-  .form-end .btn { min-height: 3rem; }
-  @media (width < 40rem) {
-    .form-end .btn { flex: 1 1 0; }
-    .btn-main { width: 100%; }
-  }
-
-  /* Fields: the browser's own arrow sits against the edge, and an iPhone
-     centres a date and makes its box a size of its own. */
-  .field label { line-height: 1.5rem; }
-  .field select {
-    appearance: none;
-    padding-right: 2.5rem;
-    text-overflow: ellipsis;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b0b0b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.875rem center;
-    background-size: 1rem;
-  }
-  .field input[type='date'] { appearance: none; min-width: 0; }
-  .field input[type='date']::-webkit-date-and-time-value { text-align: left; }
-
-  /* What opens clips at its edge: leave room for the focus ring of what is inside. */
-  details::details-content { overflow-clip-margin: 8px; }
-
-  /* ---- Adding: two folds of one box ---- */
-  .adder { padding: 0 1rem; }
-  .adder + .adder { margin-top: -1px; }
+  /* ---- Adding: two cards that fold ---- */
+  .adder { padding-inline: var(--card-p); }
   .adder > summary { min-height: 3.25rem; }
-  .adder > form { padding: 0.25rem 0 1rem; }
-  .add-one { display: grid; gap: 1.25rem; }
-  @media (width >= 48rem) {
-    /* The button stands beside the fields: down by a label's height, and as high as they are. */
-    .add-one { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 1rem; align-items: start; }
-    .add-one .btn { margin-top: 1.875rem; min-height: var(--btn-h); }
-  }
+  .adder > form { padding: 0.25rem 0 var(--card-p); }
 
   /* ---- Checking a pasted list ---- */
-  .check-part { padding: 1.25rem 1rem; }
+  .check-part { padding: var(--card-p); }
   .check-part + .check-part { border-top: 1px solid var(--line); }
   .lines > li { padding: 0.5rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
   .line { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); font-variant-numeric: tabular-nums; }
@@ -1256,46 +1205,23 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   /* ---- Finding ---- */
   .toolbar { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
   .search { display: flex; align-items: flex-end; gap: 0.5rem; }
-  .search .btn { min-height: var(--btn-h); }
-  .search ::placeholder { color: var(--muted); opacity: 1; }
-  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 2px 2px; }
-  .filters li { display: grid; margin: 0 0 -2px -2px; }
-  .filter {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    min-height: var(--btn-h);
-    padding: 0 0.875rem;
-    border: 2px solid var(--line);
-    font-weight: 600;
-    font-size: 0.95rem;
-    white-space: nowrap;
-  }
   .filter-count { min-width: 1ch; font-weight: 400; font-variant-numeric: tabular-nums; }
-  .filter[aria-current='true'] { z-index: 1; border-color: var(--ink); background-color: var(--ink); color: var(--bg); }
-  .filter:focus-visible { z-index: 2; }
-  @media (width >= 40rem) {
-    .filters { grid-template-columns: repeat(4, auto); justify-content: start; }
-  }
   @media (width >= 56rem) {
     .toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1rem; }
   }
 
-  /* ---- The list: one box, a hairline between two students ---- */
-  .rows > li { position: relative; }
-  .rows > li + li { margin-top: -1px; }
-  .student { padding: 0.875rem 1rem; scroll-margin-top: 1rem; overflow-wrap: anywhere; }
-  .student.is-editing { z-index: 1; border-color: var(--ink); padding: 1.25rem 1rem; }
-  /* The row somebody has just added or changed. The bar and the sentence in it say so as well. */
-  .student.is-changed { box-shadow: inset 4px 0 0 var(--ink); }
-  .row-message { font-weight: 600; outline: none; overflow-wrap: anywhere; }
-  .student > .row-message { margin-bottom: 0.75rem; }
-  .row-message.is-error { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; }
-  li.row-message { padding: 0.875rem 1rem; border: 1px solid var(--line); background: var(--surface); box-shadow: inset 4px 0 0 var(--ink); }
+  /* ---- The list ---- */
+  /* The search hides rows: the first one in view has no line above it, and a
+     list with nobody in view is not drawn at all. */
+  .student-rows > li { border-top-color: transparent; }
+  .student-rows > li:not([hidden]) ~ li:not(.is-editing) { border-top-color: var(--line); }
+  .student-rows:not(:has(> li:not([hidden]))) { display: none; }
+  /* A little less above and below than .admin-pad: the list can be 200 long. */
+  .student { padding-block: 0.875rem; scroll-margin-top: 1rem; overflow-wrap: anywhere; }
+  /* The row that is open for editing or promoting. */
+  .student-rows > .student.is-editing { border-color: var(--ink); border-radius: var(--r-card); padding-block: var(--card-p); }
 
-  .student-facts { min-width: 0; margin-top: 0.25rem; font-size: 0.875rem; line-height: 1.25rem; color: var(--muted); }
+  .student-facts { min-width: 0; margin-top: 0.25rem; }
   .student-belt { margin-top: 0.25rem; display: flex; align-items: center; gap: 0.5rem; }
   /* The belt drawn small: the same bar and stripes, at the size of a word. */
   .student-belt :global(.student-belt-bar) { flex: none; width: 3.25rem; height: 0.625rem; }
@@ -1347,9 +1273,8 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   }
 
   /* ---- Editing a student, in the row ---- */
-  .edit { display: grid; gap: 1.25rem; }
   /* Something to decide before it is saved: what somebody else did meanwhile, or a rank that goes back. */
-  .choice-box { grid-column: 1 / -1; background: var(--bg); padding: 0.75rem 0.875rem; box-shadow: inset 0 0 0 1px var(--line); overflow-wrap: anywhere; }
+  .choice-box { grid-column: 1 / -1; padding: 0.75rem 1rem; overflow-wrap: anywhere; }
   .choice-box dl { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
   .choice-box dt { font-size: 0.875rem; color: var(--muted); }
   .choice-box .btn { margin-top: 0.75rem; }
@@ -1377,7 +1302,6 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   .promote-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; }
   .promote-other { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem 0.5rem; align-items: end; }
   .promote-other > label { grid-column: 1 / -1; margin-bottom: 0; }
-  .promote-other .btn { min-height: var(--btn-h); }
   @media (width >= 40rem) {
     .promote-who,
     .promote-steps { align-self: center; }
@@ -1385,42 +1309,41 @@ const countOf = (id: string) => (id === 'all' ? rows.length : rows.filter((r) =>
   }
 
   /* ---- Every promotion of the student being edited ---- */
-  .history { margin-top: 1.5rem; }
   .history-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: baseline; }
   .history-line > details { grid-column: 1 / -1; margin-top: 0.5rem; }
   .history-line .btn { padding-inline: 1.25rem; }
-  .history-line .btn-danger { margin-top: 0.5rem; }
+  /* "Yes, back to a purple belt with four stripes" is wider than a phone: it may take two lines. */
+  .history-line .btn-danger { margin-top: 0.5rem; white-space: normal; }
 
   /* ---- Belt day: ticking students ---- */
-  .give { padding: 1rem; }
   .give-choices { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
   /* Which belt is only asked once a belt is what they get; a browser that cannot do this always asks. */
   @supports selector(:has(*)) {
     .give:not(:has([value='belt']:checked)) select { display: none; }
   }
-  .tick { display: flex; align-items: center; gap: 0.875rem; min-height: 2.75rem; cursor: pointer; }
-  /* The margin: a box that gets the focus stops clear of the bar at the foot. */
-  .tick input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--brand); scroll-margin-block: 1rem 9rem; }
+  /* A ticked row is grey as well, whatever corner of the list it stands in. */
+  .student-rows.is-ticking { overflow: clip; }
   .student.is-tick { padding-block: 0.625rem; }
-  .student.is-tick:has(input:checked) { background-color: var(--bg); box-shadow: inset 4px 0 0 var(--ink); }
+  .student.is-tick:has(input:checked) { background-color: var(--admin-inset); }
+  /* The margin: a box that gets the focus stops clear of the bar at the foot. */
+  .is-tick input { scroll-margin-block: 1rem 9rem; }
   /* It stays at the foot of the window, however long the list is. */
   .tick-bar {
     position: sticky;
-    bottom: 0;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
     z-index: var(--z-raise);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
     align-items: center;
-    margin-inline: -1rem;
-    border-top: 1px solid var(--line);
-    background: var(--bg);
-    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    margin-top: 0.75rem;
+    padding: 0.75rem var(--card-p);
+    box-shadow: var(--admin-rest), 0 6px 24px rgb(0 0 0 / 0.14);
   }
   .tick-bar > p { grid-column: 1 / -1; }
   @media (width >= 40rem) {
     .give-choices { grid-template-columns: auto auto minmax(0, 14rem); justify-content: start; }
-    .tick-bar { grid-template-columns: minmax(0, 1fr) auto auto; margin-inline: 0; padding-inline: 0; }
+    .tick-bar { grid-template-columns: minmax(0, 1fr) auto auto; }
     .tick-bar > p { grid-column: auto; }
     .tick-bar .btn-main { min-width: 10rem; }
   }

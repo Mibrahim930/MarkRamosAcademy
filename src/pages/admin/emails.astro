@@ -55,10 +55,12 @@ const kindLabel: Record<string, string> = {
 const statusLabel: Record<string, string> = { sent: 'Sent', dry_run: 'Not sent (dry run)', failed: 'Failed' };
 ---
 
-<Admin title="Emails" section="emails">
-  <h1>Emails</h1>
-  <p class="mt-1 text-muted">The last 100 emails the website tried to send, newest first.</p>
-
+<Admin
+  title="Emails"
+  section="emails"
+  heading="Emails"
+  intro="The last 100 emails the website tried to send, newest first."
+>
   {
     dryRun && (
       <Notice kind="info" title="Emails are in dry-run mode">
@@ -78,34 +80,28 @@ const statusLabel: Record<string, string> = { sent: 'Sent', dry_run: 'Not sent (
         <p>Reload the page in a minute. If it keeps happening, check the hosting logs.</p>
       </Notice>
     ) : rows.length === 0 ? (
-      <p class="mt-6 text-muted">
+      <p class="card empty">
         No emails yet. Booking confirmations, reminders, follow-ups and your morning digest will be listed here as they go out.
       </p>
     ) : (
-      <ul class="mt-6 space-y-2">
+      <ul class="rows">
         {rows.map((r) => (
-          <li class="card p-3">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <li class="card admin-pad py-3">
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p class="font-semibold">{kindLabel[r.kind] ?? r.kind}</p>
-              <p class:list={['email-status text-sm font-semibold', `email-${r.status}`]}>
+              <p class:list={['badge', r.status === 'failed' && 'is-alert', r.status === 'dry_run' && 'is-off']}>
                 {statusLabel[r.status] ?? r.status}
               </p>
             </div>
-            <p class="text-sm text-muted">
+            <p class="meta mt-1">
               <time datetime={new Date(r.created_at).toISOString()}>{when.format(new Date(r.created_at))}</time> · to{' '}
               <span class="break-all">{r.to_email}</span>
             </p>
-            <p class="mt-1 text-sm">{r.subject}</p>
-            {r.error && <p class="mt-1 text-sm break-words">Error: {r.error}</p>}
+            <p class="mt-1 text-sm [overflow-wrap:anywhere]">{r.subject}</p>
+            {r.error && <p class="mt-1 text-sm text-brand-text [overflow-wrap:anywhere]">Error: {r.error}</p>}
           </li>
         ))}
       </ul>
     )
   }
 </Admin>
-
-<style>
-  .email-status { padding: 0 0.5rem; border: 2px solid var(--line); }
-  .email-sent { border-color: var(--ink); }
-  .email-failed { border-color: var(--brand); }
-</style>

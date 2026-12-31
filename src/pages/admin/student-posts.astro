@@ -420,12 +420,15 @@ const kindHelp: Record<PostKind, string> = {
 };
 ---
 
-<Admin title={`${errorList.length ? 'Error: ' : ''}${editing ? `Edit: ${editing.title}` : 'Student posts'}`} section="student-posts">
-  <h1>Student posts</h1>
-  <p class="mt-1 text-muted">
+<Admin
+  title={`${errorList.length ? 'Error: ' : ''}${editing ? `Edit: ${editing.title}` : 'Student posts'}`}
+  section="student-posts"
+  heading="Student posts"
+>
+  <Fragment slot="intro">
     What signed-in students see: the move of the day, videos from class and competitions, and announcements.
-    <a class="-my-2.5 inline-block py-2.5 underline" href="/students/">See the student area</a>.
-  </p>
+    <a class="admin-link link -my-2.5" href="/students/">See the student area</a>.
+  </Fragment>
 
   {done && !inList && <Notice kind="success" title={doneTitle}>{done}</Notice>}
   {
@@ -436,8 +439,8 @@ const kindHelp: Record<PostKind, string> = {
             <li>{e}</li>
           ))}
         </ul>
-        {conflict && <p><a href="#conflict">See what the post says now</a></p>}
-        {sameDay && <p><a href="#same-day">{editing ? 'Save' : 'Post'} it anyway, or change the date</a></p>}
+        {conflict && <p><a class="admin-link" href="#conflict">See what the post says now</a></p>}
+        {sameDay && <p><a class="admin-link" href="#same-day">{editing ? 'Save' : 'Post'} it anyway, or change the date</a></p>}
       </Notice>
     )
   }
@@ -466,7 +469,7 @@ const kindHelp: Record<PostKind, string> = {
       <form
         method="post"
         action={formAction}
-        class="card post-form mt-6"
+        class="card admin-pad admin-form post-form max-w-2xl grid-cols-1"
         id="post-form"
         data-post={editing?.id ?? ''}
         data-moves={JSON.stringify(moves)}
@@ -484,7 +487,7 @@ const kindHelp: Record<PostKind, string> = {
         <h2>{editing ? 'Edit post' : 'New post'}</h2>
 
         {/* What was typed here before and is not posted: the script fills it in and shows it. */}
-        <div class="waiting is-text" hidden data-draft>
+        <div class="waiting admin-inset is-text" hidden data-draft>
           <p class="font-semibold" data-draft-said></p>
           <div class="trio is-duo">
             <button type="button" class="btn btn-outline" data-draft-back>Put it back</button>
@@ -497,7 +500,7 @@ const kindHelp: Record<PostKind, string> = {
 
         {/* The last one is empty: the script fills in a copy when staff take a finished upload off the form. */}
         {[...waiting, null].map((video) => (
-          <div class="waiting" data-waiting={video?.id ?? ''} hidden={!video || video.id === values.videoId}>
+          <div class="waiting admin-inset" data-waiting={video?.id ?? ''} hidden={!video || video.id === values.videoId}>
             <span class="still" data-waiting-still>
               {video?.hasPoster ? <img src={`/api/students/poster/${video.id}`} alt="" loading="lazy" /> : 'No picture'}
             </span>
@@ -564,10 +567,10 @@ const kindHelp: Record<PostKind, string> = {
           {/* Filling in a title takes JavaScript; the script shows these when "Class video" is chosen. */}
           {todaysTitles.length > 0 && (
             <div class="min-w-0 sm:order-first sm:col-span-2" role="group" aria-labelledby="titles-label" hidden data-class-titles>
-              <p id="titles-label" class="text-[0.95rem] font-semibold">Today's classes: tap one for the title</p>
+              <p id="titles-label" class="text-sm font-semibold">Today's classes: tap one for the title</p>
               <div class="mt-2 flex flex-wrap gap-2">
                 {todaysTitles.map((name) => (
-                  <button type="button" class="btn btn-outline btn-quiet max-w-full whitespace-normal normal-case tracking-normal wrap-anywhere" data-class-title={name}>
+                  <button type="button" class="btn btn-outline btn-quiet max-w-full whitespace-normal wrap-anywhere" data-class-title={name}>
                     {name}
                   </button>
                 ))}
@@ -696,7 +699,7 @@ const kindHelp: Record<PostKind, string> = {
             <noscript>
               <p class="field-problem">Adding a video needs JavaScript, which is off in this browser.</p>
             </noscript>
-            <div class="upload" hidden={!values.videoId} data-upload-box>
+            <div class="upload admin-inset" hidden={!values.videoId} data-upload-box>
               <span class="still" hidden={!values.videoId} data-upload-still>
                 {chosenVideo?.hasPoster && <img src={`/api/students/poster/${chosenVideo.id}`} alt="" />}
               </span>
@@ -715,43 +718,50 @@ const kindHelp: Record<PostKind, string> = {
 
         {/* What a screen reader is told about the upload: a few words now and then, not every percent. */}
         <p class="sr-only" role="status" data-say></p>
-        <div class="problem" role="alert" hidden data-form-problem>
-          <p class="font-semibold wrap-anywhere" data-form-problem-text></p>
-          <p hidden data-sign-in>
-            <a class="inline-flex min-h-11 items-center underline" href="/admin/login/" target="_blank" rel="noopener">
-              Open the sign-in page in a new tab
-            </a>
-          </p>
-        </div>
-        {/* Somebody else saved the post meanwhile. The script fills this in and shows it; without it the page comes with it. */}
-        <div class="problem" id="conflict" role="alert" tabindex="-1" hidden={!conflict} data-conflict>
-          <p class="font-semibold" data-conflict-said>{conflict?.said}</p>
-          <p class="mt-2 font-semibold">What the post says now, where yours says something else:</p>
-          <dl class="conflict-list" data-conflict-list>
-            {conflict?.differences.map(({ label, now }) => (
-              <div>
-                <dt>{label}</dt>
-                <dd>{now}</dd>
-              </div>
-            ))}
-          </dl>
-          <button type="submit" class="btn btn-outline mt-3" name="over" value={conflict?.version} data-agree>
-            Save mine anyway
-          </button>
-        </div>
-        {/* A second move on one day: asked before anything is sent, by the script or with the page. */}
-        <div class="problem" id="same-day" role="alert" tabindex="-1" hidden={!sameDay} data-same-day>
-          <p class="font-semibold wrap-anywhere" data-same-day-said>{sameDay && sameDaySaid(sameDay.titles)}</p>
-          <p class="mt-1 wrap-anywhere" data-same-day-first>{sameDay && sameDayFirst(sameDay, values.title)}</p>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button type="submit" class="btn btn-outline" name="same_day" value={values.date} data-agree>
-              {editing ? 'Save' : 'Post'} it anyway
-            </button>
-            <a class="btn btn-outline btn-quiet" href="#date" data-change-date>Change the date</a>
+        <div class="notice notice-error" role="alert" hidden data-form-problem>
+          <div>
+            <p class="font-semibold" data-form-problem-text></p>
+            <p hidden data-sign-in>
+              <a class="admin-link" href="/admin/login/" target="_blank" rel="noopener">
+                Open the sign-in page in a new tab
+              </a>
+            </p>
           </div>
         </div>
-        <div class="form-end">
-          <button type="submit" class="btn btn-primary btn-main" data-post-button>{submitLabel}</button>
+        {/* Somebody else saved the post meanwhile. The script fills this in and shows it; without it the page comes with it. */}
+        <div class="notice notice-error outline-none" id="conflict" role="alert" tabindex="-1" hidden={!conflict} data-conflict>
+          <div>
+            <p class="font-semibold" data-conflict-said>{conflict?.said}</p>
+            <p class="mt-2 font-semibold">What the post says now, where yours says something else:</p>
+            <dl class="conflict-list" data-conflict-list>
+              {conflict?.differences.map(({ label, now }) => (
+                <div>
+                  <dt>{label}</dt>
+                  <dd>{now}</dd>
+                </div>
+              ))}
+            </dl>
+            <button type="submit" class="btn btn-outline mt-3" name="over" value={conflict?.version} data-agree>
+              Save mine anyway
+            </button>
+          </div>
+        </div>
+        {/* A second move on one day: asked before anything is sent, by the script or with the page. */}
+        <div class="notice notice-error outline-none" id="same-day" role="alert" tabindex="-1" hidden={!sameDay} data-same-day>
+          <div>
+            <p class="font-semibold" data-same-day-said>{sameDay && sameDaySaid(sameDay.titles)}</p>
+            <p class="mt-1" data-same-day-first>{sameDay && sameDayFirst(sameDay, values.title)}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-outline" name="same_day" value={values.date} data-agree>
+                {editing ? 'Save' : 'Post'} it anyway
+              </button>
+              <a class="btn btn-outline btn-quiet no-underline" href="#date" data-change-date>Change the date</a>
+            </div>
+          </div>
+        </div>
+        <div class="form-end mt-0">
+          {/* "Post" turns into "Sending…": the button stays the size it is. */}
+          <button type="submit" class="btn btn-primary btn-main sm:min-w-40" data-post-button>{submitLabel}</button>
           {editing && (
             <a class="btn btn-outline btn-quiet" href={address() + (inList ? '#list-heading' : '')} data-cancel>
               Cancel
@@ -772,10 +782,10 @@ const kindHelp: Record<PostKind, string> = {
 
   {
     !editing && (
-      <section class="mt-10" aria-labelledby="list-heading">
-        <h2 id="list-heading">Posted</h2>
+      <section class="admin-section" aria-labelledby="list-heading">
+        <div class="admin-head"><h2 id="list-heading">Posted</h2></div>
         {done && inList && <Notice kind="success" title={doneTitle}>{done}</Notice>}
-        <form method="get" action={`${HERE}#list-heading`} role="search" class="find">
+        <form method="get" action={`${HERE}#list-heading`} role="search" class="find max-w-2xl">
           <div class="field min-w-0 find-words">
             <label for="q">Find a post</label>
             <input id="q" name="q" type="search" maxlength={SEARCH_MAX} value={search} placeholder="Title or notes" autocomplete="off" />
@@ -792,10 +802,10 @@ const kindHelp: Record<PostKind, string> = {
           <button type="submit" class="btn btn-outline">Find</button>
         </form>
         {(search || onlyKind) && posts.length > 0 && (
-          <p class="mt-3">
+          <p class="mt-3 wrap-anywhere">
             {answer?.meant && <>Nothing found for "{search}". Showing "{answer.meant}": </>}
             {answer ? (answer.ids.length === 1 ? '1 post found.' : `${answer.ids.length} posts found.`) : `Showing only: ${KIND_LABELS[onlyKind!]}.`}
-            <a class="-my-2.5 inline-block py-2.5 underline" href={`${HERE}#list-heading`}>Show everything</a>
+            <a class="admin-link link -my-2.5" href={`${HERE}#list-heading`}>Show everything</a>
           </p>
         )}
         {deleted.length > 0 && (
@@ -848,20 +858,20 @@ const kindHelp: Record<PostKind, string> = {
         )}
         {posts.length === 0 ? (
           !loadFailed && (
-            <p class="card empty mt-3">
+            <p class="card empty mt-3 wrap-anywhere">
               {page > 1 ? 'There are no older posts.' : search || onlyKind ? `No posts found${search && ` for "${search}"`}${onlyKind ? ` under ${KIND_LABELS[onlyKind]}` : ''}.` : 'Nothing has been posted yet.'}
               {page <= 1 && answer?.maybe && (
                 <>
-                  {' '}Did you mean <a class="underline" href={`${HERE}?${new URLSearchParams({ q: answer.maybe, ...(onlyKind ? { kind: onlyKind } : {}) })}#list-heading`}>{answer.maybe}</a>?{' '}
+                  {' '}Did you mean <a class="admin-link link -my-2.5" href={`${HERE}?${new URLSearchParams({ q: answer.maybe, ...(onlyKind ? { kind: onlyKind } : {}) })}#list-heading`}>{answer.maybe}</a>?{' '}
                 </>
               )}
-              {(search || onlyKind) && <a class="underline" href={`${HERE}#list-heading`}>Show everything</a>}
+              {(search || onlyKind) && <a class="admin-link link -my-2.5" href={`${HERE}#list-heading`}>Show everything</a>}
             </p>
           )
         ) : (
           <ul class="rows mt-3">
             {posts.map((post) => (
-              <li class="card posted">
+              <li class="card admin-pad posted">
                 <PostedWhat post={post} today={today} dated={visibleToStudents(post.kind, post.date, today)}>
                   {!visibleToStudents(post.kind, post.date, today) && (
                     <p class="posted-when">
@@ -926,106 +936,29 @@ const kindHelp: Record<PostKind, string> = {
 </Admin>
 
 <style>
-  /* Shared with the Students page (students.astro has the same names, and says
-     which button is which): .help, .field-problem, .btn-main, .btn-quiet,
-     .btn-danger, .form-end, .trio, .rows, .empty. */
-  .btn-outline { background-color: var(--bg); }
-  .btn-main { min-height: 3rem; }
-  .btn-quiet { --_up: 0px; border-color: var(--line); }
-  .btn-quiet:active { background-color: var(--line); }
-  @media (hover: hover) {
-    .btn-quiet:hover { --_up: 0px; border-color: var(--ink); }
-  }
-  .btn-quiet:focus-visible { --_up: 0px; border-color: var(--ink); }
-  details[open] > .btn-quiet { border-color: var(--ink); background-color: var(--ink); color: var(--bg); }
-  .btn-danger { border-color: var(--brand-text); color: var(--brand-text); }
-  .btn[aria-busy='true'],
-  .btn:disabled { opacity: 0.55; cursor: progress; transition: opacity var(--dur) 120ms; }
+  /* Only what this page has of its own; the rest is src/styles/admin.css (docs/STAFF-DESIGN.md). */
 
-  .help { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
-  .field-problem {
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    line-height: 1.45;
-    color: var(--brand-text);
-    overflow-wrap: anywhere;
-  }
-  .empty { padding: 1rem; color: var(--muted); }
+  /* ---- The form ---- */
+  /* The video's problem is not in its field: up to where a field's own stands. */
+  .post-form > .field-problem { margin-top: -0.875rem; }
 
-  .form-end { display: flex; gap: 0.5rem; }
-  .form-end .btn { min-height: 3rem; }
-  /* "Post" turns into "Sending…": the button stays the size it is. */
-  .form-end .btn-main { min-width: 10rem; }
-  @media (width < 40rem) {
-    .form-end .btn { flex: 1 1 0; min-width: 0; }
-  }
-
-  .field label,
-  .field legend { line-height: 1.5rem; }
-  .field select {
-    appearance: none;
-    padding-right: 2.5rem;
-    text-overflow: ellipsis;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230b0b0b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.875rem center;
-    background-size: 1rem;
-  }
-  .field input[type='date'] { appearance: none; min-width: 0; }
-  .field input[type='date']::-webkit-date-and-time-value { text-align: left; }
-
-  details::details-content { overflow-clip-margin: 8px; }
-
-  /* ---- The form: one distance between two questions, whatever is showing ---- */
-  .post-form { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.25rem 1rem; }
-  .post-form > .field-problem { margin-top: -0.75rem; }
-
-  /* One question with a few answers: one box, the chosen part filled in. */
-  .choices { display: grid; padding-bottom: 2px; }
-  .choices .choice { position: relative; margin-bottom: -2px; }
-  .choices .choice:has(input:focus-visible) { z-index: 1; }
+  /* One question with a few answers: under each other on a phone, side by side where there is room. */
+  .choices { display: grid; gap: 0.5rem; }
   @media (width >= 40rem) {
-    .choices { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 0 0 2px; }
-    .choices .choice { margin: 0 0 0 -2px; }
-  }
-  /* Two by two until four go on one line. */
-  @media (40rem <= width < 53rem) {
-    .choices.is-four { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 2px 2px; }
-    .choices.is-four .choice { margin: 0 0 -2px -2px; }
+    .choices { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .choices.is-four { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Three beside a picture. */
+    .now-video .choice { gap: 0.5rem; padding-inline: 0.75rem; }
   }
 
   .sorting { display: grid; gap: 1.25rem 1rem; }
-  .sorting .help { margin-top: -0.75rem; }
+  .sorting .help { margin-top: -0.875rem; }
   @media (width >= 24rem) {
     .sorting { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sorting .help { grid-column: 1 / -1; }
   }
 
   /* ---- The video ---- */
-  .video-field input[type='file'] {
-    overflow: hidden;
-    padding: 0;
-    height: calc(3rem + 4px);
-    line-height: 3rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .video-field input[type='file']::file-selector-button {
-    height: 3rem;
-    margin: 0 0.875rem 0 0;
-    vertical-align: top;
-    border: 0;
-    border-radius: 0;
-    padding: 0 1rem;
-    background: var(--ink);
-    color: var(--bg);
-    font: 600 0.9rem/1 var(--font-sans);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
   .video-field input[type='file']:disabled { opacity: 0.55; cursor: not-allowed; }
 
   /* On a phone the picture and the file's name share a line, and the bar and
@@ -1035,8 +968,6 @@ const kindHelp: Record<PostKind, string> = {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.75rem;
     margin-top: 0.75rem;
-    border: 1px solid var(--line);
-    background: var(--bg);
     padding: 0.75rem;
     font-size: 0.875rem;
     line-height: 1.45;
@@ -1061,17 +992,20 @@ const kindHelp: Record<PostKind, string> = {
   .upload-text { font-weight: 600; }
   /* The upload bar in the site's own colours (browsers draw it green or blue). */
   progress[data-upload-bar] {
+    --track: color-mix(in oklab, var(--ink) 18%, var(--bg));
     display: block;
     appearance: none;
     width: 100%;
     height: 0.5rem;
+    overflow: hidden;
     border: 0;
-    background: var(--line);
+    border-radius: var(--r-pill);
+    background: var(--track);
     color: var(--ink);
   }
-  progress[data-upload-bar]::-webkit-progress-bar { background: var(--line); }
-  progress[data-upload-bar]::-webkit-progress-value { background: var(--ink); transition: inline-size var(--dur) linear; }
-  progress[data-upload-bar]::-moz-progress-bar { background: var(--ink); }
+  progress[data-upload-bar]::-webkit-progress-bar { background: var(--track); }
+  progress[data-upload-bar]::-webkit-progress-value { border-radius: var(--r-pill); background: var(--ink); transition: inline-size var(--dur) linear; }
+  progress[data-upload-bar]::-moz-progress-bar { border-radius: var(--r-pill); background: var(--ink); }
   @media (prefers-reduced-motion: reduce) {
     progress[data-upload-bar]::-webkit-progress-value { transition: none; }
   }
@@ -1084,7 +1018,6 @@ const kindHelp: Record<PostKind, string> = {
     .now-video { align-items: center; gap: 1rem; }
   }
 
-  .problem { border-left: 4px solid var(--brand); background: var(--bg); padding: 0.625rem 0.875rem; outline: none; }
   /* The post as somebody else saved it: long notes scroll, so that the button under them stays in reach. */
   .conflict-list { display: grid; gap: 0.5rem; margin-top: 0.5rem; max-height: 18rem; overflow-y: auto; overflow-wrap: anywhere; }
   .conflict-list :global(dt) { font-size: 0.875rem; color: var(--muted); }
@@ -1096,8 +1029,6 @@ const kindHelp: Record<PostKind, string> = {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.75rem;
     align-items: center;
-    border-left: 4px solid var(--ink);
-    background: var(--bg);
     padding: 0.75rem;
   }
   .waiting > .trio { grid-column: 1 / -1; }
@@ -1120,24 +1051,21 @@ const kindHelp: Record<PostKind, string> = {
   }
   .trio .btn-danger { margin-top: 0.5rem; white-space: normal; text-wrap: balance; }
 
-  /* ---- The list: one box, a hairline between two posts ---- */
-  .rows > li + li { margin-top: -1px; }
+  /* ---- The list ---- */
   /* Finding: the words over the kind and the button on a phone, all on one line where there is room. */
-  .find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 0.5rem; align-items: end; margin-top: 0.75rem; }
+  .find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem 0.5rem; align-items: end; }
   .find-words { grid-column: 1 / -1; }
-  .find .btn { min-height: var(--btn-h); }
-  .find ::placeholder { color: var(--muted); opacity: 1; }
   @media (width >= 40rem) {
     .find { grid-template-columns: minmax(0, 1fr) 14rem auto; }
     .find-words { grid-column: auto; }
   }
   /* What was deleted: folded, above the list. */
-  .recently { padding: 0 1rem; }
+  .recently { padding-inline: var(--card-p); }
   .recently > summary { min-height: 3.25rem; }
   .recently > .help { margin-top: 0; max-width: 42rem; }
-  .recently .posted { padding-inline: 0; border-top: 1px solid var(--line); }
+  .recently .posted { padding-block: var(--card-p); border-top: 1px solid var(--line); }
   .recently ul { margin-top: 1rem; }
-  .posted { display: grid; gap: 0.75rem; padding: 1rem; }
+  .posted { display: grid; gap: 0.75rem; }
   @media (width >= 40rem) {
     /* In the middle of the picture's height, and still there when "Discard" opens. */
     .waiting { grid-template-columns: auto minmax(0, 1fr) 16rem; gap: 1rem; align-items: start; }

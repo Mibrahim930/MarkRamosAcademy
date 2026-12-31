@@ -1,17 +1,33 @@
 ---
+// Every page of the staff area (/admin/). The site's own fonts, colours and
+// rounded shapes, with the staff look on top: src/styles/admin.css. What to
+// build a page from: docs/STAFF-DESIGN.md.
+import '@fontsource/anton/400.css';
 import '@fontsource/barlow/400.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
+import antonLatin from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
+import barlowLatin from '@fontsource/barlow/files/barlow-latin-400-normal.woff2?url';
+import barlowSemiboldLatin from '@fontsource/barlow/files/barlow-latin-600-normal.woff2?url';
 import '../styles/global.css';
+import '../styles/rounded.css';
+import '../styles/admin.css';
+import Logo from '../components/Logo.astro';
 import { site } from '../data/site';
 
 interface Props {
   title: string;
   /** Which nav item is current. Omit on the sign-in page to hide the nav. */
   section?: 'trials' | 'schedule' | 'closed' | 'announcement' | 'students' | 'student-posts' | 'shop' | 'shop-items' | 'emails';
+  /** The page's title (h1), in the dark band. Without it there is no band and the page brings its own h1. */
+  heading?: string;
+  /** One or two plain sentences under the heading, in the band. With a link in them: slot="intro" instead. */
+  intro?: string;
+  /** One slim column in the middle, for a page that is a single small form. */
+  narrow?: boolean;
 }
 
-const { title, section } = Astro.props;
+const { title, section, heading, intro, narrow = false } = Astro.props;
 
 const nav = [
   { id: 'trials', href: '/admin/', label: 'Trials' },
@@ -27,150 +43,159 @@ const nav = [
 ---
 
 <!doctype html>
-<html lang="en" data-theme="classic">
+<html lang="en" data-theme="classic" data-round data-staff>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>{title} | Staff | {site.name}</title>
+    <link rel="preload" href={antonLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={barlowLatin} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={barlowSemiboldLatin} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#ffffff" />
   </head>
-  <body class="admin min-h-screen bg-bg text-ink">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--z-skip) bg-ink p-3 text-bg"
+  <body class="admin">
+    <a
+      href="#main"
+      class="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-(--z-skip)"
       >Skip to content</a
     >
-    <header class="border-b border-line bg-surface">
-      <div class="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 pt-3">
-        <p class="text-sm font-semibold">
-          {site.name} <span class="text-muted">· Staff</span>
-        </p>
+    <header class="admin-header" data-staff-header>
+      <div class="wrap admin-top">
+        <a
+          href={section ? '/admin/' : '/'}
+          class="admin-logo"
+          aria-label={section ? `${site.name} staff home` : `${site.name} home`}
+        >
+          <Logo label="" />
+        </a>
+        <p class="admin-area eyebrow">Staff</p>
+        {
+          section && (
+            <button
+              type="button"
+              class="btn btn-outline admin-menu-button"
+              aria-expanded="false"
+              aria-controls="staff-menu"
+              data-staff-menu-button
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false">
+                <path class="is-open" d="M4 6h16M4 12h16M4 18h16" />
+                <path class="is-close" d="M6 6l12 12M18 6L6 18" />
+              </svg>
+              <span data-staff-menu-label>Menu</span>
+            </button>
+          )
+        }
       </div>
       {
         section && (
-          <nav aria-label="Staff" class="mx-auto max-w-4xl overflow-x-auto px-2">
-            <ul class="flex min-w-max items-stretch">
-              {nav.map((item) => (
+          <nav id="staff-menu" aria-label="Staff" class="admin-nav">
+            <div class="wrap">
+              <ul class="admin-tabs">
+                {nav.map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      class="admin-tab"
+                      aria-current={item.id === section ? 'page' : undefined}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <ul class="admin-ways">
                 <li>
-                  <a
-                    href={item.href}
-                    class="admin-tab"
-                    aria-current={item.id === section ? 'page' : undefined}
-                  >
-                    {item.label}
+                  <a href="/" class="admin-tab">
+                    View site
                   </a>
                 </li>
-              ))}
-              <li>
-                <a href="/" class="admin-tab">
-                  View site
-                </a>
-              </li>
-              <li>
-                <form method="post" action="/api/admin/logout">
-                  <button type="submit" class="admin-tab">
-                    Sign out
-                  </button>
-                </form>
-              </li>
-            </ul>
+                <li>
+                  <form method="post" action="/api/admin/logout">
+                    <button type="submit" class="admin-tab">
+                      Sign out
+                    </button>
+                  </form>
+                </li>
+              </ul>
+            </div>
           </nav>
         )
       }
     </header>
-    <main id="main" class="mx-auto max-w-4xl px-4 pb-16 pt-6">
-      <slot />
+    <main id="main">
+      {
+        heading && (
+          <div class:list={['admin-band on-hero bg-hero text-hero-ink', narrow && 'admin-narrow']}>
+            <div class="wrap">
+              <div>
+                <h1>{heading}</h1>
+                {(intro || Astro.slots.has('intro')) && (
+                  <p class="admin-intro hero-muted">
+                    <slot name="intro">{intro}</slot>
+                  </p>
+                )}
+              </div>
+              <slot name="band" />
+            </div>
+          </div>
+        )
+      }
+      <div class:list={['wrap admin-main', narrow && 'admin-narrow']}>
+        <slot />
+      </div>
     </main>
     <script>
-      // On a phone the tabs are wider than the screen and open at the left:
-      // bring the current one into view. Only the bar moves, never the page.
-      const tab = document.querySelector<HTMLElement>('.admin-tab[aria-current="page"]');
-      const bar = tab?.closest('nav');
-      if (tab && bar) {
-        const offset = tab.getBoundingClientRect().left - bar.getBoundingClientRect().left;
-        bar.scrollLeft += offset - (bar.clientWidth - tab.offsetWidth) / 2;
+      const header = document.querySelector<HTMLElement>('[data-staff-header]');
+      const button = header?.querySelector<HTMLButtonElement>('[data-staff-menu-button]');
+      const menu = header?.querySelector<HTMLElement>('#staff-menu');
+      const label = button?.querySelector<HTMLElement>('[data-staff-menu-label]');
+
+      // The menu on a phone (Header.astro does the same for the public site):
+      // while it covers the page, the page does not scroll or take the focus.
+      if (header && button && menu) {
+        const behind = [...document.body.children].filter((el) => el !== header);
+        const isOpen = () => header.hasAttribute('data-open');
+        const setOpen = (open: boolean) => {
+          if (open === isOpen()) return;
+          header.toggleAttribute('data-open', open);
+          document.documentElement.toggleAttribute('data-scroll-lock', open);
+          for (const el of behind) el.toggleAttribute('inert', open);
+          button.setAttribute('aria-expanded', String(open));
+          if (label) label.textContent = open ? 'Close' : 'Menu';
+        };
+        button.addEventListener('click', () => setOpen(!isOpen()));
+        document.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape' || !isOpen()) return;
+          setOpen(false);
+          button.focus();
+        });
+        // The window grows to where all the sections stand in a row (admin.css),
+        // or the page comes back from the back/forward cache.
+        matchMedia('(width >= 64rem)').addEventListener('change', (event) => {
+          if (event.matches) setOpen(false);
+        });
+        addEventListener('pageshow', (event) => {
+          if (event.persisted) setOpen(false);
+        });
       }
+
+      // What the keyboard comes to never lies under the header, which stays in
+      // view (Base.astro says why scroll-padding alone is not enough).
+      document.addEventListener('focusin', ({ target }) => {
+        // A control in the page: not the header, nor what a page's script gives the focus itself (tabindex="-1").
+        if (!(target instanceof HTMLElement) || !target.closest('main') || target.tabIndex < 0) return;
+        if (!target.matches(':focus-visible')) return;
+        requestAnimationFrame(() => {
+          const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+          const box = target.getBoundingClientRect();
+          if (box.top < clear && box.height < innerHeight - clear) {
+            scrollBy({ top: box.top - clear, behavior: 'instant' });
+          }
+        });
+      });
     </script>
   </body>
 </html>
-
-<style is:global>
-  /* The staff area is a plain working tool: normal-case headings and
-     compact type, distinct from the public site's display styling. */
-  .admin h1,
-  .admin h2,
-  .admin h3 {
-    font-family: var(--font-sans);
-    text-transform: none;
-    letter-spacing: 0;
-    line-height: 1.2;
-    font-weight: 600;
-  }
-  .admin h1 { font-size: 1.6rem; }
-  .admin h2 { font-size: 1.25rem; }
-  .admin h3 { font-size: 1.05rem; }
-  .admin .btn {
-    min-height: 44px;
-    padding: 0.5rem 1rem;
-    font-size: 0.9rem;
-    letter-spacing: 0.04em;
-  }
-  .admin .btn:hover { transform: none; }
-  .admin .field textarea {
-    width: 100%;
-    min-height: 5rem;
-    padding: 0.6rem 0.85rem;
-    background: var(--bg);
-    color: var(--ink);
-    border: 2px solid var(--ink);
-    font-size: 1rem;
-  }
-  .admin .field label,
-  .admin .field legend {
-    text-transform: none;
-    letter-spacing: 0;
-    font-size: 0.95rem;
-  }
-  .admin-tab {
-    display: flex;
-    align-items: center;
-    min-height: 48px;
-    padding: 0 0.85rem;
-    font-weight: 600;
-    font-size: 0.95rem;
-    color: var(--muted);
-    border-bottom: 3px solid transparent;
-    background: none;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .admin-tab:hover { color: var(--ink); }
-  .admin-tab[aria-current='page'] {
-    color: var(--ink);
-    border-bottom-color: var(--brand);
-  }
-  .admin-check {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-height: 44px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .admin-check input {
-    width: 1.35rem;
-    height: 1.35rem;
-    accent-color: var(--brand);
-    flex: none;
-  }
-  .admin details > summary {
-    cursor: pointer;
-    min-height: 44px;
-  }
-  .admin summary.disclose::before {
-    content: '+';
-    display: inline-block;
-    width: 1.25rem;
-    font-weight: 600;
-  }
-  .admin details[open] > summary.disclose::before { content: '−'; }
-</style>
