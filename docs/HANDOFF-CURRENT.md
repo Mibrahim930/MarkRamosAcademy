@@ -20,6 +20,17 @@ built in); booking, the staff pages, reminders and the daily digest do not work 
   checked: the site's scheduler asks the database something every five minutes, which keeps a
   sleep-when-idle database awake all month. He was told on 12-28. Ask him first thing whether it is back.
 
+## 2026-12-31: do not pin a service back past "several videos in one post"
+
+A post can now have several clips. The first is still `student_posts.video_id`; the ones after it are in a new
+table, `student_post_clips`. **Once a post with further clips exists on a database, never pin the service that
+uses it to a commit from before this feature** (the last one without it is `b881986`). The older clean-up does not
+know that table: when anyone opens the staff posts page it takes further clips older than a day for uploads that
+nobody posted, and **deletes their video files**. They cannot be got back.
+- If a rollback cannot be avoided: roll back to a commit that has `src/lib/postClips.ts`, or fix forward.
+- To see whether a database has such posts: `select count(*) from student_post_clips;` (no such table, or 0: safe).
+- Live and preview use separate databases (see the section above), so each is judged by its own.
+
 ## 2026-12-28: what breaks under a crowd, measured, and what was done about it
 
 His questions: "What are the biggest signs that this whole website was vibe coded? What are issues we can

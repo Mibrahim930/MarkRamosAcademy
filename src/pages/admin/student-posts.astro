@@ -2,6 +2,8 @@
 // What students see in the student area: staff post the move of the day, a
 // video from a class or a competition, or an announcement, each with a video if
 // there is one, and can correct it afterwards (?edit=<id> opens the same form filled in).
+// Several videos chosen for a new post go up together, as the clips of one post, or
+// separately, a post for each (src/lib/postClips.ts).
 // A post they delete is put away for a week, in a list of its own, before it is gone for good.
 //
 // The video goes from this page straight to the video store as soon as it is
@@ -17,6 +19,7 @@ import EnterButton from '../../components/admin/EnterButton.astro';
 import Notice from '../../components/admin/Notice.astro';
 import PostedWhat from '../../components/admin/PostedWhat.astro';
 import { COMPETITION_PROGRAM, LIBRARY_PROGRAMS, POSITIONS } from '../../lib/library';
+import { cleanClipsAs, clipLabel, CLIPS_MAX, clipsInOrder, partTitleProblem, tooManyClips } from '../../lib/postClips';
 import { sameDayFirst, sameDaySaid, visibleToStudents, type SameDay } from '../../lib/studentText';
 import { isHttps, isSameOrigin } from '../../server/auth';
 import { getSchedule } from '../../server/content';
@@ -27,9 +30,12 @@ import { differences, type Difference, type FormVideo } from '../../server/postC
 import { cleanSearch, pinnedAnnouncement, readerFor, SEARCH_MAX } from '../../server/studentFeed';
 import { findForStaff, type Answer } from '../../server/studentSearch';
 import {
+  areSameParts,
   asksAboutDay,
   classTitles,
   cleanKind,
+  clipsPlan,
+  createParts,
   createPost,
   deletePost,
   deletePostForGood,
@@ -38,6 +44,7 @@ import {
   formatPostDay,
   getPost,
   goneOn,
+  idsOf,
   isSamePost,
   KIND_LABELS,
   listDeleted,
@@ -45,6 +52,7 @@ import {
   mayOverwrite,
   movesFrom,
   needsVideo,
+  partId,
   PIN_DAYS_MAX,
   pinProblem,
   PLAYS_ON_WORDS,
@@ -62,7 +70,7 @@ import {
   updatePost,
   VIDEO_IN_USE,
   VIDEO_NOT_YOURS,
-  videoPlan,
+  videosOf,
   waitingVideos,
   type DeletedPost,
   type PostFields,
@@ -95,6 +103,7 @@ const address = (params: Record<string, string> = {}, n = page) => {
 const goesUpOn = query.get('on') ?? '';
 const doneMessages: Record<string, string> = {
   posted: 'Posted. Students can see it now.',
+  'posted-parts': 'Posted, a post for each clip. Students can see them now.',
   scheduled: isIsoDate(goesUpOn)
     ? `It goes up on ${formatPostDate(goesUpOn, today)}. Until then only staff see it.`
     : 'It goes up on its date. Until then only staff see it.',
@@ -133,7 +142,7 @@ const conflictWith = (post: StudentPost, input: PostFields, video: FormVideo): C
 
 const db = hasDb();
 const videoOn = mediaEnabled();
-const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', videoSeen: '', version: '', formId: randomUUID() as string, saveId: '', tried: [] as string[] };
+const blank = { kind: 'move' as string, date: today, title: '', body: '', pinUntil: '', position: '', program: '', videoId: '', videoChange: 'keep', videoSeen: '', clipIds: [] as string[], clipsAs: '', clipsSeen: '', dropped: [] as string[], version: '', formId: randomUUID() as string, saveId: '', tried: [] as string[] };
 let values = blank;
 let errorTitle = 'Not saved';
 /** Messages by the field they belong to; 'form' for the ones that belong to none. */
@@ -168,6 +177,7 @@ if (db && editId) {
       position: editing.position ?? '',
       program: editing.program ?? '',
       videoSeen: editing.video?.id ?? '',
+      clipsSeen: editing.clips.map(({ id }) => id).join(' '),
       version: editing.version,
     };
   }
@@ -203,8 +213,8 @@ if (Astro.request.method === 'POST') {
   };
   const intent = text('intent');
   let status = 400;
-  // The video named by the form cannot be used: the page forgets it.
-  let videoGone = false;
+  // This video named by the form cannot be used: the page forgets it.
+  let videoGone = '';
 
   if (!db) {
     status = 503;
@@ -223,6 +233,12 @@ if (Astro.request.method === 'POST') {
           videoId: text('video_id'),
           videoChange: text('video_change'),
           videoSeen: text('video_seen'),
+          // Of several videos for a new post: those after the first, and how they go up. The script sends both.
+          clipIds: form.getAll('clip_id').filter((id) => typeof id === 'string'),
+          clipsAs: text('clips_as'),
+          // Of a post with several clips: those after the first that it had, and those to take off.
+          clipsSeen: text('clips_seen'),
+          dropped: form.getAll('drop_clip').filter((id) => typeof id === 'string'),
           version: text('version'),
           // The id a new post gets, however often its form is sent.
           formId: isUuid(text('form_id')) ? text('form_id') : blank.formId,
@@ -248,73 +264,97 @@ if (Astro.request.method === 'POST') {
           const anyway = editing !== null && agreedTo('over', editing.version);
           if (anyway) edition.seen = editing!.version;
 
-          const current = editing?.video?.id ?? null;
           // The form showed no video and the post has one by now: they were told that theirs takes its place, or put it there themselves a moment ago.
           const known = anyway || (editing !== null && values.tried.includes(editing.version));
           const change = !editing ? '' : known && values.videoChange === '' && values.videoId ? 'replace' : values.videoChange;
-          const plan = videoPlan(change, values.videoId, current);
-          const video = 'video' in plan ? plan.video : null;
-          const formVideo = { seen: values.videoSeen, mine: values.videoId, goes: change === 'remove' || (change !== 'keep' && values.videoId !== '') };
+          const furtherSeen = values.clipsSeen.split(' ').filter(Boolean);
+          const { current, videos, problem } = editing
+            ? clipsPlan(videosOf(editing), { change, videoId: values.videoId, furtherSeen, dropped: values.dropped })
+            : { current: null, videos: clipsInOrder(values.videoId, values.clipIds), problem: undefined };
+          const separate = !editing && videos.length > 1 && cleanClipsAs(values.clipsAs) === 'separate';
+          const formVideo = {
+            seen: values.videoSeen,
+            mine: values.videoId,
+            goes: change === 'remove' || (change !== 'keep' && values.videoId !== ''),
+            furtherSeen,
+            furtherMine: editing ? furtherSeen.filter((id) => !values.dropped.includes(id)) : values.clipIds,
+          };
           if (text('video_file') && !values.videoId && (change === '' || change === 'replace')) {
             // Only the script sends videos. Without this the post would go up as if none had been chosen.
             errors.video =
               'The video was not sent, so nothing was saved. Choose it again: the page says when it is sending. (Adding a video needs JavaScript.)';
-          } else if (editing && !mayOverwrite(editing.version, edition) && !(await isSamePost(editing.id, input, video))) {
+          } else if (editing && !mayOverwrite(editing.version, edition) && !(await isSamePost(editing.id, input, videos))) {
             // Before anything is said of a video that somebody else may have taken off.
             conflict = conflictWith(editing, input, formVideo);
-          } else if ('problem' in plan) {
-            if (plan.problem === 'choose') errors.video = 'Choose the new video, or keep the one that is there.';
+          } else if (problem) {
+            if (problem === 'choose') errors.video = 'Choose the new video, or keep the one that is there.';
             else conflict = conflictWith(editing!, input, formVideo);
-          } else if (needsVideo(input.kind) && !video) {
+          } else if (needsVideo(input.kind) && videos.length === 0) {
             const what = `A ${KIND_LABELS[input.kind].toLowerCase()}`;
             errors.video = current
               ? `${what} needs a video. Replace it instead, or change what the post is.`
               : `${what} post needs a video. Choose one.`;
+          } else if (!editing && videos.length > 1) {
+            const titleWrong = separate ? partTitleProblem(input.title, videos.length, POST_TITLE_MAX) : null;
+            if (videos.length > CLIPS_MAX) errors.video = `${tooManyClips} Take some off.`;
+            if (!cleanClipsAs(values.clipsAs)) errors.clipsAs = 'Choose whether the clips go up together or as separate posts.';
+            if (titleWrong) errors.title = titleWrong;
           }
 
           if (agreedTo('same_day', input.date)) sameDayAgreed = input.date;
           else if (Object.keys(errors).length === 0 && !conflict && asksAboutDay(input, editing)) {
-            sameDay = (await movesFrom(input.date, editing?.id ?? values.formId, editing?.createdAt ?? null))[input.date] ?? null;
+            // Not of what this form has made itself, all its parts: it may be a second try after a lost answer.
+            sameDay = (await movesFrom(input.date, editing ? [editing.id] : idsOf(values.formId), editing?.createdAt ?? null))[input.date] ?? null;
           }
 
           if (Object.keys(errors).length === 0 && !conflict && !sameDay) {
-            let result: Awaited<ReturnType<typeof updatePost>>;
-            if (video && video !== current && !isUuid(video)) {
-              result = 'video-missing';
+            let result: Awaited<ReturnType<typeof updatePost>> | 'parts-are-up';
+            const unknown = videos.find((video) => !isUuid(video));
+            if (unknown) {
+              result = { problem: 'video-missing', video: unknown };
             } else if (editing) {
-              result = await updatePost(editing.id, input, video, edition);
+              result = await updatePost(editing.id, input, videos, edition);
             } else {
-              const first = await createPost(input, video, values.formId, values.saveId);
-              if (first !== 'exists') result = first;
-              else if (await isSamePost(values.formId, input, video)) result = 'saved';
+              const first = await (separate ? createParts : createPost)(input, videos, values.formId, values.saveId);
+              const partsAreUp = async () => (await getPost(partId(values.formId, 2))) !== null;
+              // A video that "another post has" may be on a part of this very form.
+              if (typeof first === 'object' && first.problem === 'video-used' && (await partsAreUp())) result = 'parts-are-up';
+              else if (first !== 'exists') result = first;
+              else if (await (separate ? areSameParts(input, videos, values.formId) : isSamePost(values.formId, input, videos))) result = 'saved';
+              // This form has made posts already, one of each clip or one of all, and says something else now.
+              // Which of them was meant to become what cannot be told, so nothing is changed by itself.
+              else if (separate || (await partsAreUp())) result = 'parts-are-up';
               // This form has made a post already, and says something else now. From the script, that is
               // a second try after a lost answer, with corrections: the same post is corrected. Without
               // the script it is Back and then a new post.
               else if (wantsJson) {
                 const madeNow = (await getPost(values.formId))?.version ?? '';
                 if (agreedTo('over', madeNow)) edition.seen = madeNow;
-                result = await updatePost(values.formId, input, video, edition, { offerOld: true });
+                result = await updatePost(values.formId, input, videos, edition, { offerOld: true });
               }
-              else result = (await createPost(input, video)) as Exclude<Awaited<ReturnType<typeof createPost>>, 'exists'>;
+              else result = (await createPost(input, videos)) as Exclude<Awaited<ReturnType<typeof createPost>>, 'exists'>;
             }
             if (result === 'saved' || result === 'video-left') {
               if (result === 'video-left') return goTo('done=video-left');
               if (!visibleToStudents(input.kind, input.date, today)) return goTo(`done=scheduled&on=${input.date}`);
-              return goTo(editing ? 'done=saved' : 'done=posted');
+              return goTo(editing ? 'done=saved' : separate ? 'done=posted-parts' : 'done=posted');
             }
             if (result === 'changed') {
               const id = editing?.id ?? values.formId;
               const post = await getPost(id);
               // Both wanted the same: there is nothing to choose between.
-              if (post && (await isSamePost(id, input, video))) return goTo('done=saved', post.version);
+              if (post && (await isSamePost(id, input, videos))) return goTo('done=saved', post.version);
               if (post) conflict = conflictWith(post, input, formVideo);
               else errors.form = await deletedMeanwhile(id);
             } else if (result === 'gone') errors.form = await deletedMeanwhile(editing?.id ?? values.formId);
-            else {
-              videoGone = true;
+            else if (result === 'parts-are-up') {
+              errors.form =
+                'This form was posted already, and says something else now, so nothing was changed. Reload the page: its posts are in the list, where you can edit or delete each one.';
+            } else {
+              videoGone = result.video;
               values.videoId = '';
               errors.video =
-                result === 'video-used'
+                result.problem === 'video-used'
                   ? 'That video is already on another post. See the list of posts, or choose another file.'
                   : 'The video is not on the site any more. Choose the file again.';
             }
@@ -381,7 +421,7 @@ if (db) {
     if (Astro.request.method === 'GET' && waiting.some((video) => video.id === useId)) {
       values = { ...values, videoId: useId, videoChange: 'replace' };
     }
-    moves = await movesFrom(addDays(today, -7), editing?.id ?? values.formId, editing?.createdAt ?? null);
+    moves = await movesFrom(addDays(today, -7), editing ? [editing.id] : idsOf(values.formId), editing?.createdAt ?? null);
     if (editing?.kind === 'move') delete moves[editing.date];
     if (!editing) {
       const among = onlyKind ? [onlyKind] : POST_KINDS;
@@ -482,6 +522,7 @@ const kindHelp: Record<PostKind, string> = {
         <input type="hidden" name="form_id" value={values.formId} />
         <input type="hidden" name="version" value={values.version} />
         <input type="hidden" name="video_seen" value={values.videoSeen} />
+        {editing && <input type="hidden" name="clips_seen" value={values.clipsSeen} />}
         <input type="hidden" name="same_day" value={sameDayAgreed} />
         <input type="hidden" name="video_id" value={values.videoId} data-video-id={values.videoId} />
         <h2>{editing ? 'Edit post' : 'New post'}</h2>
@@ -660,7 +701,7 @@ const kindHelp: Record<PostKind, string> = {
 
         {editing?.video && (
           <fieldset class="field">
-            <legend>Video</legend>
+            <legend>{editing.clips.length > 0 ? `Videos: ${clipLabel(0, editing.clips.length + 1).toLowerCase()}` : 'Video'}</legend>
             <div class="now-video">
               <span class="still">{editing.video.hasPoster ? <img src={`/api/students/poster/${editing.video.id}`} alt="" loading="lazy" /> : 'No picture'}</span>
               <div class="choices min-w-0 flex-1">
@@ -676,7 +717,26 @@ const kindHelp: Record<PostKind, string> = {
                 ))}
               </div>
             </div>
-            <p class="help">A video that is replaced or removed is deleted when you save.</p>
+            {editing.clips.length > 0 && (
+              <ul class="more-clips" aria-label="The clips after the first">
+                {editing.clips.map((clip, i, { length }) => (
+                  <li class="now-video">
+                    <span class="still">{clip.hasPoster ? <img src={`/api/students/poster/${clip.id}`} alt="" loading="lazy" /> : 'No picture'}</span>
+                    <div class="min-w-0">
+                      <p>{clipLabel(i + 1, length + 1)}</p>
+                      <label class="admin-check">
+                        <input type="checkbox" name="drop_clip" value={clip.id} checked={values.dropped.includes(clip.id)} />
+                        <span>Remove<span class="sr-only"> clip {i + 2}</span></span>
+                      </label>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p class="help">
+              A video that is replaced or removed is deleted when you save.
+              {editing.clips.length > 0 && 'If you remove the first clip, the next one takes its place.'}
+            </p>
           </fieldset>
         )}
         {videoOn && (
@@ -689,29 +749,57 @@ const kindHelp: Record<PostKind, string> = {
               name="video_file"
               type="file"
               accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm"
+              multiple={editing ? undefined : true}
               aria-describedby="video-problem video-help"
               data-video-file
             />
             <p id="video-help" class="help">
               A video from your phone or computer, up to {maxLabel}. It starts sending as soon as you choose it, so you can
               fill in the rest meanwhile. Keep this page open until it says "{editing ? 'Saved' : 'Posted'}".
+              {!editing && `You can choose several at once, or add more after the first: up to ${CLIPS_MAX}.`}
             </p>
             <noscript>
               <p class="field-problem">Adding a video needs JavaScript, which is off in this browser.</p>
             </noscript>
-            <div class="upload admin-inset" hidden={!values.videoId} data-upload-box>
-              <span class="still" hidden={!values.videoId} data-upload-still>
-                {chosenVideo?.hasPoster && <img src={`/api/students/poster/${chosenVideo.id}`} alt="" />}
-              </span>
-              <div class="upload-words">
-                <p class="wrap-anywhere" data-file-info></p>
-                <progress max="100" value="0" hidden data-upload-bar aria-label="Video upload"></progress>
-                <p class="upload-text" data-upload-text>{values.videoId && `Your video is here. Press ${submitLabel} when the rest is ready.`}</p>
+            {/* A box for each video that is chosen, in the order they go up. The script makes them from this one. */}
+            <div class="uploads" data-uploads>
+              <div class="upload admin-inset" hidden={!values.videoId} data-upload-box>
+                <span class="still" hidden={!values.videoId} data-upload-still>
+                  {chosenVideo?.hasPoster && <img src={`/api/students/poster/${chosenVideo.id}`} alt="" />}
+                </span>
+                <div class="upload-words">
+                  <p class="wrap-anywhere" hidden data-file-info><span class="font-semibold" data-clip-name></span><span data-file-name></span></p>
+                  <progress max="100" value="0" hidden data-upload-bar aria-label="Video upload"></progress>
+                  <p class="upload-text" data-upload-text>{values.videoId && `Your video is here. Press ${submitLabel} when the rest is ready.`}</p>
+                </div>
+                <div class="upload-tools" hidden data-upload-tools>
+                  <button type="button" class="btn btn-outline btn-quiet" hidden data-move="-1">Up</button>
+                  <button type="button" class="btn btn-outline btn-quiet" hidden data-move="1">Down</button>
+                  <button type="button" class="btn btn-outline btn-quiet" data-take-off>Take this video off</button>
+                </div>
               </div>
-              <button type="button" class="btn btn-outline btn-quiet" hidden data-take-off>
-                Take this video off
-              </button>
             </div>
+            {/* Asked once there are two: until then it is switched off and sends nothing. */}
+            {!editing && (
+              <fieldset class="clips-as" hidden disabled data-clips-as>
+                <legend>How should these clips go up?</legend>
+                <div class="choices">
+                  <label class="choice">
+                    <input type="radio" name="clips_as" value="together" checked required />
+                    <span>Together: one post with all the clips</span>
+                  </label>
+                  <label class="choice">
+                    <input type="radio" name="clips_as" value="separate" />
+                    <span>Separate: one post for each clip</span>
+                  </label>
+                </div>
+                <p class="help" data-clips-help="together">Students see the first clip on the post, and the others under it in this order.</p>
+                <p class="help" data-clips-help="separate" hidden>
+                  All the same but for the title, which gets "Part 1", "Part 2" and so on after it. The last part is the newest, so it is the one students see first.
+                </p>
+                <p class="field-problem" data-problem="clipsAs" hidden></p>
+              </fieldset>
+            )}
           </div>
         )}
         <p class="field-problem" id="video-problem" data-problem="video" hidden={!errors.video}>{errors.video}</p>
@@ -973,13 +1061,18 @@ const kindHelp: Record<PostKind, string> = {
     line-height: 1.45;
     font-variant-numeric: tabular-nums;
   }
+  .upload + .upload { margin-top: 0.5rem; }
   .upload-words p:empty { display: none; }
+  .upload-tools { display: flex; gap: 0.5rem; }
+  .upload-tools > .btn { flex: 1 1 auto; }
+  .upload-tools > .btn:disabled { cursor: default; }
+  .clips-as { margin-top: 1.25rem; }
   @media (width < 40rem) {
     .upload-words { display: contents; }
     .upload-words > [data-file-info] { align-self: center; }
     .upload-words > :not([data-file-info]),
     .still[hidden] + .upload-words > *,
-    .upload > .btn { grid-column: 1 / -1; }
+    .upload-tools { grid-column: 1 / -1; }
     /* No file name (a finished video that was chosen again): the words stand beside the picture. */
     .still:not([hidden]) + .upload-words > [data-file-info]:is([hidden], :empty) ~ .upload-text { grid-column: 2; align-self: center; }
   }
@@ -988,6 +1081,10 @@ const kindHelp: Record<PostKind, string> = {
     .upload-words { grid-column: 2; }
     .still[hidden] + .upload-words { grid-column: 1 / 3; }
     .upload-words progress { margin: 0.5rem 0; }
+    /* Of several, each has three buttons: a row of their own under the words. */
+    .is-several .upload-words { grid-column: 2 / -1; }
+    .is-several .upload-tools { grid-column: 1 / -1; justify-content: flex-end; }
+    .is-several .upload-tools > .btn { flex: none; min-width: 5.5rem; }
   }
   .upload-text { font-weight: 600; }
   /* The upload bar in the site's own colours (browsers draw it green or blue). */
@@ -1017,6 +1114,9 @@ const kindHelp: Record<PostKind, string> = {
   @media (width >= 40rem) {
     .now-video { align-items: center; gap: 1rem; }
   }
+  /* The clips after it: a picture and a tick box each, side by side on the smallest phone too. */
+  .more-clips { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+  .more-clips .now-video { flex-direction: row; align-items: center; }
 
   /* The post as somebody else saved it: long notes scroll, so that the button under them stays in reach. */
   .conflict-list { display: grid; gap: 0.5rem; margin-top: 0.5rem; max-height: 18rem; overflow-y: auto; overflow-wrap: anywhere; }
@@ -1108,6 +1208,8 @@ const kindHelp: Record<PostKind, string> = {
   // an upload remembers how far it got, and trying again goes on from there,
   // so a file that has arrived is never sent twice. Then the form is sent with
   // the video's id. Without JavaScript the form posts text only.
+  // A new post takes several files: each is a clip with a box and an upload of its
+  // own, sent one after the other, and the form names them all in their order.
   import {
     DRAFT_FIELDS,
     draftKey,
@@ -1122,6 +1224,7 @@ const kindHelp: Record<PostKind, string> = {
     type DraftFields,
     type DraftVideo,
   } from '../../lib/postDraft';
+  import { clipLabel, CLIPS_MAX, moveClip, tooManyClips } from '../../lib/postClips';
   import { sameDayFirst, sameDaySaid, type SameDay } from '../../lib/studentText';
   import { sentLabel } from '../../server/time';
 
@@ -1142,12 +1245,11 @@ const kindHelp: Record<PostKind, string> = {
     const fileInput = find<HTMLInputElement>('[data-video-file]');
     const idInput = find<HTMLInputElement>('[data-video-id]')!;
     const button = find<HTMLButtonElement>('[data-post-button]')!;
-    const box = find('[data-upload-box]');
-    const bar = find<HTMLProgressElement>('[data-upload-bar]');
-    const fileInfo = find('[data-file-info]');
-    const stillBox = find('[data-upload-still]');
-    const uploadText = find('[data-upload-text]');
-    const takeOff = find<HTMLButtonElement>('[data-take-off]');
+    /** The boxes of the videos on the form. Not there without a video store, and then there are no videos either. */
+    const uploads = find('[data-uploads]');
+    const clipsAs = find<HTMLFieldSetElement>('[data-clips-as]');
+    /** A new post takes several videos; on one that is being edited a new video takes the place of its first. */
+    const several = fileInput?.multiple ?? false;
     const sayBox = find('[data-say]')!;
     const problemBox = find('[data-form-problem]')!;
     const problemText = find('[data-form-problem-text]')!;
@@ -1217,6 +1319,8 @@ const kindHelp: Record<PostKind, string> = {
     }
     form.addEventListener('change', showKind);
     showKind();
+    const showClipsAs = () => form.querySelectorAll<HTMLElement>('[data-clips-help]').forEach((p) => (p.hidden = p.dataset.clipsHelp !== chosen('clips_as')));
+    clipsAs?.addEventListener('change', showClipsAs);
     form.querySelectorAll<HTMLButtonElement>('[data-class-title]').forEach((b) =>
       b.addEventListener('click', () => {
         titleInput.value = b.dataset.classTitle ?? '';
@@ -1228,24 +1332,25 @@ const kindHelp: Record<PostKind, string> = {
 
     /* ----- Messages ----- */
     const say = (text: string) => (sayBox.textContent = text);
-    const showUpload = (text: string) => {
-      if (uploadText) uploadText.textContent = text;
-    };
+    /** A part of a video's box. */
+    const partOf = <T extends HTMLElement = HTMLElement>(box: HTMLElement, name: string) => box.querySelector<T>(`[data-${name}]`)!;
+    const barOf = (box: HTMLElement) => partOf<HTMLProgressElement>(box, 'upload-bar');
+    const showUpload = (box: HTMLElement, text: string) => (partOf(box, 'upload-text').textContent = text);
     /** The picture beside the upload: its box is there from the start, so nothing moves when it is filled. */
-    function showStill(src = '') {
-      if (!stillBox) return;
-      stillBox.hidden = false;
+    function showStill(box: HTMLElement, src = '') {
+      const still = partOf(box, 'upload-still');
+      still.hidden = false;
       const img = new Image();
       img.alt = '';
       img.src = src;
-      stillBox.replaceChildren(...(src ? [img] : []));
+      still.replaceChildren(...(src ? [img] : []));
     }
     function showProblem(text: string, signedOut = false) {
       problemText.textContent = text;
       signIn.hidden = !signedOut;
       problemBox.hidden = false;
     }
-    const INPUTS: Record<string, string> = { date: '#date', title: '#title', body: '#body', pinUntil: '#pin-until', video: '#video' };
+    const INPUTS: Record<string, string> = { date: '#date', title: '#title', body: '#body', pinUntil: '#pin-until', video: '#video', clipsAs: '[name="clips_as"]' };
     function setProblem(field: string, text: string): HTMLElement | null {
       const place = find(`[data-problem="${field}"]`);
       if (!place) return null;
@@ -1338,8 +1443,81 @@ const kindHelp: Record<PostKind, string> = {
     const askJson = (path: string, body: unknown) =>
       ask('POST', path, JSON.stringify(body), { 'content-type': 'application/json' });
 
+    /* ----- The videos on the form ----- */
+    interface Clip {
+      /** Its box under the file field. */
+      box: HTMLElement;
+      /** Null for one that had arrived before this page was opened, and for one that cannot be used. */
+      upload: Upload | null;
+      /** Once it has arrived. */
+      id: string;
+      /** Why it cannot be used, until staff choose another or take it off. */
+      refused: string;
+    }
+    /** In the order they go up. */
+    let clips: readonly Clip[] = [];
+    /** What every new one's box is made from. */
+    const blankBox = uploads?.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
+    if (blankBox) {
+      blankBox.hidden = false;
+      showUpload(blankBox, '');
+      showStill(blankBox);
+      partOf(blankBox, 'upload-still').hidden = true;
+    }
+    /** 'Clip 2' among several, for a message about one of them; '' for the only one. */
+    const nameOf = (clip: Clip) => (clips.length > 1 ? `Clip ${clips.indexOf(clip) + 1}` : '');
+    const leadOf = (clip: Clip) => (nameOf(clip) ? `${nameOf(clip)}: ` : '');
+    /** One that is still on its way, or was stopped on it. */
+    const unfinished = () => clips.find(({ upload }) => upload && upload.step !== 'done')?.upload ?? undefined;
+    const sending = () => clips.some(({ upload }) => upload?.running);
+
+    /** Shows which videos there are, in their order, and keeps the first one's id in the form: after every change to them. */
+    function showClips() {
+      idInput.value = clips[0]?.id ?? '';
+      const many = clips.length > 1;
+      uploads?.classList.toggle('is-several', many);
+      clips.forEach((clip, i) => {
+        const { box } = clip;
+        if (uploads!.children[i] !== box) uploads!.insertBefore(box, uploads!.children[i] ?? null);
+        const file = partOf(box, 'file-name').textContent;
+        partOf(box, 'clip-name').textContent = many ? `${clipLabel(i, clips.length)}${file ? ' · ' : ''}` : '';
+        partOf(box, 'file-info').hidden = !many && !file;
+        barOf(box).setAttribute('aria-label', many ? `${nameOf(clip)} upload` : 'Video upload');
+        partOf(box, 'upload-tools').hidden = false;
+        for (const button of box.querySelectorAll<HTMLButtonElement>('[data-move]')) {
+          const up = button.dataset.move === '-1';
+          button.hidden = !many;
+          button.disabled = locked || (up ? i === 0 : i === clips.length - 1);
+          button.setAttribute('aria-label', `Move clip ${i + 1} ${up ? 'up' : 'down'}`);
+        }
+        const off = partOf<HTMLButtonElement>(box, 'take-off');
+        off.disabled = locked;
+        off.textContent = many ? 'Take off' : 'Take this video off';
+        if (many) off.setAttribute('aria-label', `Take off clip ${i + 1}`);
+        else off.removeAttribute('aria-label');
+      });
+      // Of several, the field could only name those that were chosen last.
+      if (many && fileInput) fileInput.value = '';
+      if (clipsAs) clipsAs.hidden = clipsAs.disabled = !many;
+      showCards();
+    }
+    /** A place for another video: that of the first one that cannot be used (`instead`), or after the others. */
+    function addClip(instead?: Clip): Clip {
+      // What was said there of the last one that was taken off.
+      if (clips.length === 0) uploads!.replaceChildren();
+      const clip: Clip = { box: blankBox!.cloneNode(true) as HTMLElement, upload: null, id: '', refused: '' };
+      if (instead) instead.box.replaceWith(clip.box);
+      else uploads!.append(clip.box);
+      clips = instead ? clips.map((one) => (one === instead ? clip : one)) : [...clips, clip];
+      return clip;
+    }
+    const unusable = () => clips.find(({ refused }) => refused);
+    /** How many more videos can be chosen: one that cannot be used makes way for another. */
+    const room = () => CLIPS_MAX - clips.filter(({ refused }) => !refused).length;
+
     /* ----- One upload ----- */
     interface Upload {
+      clip: Clip;
       file: File;
       type: string;
       /** The next step to do. */
@@ -1361,10 +1539,9 @@ const kindHelp: Record<PostKind, string> = {
       whenDropped: Promise<void>;
       letGo: () => void;
     }
-    let upload: Upload | null = null;
-    /** Why the video staff chose cannot be used, until they choose another or take it off. */
-    let refused = '';
     let saving = false;
+    /** While the form itself is on its way, its videos cannot be changed any more. */
+    let locked = false;
 
     const TYPES: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm' };
     const size = (bytes: number) => {
@@ -1375,13 +1552,15 @@ const kindHelp: Record<PostKind, string> = {
     /** Does the steps that are left. Throws a Trouble; calling it again goes on where it stopped. */
     async function doSteps(u: Upload) {
       const show = (text: string) => {
-        if (!u.dropped) showUpload(text);
+        if (!u.dropped) showUpload(u.clip.box, text);
       };
       const stopIfDropped = (id?: string) => {
         if (!u.dropped) return;
         if (id) forget(id);
         throw new Dropped();
       };
+      // Taken off before its turn came.
+      if (u.step === 'start' || u.step === 'send') stopIfDropped();
       // An address for sending works for three hours; well before that, ask for a new one.
       if (u.step === 'send' && Date.now() - u.startedAt > 2.5 * 60 * 60 * 1000) u.step = 'start';
 
@@ -1478,11 +1657,11 @@ const kindHelp: Record<PostKind, string> = {
           if (!event.lengthComputable || u.dropped) return;
           sentAll = event.loaded === event.total;
           u.percent = Math.floor((event.loaded / event.total) * 100);
-          if (bar) bar.value = u.percent;
-          showUpload(`Sending the video: ${u.percent}% (${size(event.loaded)} of ${size(event.total)}). Keep this page open.`);
+          barOf(u.clip.box).value = u.percent;
+          showUpload(u.clip.box, `Sending the video: ${u.percent}% (${size(event.loaded)} of ${size(event.total)}). Keep this page open.`);
           if (u.percent >= said + 10 && u.percent < 100) {
             said = u.percent - (u.percent % 10);
-            say(`Video ${said}% sent`);
+            say(`${nameOf(u.clip) || 'Video'} ${said}% sent`);
           }
         });
         // 409: this address was used already, so the video is there.
@@ -1494,23 +1673,35 @@ const kindHelp: Record<PostKind, string> = {
       });
     }
 
+    /** One file is sent at a time: each has the whole line, and one that has arrived is safe if the next one's drops. */
+    let turn: Promise<unknown> = Promise.resolve();
+    function inTurn(u: Upload): Promise<void> {
+      const before = turn;
+      const mine = before.then(() => doSteps(u));
+      turn = before.then(() => Promise.race([mine.catch(() => {}), u.whenDropped]));
+      return mine;
+    }
+
     /** Starts the upload, or goes on with it. The promise is for whoever waits; trouble is shown here. */
     function run(u: Upload): Promise<void> {
       if (u.running) return u.running;
-      problemBox.hidden = true;
-      if (bar) bar.hidden = false;
-      u.running = doSteps(u)
+      const { clip } = u;
+      const bar = barOf(clip.box);
+      bar.hidden = false;
+      if (sending()) showUpload(clip.box, 'Waiting for the one before it…');
+      u.running = inTurn(u)
         .then(() => {
           if (u.dropped) return offer(u);
-          idInput.value = u.id;
-          if (bar) bar.value = 100;
-          showUpload(`The video has arrived. Press ${press} when the rest is ready.`);
-          say('The video has arrived.');
+          clip.id = u.id;
+          showClips();
+          bar.value = 100;
+          showUpload(clip.box, clips.length > 1 ? 'Arrived.' : `The video has arrived. Press ${press} when the rest is ready.`);
+          say(`${nameOf(clip) || 'The video'} has arrived.`);
         })
         .catch((err) => {
           if (u.dropped) return;
-          if (bar) bar.hidden = true;
-          showUpload(u.step === 'finish' ? 'The video has arrived but is not checked yet.' : 'The video is not sent yet.');
+          bar.hidden = true;
+          showUpload(clip.box, u.step === 'finish' ? 'The video has arrived but is not checked yet.' : 'The video is not sent yet.');
           explain(err, u);
           throw err;
         })
@@ -1527,19 +1718,20 @@ const kindHelp: Record<PostKind, string> = {
     /** What went wrong with the upload, and what to do next. */
     function explain(err: unknown, u: Upload) {
       const kind = err instanceof Trouble ? err.kind : 'dropped';
-      if (kind === 'unusable') return refuse((err as Trouble).message || 'That file cannot be used.');
+      const lead = leadOf(u.clip);
+      if (kind === 'unusable') return refuse(u.clip, (err as Trouble).message || 'That file cannot be used.');
       if (kind === 'signed-out') return explainSignedOut(u.step === 'finish');
-      if (kind === 'said') return showProblem((err as Trouble).message || 'Something went wrong. Try again in a moment.');
+      if (kind === 'said') return showProblem(lead + ((err as Trouble).message || 'Something went wrong. Try again in a moment.'));
       const next = `Check your signal, then press ${press}.`;
       if (u.step === 'start') {
-        showProblem(`The connection dropped before the video was sent. ${next} What you typed is kept.`);
+        showProblem(`${lead}The connection dropped before the video was sent. ${next} What you typed is kept.`);
       } else if (u.step === 'finish') {
-        showProblem(`The video has arrived, but the connection dropped before it was checked. ${next} The video is not sent again.`);
+        showProblem(`${lead}The video has arrived, but the connection dropped before it was checked. ${next} The video is not sent again.`);
       } else if (u.percent === 100) {
-        showProblem(`The connection dropped just as the video finished sending. ${next} It is sent again only if it did not arrive.`);
+        showProblem(`${lead}The connection dropped just as the video finished sending. ${next} It is sent again only if it did not arrive.`);
       } else {
         const at = u.percent > 0 ? ` at ${u.percent}%` : '';
-        showProblem(`The connection dropped${at}, so the video has to be sent again. ${next} What you typed is kept.`);
+        showProblem(`${lead}The connection dropped${at}, so the video has to be sent again. ${next} What you typed is kept.`);
       }
     }
     const explainSignedOut = (arrived: boolean) =>
@@ -1554,66 +1746,91 @@ const kindHelp: Record<PostKind, string> = {
      */
     const forget = (id: string) => void fetch(`/api/admin/videos/${id}`, { method: 'DELETE', keepalive: true }).catch(() => {});
 
-    /** Lets go of the video on the form. Nothing that has arrived is deleted by this: it waits at the top of the form. */
-    function clearVideo({ clearInput = true } = {}) {
-      const u = upload;
-      upload = null;
-      if (u) {
-        u.dropped = true;
-        if (u.step === 'start' || u.step === 'send') {
-          u.request?.abort();
-          if (u.id) forget(u.id);
-        } else if (u.step === 'done') {
-          offer(u);
-        }
-        u.letGo();
+    /** Lets go of a clip's upload. Nothing that has arrived is deleted by this: it waits at the top of the form. */
+    function letGoOf(clip: Clip) {
+      const u = clip.upload;
+      clip.upload = null;
+      clip.id = '';
+      if (!u) return;
+      u.dropped = true;
+      if (u.step === 'start' || u.step === 'send') {
+        u.request?.abort();
+        if (u.id) forget(u.id);
+      } else if (u.step === 'done') {
+        offer(u);
       }
-      idInput.value = '';
-      showCards();
-      refused = '';
-      if (fileInput && clearInput) fileInput.value = '';
-      if (box) box.hidden = true;
-      if (stillBox) stillBox.hidden = true;
+      u.letGo();
+    }
+    /** Takes these off the form. */
+    function drop(gone: readonly Clip[]) {
+      clips = clips.filter((clip) => !gone.includes(clip));
+      for (const clip of gone) {
+        letGoOf(clip);
+        clip.box.remove();
+      }
       problemBox.hidden = true;
       clearProblem('video');
+      showClips();
       stayAwake();
       keepDraft();
     }
+    function clearVideos({ clearInput = true } = {}) {
+      uploads?.replaceChildren();
+      if (fileInput && clearInput) fileInput.value = '';
+      drop(clips);
+    }
+    /** Before another video is chosen: on a post that is being edited it takes the place of the one chosen before. */
+    const makeWay = () => (several ? drop([]) : clearVideos({ clearInput: false }));
 
     /**
-     * The chosen video cannot be used. The form remembers that one was chosen,
+     * A chosen video cannot be used. The form remembers that it was chosen,
      * so pressing Post does not quietly post without it.
      */
-    function refuse(reason: string) {
-      clearVideo();
-      refused = reason;
-      if (bar) bar.hidden = true;
-      if (box) box.hidden = false;
-      if (takeOff) takeOff.hidden = false;
-      showUpload('This video cannot be used.');
-      showProblem(reason);
+    function refuse(clip: Clip, reason: string) {
+      letGoOf(clip);
+      clip.refused = reason;
+      if (fileInput) fileInput.value = '';
+      clearProblem('video');
+      barOf(clip.box).hidden = true;
+      partOf(clip.box, 'upload-still').hidden = true;
+      showUpload(clip.box, 'This video cannot be used.');
+      showClips();
+      stayAwake();
+      keepDraft();
+      showProblem(leadOf(clip) + reason);
     }
 
-    function describe(file: File) {
-      if (!fileInfo) return;
-      fileInfo.textContent = `${file.name}, ${size(file.size)}.${file.size > LARGE_BYTES ? ' Large file. Trim it in Photos first, or use Wi-Fi.' : ''}`;
-      fileInfo.hidden = false;
+    function describe(clip: Clip, file: File) {
+      partOf(clip.box, 'file-name').textContent = `${file.name}, ${size(file.size)}.${file.size > LARGE_BYTES ? ' Large file. Trim it in Photos first, or use Wi-Fi.' : ''}`;
     }
 
-    function takeFile(file: File) {
-      clearVideo({ clearInput: false });
-      describe(file);
+    /** Puts the files that were chosen on the form, in their order, and begins to send them. */
+    function takeFiles(files: readonly File[]) {
+      makeWay();
+      const taken = files.slice(0, several ? room() : 1).map((file) => ({ clip: addClip(unusable()), file }));
+      for (const { clip, file } of taken) describe(clip, file);
+      showClips();
+      for (const { clip, file } of taken) begin(clip, file);
+      keepDraft();
+      const left = files.length - taken.length;
+      if (left > 0) showProblem(`${tooManyClips} ${left === 1 ? 'One of those you chose was' : `${left} of those you chose were`} left out.`);
+    }
+
+    /** The stills are made one after the other too: a phone does not open ten videos at once. */
+    let stills: Promise<unknown> = Promise.resolve();
+    function begin(clip: Clip, file: File) {
       const limit = Number(form.dataset.maxBytes);
       if (file.size > limit) {
-        return refuse(`That video is too large: ${size(file.size)}, and the limit is ${form.dataset.maxLabel}. Trim it in Photos, then choose it again.`);
+        return refuse(clip, `That video is too large: ${size(file.size)}, and the limit is ${form.dataset.maxLabel}. Trim it in Photos, then choose it again.`);
       }
-      if (bar) bar.value = 0;
-      if (box) box.hidden = false;
-      if (takeOff) takeOff.hidden = false;
-      say(fileInfo?.textContent ?? '');
+      barOf(clip.box).value = 0;
+      say(partOf(clip.box, 'file-info').textContent ?? '');
       let letGo = () => {};
       const whenDropped = new Promise<void>((resolve) => (letGo = resolve));
-      upload = {
+      const picture = stills.then(() => (chosenNow.dropped ? {} : still(file)));
+      stills = picture;
+      const chosenNow: Upload = {
+        clip,
         file,
         type: TYPES[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? file.type,
         step: 'start',
@@ -1624,48 +1841,70 @@ const kindHelp: Record<PostKind, string> = {
         startedAt: 0,
         triedToSend: false,
         percent: 0,
-        picture: still(file),
+        picture,
         request: null,
         running: null,
         dropped: false,
         whenDropped,
         letGo,
       };
-      showStill();
-      const chosenNow = upload;
+      clip.upload = chosenNow;
+      showStill(clip.box);
       void chosenNow.picture.then(({ poster }) => {
-        if (upload !== chosenNow) return;
-        if (poster) showStill(poster);
-        else if (stillBox) stillBox.textContent = 'No picture';
+        if (clip.upload !== chosenNow) return;
+        if (poster) showStill(clip.box, poster);
+        else partOf(clip.box, 'upload-still').textContent = 'No picture';
       });
-      void run(upload).catch(() => {});
+      void run(chosenNow).catch(() => {});
     }
 
     fileInput?.addEventListener('change', () => {
-      const file = fileInput.files?.[0];
-      if (file) takeFile(file);
-      else clearVideo();
+      const files = [...(fileInput.files ?? [])];
+      if (files.length > 0) takeFiles(files);
+      else if (clips.length < 2) clearVideos();
     });
-    takeOff?.addEventListener('click', () => {
+    function takeOff(clip: Clip) {
       // One that has arrived is not deleted. It goes to the top of the form, which is off a phone's screen from here.
-      const kept = upload ? upload.step === 'finish' || upload.step === 'done' : idInput.value !== '';
-      clearVideo();
-      const said = kept ? 'The video was taken off. It is kept at the top of the form for a day.' : 'The video was taken off.';
-      if (fileInfo) fileInfo.hidden = true;
-      if (bar) bar.hidden = true;
-      takeOff.hidden = true;
-      if (box) box.hidden = false;
-      showUpload(said);
+      const { box, upload } = clip;
+      const kept = upload ? upload.step === 'finish' || upload.step === 'done' : clip.id !== '';
+      const said = `${nameOf(clip) || 'The video'} was taken off.${kept ? ' It is kept at the top of the form for a day.' : ''}`;
+      const at = clips.indexOf(clip);
+      if (fileInput) fileInput.value = '';
+      drop([clip]);
       say(said);
+      const next = clips[at] ?? clips[at - 1];
+      if (next) return partOf(next.box, 'take-off').focus();
+      // It was the only one: its box stays, and says so.
+      for (const name of ['upload-still', 'file-info', 'upload-bar', 'upload-tools']) partOf(box, name).hidden = true;
+      showUpload(box, said);
+      uploads!.replaceChildren(box);
       fileInput?.focus();
+    }
+    function move(clip: Clip, by: -1 | 1) {
+      clips = moveClip(clips, clips.indexOf(clip), by);
+      showClips();
+      keepDraft();
+      say(`Moved. It is ${clipLabel(clips.indexOf(clip), clips.length).toLowerCase()} now.`);
+      // The way it went, or back once it is at the end.
+      const [there, back] = [by, -by].map((way) => clip.box.querySelector<HTMLButtonElement>(`[data-move="${way}"]`)!);
+      (there.disabled ? back : there).focus();
+    }
+    uploads?.addEventListener('click', ({ target }) => {
+      const pressed = target instanceof Element ? target.closest('button') : null;
+      const clip = clips.find(({ box }) => box.contains(pressed));
+      if (!pressed || !clip) return;
+      if (pressed.dataset.move) move(clip, pressed.dataset.move === '-1' ? -1 : 1);
+      else takeOff(clip);
     });
-    if (takeOff && idInput.value) takeOff.hidden = false;
 
     /* ----- Finished uploads waiting for a post, at the top of the form ----- */
     const cards = () => [...form.querySelectorAll<HTMLElement>('[data-waiting]')].filter((card) => card.dataset.waiting !== '');
     const cardFor = (id: string) => cards().find((card) => card.dataset.waiting === id);
-    /** All but the one on the form, and the one that comes back with what was typed. */
-    const showCards = () => cards().forEach((card) => (card.hidden = [idInput.value, offered?.video].includes(card.dataset.waiting)));
+    /** All but those on the form, and those that come back with what was typed. */
+    function showCards() {
+      const elsewhere = [...clips.map(({ id }) => id), offered?.video, ...(offered?.clips ?? [])];
+      cards().forEach((card) => (card.hidden = elsewhere.includes(card.dataset.waiting)));
+    }
 
     /** Offers an upload that staff took off the form after it had arrived. */
     function offer(u: Upload) {
@@ -1692,21 +1931,18 @@ const kindHelp: Record<PostKind, string> = {
     }
 
     /** Puts the video of a card on the form. */
-    function takeCard(card: HTMLElement) {
-      clearVideo();
+    function takeCard(card: HTMLElement, instead?: Clip) {
       const replace = find<HTMLInputElement>('input[name="video_change"][value="replace"]');
       if (replace) replace.checked = true;
       showKind();
-      idInput.value = card.dataset.waiting!;
-      card.hidden = true;
-      if (fileInfo) fileInfo.hidden = true;
-      if (bar) bar.hidden = true;
-      if (box) box.hidden = false;
-      if (takeOff) takeOff.hidden = false;
+      if (fileInput) fileInput.value = '';
+      const clip = addClip(instead);
+      clip.id = card.dataset.waiting!;
       const picture = card.querySelector<HTMLImageElement>('[data-waiting-still] img')?.src;
-      if (picture) showStill(picture);
+      if (picture) showStill(clip.box, picture);
       const said = `Your video from ${card.querySelector('[data-waiting-sent]')?.textContent?.trim()} is chosen.`;
-      showUpload(`${said} Press ${press} when the rest is ready.`);
+      showUpload(clip.box, `${said} Press ${press} when the rest is ready.`);
+      showClips();
       say(said);
       keepDraft();
     }
@@ -1715,7 +1951,9 @@ const kindHelp: Record<PostKind, string> = {
       const id = card.dataset.waiting!;
       card.querySelector('[data-use]')?.addEventListener('click', (event) => {
         event.preventDefault();
-        takeCard(card);
+        makeWay();
+        if (room() === 0) return showProblem(tooManyClips);
+        takeCard(card, unusable());
         titleInput.focus();
       });
       card.querySelector('[data-discard]')?.addEventListener('click', async (event) => {
@@ -1767,9 +2005,15 @@ const kindHelp: Record<PostKind, string> = {
     }
     const dropDraft = (tab: string) => writeDrafts(withoutDraft(drafts(), tab));
 
+    /** On a post with several clips: which further ones it showed, and the boxes that take one off. */
+    const clipsSeen = find<HTMLInputElement>('[name="clips_seen"]');
+    const ticks = () => [...form.querySelectorAll<HTMLInputElement>('[name="drop_clip"]')];
+
     /** With every change, so that there is no moment to miss: a phone throws a page away without a word. */
     function keepDraft() {
       if (made) return;
+      const [video = '', ...further] = wantsVideo() ? clips.map(({ upload, id }) => upload?.id || id) : [];
+      const dropped = ticks().filter(({ checked }) => checked).map(({ value }) => value);
       const draft: Draft = {
         tab,
         form: formId.value,
@@ -1778,7 +2022,9 @@ const kindHelp: Record<PostKind, string> = {
         fields: fieldsNow(),
         version: version.value,
         videoSeen: videoSeen.value,
-        video: wantsVideo() ? upload?.id || idInput.value : '',
+        video,
+        ...(further.length > 0 && { clips: further, clipsAs: chosen('clips_as') }),
+        ...(clipsSeen?.value && { clipsSeen: clipsSeen.value, dropped }),
       };
       if (worthKeeping(draft, opened, isNew)) writeDrafts(withDraft(drafts(), draft));
       else dropDraft(tab);
@@ -1790,11 +2036,11 @@ const kindHelp: Record<PostKind, string> = {
     /** Offers what is kept from another time this form was open, the newest if there are several. */
     function showOffer() {
       // One that says what the post says already is done with: it was saved, and only the answer got lost.
-      const kept = drafts();
+      const kept = drafts().map((draft) => (draft.dropped ? { ...draft, dropped: draft.dropped.filter((id) => ticks().some(({ value }) => value === id)) } : draft));
       const open = kept.filter((draft) => draft.tab === tab || worthKeeping(draft, opened, isNew));
       if (open.length < kept.length) writeDrafts(open);
       // A video that was sent and nothing typed with it: its own card says that, with a picture.
-      const onlyVideo = ({ fields, video }: Draft) => isNew && !fields.title.trim() && !fields.body.trim() && cardFor(video) !== undefined;
+      const onlyVideo = ({ fields, video, clips }: Draft) => isNew && !clips && !fields.title.trim() && !fields.body.trim() && cardFor(video) !== undefined;
       offered = open.find((draft) => draft.tab !== tab && !onlyVideo(draft)) ?? null;
       offerBox.hidden = !offered;
       showCards();
@@ -1826,7 +2072,7 @@ const kindHelp: Record<PostKind, string> = {
       const { fields } = draft;
       // What was typed here before this was put back is kept too, and offered next.
       writeDrafts(drafts().map((one) => (one.tab === tab ? { ...one, tab: newId() } : one)));
-      clearVideo();
+      clearVideos();
       const set = (name: keyof DraftFields, value: string) =>
         form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${name}"]`).forEach((field) => {
           if (field instanceof HTMLInputElement && field.type === 'radio') field.checked = field.value === value;
@@ -1841,15 +2087,20 @@ const kindHelp: Record<PostKind, string> = {
       if (isNew) formId.value = draft.form;
       [version.value, videoSeen.value, tried] = [draft.version, draft.videoSeen, [...draft.tried]];
       dropDraft(draft.tab);
-      if (draft.video) await bringVideo(draft.video);
+      if (draft.clipsAs) form.querySelectorAll<HTMLInputElement>('[name="clips_as"]').forEach((field) => (field.checked = field.value === draft.clipsAs));
+      showClipsAs();
+      if (clipsSeen) clipsSeen.value = draft.clipsSeen ?? '';
+      for (const tick of ticks()) tick.checked = Boolean(draft.dropped?.includes(tick.value));
+      if (draft.video || draft.clips) for (const id of [draft.video, ...(draft.clips ?? [])]) await bringVideo(id);
       keepDraft();
       showOffer();
     }
+    /** One that is not there ('' for one that never began to send) keeps its place, and the form cannot be sent until that is dealt with. */
     async function bringVideo(id: string) {
-      const card = cardFor(id);
+      const card = id ? cardFor(id) : undefined;
       if (card) return takeCard(card);
       let gone = false;
-      try {
+      if (id) try {
         const { data } = await ask('GET', `/api/admin/videos/${id}`);
         gone = data.state === 'gone';
         // It is there, and this browser is not known for the one that sent it: from now on it is, and has it at the top of the form too.
@@ -1862,12 +2113,14 @@ const kindHelp: Record<PostKind, string> = {
         // The same as not there: choosing it again is safe.
       }
       // As with any video that cannot be used, the post does not go out without it unseen.
+      const clip = addClip();
       refuse(
+        clip,
         gone
           ? 'The video is not here any more: one that is not posted is kept for a day. Choose it again.'
           : 'The video had not finished sending when the page was closed. Choose it again.',
       );
-      showUpload('The video is not sent yet.');
+      showUpload(clip.box, 'The video is not sent yet.');
       keepDraft();
     }
     find('[data-draft-back]')!.addEventListener('click', async () => {
@@ -1883,6 +2136,10 @@ const kindHelp: Record<PostKind, string> = {
       showOffer();
       titleInput.focus();
     });
+
+    // One that the page came with on the form ("Use it" without JavaScript).
+    if (uploads && idInput.dataset.videoId) clips = [{ box: uploads.firstElementChild as HTMLElement, upload: null, id: idInput.dataset.videoId, refused: '' }];
+    showClips();
 
     /** When the page opens: the browser may have filled the form in again by itself; otherwise the coach is asked. */
     function lookForDrafts() {
@@ -1904,19 +2161,24 @@ const kindHelp: Record<PostKind, string> = {
     function setSaving(on: boolean) {
       saving = on;
       button.disabled = on;
-      button.textContent = on ? (upload && upload.step !== 'done' && wantsVideo() ? 'Sending…' : 'Saving…') : press;
+      button.textContent = on ? (wantsVideo() && unfinished() ? 'Sending…' : 'Saving…') : press;
       if (!on) setLocked(false);
       stayAwake();
     }
-    /** While the form itself is on its way, its video cannot be changed any more. */
     function setLocked(on: boolean) {
+      locked = on;
       if (fileInput) fileInput.disabled = on;
-      if (takeOff) takeOff.disabled = on;
+      showClips();
     }
 
     // Tapping Post tries a stopped upload again, whether or not the form is complete.
     button.addEventListener('click', () => {
-      if (upload && upload.step !== 'done' && !upload.running && wantsVideo()) void run(upload).catch(() => {});
+      if (!wantsVideo()) return;
+      for (const { upload } of clips) {
+        if (!upload || upload.step === 'done' || upload.running) continue;
+        problemBox.hidden = true;
+        void run(upload).catch(() => {});
+      }
     });
 
     form.addEventListener('submit', async (event) => {
@@ -1925,10 +2187,11 @@ const kindHelp: Record<PostKind, string> = {
       // "Save mine anyway" says what it saves over.
       const agreed = event.submitter instanceof HTMLButtonElement && event.submitter.name ? event.submitter : null;
       const [agreedTo, agreedOn] = [agreed?.name ?? '', agreed?.value ?? ''];
-      const file = fileInput?.files?.[0];
-      if (file && !upload && !idInput.value && wantsVideo()) takeFile(file);
-      if (refused && wantsVideo()) {
-        showProblem(`${refused} Nothing is ${posting ? 'posted' : 'saved'} yet: choose another video, or take this one off.`);
+      const files = [...(fileInput?.files ?? [])];
+      if (files.length > 0 && clips.length === 0 && wantsVideo()) takeFiles(files);
+      const bad = unusable();
+      if (bad && wantsVideo()) {
+        showProblem(`${leadOf(bad)}${bad.refused} Nothing is ${posting ? 'posted' : 'saved'} yet: choose another video, or take this one off.`);
         return;
       }
       clearProblems();
@@ -1937,12 +2200,13 @@ const kindHelp: Record<PostKind, string> = {
       if (agreedTo === 'same_day') sameDayInput.value = agreedOn;
       if (chosen('kind') === 'move' && moves[day] && sameDayInput.value !== day) return showSameDay(day, moves[day]);
       // From here on the post goes out with a video or not at all, if it had one when Post was pressed.
-      const withVideo = wantsVideo() && (upload !== null || idInput.value !== '');
+      const withVideo = wantsVideo() && clips.length > 0;
       setSaving(true);
       try {
         // Another file can still be chosen while this waits: then it waits for the new one.
-        while (upload && upload.step !== 'done' && wantsVideo()) {
-          const waitingFor: Upload = upload;
+        while (wantsVideo()) {
+          const waitingFor = unfinished();
+          if (!waitingFor) break;
           await Promise.race([run(waitingFor), waitingFor.whenDropped]).catch((err) => {
             if (!waitingFor.dropped) throw err;
           });
@@ -1950,10 +2214,10 @@ const kindHelp: Record<PostKind, string> = {
       } catch {
         return setSaving(false); // told already
       }
-      if (withVideo && !(wantsVideo() && idInput.value)) {
+      if (withVideo && !(wantsVideo() && clips.length > 0 && clips.every(({ id }) => id))) {
         setSaving(false);
         // Refused: that was said. Otherwise staff took it off, or chose to keep the old one.
-        if (!refused) showProblem(`You changed the video, so nothing is ${posting ? 'posted' : 'saved'} yet. Press ${press} again when it is right.`);
+        if (!unusable()) showProblem(`You changed the video, so nothing is ${posting ? 'posted' : 'saved'} yet. Press ${press} again when it is right.`);
         return;
       }
       if (!form.reportValidity()) return setSaving(false);
@@ -1965,6 +2229,7 @@ const kindHelp: Record<PostKind, string> = {
       fields.set('video_file', wantsVideo() ? (fileInput?.files?.[0]?.name ?? '') : '');
       // A video sent before staff chose to keep or remove the old one is not for this post.
       if (!wantsVideo()) fields.set('video_id', '');
+      else for (const { id } of clips.slice(1)) fields.append('clip_id', id);
       setLocked(true);
       // Noted before it goes out: whether the answer comes is not known until it does, and the page may be closed by then.
       const save = newId();
@@ -1981,7 +2246,7 @@ const kindHelp: Record<PostKind, string> = {
           dropDraft(tab);
           made = true;
           // For a browser that comes Back to this page as it was: a new post, with no video chosen.
-          upload = null;
+          clips = [];
           idInput.value = '';
           if (fileInput) fileInput.value = '';
           formId.value = data.formId;
@@ -1994,10 +2259,10 @@ const kindHelp: Record<PostKind, string> = {
         const problems: Record<string, string> = data.fields ?? {};
         if (data.videoGone) {
           // It is on another post or cleaned up, so it is not offered again either.
-          cardFor(idInput.value)?.remove();
-          if (upload) upload.step = 'start'; // not a finished upload to put back
-          if (upload) upload.id = '';
-          refuse(problems.video);
+          const gone = clips.find(({ id }) => id === data.videoGone) ?? clips[0];
+          cardFor(gone.id)?.remove();
+          if (gone.upload) Object.assign(gone.upload, { step: 'start', id: '' }); // not a finished upload to put back
+          refuse(gone, problems.video);
           problemBox.hidden = true;
         }
         let first: HTMLElement | null = null;
@@ -2022,33 +2287,35 @@ const kindHelp: Record<PostKind, string> = {
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) {
         // Back to a page the browser kept as it was: the button may still say "Saving…".
-        if (button.disabled && !upload?.running) setSaving(false);
+        if (button.disabled && !sending()) setSaving(false);
+        // The videos went with the post that was made.
+        if (made) uploads?.replaceChildren();
         made = false;
         return;
       }
       showKind(); // the browser may have put an earlier choice back
-      const file = fileInput?.files?.[0];
+      const files = [...(fileInput?.files ?? [])];
       const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
       if (visit?.type === 'back_forward' || visit?.type === 'reload') {
         // The browser filled in the form again, but the upload behind it is not
         // on this page. If it finished it is offered at the top; the file field
         // must not look as if it were on its way.
-        if (!upload && fileInput) fileInput.value = '';
-        if (!upload && idInput.value !== idInput.dataset.videoId) idInput.value = idInput.dataset.videoId ?? '';
-      } else if (file && !upload && !idInput.value) {
-        takeFile(file); // chosen before this script was ready
+        if (fileInput && !clips.some(({ upload }) => upload)) fileInput.value = '';
+        showClips();
+      } else if (files.length > 0 && clips.length === 0) {
+        takeFiles(files); // chosen before this script was ready
       }
       lookForDrafts();
     });
     window.addEventListener('beforeunload', (event) => {
-      if (upload?.running || saving) event.preventDefault();
+      if (sending() || saving) event.preventDefault();
     });
 
     /* ----- Keeping the screen on while something is being sent (where the browser can) ----- */
     let lock: { release(): Promise<void> } | null = null;
     let asking = false;
     async function stayAwake() {
-      const busy = () => Boolean(upload?.running) || saving;
+      const busy = () => sending() || saving;
       if (!busy()) {
         void lock?.release().catch(() => {});
         lock = null;

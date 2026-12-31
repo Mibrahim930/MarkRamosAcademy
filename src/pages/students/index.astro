@@ -17,6 +17,7 @@ import PostThumb from '../../components/students/PostThumb.astro';
 import PostVideo from '../../components/students/PostVideo.astro';
 import StudentBar from '../../components/students/StudentBar.astro';
 import Watched from '../../components/students/Watched.astro';
+import { clipsNote } from '../../lib/postClips';
 import { firstLines, fullDate, shortDate } from '../../lib/studentCards';
 import { placeWords, resumeFrom } from '../../lib/watching';
 import { bannerRows, countMatches, countNew, HOME_FEEDS, listFeed, listUnfinished, pinnedAnnouncement, readerFor, type FeedPost } from '../../server/studentFeed';
@@ -173,7 +174,9 @@ const postPage = (post: FeedPost) => `/students/post/${post.id}/`;
                     {move.isNew && <span class="sa-new">New</span>}
                     {move.watched && <Watched />}
                     {/* The dot ends the line before, when the place needs one of its own. */}
-                    <span class="inline-block">{fullDate(move.date, today)}{moveAt && '\u00a0·'}</span>
+                    <span class="inline-block">{fullDate(move.date, today)}{(moveAt || move.clips.length > 0) && '\u00a0·'}</span>
+                    {/* The first of them is the one here; the others are on the post's own page. */}
+                    {move.clips.length > 0 && <span class="inline-block">{clipsNote(move.clips.length)}{moveAt && '\u00a0·'}</span>}
                     {moveAt && <span class="inline-block"><span class="sr-only">You left off at </span>{placeWords(moveAt)}</span>}
                     {move.video && !move.video.hasPoster && <span class="sr-only">Video</span>}
                   </p>

@@ -29,9 +29,13 @@ test("the day it is gone for good is a day of the academy's calendar", () => {
  * and `visible`, which have it in them).
  */
 const FOR_ALL: Record<string, string> = {
-  'select 1 from student_posts where video_id = ${videoId} and id <> ${postId}': 'a deleted post keeps its video: no other post may take it',
-  'select 1 from student_posts where video_id = ${id}': 'nor may it be discarded',
+  'select v.id from student_videos v where v.id = any(${videoIds as string[]}::uuid[]) and ${carriedSql(': 'a deleted post keeps its videos: no other post may take one',
+  'select 1 from student_videos v where v.id = ${id} and ${carriedSql()}': 'nor may one be discarded',
   'insert into student_posts (id,': 'a new post',
+  'insert into student_post_clips (post_id,': 'the clips of a new post, or of the one that updatePost has locked',
+  'select video_id from student_post_clips where post_id =': 'inside updatePost, which has just locked a post that stands',
+  'delete from student_post_clips where post_id =': 'the same',
+  'select v.id, v.storage_key from student_videos v where ${carriedSql(sql()`p.id =': 'deleting for good: all of its files',
   'update student_posts set kind =': 'inside updatePost, which has just locked a post that stands',
   'update student_posts set deleted_at = coalesce(': 'deleting, also when the button is pressed twice',
   'update student_posts set deleted_at = least(': 'deleting for good',
@@ -55,7 +59,7 @@ test('every query on posts asks whether the post stands', () => {
     for (const [, body] of code.matchAll(/(?:sql\(\)|\btx)(?:<[^`]*?>)?`((?:[^`$]|\$(?!\{)|\$\{(?:[^`}]|`[^`]*`)*\})*)`/g)) {
       const statement = body.replace(/\s+/g, ' ').trim();
       if (!/^(select|insert|update|delete|with|\$\{selectSql)/.test(statement)) continue;
-      if (!/student_posts|postsWithVideo|selectSql/.test(statement)) continue;
+      if (!/student_posts|student_post_clips|carriedSql|postsWithVideo|selectSql/.test(statement)) continue;
       looked++;
       const known = Object.keys(FOR_ALL).find((start) => statement.startsWith(start));
       if (known) unused.delete(known);
@@ -64,6 +68,22 @@ test('every query on posts asks whether the post stands', () => {
   }
   assert.ok(looked >= 25, `only ${looked} statements were found: is this still reading the code?`);
   assert.deepEqual([...unused], [], 'these are not in the code any more');
+});
+
+test('whatever asks whether a post carries a video asks it of its further clips too', () => {
+  const folder = new URL('../src/server/', import.meta.url);
+  const code = Object.fromEntries(['studentPosts.ts', 'studentSaves.ts'].map((file) => [file, readFileSync(new URL(file, folder), 'utf8')]));
+  // Said once, of both places a video can stand in. Without it the clean-up would delete the file of a clip that is up.
+  const said = /export const carriedSql = [\s\S]*?`;/.exec(code['studentPosts.ts'])?.[0] ?? '';
+  assert.match(said, /exists \(select 1 from student_posts p where p\.video_id = v\.id and \$\{which\}\)\s+or exists \(select 1 from student_post_clips c join student_posts p on p\.id = c\.post_id where c\.video_id = v\.id and \$\{which\}\)/);
+  for (const file of readdirSync(folder).filter((name) => name.endsWith('.ts') && name !== 'db.ts')) {
+    const rest = readFileSync(new URL(file, folder), 'utf8').replace(said, '');
+    assert.doesNotMatch(rest, /exists \(select 1 from student_posts\b[^)]*video_id = v\.id/, `${file} asks of the first clip only`);
+  }
+  const bodyOf = (name: string) => new RegExp(`function ${name}\\b[\\s\\S]*?\\n\\}`).exec(code['studentPosts.ts'].replaceAll('\r\n', '\n'))?.[0] ?? '';
+  for (const name of ['claimVideos', 'deletePostForGood', 'waitingVideos', 'discardVideo', 'pruneUnusedVideos']) assert.match(bodyOf(name), /\$\{carriedSql\(/, name);
+  // A student is given a clip by exactly the rule that shows them its post.
+  assert.match(code['studentSaves.ts'], /viewer === 'staff' \? sql\(\)`true` : carriedSql\(visibleSql\(\{ today \}\)\)/);
 });
 
 test('what the pages say of a video that is being played is what its address does', () => {

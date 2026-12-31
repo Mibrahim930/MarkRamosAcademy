@@ -38,6 +38,7 @@ describe('what the post says now, where the form says something else', () => {
     title: 'Knee cut',
     body: 'Grips first.',
     video: { id: 'video-1', hasPoster: true, width: 640, height: 360 },
+    clips: [],
     createdAt: new Date(),
     pinUntil: null,
     updatedAt: new Date(),
@@ -83,5 +84,20 @@ describe('what the post says now, where the form says something else', () => {
     assert.deepEqual(said(other, { seen: '', mine: 'upload', goes: true }), ['A video was put on it. Saving yours deletes that one.']);
     assert.deepEqual(said(other, { seen: '', mine: 'video-2', goes: true }), [], 'their own upload, posted from another tab');
     assert.deepEqual(said(null, { seen: 'video-1', mine: '', goes: false }), ['The video was taken off. Saving yours does not bring it back.']);
+  });
+
+  test('and so is a change to the clips after the first', () => {
+    const clip = (id: string) => ({ ...post.video!, id });
+    const said = (clips: string[], furtherSeen: string[], furtherMine = furtherSeen) =>
+      differences({ ...post, clips: clips.map(clip) }, typed(), { ...same, furtherSeen, furtherMine }, TODAY);
+    assert.deepEqual(said(['b', 'c'], ['b', 'c']), []);
+    assert.deepEqual(said(['b'], ['b', 'c'], ['b']), [], 'both took the same one off');
+    assert.deepEqual(said(['b'], ['b', 'c']), [{ label: 'Clips', now: 'The post has 2 clips now.' }]);
+    assert.deepEqual(said([], ['b']), [{ label: 'Clips', now: 'The clips after the first were taken off.' }]);
+    // The first was taken off, so the next one leads: that is no other video, and saving does not delete it.
+    const led = { ...post, video: clip('b'), clips: [clip('c')] };
+    assert.deepEqual(differences(led, typed(), { ...same, goes: true, furtherSeen: ['b', 'c'], furtherMine: ['b', 'c'] }, TODAY), [
+      { label: 'Video', now: 'The video was taken off. Saving yours does not bring it back.' },
+    ]);
   });
 });

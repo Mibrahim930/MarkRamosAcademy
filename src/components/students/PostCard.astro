@@ -11,6 +11,7 @@ import PostThumb from './PostThumb.astro';
 import Watched from './Watched.astro';
 import { KIND_LABELS, type StudentPost } from '../../server/studentPosts';
 import { positionLabel, programLabel } from '../../lib/library';
+import { clipsNote } from '../../lib/postClips';
 import { firstLines, shortDate } from '../../lib/studentCards';
 import { placeWords, type Place } from '../../lib/watching';
 
@@ -40,7 +41,8 @@ const named = sayKind && post.kind === 'competition';
 const sortedAs = named ? [KIND_LABELS.competition] : [positionLabel(post.position), programLabel(post.program)];
 // The library's first section is called "Move of the day" and holds the videos
 // from class too: those say so. A move of the day needs no word.
-const facts = [shortDate(post.date, today), post.kind === 'class' && 'Class', ...(place ? [] : sortedAs)].filter(Boolean);
+// Of several clips the picture is the first one's, and so is the place: how many there are is said.
+const facts = [shortDate(post.date, today), post.kind === 'class' && 'Class', clipsNote(post.clips.length), ...(place ? [] : sortedAs)].filter(Boolean);
 ---
 
 <article class:list={['sa-card', !post.video && 'is-text']}>

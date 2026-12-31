@@ -226,6 +226,16 @@ alter table student_posts add column if not exists deleted_at timestamptz;
 alter table student_posts add column if not exists version uuid;
 -- The browser that sent the video (src/server/staffBrowser.ts): until it is posted, only that one is offered it.
 alter table student_videos add column if not exists browser_id uuid;
+-- The clips of a post after its first, in their order. The first stays
+-- student_posts.video_id, so that whatever reads one video goes on as it is.
+-- A video that is here is as much in use as one there: whatever asks whether a
+-- post carries a video asks both, with carriedSql() (studentPosts.ts).
+create table if not exists student_post_clips (
+  post_id uuid not null references student_posts(id) on delete cascade,
+  video_id uuid not null unique references student_videos(id) on delete cascade,
+  position smallint not null,
+  primary key (post_id, position)
+);
 
 
 

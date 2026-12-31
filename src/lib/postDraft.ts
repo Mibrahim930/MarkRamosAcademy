@@ -24,6 +24,16 @@ export interface Draft {
   videoSeen: string;
   /** The upload that was chosen for it, '' for none. */
   video: string;
+  /**
+   * Of several videos: those after the first, in order, and how they were to go
+   * up (src/lib/postClips.ts). '' for one that had no id yet, here and in
+   * `video`: it had not begun to send, and its place says that it is missing.
+   */
+  clips?: string[];
+  clipsAs?: string;
+  /** On a post with several clips: those after the first that the form showed, and those ticked to go. */
+  clipsSeen?: string;
+  dropped?: string[];
 }
 
 /** Older than this it is not offered any more. */
@@ -47,8 +57,8 @@ export const sameFields = (a: DraftFields, b: DraftFields): boolean => DRAFT_FIE
  * Whether there is anything to lose. Of a new post only what was typed or sent
  * counts, not a kind or a date that was only tried; of one that is being edited, any change.
  */
-export const worthKeeping = ({ fields, video }: Pick<Draft, 'fields' | 'video'>, start: DraftFields, isNew: boolean): boolean =>
-  video !== '' || (isNew ? fields.title.trim() !== start.title.trim() || fields.body.trim() !== start.body.trim() : !sameFields(fields, start));
+export const worthKeeping = ({ fields, video, clips, dropped }: Pick<Draft, 'fields' | 'video' | 'clips' | 'dropped'>, start: DraftFields, isNew: boolean): boolean =>
+  video !== '' || Boolean(clips?.length || dropped?.length) || (isNew ? fields.title.trim() !== start.title.trim() || fields.body.trim() !== start.body.trim() : !sameFields(fields, start));
 
 /** What the browser kept under a key, the newest first: only what is whole and not too old. */
 export function readDrafts(kept: string | null, now: number): Draft[] {
@@ -68,6 +78,8 @@ export function readDrafts(kept: string | null, now: number): Draft[] {
         [draft.tab, draft.form, draft.version, draft.videoSeen, draft.video].every(text) &&
         Array.isArray(draft.tried) &&
         draft.tried.every(text) &&
+        [draft.clips, draft.dropped].every((ids) => ids === undefined || (Array.isArray(ids) && ids.every(text))) &&
+        (draft.clipsSeen === undefined || text(draft.clipsSeen)) &&
         DRAFT_FIELDS.every((name) => text(draft.fields?.[name])),
     )
     .sort((a, b) => b.at - a.at);
@@ -91,5 +103,6 @@ export function draftSaid(draft: Draft, { isNew, when, changed, video }: { isNew
   const what = isNew
     ? `You were writing a post and did not post it${title ? `: "${title}"` : ''} (${when}).`
     : `You were changing this post and did not save it (${when}).${changed ? ' Someone else has changed the post since.' : ''}`;
-  return what + VIDEO_SAID[video];
+  // Of several it is not said one by one: each says it in the form.
+  return what + (draft.clips?.length ? ` It has ${draft.clips.length + 1} videos: those that had arrived come back with it, and it says which are missing.` : VIDEO_SAID[video]);
 }

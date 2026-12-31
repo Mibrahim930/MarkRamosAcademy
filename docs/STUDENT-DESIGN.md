@@ -168,6 +168,10 @@ that large browser text does not blow the bar up.
   8px under the meta line that says it in words, "Thu, Dec 24 · 2:10 of 5:40". Only for a video that was begun and not
   finished, and only where the student goes on with it: "Continue watching" on Home and the move of the day. Not red, not on
   the picture. `<PostCard place={...}>` makes that card: the date and the place, no labels and no words of the coach.
+- **Several clips in one post** (`src/lib/postClips.ts`): cards and Home show the first one and say "3 clips" in the meta line, after "Class".
+  On the post's page the first has the study player as always; each of the others stands under it on a surface of its own, "Clip 2 of
+  3" over a plain player. The student's place, the tick and the times in the notes are the first one's. Beside several clips the
+  video does not stay in view while the page scrolls.
 - **New** has one rule (`isNewTo` in `studentFeed.ts`): it came in the last fourteen days, its own date is no older than that, and
   the student has not opened it, whatever it is and however often they come. An announcement is read in its list: the marks show
   there once, and the next time they are gone. The numbers in Home's band are of the same rule, and each leads to the list that marks

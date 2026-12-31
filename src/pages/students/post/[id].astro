@@ -7,11 +7,13 @@
 import StudentLayout from '../../../layouts/Student.astro';
 import LinkedText from '../../../components/students/LinkedText.astro';
 import NoteBox from '../../../components/students/NoteBox.astro';
+import PostVideo from '../../../components/students/PostVideo.astro';
 import SaveButton from '../../../components/students/SaveButton.astro';
 import StudentBar from '../../../components/students/StudentBar.astro';
 import StudyPlayer from '../../../components/students/StudyPlayer.astro';
 import { labelsIn, libraryHref, narrowedQuery, positionLabel, programLabel } from '../../../lib/library';
 import { timeAsked } from '../../../lib/noteTimes';
+import { clipLabel } from '../../../lib/postClips';
 import { shortDate } from '../../../lib/studentCards';
 import { visibleToStudents } from '../../../lib/studentText';
 import { isInVideo } from '../../../lib/watching';
@@ -168,7 +170,16 @@ const besides = [
             data-first-time={firstTime}
           >
             {video && (
-              <StudyPlayer video={video} label={`Video: ${post.title}`} class="pp-video" watch={watching ? { postId: post.id, whose: student!.id, ...watching, look: isInVideo(wanted, watching.place?.length) ? wanted : undefined } : undefined} />
+              <div class:list={['pp-video', post.clips.length > 0 && 'has-clips']}>
+                <StudyPlayer video={video} label={`Video: ${post.title}`} watch={watching ? { postId: post.id, whose: student!.id, ...watching, look: isInVideo(wanted, watching.place?.length) ? wanted : undefined } : undefined} />
+                {/* The clips after the first just play: the student's place, the tick and the times in the notes are the first one's. */}
+                {post.clips.map((clip, i, { length }) => (
+                  <section class="sa-surface pp-clip" aria-labelledby={`clip-${i + 2}`}>
+                    <p class="sa-meta" id={`clip-${i + 2}`}>{clipLabel(i + 1, length + 1)}</p>
+                    <PostVideo video={clip} label={`Video: ${post.title}, ${clipLabel(i + 1, length + 1)}`} />
+                  </section>
+                ))}
+              </div>
             )}
             <div class="sa-surface pp-about">
               <div class="pp-head">
@@ -270,6 +281,22 @@ const besides = [
   }
   .pp-post > :global(*) {
     min-width: 0;
+  }
+
+  /* The clips after the first, under it: which one it is, and its video to the surface's edges. */
+  .pp-video {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sa-3);
+  }
+  .pp-clip {
+    overflow: hidden;
+  }
+  .pp-clip > .sa-meta {
+    padding: var(--sa-2) var(--sa-4);
+  }
+  .pp-clip > :global(.sv-box) {
+    --r-card: 0px;
   }
 
   /* What it is and when, whether it is saved, what it is sorted as, and the
@@ -397,7 +424,8 @@ const besides = [
     .pp-date-phone {
       display: none;
     }
-    .pp-post {
+    .pp-post,
+    .pp-video {
       gap: var(--sa-4);
     }
     .pp-about {
@@ -450,9 +478,11 @@ const besides = [
     .pp-with-video.pp-upright {
       --_w: calc(min(100svh - var(--header-h) - 2rem, 38rem) * var(--pp-ratio) + 24rem);
     }
-    /* The video stays in view beside notes longer than the window. */
-    .pp-with-video > :global(.pp-video) {
+    .pp-video {
       grid-area: video;
+    }
+    /* The video stays in view beside notes longer than the window. Several scroll by, each in its turn. */
+    .pp-video:not(.has-clips) {
       position: sticky;
       top: calc(var(--header-h) + 0.625rem);
     }

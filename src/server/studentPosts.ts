@@ -1,11 +1,13 @@
 // What students see in the student area: the move of the day, videos from
 // classes and competitions, and announcements. Staff write them on /admin/student-posts/.
-// A post may carry one uploaded video (src/server/media.mjs keeps the file).
-import { randomUUID } from 'node:crypto';
+// A post may carry an uploaded video (src/server/media.mjs keeps the file), and
+// further ones after it: its clips (src/lib/postClips.ts).
+import { createHash, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { z } from 'zod';
 import type { ClassSlot, Day } from '../data/schedule';
 import { cleanPosition, cleanProgram, labelsIn, type LibrarySection } from '../lib/library';
+import { CLIPS_MAX, clipsAsSeen, clipsInOrder, partTitle } from '../lib/postClips';
 import { POST_FUTURE_DAYS_MAX, type SameDay } from '../lib/studentText';
 import { ensureSchema, sql, withTimeout } from './db';
 import { deleteStored, maxVideoBytes, mediaEnabled, PLAYBACK_TTL_SECONDS, storedSize, uploadUrl, VIDEO_TYPES } from './media.mjs';
@@ -61,7 +63,10 @@ export interface StudentPost {
   date: string;
   title: string;
   body: string;
+  /** The first of its clips; the only one, of most posts. */
   video: PostVideo | null;
+  /** The clips after the first, in order. */
+  clips: PostVideo[];
   createdAt: Date;
   /** An announcement shown at the top of the student home through this day ('YYYY-MM-DD'); null for none. */
   pinUntil: string | null;
@@ -187,6 +192,30 @@ export function videoPlan(
   return current ? { problem: 'changed' } : { video: videoId };
 }
 
+/** What a form that edits a post says of its videos. */
+export interface ClipsAsked {
+  /** What it does with the first, and the video sent with it (videoPlan). */
+  change: string;
+  videoId: string;
+  /** The clips after the first that it showed, and those that were ticked to go. All by their ids. */
+  furtherSeen: readonly string[];
+  dropped: readonly string[];
+}
+
+/**
+ * The videos an edited post is to have, from those it has `now`, in order.
+ * `current` is the one that stands in the place of the first that the form
+ * showed; null when there is none. The same form sent again changes nothing
+ * more: a browser whose answer got lost does that by itself, and what is taken
+ * off a post is deleted.
+ */
+export function clipsPlan(now: readonly string[], { change, videoId, furtherSeen, dropped }: ClipsAsked): { current: string | null; videos: string[]; problem?: 'choose' | 'changed' } {
+  const { first: current, further } = clipsAsSeen(now, furtherSeen);
+  const plan = videoPlan(change, videoId, current);
+  const videos = clipsInOrder('video' in plan ? plan.video : null, further.filter((id) => !dropped.includes(id)));
+  return 'problem' in plan ? { current, videos, problem: plan.problem } : { current, videos };
+}
+
 /** One try to save a post. */
 export interface Edition {
   /** The version the form was filled in from. */
@@ -244,6 +273,7 @@ export interface PostRow {
   has_poster: boolean | null;
   width: number | null;
   height: number | null;
+  clips: PostVideo[];
 }
 type Row = PostRow;
 
@@ -263,10 +293,26 @@ export const standsSql = () => sql()`p.deleted_at is null`;
 export const postColumns = () => sql()`
   p.id, p.kind, to_char(p.post_date, 'YYYY-MM-DD') as post_date, p.title, p.body, p.created_at,
   to_char(p.pin_until, 'YYYY-MM-DD') as pin_until, p.updated_at, p.position, p.program, p.version,
-  v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height`;
+  v.id as video_id, (v.poster is not null) as has_poster, v.width, v.height,
+  (
+    select coalesce(json_agg(json_build_object('id', f.id, 'hasPoster', f.poster is not null, 'width', f.width, 'height', f.height) order by c.position), '[]')
+    from student_post_clips c join student_videos f on f.id = c.video_id and f.status = 'ready' and f.discarded_at is null
+    where c.post_id = p.id
+  ) as clips`;
 export const postsWithVideo = () => sql()`
   student_posts p
   left join student_videos v on v.id = p.video_id and v.status = 'ready' and v.discarded_at is null`;
+
+/**
+ * Whether a post carries the video `v`, as its first clip or as a further one:
+ * a post `p` of which `which` is so, or any post, deleted ones too. The one
+ * place that says it: a video that no post carries is offered again, may be
+ * discarded, and is deleted after a day; one that is on a post a student may
+ * see is theirs to play (studentSaves.ts).
+ */
+export const carriedSql = (which = sql()`true`) => sql()`(
+  exists (select 1 from student_posts p where p.video_id = v.id and ${which})
+  or exists (select 1 from student_post_clips c join student_posts p on p.id = c.post_id where c.video_id = v.id and ${which}))`;
 
 export const toPost = (row: PostRow): StudentPost => ({
   id: row.id,
@@ -283,6 +329,7 @@ export const toPost = (row: PostRow): StudentPost => ({
   video: row.video_id
     ? { id: row.video_id, hasPoster: Boolean(row.has_poster), width: row.width, height: row.height }
     : null,
+  clips: row.clips,
 });
 
 /** The posts that a search found (src/server/studentSearch.ts). */
@@ -323,16 +370,16 @@ export async function getPost(id: string): Promise<StudentPost | null> {
 }
 
 /**
- * The moves of the day that there are from a day on, other than one post, by
+ * The moves of the day that there are from a day on, other than these posts, by
  * date. A coach is told before a second one goes on the same day, and which of
  * them students will see first: the one that was posted last, as everywhere. `made`
  * is when this one was posted; null for a new one, which will be the last.
  */
-export async function movesFrom(date: string, except: string, made: Date | null): Promise<Record<string, SameDay>> {
+export async function movesFrom(date: string, except: readonly string[], made: Date | null): Promise<Record<string, SameDay>> {
   await ensureSchema();
   const rows = await sql()<{ date: string; title: string; created_at: Date }[]>`
     select to_char(p.post_date, 'YYYY-MM-DD') as date, p.title, p.created_at from student_posts p
-    where ${standsSql()} and p.kind = 'move' and p.post_date >= ${date}::date and p.id <> ${except}
+    where ${standsSql()} and p.kind = 'move' and p.post_date >= ${date}::date and p.id <> all(${except as string[]}::uuid[])
     order by p.created_at desc`;
   const moves: Record<string, SameDay> = {};
   for (const { date, title, created_at } of rows) {
@@ -343,8 +390,11 @@ export async function movesFrom(date: string, except: string, made: Date | null)
   return moves;
 }
 
+/** The videos of a post as it is, the first clip first. */
+export const videosOf = (post: Pick<StudentPost, 'video' | 'clips'>): string[] => clipsInOrder(post.video?.id ?? null, post.clips.map(({ id }) => id));
+
 /** True when the post with this id is already exactly this: the same form, sent twice. */
-export async function isSamePost(id: string, input: PostFields, videoId: string | null): Promise<boolean> {
+export async function isSamePost(id: string, input: PostFields, videoIds: readonly string[]): Promise<boolean> {
   const post = await getPost(id);
   return (
     post !== null &&
@@ -355,58 +405,131 @@ export async function isSamePost(id: string, input: PostFields, videoId: string 
     post.pinUntil === pinFor(input) &&
     post.position === labelsFor(input).position &&
     post.program === labelsFor(input).program &&
-    (post.video?.id ?? null) === videoId
+    videosOf(post).join() === videoIds.join()
   );
 }
 
-type VideoProblem = 'video-missing' | 'video-used';
-
-/**
- * Claims a video for a post, inside the transaction that saves the post. The
- * row is locked first and the posts are asked afterwards, so a discard or
- * another post at the same moment waits and then sees the outcome.
- */
-async function claimVideo(tx: postgres.TransactionSql, videoId: string, postId: string): Promise<VideoProblem | null> {
-  const [video] = await tx`
-    select 1 from student_videos where id = ${videoId} and status = 'ready' and discarded_at is null for update`;
-  if (!video) return 'video-missing';
-  const [post] = await tx`select 1 from student_posts where video_id = ${videoId} and id <> ${postId}`;
-  return post ? 'video-used' : null;
+/** A video that a post cannot have: it is not there (any more), or another post has it. */
+export interface VideoProblem {
+  problem: 'video-missing' | 'video-used';
+  /** Which one. */
+  video: string;
 }
 
 /**
- * Saves a new post. The id comes with the form, so a form that arrives twice
- * (a double tap, or a second try because the answer to the first was lost)
- * finds its own post: 'exists'.
+ * Claims videos for posts, inside the transaction that saves the posts. The
+ * rows are locked first (in the order of their ids, so that two forms never
+ * wait for each other) and the posts are asked afterwards, so a discard or
+ * another post at the same moment waits and then sees the outcome.
+ */
+async function claimVideos(tx: postgres.TransactionSql, videoIds: readonly string[], postIds: readonly string[]): Promise<VideoProblem | null> {
+  if (videoIds.length === 0) return null;
+  const there = await tx<{ id: string }[]>`
+    select id from student_videos where id = any(${videoIds as string[]}::uuid[]) and status = 'ready' and discarded_at is null
+    order by id for update`;
+  const missing = videoIds.find((id) => !there.some((video) => video.id === id));
+  if (missing) return { problem: 'video-missing', video: missing };
+  const [used] = await tx<{ id: string }[]>`
+    select v.id from student_videos v
+    where v.id = any(${videoIds as string[]}::uuid[]) and ${carriedSql(sql()`p.id <> all(${postIds as string[]}::uuid[])`)}`;
+  return used ? { problem: 'video-used', video: used.id } : null;
+}
+
+/** Puts the clips after the first under a post that has none, in order. */
+async function addClips(tx: postgres.TransactionSql, postId: string, further: readonly string[]): Promise<void> {
+  if (further.length === 0) return;
+  await tx`
+    insert into student_post_clips (post_id, video_id, position)
+    select ${postId}, video_id, position from unnest(${further as string[]}::uuid[]) with ordinality as clip (video_id, position)`;
+}
+
+/**
+ * Writes the row of a new post, dated `before` milliseconds before now: posts of
+ * one date stand in the order they were made. False when there is one with its id.
+ */
+async function addPost(tx: postgres.TransactionSql, id: string, version: string, input: PostFields, videoId: string | null, before = 0): Promise<boolean> {
+  const labels = labelsFor(input);
+  const rows = await tx`
+    insert into student_posts (id, version, kind, post_date, title, body, video_id, pin_until, position, program, created_at)
+    values (${id}, ${version}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program},
+      now() - make_interval(secs => ${before / 1000}))
+    on conflict (id) do nothing
+    returning id`;
+  return rows.length > 0;
+}
+
+/**
+ * Saves a new post with these videos as its clips (none, one or several). The
+ * id comes with the form, so a form that arrives twice (a double tap, or a
+ * second try because the answer to the first was lost) finds its own post: 'exists'.
  */
 export async function createPost(
   input: PostFields,
-  videoId: string | null,
+  videoIds: readonly string[],
   id: string = randomUUID(),
   version: string = id,
 ): Promise<'saved' | 'exists' | VideoProblem> {
   await ensureSchema();
   return sql().begin(async (tx) => {
-    if (videoId) {
-      const problem = await claimVideo(tx, videoId, id);
-      if (problem) return problem;
-    }
-    const labels = labelsFor(input);
-    const rows = await tx`
-      insert into student_posts (id, version, kind, post_date, title, body, video_id, pin_until, position, program)
-      values (${id}, ${version}, ${input.kind}, ${input.date}, ${input.title}, ${input.body}, ${videoId}, ${pinFor(input)}, ${labels.position}, ${labels.program})
-      on conflict (id) do nothing
-      returning id`;
-    return rows.length > 0 ? 'saved' : 'exists';
+    const problem = await claimVideos(tx, videoIds, [id]);
+    if (problem) return problem;
+    if (!(await addPost(tx, id, version, input, videoIds[0] ?? null))) return 'exists';
+    await addClips(tx, id, videoIds.slice(1));
+    return 'saved';
   });
 }
 
 /**
- * Saves an edited post with `videoId` as its video (null for none), unless
- * somebody else has saved it since the form was filled in: then nothing is
- * touched ('changed'). The old video is deleted only once the post is
+ * The id of a part of a form that makes a post of each clip (`part` counts from
+ * 1): the first has the form's own id, as a single post has, and the others one
+ * made from it, so that the same form sent twice finds all of its posts.
+ */
+export function partId(formId: string, part: number): string {
+  if (part === 1) return formId;
+  const hex = createHash('sha256').update(`mra-part.v1.${formId}.${part}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Every id a post of this form can have: what is asked of other posts is not asked of these. */
+export const idsOf = (formId: string): string[] => Array.from({ length: CLIPS_MAX }, (_, i) => partId(formId, i + 1));
+
+/** The posts that a form makes of its clips: each with the title and its part, and all else the same. */
+export const partsOf = (input: PostFields, videoIds: readonly string[], formId: string): { id: string; input: PostFields; video: string }[] =>
+  videoIds.map((video, i) => ({ id: partId(formId, i + 1), input: { ...input, title: partTitle(input.title, i + 1) }, video }));
+
+/**
+ * Saves a post for each of these videos: all of them or none. Each is made a
+ * moment after the one before it, so the last part is the newest: it stands
+ * first wherever the newest does, and is the one shown as the move of the day.
+ */
+export async function createParts(input: PostFields, videoIds: readonly string[], formId: string, version: string): Promise<'saved' | 'exists' | VideoProblem> {
+  await ensureSchema();
+  const parts = partsOf(input, videoIds, formId);
+  return sql().begin(async (tx) => {
+    const problem = await claimVideos(tx, videoIds, parts.map(({ id }) => id));
+    if (problem) return problem;
+    for (const [i, part] of parts.entries()) {
+      if (await addPost(tx, part.id, version, part.input, part.video, parts.length - 1 - i)) continue;
+      if (i === 0) return 'exists';
+      // Thrown, so that the parts before it are not made either.
+      throw new Error(`Part ${i + 1} of a form is there already, and its first part is not`);
+    }
+    return 'saved';
+  });
+}
+
+/** Whether this form's parts are up already, each just as the form has it now: the same form, sent twice. */
+export async function areSameParts(input: PostFields, videoIds: readonly string[], formId: string): Promise<boolean> {
+  const same = await Promise.all(partsOf(input, videoIds, formId).map((part) => isSamePost(part.id, part.input, [part.video])));
+  return same.every(Boolean);
+}
+
+/**
+ * Saves an edited post with these videos as its clips (none for no video),
+ * unless somebody else has saved it since the form was filled in: then nothing
+ * is touched ('changed'). An old video is deleted only once the post is
  * saved without it; 'video-left' says the post is saved but the store refused
- * to delete the old file (pruneUnusedVideos tries again).
+ * to delete an old file (pruneUnusedVideos tries again).
  *
  * With `offerOld` a video taken off is not deleted but offered again
  * (waitingVideos): for a new post whose form is sent again after its first
@@ -415,7 +538,7 @@ export async function createPost(
 export async function updatePost(
   id: string,
   input: PostFields,
-  videoId: string | null,
+  videoIds: readonly string[],
   edition: Edition,
   { offerOld = false } = {},
 ): Promise<'saved' | 'video-left' | 'gone' | 'changed' | VideoProblem> {
@@ -425,21 +548,27 @@ export async function updatePost(
       select p.video_id, p.version from student_posts p where p.id = ${id} and ${standsSql()} for update`;
     if (!row) return 'gone' as const;
     if (!mayOverwrite(row.version ?? '', edition)) return 'changed' as const;
-    if (videoId && videoId !== row.video_id) {
-      const problem = await claimVideo(tx, videoId, id);
-      if (problem) return problem;
-    }
+    const clips = await tx<{ video_id: string }[]>`select video_id from student_post_clips where post_id = ${id} order by position`;
+    const before = clipsInOrder(row.video_id, clips.map(({ video_id }) => video_id));
+    const problem = await claimVideos(tx, videoIds.filter((video) => !before.includes(video)), [id]);
+    if (problem) return problem;
     await tx`
       update student_posts
       set kind = ${input.kind}, post_date = ${input.date}, title = ${input.title}, body = ${input.body},
           pin_until = ${pinFor(input)}, position = ${labelsFor(input).position}, program = ${labelsFor(input).program},
-          video_id = ${videoId}, version = ${edition.save}, updated_at = now()
+          video_id = ${videoIds[0] ?? null}, version = ${edition.save}, updated_at = now()
       where id = ${id}`;
-    return row;
+    if (before.slice(1).join() !== videoIds.slice(1).join()) {
+      await tx`delete from student_post_clips where post_id = ${id}`;
+      await addClips(tx, id, videoIds.slice(1));
+    }
+    return { before };
   });
-  if (typeof result === 'string') return result;
-  if (offerOld || !result.video_id || result.video_id === videoId) return 'saved';
-  return (await discardVideo(result.video_id)) === 'later' ? 'video-left' : 'saved';
+  if (typeof result === 'string' || 'problem' in result) return result;
+  if (offerOld) return 'saved';
+  let left = false;
+  for (const old of result.before.filter((video) => !videoIds.includes(video))) if ((await discardVideo(old)) === 'later') left = true;
+  return left ? 'video-left' : 'saved';
 }
 
 /* ---------------------------------------------------------------
@@ -499,30 +628,30 @@ export async function listDeleted(): Promise<DeletedPost[]> {
 }
 
 /**
- * Deletes a deleted post for good and, with it, its video. From the first step
- * on nobody can restore it, so a post never comes back without its video. The
- * stored file goes before the record: if the store refuses, or is not
- * connected, the record stays, so the file is never left behind with nothing
+ * Deletes a deleted post for good and, with it, all of its clips. From the first
+ * step on nobody can restore it, so a post never comes back without its video.
+ * The stored files go before the record: if the store refuses one, or is not
+ * connected, the record stays, so no file is ever left behind with nothing
  * pointing to it (a parent may have asked for it to come down). 'later' then:
  * pruneDeletedPosts tries again. 'restored': it stands, so nothing was done.
  */
 export async function deletePostForGood(id: string): Promise<'deleted' | 'later' | 'restored'> {
   await ensureSchema();
-  const [row] = await sql()<{ video_id: string | null }[]>`
+  const [row] = await sql()`
     update student_posts set deleted_at = least(deleted_at, now() - make_interval(days => ${RESTORE_DAYS}))
-    where id = ${id} and deleted_at is not null returning video_id`;
+    where id = ${id} and deleted_at is not null returning 1`;
   if (!row) return (await getPost(id)) ? 'restored' : 'deleted';
-  const [video] = await sql()<{ storage_key: string }[]>`select storage_key from student_videos where id = ${row.video_id}`;
-  if (video && !(await removeFile(video.storage_key))) return 'later';
+  const videos = await sql()<{ id: string; storage_key: string }[]>`
+    select v.id, v.storage_key from student_videos v where ${carriedSql(sql()`p.id = ${id}`)}`;
+  for (const video of videos) if (!(await removeFile(video.storage_key))) return 'later';
+  const ids = videos.map((video) => video.id);
   await sql().begin(async (tx) => {
     await tx`delete from student_posts where id = ${id}`;
-    if (row.video_id) {
-      await tx`
-        update student_videos v set discarded_at = now(), poster = null
-        where v.id = ${row.video_id} and not exists (select 1 from student_posts p where p.video_id = v.id)`;
-    }
+    await tx`
+      update student_videos v set discarded_at = now(), poster = null
+      where v.id = any(${ids}::uuid[]) and not ${carriedSql()}`;
   });
-  if (row.video_id) await forgetOldRow(row.video_id);
+  for (const video of ids) await forgetOldRow(video);
   return 'deleted';
 }
 
@@ -658,7 +787,7 @@ export async function waitingVideos(browser: string): Promise<WaitingVideo[]> {
   const rows = await sql()<{ id: string; created_at: Date; has_poster: boolean }[]>`
     select v.id, v.created_at, (v.poster is not null) as has_poster from student_videos v
     where v.browser_id = ${browser} and v.status = 'ready' and v.discarded_at is null and v.created_at > now() - interval '1 day'
-      and not exists (select 1 from student_posts p where p.video_id = v.id)
+      and not ${carriedSql()}
     order by v.created_at desc`;
   return rows.map((row) => ({ id: row.id, sentAt: row.created_at, hasPoster: row.has_poster }));
 }
@@ -720,10 +849,10 @@ async function forgetOldRow(id: string): Promise<void> {
 export async function discardVideo(id: string): Promise<'deleted' | 'later' | 'in-use'> {
   await ensureSchema();
   const found = await sql().begin(async (tx) => {
-    // Lock first, ask second: a post being saved with this video is waited for (claimVideo).
+    // Lock first, ask second: a post being saved with this video is waited for (claimVideos).
     const [video] = await tx<{ storage_key: string }[]>`select storage_key from student_videos where id = ${id} for update`;
     if (!video) return 'deleted' as const;
-    const [post] = await tx`select 1 from student_posts where video_id = ${id}`;
+    const [post] = await tx`select 1 from student_videos v where v.id = ${id} and ${carriedSql()}`;
     if (post) return 'in-use' as const;
     await tx`update student_videos set discarded_at = coalesce(discarded_at, now()), poster = null where id = ${id}`;
     return video;
@@ -746,7 +875,7 @@ export async function pruneUnusedVideos(): Promise<void> {
   const rows = await sql()<{ id: string }[]>`
     select v.id from student_videos v
     where (v.created_at < now() - interval '1 day' or v.discarded_at is not null)
-      and not exists (select 1 from student_posts p where p.video_id = v.id)`;
+      and not ${carriedSql()}`;
   for (const row of rows) await discardVideo(row.id);
 }
 

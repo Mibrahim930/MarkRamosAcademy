@@ -2,6 +2,7 @@
 // A post as staff see it in a list on /admin/student-posts/: its picture, title,
 // kind and date, what else there is to say (the slot), and its first lines.
 import { postLabels } from '../../lib/library';
+import { clipsNote } from '../../lib/postClips';
 import { firstLines } from '../../lib/studentCards';
 import { formatPostDate, KIND_LABELS, type StudentPost } from '../../server/studentPosts';
 
@@ -27,6 +28,7 @@ const { post, today, dated = true } = Astro.props;
     <p class="posted-meta text-muted">
       <span class="text-ink">{KIND_LABELS[post.kind]}</span>
       {dated && <> · <span class="min-[24rem]:whitespace-nowrap">{formatPostDate(post.date, today)}</span></>}
+      {post.clips.length > 0 && <> · <span class="whitespace-nowrap">{clipsNote(post.clips.length)}</span></>}
       {postLabels(post) && <> · {postLabels(post)}</>}
     </p>
     <slot />

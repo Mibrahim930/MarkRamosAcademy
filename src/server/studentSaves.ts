@@ -11,7 +11,7 @@ import { fullDate } from '../lib/studentCards';
 import { isAdminSession } from './auth';
 import { ensureSchema, sql } from './db';
 import { feedSql, filterSql, orderSql, visibleSql, type FeedFilter } from './studentFeed';
-import { postColumns, postsWithVideo, sectionOf, standsSql, toPost, type PostRow, type StudentPost } from './studentPosts';
+import { carriedSql, postColumns, postsWithVideo, sectionOf, standsSql, toPost, type PostRow, type StudentPost } from './studentPosts';
 import { isUuid } from './students';
 
 /** Who is looking. Staff see every post that stands; students only those whose day has come. */
@@ -73,12 +73,12 @@ export async function neighboursOf(
 
 /**
  * A finished video `v` that this viewer may have the file and the still picture
- * of. A student: only when a post they may see carries it, so not one that
- * staff uploaded and have not posted. Staff: any.
+ * of. A student: only when a post they may see carries it (as its first clip or
+ * a further one), so not one that staff uploaded and have not posted. Staff: any.
  */
 const fetchable = (viewer: Viewer, videoId: string, today: string) => sql()`
   v.id = ${videoId} and v.status = 'ready' and v.discarded_at is null
-  and ${viewer === 'staff' ? sql()`true` : sql()`exists (select 1 from student_posts p where p.video_id = v.id and ${visibleSql({ today })})`}`;
+  and ${viewer === 'staff' ? sql()`true` : carriedSql(visibleSql({ today }))}`;
 
 /** The still picture of a video, for this viewer. Null when there is none, or it is not for them. */
 export async function stillFor(viewer: Viewer, videoId: string, today: string): Promise<Buffer | null> {

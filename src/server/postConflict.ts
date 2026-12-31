@@ -2,7 +2,8 @@
 // open (/admin/student-posts/): what the post says now wherever their form says
 // something else. Their own text stays in the form. No database.
 import { positionLabel, programLabel } from '../lib/library';
-import { formatPostDate, KIND_LABELS, labelsFor, pinFor, type PostFields, type StudentPost } from './studentPosts';
+import { clipsAsSeen, clipsNote } from '../lib/postClips';
+import { formatPostDate, KIND_LABELS, labelsFor, pinFor, videosOf, type PostFields, type StudentPost } from './studentPosts';
 
 /** One thing the post says now. */
 export interface Difference {
@@ -18,13 +19,22 @@ export interface FormVideo {
   mine: string;
   /** True when saving the form puts another video in its place, or takes it off. */
   goes: boolean;
+  /** The clips after the first: those the post had when the form was opened, and those the form has for it. */
+  furtherSeen?: readonly string[];
+  furtherMine?: readonly string[];
 }
 
 /** What is said of a video that is neither the one the coach saw nor their own; null when it is. */
-function videoNow(video: StudentPost['video'], { seen, mine, goes }: FormVideo): string | null {
-  if ((video?.id ?? '') === seen || (video && video.id === mine)) return null;
+function videoNow(video: string | null, { seen, mine, goes }: FormVideo): string | null {
+  if ((video ?? '') === seen || (video && video === mine)) return null;
   if (!video) return 'The video was taken off. Saving yours does not bring it back.';
   return `${seen ? 'Another video' : 'A video'} was put on it. ${goes ? 'Saving yours deletes that one.' : 'It stays if you save yours.'}`;
+}
+
+/** What is said of further clips that are neither the ones the coach saw nor their own; null when they are. */
+function clipsNow(further: readonly string[], count: number, { furtherSeen = [], furtherMine = [] }: FormVideo): string | null {
+  if (further.join() === furtherSeen.join() || further.join() === furtherMine.join()) return null;
+  return further.length > 0 ? `The post has ${clipsNote(count - 1) || 'one video'} now.` : 'The clips after the first were taken off.';
 }
 
 /** Where the post and the form differ, in the order of the form. */
@@ -42,6 +52,13 @@ export function differences(post: StudentPost, typed: PostFields, video: FormVid
     ['At the top until', pinned !== pin, pinned ? formatPostDate(pinned, today) : 'Not kept at the top'],
     ['Notes', post.body !== typed.body, post.body || 'No notes'],
   ];
-  const about = videoNow(post.video, video);
-  return [...list.filter(([, differs]) => differs).map(([label, , now]) => ({ label, now })), ...(about ? [{ label: 'Video', now: about }] : [])];
+  const now = videosOf(post);
+  const { first, further } = clipsAsSeen(now, video.furtherSeen ?? []);
+  const about = videoNow(first, video);
+  const clips = clipsNow(further, now.length, video);
+  return [
+    ...list.filter(([, differs]) => differs).map(([label, , now]) => ({ label, now })),
+    ...(about ? [{ label: 'Video', now: about }] : []),
+    ...(clips ? [{ label: 'Clips', now: clips }] : []),
+  ];
 }
