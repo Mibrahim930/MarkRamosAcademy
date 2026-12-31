@@ -4,7 +4,26 @@ This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
 
-## URGENT, found 2026-12-28 about 04:50 UTC: the LIVE site cannot reach its database
+## 2026-12-31: the live site has its own Railway database, and is back
+
+His words: "Set it up", then "I added it, point live at Postgres-live".
+- A second Postgres service, **`Postgres-live`** (Postgres 18, id `b6ce0e4a-f1d7-4e03-ad7f-9de732e08452`), was made in
+  the Railway project. `web` has `DATABASE_URL = ${{Postgres-live.DATABASE_URL}}`. The preview still uses the
+  service named `Postgres`. Never point both sites at one database: they would share bookings and the job table.
+- The address of the old, outside database is kept on `web` as **`OLD_DATABASE_URL`** (he pasted it in; nobody
+  else can read it). Nothing uses it. Whatever was in that database (trial bookings, staff changes to the
+  timetable, closed days, the announcement bar) was NOT copied: it started empty. To copy it, that provider has
+  to let connections in again first.
+- Checked after the switch, 07:02 UTC: `/api/health/?strict=1` on live says `"database":"ok"`; home, schedule,
+  free-week, the staff sign-in and `/api/slots/` answer 200. `web` is still pinned to `main` `498266c`.
+- Still his to do: turn on backups for `Postgres-live`, and look at `/admin/` on live (the timetable there is the
+  built-in one again). The section below is kept for the record; it is over.
+- A go-live review of the preview at `2a6af87` on this day said: the code is ready; before live is pinned to it,
+  he should know that nothing posted on the preview comes along (separate databases), live has no `VIDEO_BUCKET*`
+  settings so it cannot take videos, merging to `main` switches on the uptime workflow, and the open boxes under
+  "The student area" in `docs/LAUNCH.md` come before real students are added.
+
+## Over since 2026-12-31 (was URGENT), found 2026-12-28 about 04:50 UTC: the LIVE site cannot reach its database
 
 `https://web-production-9284c9e4.up.railway.app/api/health/` answers `{"ok":false,"database":"unreachable"}`.
 The log of `web` says, on every query since about 23:00 UTC on 12-27: **"Your account or project has
