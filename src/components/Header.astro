@@ -1,7 +1,9 @@
 ---
-// Sticky site header. From md up: logo, the main nav and the "Free week"
-// button. On phones: logo and a Menu button that opens a full-height menu
-// panel under the header (nav rows, drop-in link, book and call buttons).
+// Sticky site header. From 58rem up, where the whole row fits: logo, the main
+// nav with the student way in, and the "Free week" button. Narrower: logo and
+// a Menu button that opens a full-height menu panel under the header (nav
+// rows, drop-in link, book and call buttons); from md the "Free week" button
+// stays in the bar beside it. The script at the bottom reads the same 58rem.
 // The header's height is --header-h (global.css), which scroll-padding and
 // the menu panel also read, so the three always agree.
 import { site, nav, cta } from '../data/site';
@@ -26,7 +28,7 @@ const studentLogin = { href: '/students/', label: signedIn ? 'Students' : 'Stude
       <Logo class="[--logo-h:2.5rem] sm:[--logo-h:calc(var(--header-h)-1.75rem)] lg:[--logo-h:calc(var(--header-h)-1.5rem)] h-(--logo-h) w-[calc(var(--logo-h)*815/445)]" label="" />
     </a>
 
-    <nav aria-label="Main" class="hidden items-center md:flex">
+    <nav aria-label="Main" class="hidden items-center min-[58rem]:flex">
       <ul class="flex items-center lg:gap-3">
         {
           nav.map((item) => (
@@ -37,9 +39,7 @@ const studentLogin = { href: '/students/', label: signedIn ? 'Students' : 'Stude
             </li>
           ))
         }
-        {/* From lg up only: between md and lg the row has no room for a sixth word
-            beside the Free Week button. There the link at the bottom of the page is the way in. */}
-        <li class="hidden lg:block">
+        <li>
           <a href={studentLogin.href} aria-current={isCurrent(studentLogin.href) ? 'page' : undefined} class="nav-link">
             {studentLogin.label}
           </a>
@@ -48,19 +48,22 @@ const studentLogin = { href: '/students/', label: signedIn ? 'Students' : 'Stude
       <a href={cta.freeWeekHref} class="btn btn-primary nav-cta ml-3 lg:ml-7">{cta.freeWeekShort}</a>
     </nav>
 
-    <button
-      type="button"
-      class="btn btn-outline menu-button md:hidden"
-      aria-expanded="false"
-      aria-controls="mobile-menu"
-      data-menu-button
-    >
-      <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false">
-        <path class="menu-icon-open" d="M4 6h16M4 12h16M4 18h16" />
-        <path class="menu-icon-close" d="M6 6l12 12M18 6L6 18" />
-      </svg>
-      <span data-menu-label>Menu</span>
-    </button>
+    <div class="flex items-center gap-3 min-[58rem]:hidden">
+      <a href={cta.freeWeekHref} class="btn btn-primary nav-cta hidden md:inline-flex">{cta.freeWeekShort}</a>
+      <button
+        type="button"
+        class="btn btn-outline menu-button"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+        data-menu-button
+      >
+        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true" focusable="false">
+          <path class="menu-icon-open" d="M4 6h16M4 12h16M4 18h16" />
+          <path class="menu-icon-close" d="M6 6l12 12M18 6L6 18" />
+        </svg>
+        <span data-menu-label>Menu</span>
+      </button>
+    </div>
   </div>
 
   <!-- Phone menu: fixed under the header to the bottom of the screen, so it
@@ -68,7 +71,7 @@ const studentLogin = { href: '/students/', label: signedIn ? 'Students' : 'Stude
   <nav
     id="mobile-menu"
     aria-label="Mobile"
-    class="fixed inset-x-0 bottom-0 top-(--header-h) overflow-y-auto overscroll-contain bg-bg md:hidden"
+    class="fixed inset-x-0 bottom-0 top-(--header-h) overflow-y-auto overscroll-contain bg-bg min-[58rem]:hidden"
     hidden
     data-menu-panel
   >
@@ -287,9 +290,9 @@ const studentLogin = { href: '/students/', label: signedIn ? 'Students' : 'Stude
     menu.addEventListener('click', (e) => {
       if ((e.target as Element).closest('a')) setOpen(false);
     });
-    // The menu is phone-only: close it if the screen widens past the phone
-    // breakpoint, and when the page comes back from the back/forward cache.
-    matchMedia('(width >= 48rem)').addEventListener('change', (e) => {
+    // The menu is for narrow screens: close it if the screen widens to where
+    // the full row shows, and when the page comes back from the back/forward cache.
+    matchMedia('(width >= 58rem)').addEventListener('change', (e) => {
       if (e.matches) setOpen(false);
     });
     window.addEventListener('pageshow', (e) => {
