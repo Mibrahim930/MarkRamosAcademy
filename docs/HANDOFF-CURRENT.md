@@ -1,8 +1,25 @@
-# Start here (updated 2026-12-27)
+# Start here (updated 2026-12-31)
 
 This is the newest handoff. Read it first, then `docs/HANDOFF-POLISH.md` section 0 ("How the owner
 works" still applies) and `docs/HANDOFF.md` for background. Where they disagree with this file, this
 file wins. `docs/LAUNCH.md` is the launch-day checklist.
+
+## 2026-12-31, 07:06 UTC: everything went live
+
+His words: "push everything to the live site".
+- `main` was fast-forwarded from `498266c` to `752156d` (the preview branch; nothing was on `main` that the branch
+  lacked), and `web` is pinned to `main` `752156d`. To go back: pin `web` to `498266c`, which knows none of the
+  new tables and leaves them alone.
+- Checked on live after the build: health `"database":"ok"`; every public page 200; `/students/` and `/admin/`
+  send to their sign-in pages; a wrong student sign-in answers 401 (so the student tables were made);
+  `/api/slots/` lists classes; the page cache answers; `robots.txt` still disallows everything.
+- NOT seen: the signed-in staff and student pages on live (nobody typed a password there).
+- Live starts EMPTY: no students, posts or shop items (those are in the database of the preview). It has no
+  `VIDEO_BUCKET*` settings, so the staff posts page says video upload is not set up; text posts and the shop work.
+- `.github/workflows/uptime.yml` is on `main` now and runs every half hour.
+- `EMAIL_TEST_RECIPIENT` on `web`: he was asked to check it is not the address of Mark Ramos. Nothing new emails Mark.
+- Still open before real students are added: the boxes under "The student area" in `docs/LAUNCH.md`, and backups
+  for `Postgres-live`.
 
 ## 2026-12-31: the live site has its own Railway database, and is back
 
