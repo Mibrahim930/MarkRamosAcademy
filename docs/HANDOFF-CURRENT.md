@@ -14,8 +14,14 @@ His words: "push everything to the live site".
   send to their sign-in pages; a wrong student sign-in answers 401 (so the student tables were made);
   `/api/slots/` lists classes; the page cache answers; `robots.txt` still disallows everything.
 - NOT seen: the signed-in staff and student pages on live (nobody typed a password there).
-- Live starts EMPTY: no students, posts or shop items (those are in the database of the preview). It has no
-  `VIDEO_BUCKET*` settings, so the staff posts page says video upload is not set up; text posts and the shop work.
+- Live starts EMPTY: no students, posts or shop items (those are in the database of the preview).
+- Video storage for live, 07:11 UTC, on his word "Set it up": a second bucket, **`LiveVideos`** (region `iad`,
+  id `4216a7dd-1c6e-478b-89d4-6e49580ab4a2`), apart from the preview bucket `PreviewVideos`. `web` has
+  `VIDEO_BUCKET`, `_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY` and `_REGION` as references to it, so no key
+  was copied. `web` restarted healthy. NOT tested: an upload on live (it needs the staff password); the site sets
+  the CORS rule of the bucket itself at the first upload.
+- That restart built `main` at `227d78a` (this file only differs from `752156d`), so `web` may now follow `main`
+  again and not a pinned commit: look at the source of `web` before trusting that a push deploys nothing.
 - `.github/workflows/uptime.yml` is on `main` now and runs every half hour.
 - `EMAIL_TEST_RECIPIENT` on `web`: he was asked to check it is not the address of Mark Ramos. Nothing new emails Mark.
 - Still open before real students are added: the boxes under "The student area" in `docs/LAUNCH.md`, and backups
