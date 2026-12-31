@@ -62,6 +62,8 @@ const footerLink = 'link inline-flex min-h-11 items-center md:min-h-9';
       <p>© {year} {site.name}. All rights reserved.</p>
       <p class="flex flex-wrap gap-x-6">
         <a class={footerLink} href="/students/">Student login</a>
+        {/* The staff's way in: /admin/ asks for the staff password, or opens the staff area to someone signed in. */}
+        <a class={footerLink} href="/admin/" rel="nofollow">Staff login</a>
         <a class={footerLink} href="/privacy/">Privacy policy</a>
       </p>
     </div>
